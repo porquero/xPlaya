@@ -1,0 +1,33 @@
+# Solo en el entorno de test.
+#
+# En dev/prod los servicios del motor son privados, y el compilador de
+# Symfony hace dos cosas correctas con ellos: inyecta en linea los que tienen
+# un unico consumidor, y elimina los que todavia no consume nadie
+# (FieldSecurity e IdGenerator hoy, hasta que exista DataAccess). Ninguna de
+# las dos es un problema - es el contenedor optimizando lo que declaramos.
+#
+# Pero un servicio eliminado o puesto en linea tampoco es direccionable desde
+# un test. Estos alias publicos existen para que ContainerWiringTest pueda
+# pedirlos por su contrato, sin tocar la visibilidad en dev ni en produccion.
+services:
+    Xplaya\Core\Contract\ScopeResolverInterface:
+        alias: Xplaya\Core\Access\ScopeResolver
+        public: true
+
+    Xplaya\Core\Contract\FieldSecurityInterface:
+        alias: Xplaya\Core\Access\FieldSecurity
+        public: true
+
+    Xplaya\Core\Contract\PermissionGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway
+        public: true
+
+    # EntityRegistry es una clase concreta, no una interfaz: no se puede
+    # aliasear a si misma, asi que el alias de test lleva su propio id.
+    test.xplaya.entity_registry:
+        alias: Xplaya\Core\Domain\Entity\EntityRegistry
+        public: true
+
+    test.xplaya.voter:
+        alias: Xplaya\Core\Security\XplayaVoter
+        public: true

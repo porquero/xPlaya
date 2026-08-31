@@ -21,6 +21,11 @@ use Xplaya\Core\Security\XplayaVoter;
  * container compilation, so if any service had been wired to the database
  * connection outside the allowlist, this test would fail before its first
  * assertion (see docs/07 §5).
+ *
+ * The services are reached through the public aliases in
+ * config/packages/test/services.yaml. In dev and prod they stay private -
+ * and the ones nothing consumes yet are removed outright by the compiler,
+ * which is why they cannot simply be fetched by class name here.
  */
 final class ContainerWiringTest extends KernelTestCase
 {
@@ -32,7 +37,7 @@ final class ContainerWiringTest extends KernelTestCase
         self::assertInstanceOf(ScopeResolverInterface::class, $container->get(ScopeResolverInterface::class));
         self::assertInstanceOf(FieldSecurityInterface::class, $container->get(FieldSecurityInterface::class));
         self::assertInstanceOf(PermissionGatewayInterface::class, $container->get(PermissionGatewayInterface::class));
-        self::assertInstanceOf(XplayaVoter::class, $container->get(XplayaVoter::class));
+        self::assertInstanceOf(XplayaVoter::class, $container->get('test.xplaya.voter'));
     }
 
     public function test_entity_definitions_arrive_through_the_tagged_iterator(): void
@@ -40,7 +45,7 @@ final class ContainerWiringTest extends KernelTestCase
         self::bootKernel();
 
         /** @var EntityRegistry $registry */
-        $registry = self::getContainer()->get(EntityRegistry::class);
+        $registry = self::getContainer()->get('test.xplaya.entity_registry');
 
         self::assertSame(
             ['User', 'Team', 'Role', 'Account', 'Contact', 'Task'],
