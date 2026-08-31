@@ -15,18 +15,19 @@ El esquema de base de datos y el diseño de la capa de acceso están aprobados. 
 5. `docs/04-definicion-de-entidades.md` — la estructura Clase/Modelo/Layout/i18n por entidad, y el mapeo camelCase/snake_case.
 6. `docs/05-motor-de-permisos-implementacion.md` — la implementación real de `ScopeResolver`/`FieldSecurity`, y cómo se verificó.
 7. `docs/06-entorno-e-instalacion.md` — por qué no pude instalar Composer/Slim por ti, y los comandos exactos para tu WSL.
-8. `docs/07-propuesta-symfony.md` — propuesta de migrar el proyecto a Symfony 7.4 LTS: estructura de bundles, mecanismos de extensión, y qué sobrevive intacto. **Pendiente de tu decisión.**
+8. `docs/07-propuesta-symfony.md` — la migración a Symfony 7.4 LTS: estructura de paquetes, mecanismos de extensión y qué sobrevivió intacto. Aprobada y ejecutada.
+9. `docs/08-permisos-de-campo-por-omision.md` — qué pasa con un campo que ningún rol declaró, y por qué cambié el criterio de docs/03. **Necesita tu decisión.**
 
 ## Qué hay hoy en el filesystem
 
 - `database/schema.sql` — DDL completo para MySQL 8 / MariaDB 10.6+, 13 tablas, sin una sola llave foránea, ejecutado y verificado contra una instancia real.
 - `database/seed_demo.sql` — datos de ejemplo (CRM B2B con departamentos Sales / Account Management / Finance) que ilustran los 3 requisitos de validación: un campo sensible (`account.creditLimit`), un recurso multi-equipo (la cuenta "Constructora Andes Sur SpA") y un usuario multi-rol (Rocío Fernández: Sales Representative + Account Manager).
-- `backend/core/Domain/Entity/` — la definición de las 6 entidades fijas (Clase+Modelo+Layout por entidad, ver docs/04), con el mapeo camelCase (lógico) / snake_case (columna física).
-- `backend/core/Access/ScopeResolver.php`, `FieldSecurity.php` — implementación real y verificada del motor de permisos (ver docs/05).
-- `backend/core/Infrastructure/Persistence/PdoPermissionGateway.php` — acceso PDO puro a las tablas del motor de permisos, sin depender de Composer.
+- `packages/xplaya-core/src/Domain/Entity/` — la definición de las 6 entidades fijas (Clase+Modelo+Layout por entidad, ver docs/04), con el mapeo camelCase (lógico) / snake_case (columna física).
+- `packages/xplaya-core/src/Access/` — el motor de permisos (`ScopeResolver`, `FieldSecurity`), la fachada `DataAccess` y el `RowMapper` que traduce entre nombres lógicos y columnas.
+- `packages/xplaya-core/src/Infrastructure/Persistence/` — los dos únicos servicios con acceso a la base: `PdoPermissionGateway` (tablas del motor de permisos) y `DbalEntityGateway` (entidades de negocio).
 - `backend/tests/` — `Unit/` (sin base de datos) e `Integration/` (contra MariaDB real) — listos para correr apenas exista `vendor/`.
-- `backend/custom/` — vacío a propósito; es donde va cualquier entidad, extensión o servicio específico de cliente, nunca en `core/`.
-- `backend/composer.json` — Slim 4 + Doctrine DBAL declarados, sin instalar (ver docs/06).
+- `backend/src/Custom/` — vacío a propósito; es donde va cualquier entidad, extensión o servicio específico de cliente, nunca en `core/`.
+- `backend/` — la app Symfony de una instancia; `packages/xplaya-core/` es el motor, empaquetado aparte.
 - `frontend/core/`, `frontend/custom/` — misma separación, sin código todavía.
 - `ejemplo_entidad.sql` — tu dump de referencia de EspoCRM; se mantiene en el repo como fuente de verdad para futuras decisiones de fidelidad al modelo de Espo.
 

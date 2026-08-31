@@ -26,20 +26,27 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
    el nivel más alto".** Quedarse con el mayor pierde registros `own` cuando el
    actor también tiene un rol `team` que no cubre ese registro.
 
-4. **Nombres: camelCase para el nombre lógico, snake_case para la columna.**
+4. **Los permisos de campo por omisión los decide el CAMPO, no el rol.**
+   `FieldVisibility::Standard` se ve salvo que un rol lo niegue;
+   `Sensitive` no se ve salvo que un rol lo habilite; `System` se ve siempre
+   y `Internal` nunca sale. Si agregas un campo que no debería ver
+   cualquiera, márcalo `Sensitive` en su `{Entity}Definition.php` — no
+   confíes en que alguien configure el rol después. Ver docs/08.
+
+5. **Nombres: camelCase para el nombre lógico, snake_case para la columna.**
    Todo lo que no sea la capa de persistencia habla camelCase — incluidos
    `role_permission_field.field` y las claves de i18n. La traducción ocurre
    solo en `EntityDefinition::columnFor()` / `logicalNameFor()`. Nunca
    escribas un nombre de columna a mano fuera de `Infrastructure/`.
 
-5. **Nada en `packages/xplaya-core/` puede depender de `backend/src/Custom/`.**
+6. **Nada en `packages/xplaya-core/` puede depender de `backend/src/Custom/`.**
    La dependencia es de una sola vía, siempre. `deptrac.yaml` lo verifica.
 
-6. **Sin llaves foráneas en el esquema**, a propósito (ver docs/02). La
+7. **Sin llaves foráneas en el esquema**, a propósito (ver docs/02). La
    integridad referencial es responsabilidad de la capa de acceso. No agregues
    una FK "para estar seguros".
 
-7. **Borrado lógico**: `deleted = 1`, nunca `DELETE`.
+8. **Borrado lógico**: `deleted = 1`, nunca `DELETE`.
 
 ## Dónde va cada cosa
 
@@ -62,5 +69,9 @@ no para ejecutar).
 
 Implementado y verificado contra MariaDB real: esquema, motor de permisos
 (`ScopeResolver`, `FieldSecurity`), definiciones de entidad, cableado de
-Symfony. **Falta**: `DataAccess` (la fachada CRUD), autenticación, capa HTTP,
-UI. No inventes que existen.
+Symfony, y **`DataAccess` completo** (find/list/create/update/delete/relate,
+con enmascarado por fila, herencia de `createdBy`/`assignedUser`/`teams`,
+relink por upsert y re-evaluación del ACL en cada salto de relación).
+
+**Falta**: autenticación, capa HTTP/API, UI, y el Entity Manager dinámico.
+No inventes que existen.

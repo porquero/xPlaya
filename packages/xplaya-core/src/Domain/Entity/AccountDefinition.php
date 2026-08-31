@@ -23,8 +23,8 @@ final class AccountDefinition extends EntityDefinition
             new FieldDefinition('name', 'name', FieldType::String, FieldVisibility::Standard, nullable: false),
             new FieldDefinition('industry', 'industry', FieldType::String, FieldVisibility::Standard),
             new FieldDefinition('website', 'website', FieldType::String, FieldVisibility::Standard),
-            // Sample sensitive field - see database/seed_demo.sql for its role_permission_field rows.
-            new FieldDefinition('creditLimit', 'credit_limit', FieldType::Decimal, FieldVisibility::Standard),
+            // Deny-by-default: invisible unless a role explicitly grants it.
+            new FieldDefinition('creditLimit', 'credit_limit', FieldType::Decimal, FieldVisibility::Sensitive),
             new FieldDefinition('description', 'description', FieldType::Text, FieldVisibility::Standard),
             new FieldDefinition('createdAt', 'created_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
             new FieldDefinition('modifiedAt', 'modified_at', FieldType::DateTime, FieldVisibility::System, nullable: false),

@@ -21,3 +21,6 @@
 Thumbs.db
 .idea/
 .vscode/
+
+# Archivos que el puente no pudo borrar; se pueden eliminar a mano
+/_to_delete/

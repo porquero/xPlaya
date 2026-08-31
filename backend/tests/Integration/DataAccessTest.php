@@ -1,0 +1,244 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Tests\Integration;
+
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Xplaya\Core\Access\Exception\AccessDeniedException;
+use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
+use Xplaya\Core\Contract\DataAccessInterface;
+use Xplaya\Core\Contract\QueryCriteria;
+use Xplaya\Core\Contract\UserContext;
+use Xplaya\Core\Domain\Permission\UserType;
+
+/**
+ * DataAccess end to end, through the real container and a real database.
+ * These same scenarios were run against MariaDB while the class was being
+ * written (docs/05) - this is that verification made repeatable here.
+ *
+ * The database is reloaded from database/schema.sql + seed_demo.sql before
+ * each test: these tests write, and a test that only passes on a pristine
+ * database is a test that will lie to you on the second run.
+ */
+final class DataAccessTest extends KernelTestCase
+{
+    private DataAccessInterface $dataAccess;
+    private Connection $connection;
+
+    private UserContext $matias;   // Sales Rep, team-sales
+    private UserContext $rocio;    // Sales Rep + Account Manager, two teams
+    private UserContext $ignacio;  // Finance Analyst, read-all on Account
+    private UserContext $camila;   // Administrator, all on everything
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+
+        $this->connection = $container->get('test.xplaya.connection');
+        $this->dataAccess = $container->get(DataAccessInterface::class);
+
+        $this->reloadFixtures();
+
+        $this->matias  = new UserContext('user-matias',  ['role-sales-rep'], ['team-sales'], UserType::Regular);
+        $this->rocio   = new UserContext('user-rocio',   ['role-sales-rep', 'role-acct-mgr'], ['team-sales', 'team-actmgmt'], UserType::Regular);
+        $this->ignacio = new UserContext('user-ignacio', ['role-finance'], ['team-finance'], UserType::Regular);
+        $this->camila  = new UserContext('user-camila',  ['role-admin'], [], UserType::Regular);
+    }
+
+    private function reloadFixtures(): void
+    {
+        $database = dirname(__DIR__, 3) . '/database';
+
+        foreach (['schema.sql', 'seed_demo.sql'] as $file) {
+            $sql = file_get_contents($database . '/' . $file);
+            self::assertIsString($sql, "cannot read {$file}");
+
+            if ($file === 'schema.sql') {
+                foreach ($this->connection->fetchFirstColumn('SHOW TABLES') as $table) {
+                    $this->connection->executeStatement("DROP TABLE IF EXISTS `{$table}`");
+                }
+            }
+
+            // Strip comment-only lines, then split on statement boundaries.
+            $sql = preg_replace('/^\s*--.*$/m', '', $sql) ?? '';
+            foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+                $this->connection->executeStatement($statement);
+            }
+        }
+    }
+
+    public function test_find_masks_a_sensitive_field_per_row_and_per_role(): void
+    {
+        $forMatias = $this->dataAccess->find('Account', 'acct-andes-sur', $this->matias);
+        self::assertNotNull($forMatias);
+
+        // Absent, not null: "you may not see this" and "this is empty" are
+        // different facts (docs/03).
+        self::assertArrayNotHasKey('creditLimit', $forMatias);
+        self::assertSame('Constructora Andes Sur SpA', $forMatias['name']);
+        self::assertArrayHasKey('createdAt', $forMatias, 'system fields are always returned');
+
+        // Same row, same moment, a second role: now it is visible.
+        $forRocio = $this->dataAccess->find('Account', 'acct-andes-sur', $this->rocio);
+        self::assertSame('15000000.00', $forRocio['creditLimit'], 'money stays a string, never a float');
+    }
+
+    public function test_a_record_outside_the_scope_is_indistinguishable_from_one_that_does_not_exist(): void
+    {
+        self::assertNull($this->dataAccess->find('Account', 'no-such-id', $this->camila));
+    }
+
+    public function test_no_permission_at_all_refuses_before_touching_the_database(): void
+    {
+        $this->expectException(AccessDeniedException::class);
+        $this->dataAccess->list('Contact', new QueryCriteria(), $this->ignacio);
+    }
+
+    public function test_filtering_by_an_unreadable_field_is_refused_as_a_side_channel(): void
+    {
+        $this->expectException(FieldNotAllowedException::class);
+        $this->dataAccess->list('Account', new QueryCriteria(filters: ['creditLimit' => 1]), $this->matias);
+    }
+
+    public function test_create_inherits_owner_and_teams_from_the_actor(): void
+    {
+        $id = $this->dataAccess->create('Account', ['name' => 'Nueva cuenta', 'industry' => 'Testing'], $this->matias);
+
+        self::assertSame(17, strlen($id), 'application-generated id, never AUTO_INCREMENT');
+
+        $row = $this->connection->fetchAssociative('SELECT * FROM account WHERE id = ?', [$id]);
+        self::assertSame('user-matias', $row['created_by_id']);
+        self::assertSame('user-matias', $row['assigned_user_id']);
+
+        $teams = $this->connection->fetchFirstColumn(
+            'SELECT team_id FROM entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
+            ['Account', $id],
+        );
+        self::assertSame(['team-sales'], $teams);
+    }
+
+    public function test_audit_fields_cannot_be_forged_even_by_an_administrator(): void
+    {
+        $this->expectException(FieldNotAllowedException::class);
+        $this->dataAccess->create('Account', ['name' => 'X', 'createdById' => 'user-matias'], $this->camila);
+    }
+
+    public function test_team_scope_limits_which_teams_a_record_can_be_handed_to(): void
+    {
+        $this->expectException(TeamOutOfScopeException::class);
+        $this->dataAccess->create('Account', ['name' => 'X', 'teams' => ['team-finance']], $this->matias);
+    }
+
+    public function test_all_scope_may_assign_any_team(): void
+    {
+        $id = $this->dataAccess->create('Account', ['name' => 'De admin', 'teams' => ['team-finance']], $this->camila);
+
+        self::assertSame(['team-finance'], $this->connection->fetchFirstColumn(
+            'SELECT team_id FROM entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
+            ['Account', $id],
+        ));
+    }
+
+    public function test_one_forbidden_field_rejects_the_whole_update(): void
+    {
+        $id = $this->dataAccess->create('Account', ['name' => 'Intacta'], $this->matias);
+
+        try {
+            $this->dataAccess->update('Account', $id, ['name' => 'Cambiada', 'creditLimit' => 1], $this->matias);
+            self::fail('expected FieldNotAllowedException');
+        } catch (FieldNotAllowedException) {
+            // The allowed half must not have been written either.
+            self::assertSame('Intacta', $this->connection->fetchOne('SELECT name FROM account WHERE id = ?', [$id]));
+        }
+    }
+
+    public function test_an_update_that_says_nothing_about_teams_leaves_them_alone(): void
+    {
+        $id = $this->dataAccess->create('Account', ['name' => 'Con equipo'], $this->matias);
+        $this->dataAccess->update('Account', $id, ['industry' => 'Otra'], $this->matias);
+
+        self::assertSame(['team-sales'], $this->connection->fetchFirstColumn(
+            'SELECT team_id FROM entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
+            ['Account', $id],
+        ));
+    }
+
+    public function test_relinking_a_team_updates_the_tombstone_instead_of_inserting(): void
+    {
+        // The unique key does not include `deleted`, so a blind INSERT on a
+        // previously unlinked pair would collide (docs/02).
+        $id = $this->dataAccess->create('Account', ['name' => 'Relink'], $this->rocio);
+        $this->dataAccess->update('Account', $id, ['teams' => ['team-actmgmt']], $this->rocio);
+        $this->dataAccess->update('Account', $id, ['teams' => ['team-sales', 'team-actmgmt']], $this->rocio);
+
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT team_id, deleted FROM entity_team WHERE entity_type = ? AND entity_id = ?',
+            ['Account', $id],
+        );
+
+        self::assertCount(2, $rows, 'no duplicate rows: the relink was an UPDATE');
+        self::assertSame(0, array_sum(array_column($rows, 'deleted')), 'both links active');
+    }
+
+    public function test_read_all_does_not_imply_edit(): void
+    {
+        $this->expectException(AccessDeniedException::class);
+        $this->dataAccess->update('Account', 'acct-andes-sur', ['name' => 'nope'], $this->ignacio);
+    }
+
+    public function test_delete_is_logical_and_needs_its_own_permission(): void
+    {
+        $id = $this->dataAccess->create('Account', ['name' => 'A borrar'], $this->rocio);
+
+        try {
+            $this->dataAccess->delete('Account', $id, $this->matias);
+            self::fail('Sales Rep has no delete permission');
+        } catch (AccessDeniedException) {
+        }
+
+        $this->dataAccess->delete('Account', $id, $this->rocio);
+
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT deleted FROM account WHERE id = ?', [$id]));
+        self::assertNull($this->dataAccess->find('Account', $id, $this->rocio));
+    }
+
+    public function test_relate_reevaluates_the_target_acl_instead_of_inheriting_it(): void
+    {
+        // Ignacio can read every Account, but has no permission on Contact.
+        // Navigating from a record he may read must not hand him the ones
+        // he may not.
+        $this->expectException(AccessDeniedException::class);
+        $this->dataAccess->relate('Account', 'acct-el-pilar', 'contacts', new QueryCriteria(), $this->ignacio);
+    }
+
+    public function test_relate_through_a_dedicated_junction_table(): void
+    {
+        $contacts = $this->dataAccess->relate('Account', 'acct-andes-sur', 'contacts', new QueryCriteria(), $this->rocio);
+
+        self::assertCount(1, $contacts->rows);
+        self::assertSame('Javiera', $contacts->rows[0]['firstName']);
+    }
+
+    public function test_relate_through_the_polymorphic_parent_columns(): void
+    {
+        // Two tasks hang off the same account; one belongs to Finance's
+        // team. Rocio sees hers, the administrator sees both.
+        $forRocio = $this->dataAccess->relate('Account', 'acct-andes-sur', 'tasks', new QueryCriteria(), $this->rocio);
+        self::assertCount(1, $forRocio->rows);
+        self::assertSame('Post-sale follow-up call', $forRocio->rows[0]['name']);
+
+        $forAdmin = $this->dataAccess->relate('Account', 'acct-andes-sur', 'tasks', new QueryCriteria(), $this->camila);
+        self::assertCount(2, $forAdmin->rows);
+    }
+
+    public function test_relate_through_the_generic_entity_team_table(): void
+    {
+        $teams = $this->dataAccess->relate('Account', 'acct-andes-sur', 'teams', new QueryCriteria(), $this->camila);
+
+        self::assertCount(2, $teams->rows, 'the multi-team account, via entity_team');
+    }
+}

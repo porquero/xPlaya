@@ -90,7 +90,9 @@ interface FieldSecurityInterface
 }
 ```
 
-Booleano simple por rol y campo (`can_read`/`can_edit`), confirmado contra la documentación de EspoCRM (sin scope own/team/all a nivel de campo). Para cada campo en `EntityMeta::allowedFields`, `readable = OR` de `role_permission_field.can_read` entre los roles en `$rolesWithAccessToThisRow` que declaran ese campo; sin declaración, `false` (default-deny). Mismo criterio para `editable`, con la restricción adicional `editable => readable`.
+Booleano simple por rol y campo (`can_read`/`can_edit`), confirmado contra la documentación de EspoCRM (sin scope own/team/all a nivel de campo). Para cada campo, `readable = OR` de `role_permission_field.can_read` entre los roles en `$rolesWithAccessToThisRow` que declaran ese campo. Mismo criterio para `editable`.
+
+**Qué pasa cuando ningún rol declaró el campo cambió respecto a lo que decía aquí.** Este documento decía default-deny; al ejecutar `DataAccess` contra la base real resultó que eso deja al sistema sin poder leer ni el nombre de una cuenta. Ahora lo decide el campo, no el rol: `Standard` se ve salvo negación explícita, `Sensitive` no se ve salvo habilitación explícita. El razonamiento completo, las alternativas descartadas y la decisión que necesito de ti están en **docs/08**.
 
 ## 2.5 `assignedUser` y `teams` como campos comunes y corrientes — no un caso especial
 

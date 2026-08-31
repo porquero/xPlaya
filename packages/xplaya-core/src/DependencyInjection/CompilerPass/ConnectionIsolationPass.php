@@ -48,6 +48,11 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // role_permission_field, entity_team) with fixed queries.
         'Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway'
             => 'permission engine gateway',
+
+        // The SQL half of DataAccess: every business read and write. It is
+        // the reason this list exists - and the reason it must stay short.
+        'Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway'
+            => 'DataAccess persistence boundary',
     ];
 
     /** Service ids that represent a database handle. */

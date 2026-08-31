@@ -41,4 +41,14 @@ interface PermissionGatewayInterface
      * @return array<int, string>
      */
     public function findRecordTeamIds(string $entityType, string $entityId): array;
+
+    /**
+     * Loads the team assignments of many records at once, so that masking a
+     * list of rows does not turn into one query per row. Purely an
+     * optimisation: findRecordTeamIds() must return the same answer whether
+     * or not this was called first.
+     *
+     * @param array<int, string> $entityIds
+     */
+    public function warmRecordTeamIds(string $entityType, array $entityIds): void;
 }

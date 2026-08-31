@@ -96,7 +96,11 @@ abstract class EntityDefinition
     {
         return array_values(array_filter(
             $this->fields(),
-            static fn (FieldDefinition $f) => $f->visibility === FieldVisibility::Standard,
+            static fn (FieldDefinition $f) => in_array(
+                $f->visibility,
+                [FieldVisibility::Standard, FieldVisibility::Sensitive],
+                true,
+            ),
         ));
     }
 

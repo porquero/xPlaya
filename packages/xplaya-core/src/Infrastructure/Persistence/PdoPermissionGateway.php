@@ -15,6 +15,20 @@ use Xplaya\Core\Contract\PermissionGatewayInterface;
  */
 final class PdoPermissionGateway implements PermissionGatewayInterface
 {
+    /**
+     * Per-request memoisation. The permission tables are read repeatedly
+     * while masking a list of rows - once per row, by design - so without
+     * this the correct algorithm would produce an N+1. Scoped to one
+     * instance, which lives for one request, so it can never go stale
+     * relative to a write made in a later request.
+     *
+     * @var array<string, array<int, array<string, mixed>>>
+     */
+    private array $rolePermissionCache = [];
+
+    /** @var array<string, array<int, string>> */
+    private array $recordTeamCache = [];
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -23,6 +37,11 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
     {
         if ($roleIds === []) {
             return [];
+        }
+
+        $cacheKey = $entityType . '|' . implode(',', $roleIds);
+        if (isset($this->rolePermissionCache[$cacheKey])) {
+            return $this->rolePermissionCache[$cacheKey];
         }
 
         $placeholders = $this->placeholders($roleIds);
@@ -37,7 +56,7 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         $this->bindList($stmt, $roleIds);
         $stmt->execute();
 
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $this->rolePermissionCache[$cacheKey] = $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function findRolePermissionFields(array $roleIds, string $entityType): array
@@ -73,6 +92,11 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
 
     public function findRecordTeamIds(string $entityType, string $entityId): array
     {
+        $cacheKey = $entityType . '|' . $entityId;
+        if (isset($this->recordTeamCache[$cacheKey])) {
+            return $this->recordTeamCache[$cacheKey];
+        }
+
         $stmt = $this->pdo->prepare(
             'SELECT team_id
              FROM entity_team
@@ -82,7 +106,46 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         );
         $stmt->execute(['entityType' => $entityType, 'entityId' => $entityId]);
 
-        return array_column($stmt->fetchAll(PDO::FETCH_ASSOC), 'team_id');
+        return $this->recordTeamCache[$cacheKey] = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), 'team_id');
+    }
+
+    public function warmRecordTeamIds(string $entityType, array $entityIds): void
+    {
+        $missing = [];
+        foreach ($entityIds as $entityId) {
+            if (!isset($this->recordTeamCache[$entityType . '|' . $entityId])) {
+                $missing[] = (string) $entityId;
+            }
+        }
+
+        if ($missing === []) {
+            return;
+        }
+
+        $placeholders = implode(', ', array_map(static fn (int $i) => ":e{$i}", array_keys($missing)));
+        $stmt = $this->pdo->prepare(
+            "SELECT entity_id, team_id
+             FROM entity_team
+             WHERE entity_type = :entityType
+               AND deleted = 0
+               AND entity_id IN ({$placeholders})"
+        );
+        $stmt->bindValue('entityType', $entityType);
+        foreach ($missing as $i => $entityId) {
+            $stmt->bindValue("e{$i}", $entityId);
+        }
+        $stmt->execute();
+
+        // Seed every requested id, including those with no teams at all -
+        // otherwise a record with no team assignment would be looked up
+        // again, one query at a time, which is exactly what this avoids.
+        foreach ($missing as $entityId) {
+            $this->recordTeamCache[$entityType . '|' . $entityId] = [];
+        }
+
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $this->recordTeamCache[$entityType . '|' . $row['entity_id']][] = $row['team_id'];
+        }
     }
 
     /** @param array<int, string> $values */

@@ -1,0 +1,481 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access;
+
+use Xplaya\Core\Access\Exception\AccessDeniedException;
+use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
+use Xplaya\Core\Contract\DataAccessInterface;
+use Xplaya\Core\Contract\EntityGatewayInterface;
+use Xplaya\Core\Contract\FieldSecurityInterface;
+use Xplaya\Core\Contract\PermissionGatewayInterface;
+use Xplaya\Core\Contract\QueryCriteria;
+use Xplaya\Core\Contract\ResultCollection;
+use Xplaya\Core\Contract\ScopePredicate;
+use Xplaya\Core\Contract\ScopeResolverInterface;
+use Xplaya\Core\Contract\UserContext;
+use Xplaya\Core\Domain\Entity\EntityDefinition;
+use Xplaya\Core\Domain\Entity\EntityRegistry;
+use Xplaya\Core\Domain\Entity\RelationType;
+use Xplaya\Core\Domain\Permission\Action;
+use Xplaya\Core\Infrastructure\IdGenerator;
+
+/**
+ * The single entry point to every read and write of the business entities
+ * (docs/03). Nothing else in the system holds a database handle - that is
+ * enforced at container compile time by ConnectionIsolationPass, not by
+ * convention.
+ *
+ * The order of operations is the whole point and never varies:
+ *
+ *   1. resolve the row scope for (actor, entity, action)  -> ScopeResolver
+ *   2. if there is no access at all, stop before querying anything
+ *   3. run the query with that predicate ANDed onto it, never optional
+ *   4. for EACH returned row, work out which of the actor's roles actually
+ *      reach THAT row, and compute the field mask from only those roles
+ *   5. translate columns to logical names on the way out
+ *
+ * Step 4 is the one that looks like a detail and is not: computing the mask
+ * from the actor's full role list instead leaks a field across records, and
+ * there is a test that proves the difference (docs/00 §2, docs/05).
+ *
+ * The `teams` pseudo-field: assigning a record to teams is accepted in the
+ * create/update payload under the key "teams". It is governed by the scope
+ * rule rather than by role_permission_field - an actor whose access level
+ * for the action is not 'all' may only assign teams they belong to (docs/03
+ * §2.5). Making it a real securable field would mean inventing a
+ * FieldDefinition with no column behind it, which would corrupt the field
+ * model for no gain: the subset rule is the binding constraint either way.
+ */
+final class DataAccess implements DataAccessInterface
+{
+    private const TEAMS_KEY = 'teams';
+
+    public function __construct(
+        private readonly EntityGatewayInterface $gateway,
+        private readonly ScopeResolverInterface $scopeResolver,
+        private readonly FieldSecurityInterface $fieldSecurity,
+        private readonly PermissionGatewayInterface $permissions,
+        private readonly EntityRegistry $entities,
+        private readonly RowMapper $mapper,
+    ) {
+    }
+
+    public function find(string $entityType, string $id, UserContext $actor): ?array
+    {
+        $definition = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Read);
+
+        $row = $this->gateway->fetchRow($definition->table(), $id, $predicate->where);
+        if ($row === null) {
+            return null;
+        }
+
+        return $this->maskRow($definition, $row, $actor, Action::Read);
+    }
+
+    public function list(string $entityType, QueryCriteria $criteria, UserContext $actor): ResultCollection
+    {
+        $definition = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Read);
+
+        // Filters and sorts are translated against what this actor may
+        // read: filtering by a masked field would leak its values through
+        // the shape of the result set.
+        $readableForFilters = $this->fieldSecurity->readableFields($predicate->contributingRoleIds, $entityType);
+        if ($predicate->fullAccess) {
+            $readableForFilters = $this->fieldSecurity->readableFields($this->rolesGrantingFullAccess($predicate), $entityType);
+        }
+
+        $filters = [];
+        foreach ($criteria->filters as $logicalName => $value) {
+            $filters[$this->mapper->columnForReadableField($definition, (string) $logicalName, $readableForFilters)] = $value;
+        }
+
+        $orderBy = [];
+        foreach ($criteria->orderBy as $logicalName => $direction) {
+            $orderBy[$this->mapper->columnForReadableField($definition, (string) $logicalName, $readableForFilters)] = $direction;
+        }
+
+        $rows = $this->gateway->fetchRows(
+            $definition->table(),
+            $predicate->where,
+            $filters,
+            $orderBy,
+            $criteria->limit,
+            $criteria->offset,
+        );
+
+        $total = $this->gateway->countRows($definition->table(), $predicate->where, $filters);
+
+        return new ResultCollection($this->maskRows($definition, $rows, $actor, Action::Read), $total);
+    }
+
+    public function create(string $entityType, array $data, UserContext $actor): string
+    {
+        $definition = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Create);
+
+        [$data, $requestedTeams] = $this->extractTeams($data);
+
+        $rolesForCreate = $predicate->fullAccess
+            ? $this->rolesGrantingFullAccess($predicate)
+            : $predicate->contributingRoleIds;
+
+        $columns = $this->mapper->toColumns($definition, $data, $this->fieldSecurity->editableFields($rolesForCreate, $entityType));
+
+        $id = IdGenerator::generate();
+        $columns['id'] = $id;
+
+        // Audit is never client-supplied: toColumns() already refuses a
+        // System field in the payload, so this cannot be an override.
+        // Guarded by what the entity actually declares - User/Team/Role
+        // carry no audit columns, and writing them would be a SQL error.
+        if ($definition->fieldByLogicalName('createdById') !== null) {
+            $columns['created_by_id'] = $actor->userId;
+        }
+        if ($definition->fieldByLogicalName('modifiedById') !== null) {
+            $columns['modified_by_id'] = $actor->userId;
+        }
+
+        // Inherited from the actor unless their role let them set it.
+        if ($definition->supportsOwnScope() && !array_key_exists('assigned_user_id', $columns)) {
+            $columns['assigned_user_id'] = $actor->userId;
+        }
+
+        $teams = $this->resolveTeams($definition, $requestedTeams, $actor, $predicate, inheritWhenAbsent: true);
+
+        return $this->gateway->transactional(function () use ($definition, $columns, $teams, $entityType, $id): string {
+            $this->gateway->insert($definition->table(), $columns);
+
+            if ($teams !== null) {
+                $this->gateway->replaceTeams($entityType, $id, $teams);
+            }
+
+            return $id;
+        });
+    }
+
+    public function update(string $entityType, string $id, array $changes, UserContext $actor): void
+    {
+        $definition = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
+
+        $row = $this->gateway->fetchRow($definition->table(), $id, $predicate->where);
+        if ($row === null) {
+            throw new AccessDeniedException($entityType, Action::Edit, $id);
+        }
+
+        $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Edit, $row);
+        if ($rolesWithAccess === []) {
+            throw new AccessDeniedException($entityType, Action::Edit, $id);
+        }
+
+        [$changes, $requestedTeams] = $this->extractTeams($changes);
+
+        $columns = $this->mapper->toColumns($definition, $changes, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType));
+        if ($definition->fieldByLogicalName('modifiedById') !== null) {
+            $columns['modified_by_id'] = $actor->userId;
+        }
+
+        $teams = $this->resolveTeams($definition, $requestedTeams, $actor, $predicate, inheritWhenAbsent: false);
+
+        $this->gateway->transactional(function () use ($definition, $id, $columns, $teams, $entityType): void {
+            $this->gateway->update($definition->table(), $id, $columns);
+
+            if ($teams !== null) {
+                $this->gateway->replaceTeams($entityType, $id, $teams);
+            }
+        });
+    }
+
+    public function delete(string $entityType, string $id, UserContext $actor): void
+    {
+        $definition = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Delete);
+
+        $row = $this->gateway->fetchRow($definition->table(), $id, $predicate->where);
+        if ($row === null) {
+            throw new AccessDeniedException($entityType, Action::Delete, $id);
+        }
+
+        if ($this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Delete, $row) === []) {
+            throw new AccessDeniedException($entityType, Action::Delete, $id);
+        }
+
+        $this->gateway->softDelete($definition->table(), $id);
+    }
+
+    public function relate(
+        string $sourceEntityType,
+        string $sourceId,
+        string $relationName,
+        QueryCriteria $criteria,
+        UserContext $actor,
+    ): ResultCollection {
+        $sourceDefinition = $this->entities->get($sourceEntityType);
+
+        $relation = null;
+        foreach ($sourceDefinition->relations() as $candidate) {
+            if ($candidate->name === $relationName) {
+                $relation = $candidate;
+                break;
+            }
+        }
+
+        if ($relation === null) {
+            throw new \InvalidArgumentException(sprintf(
+                'Unknown relation "%s" on entity "%s".',
+                $relationName,
+                $sourceEntityType,
+            ));
+        }
+
+        // Reading a record's related records requires being able to read
+        // the record itself - otherwise its relations become a way to
+        // confirm it exists and enumerate what hangs off it.
+        if ($this->find($sourceEntityType, $sourceId, $actor) === null) {
+            throw new AccessDeniedException($sourceEntityType, Action::Read, $sourceId);
+        }
+
+        // The target entity's ACL is resolved from scratch. It is never
+        // inherited from the source, whatever the source's scope was.
+        $targetDefinition = $this->entities->get($relation->targetEntity);
+        $targetPredicate = $this->requireAccess($actor, $relation->targetEntity, Action::Read);
+
+        $orderBy = [];
+        $readable = $this->fieldSecurity->readableFields(
+            $targetPredicate->fullAccess ? $this->rolesGrantingFullAccess($targetPredicate) : $targetPredicate->contributingRoleIds,
+            $relation->targetEntity,
+        );
+        foreach ($criteria->orderBy as $logicalName => $direction) {
+            $orderBy[$this->mapper->columnForReadableField($targetDefinition, (string) $logicalName, $readable)] = $direction;
+        }
+
+        [$rows, $total] = match ($relation->type) {
+            RelationType::ManyToMany, RelationType::HasMany => $this->relateViaJunction(
+                $sourceEntityType, $sourceId, $relation->viaTable, $targetDefinition, $targetPredicate, $orderBy, $criteria,
+            ),
+            RelationType::PolymorphicChildren => $this->relateViaParentColumns(
+                $sourceEntityType, $sourceId, $targetDefinition, $targetPredicate, $orderBy, $criteria,
+            ),
+            default => throw new \InvalidArgumentException(sprintf(
+                'Relation "%s" on "%s" is of type "%s", which relate() does not handle yet.',
+                $relationName,
+                $sourceEntityType,
+                $relation->type->value,
+            )),
+        };
+
+        return new ResultCollection(
+            $this->maskRows($targetDefinition, $rows, $actor, Action::Read),
+            $total,
+        );
+    }
+
+    /** @return array{0: array<int, array<string, mixed>>, 1: int} */
+    private function relateViaJunction(
+        string $sourceEntityType,
+        string $sourceId,
+        ?string $junctionTable,
+        EntityDefinition $targetDefinition,
+        ScopePredicate $targetPredicate,
+        array $orderBy,
+        QueryCriteria $criteria,
+    ): array {
+        if ($junctionTable === null) {
+            throw new \InvalidArgumentException('A many-to-many relation needs a junction table.');
+        }
+
+        // entity_team is the generic one: it is shared by every entity, so
+        // it needs the entity_type discriminator that a dedicated junction
+        // table (account_contact) does not.
+        $isGeneric = $junctionTable === 'entity_team';
+        $sourceColumn = $isGeneric ? 'entity_id' : $this->junctionColumnFor($sourceEntityType);
+        $targetColumn = $isGeneric ? 'team_id' : $this->junctionColumnFor($targetDefinition->name());
+        $extra = $isGeneric ? ['entity_type' => $sourceEntityType] : [];
+
+        return [
+            $this->gateway->fetchRowsViaJunction(
+                $targetDefinition->table(), $junctionTable, $targetColumn, $sourceColumn, $sourceId,
+                $targetPredicate->where, $orderBy, $criteria->limit, $criteria->offset, $extra,
+            ),
+            $this->gateway->countRowsViaJunction(
+                $targetDefinition->table(), $junctionTable, $targetColumn, $sourceColumn, $sourceId,
+                $targetPredicate->where, $extra,
+            ),
+        ];
+    }
+
+    /** @return array{0: array<int, array<string, mixed>>, 1: int} */
+    private function relateViaParentColumns(
+        string $sourceEntityType,
+        string $sourceId,
+        EntityDefinition $targetDefinition,
+        ScopePredicate $targetPredicate,
+        array $orderBy,
+        QueryCriteria $criteria,
+    ): array {
+        // EspoCRM's linkParent, seen from the parent's side: filter the
+        // child table by its parent_type/parent_id columns, ANDed on top of
+        // the child entity's own read predicate - never replacing it.
+        $filters = ['parent_type' => $sourceEntityType, 'parent_id' => $sourceId];
+
+        return [
+            $this->gateway->fetchRows(
+                $targetDefinition->table(), $targetPredicate->where, $filters, $orderBy, $criteria->limit, $criteria->offset,
+            ),
+            $this->gateway->countRows($targetDefinition->table(), $targetPredicate->where, $filters),
+        ];
+    }
+
+    private function junctionColumnFor(string $entityName): string
+    {
+        // account_contact holds account_id / contact_id: the entity name in
+        // snake_case, plus _id. Phase 2's Entity Manager will need this to
+        // be declared on the relation rather than derived, but deriving it
+        // is honest for the one dedicated junction table that exists today.
+        return strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $entityName) ?? $entityName) . '_id';
+    }
+
+    /**
+     * Resolves the scope, and refuses before touching the database when the
+     * actor has no access at all. "No rows matched" and "you may not do this
+     * at all" are different answers and only the second is an exception.
+     */
+    private function requireAccess(UserContext $actor, string $entityType, Action $action): ScopePredicate
+    {
+        $predicate = $this->scopeResolver->resolve($actor, $entityType, $action);
+
+        if ($predicate->noAccess) {
+            throw new AccessDeniedException($entityType, $action);
+        }
+
+        return $predicate;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function maskRows(EntityDefinition $definition, array $rows, UserContext $actor, Action $action): array
+    {
+        // One query for every row's teams instead of one per row: the mask
+        // is computed per row by design, but that must not mean an N+1.
+        if ($definition->supportsTeamScope() && $rows !== []) {
+            $this->permissions->warmRecordTeamIds(
+                $definition->name(),
+                array_values(array_filter(array_column($rows, 'id'))),
+            );
+        }
+
+        $masked = [];
+        foreach ($rows as $row) {
+            $payload = $this->maskRow($definition, $row, $actor, $action);
+            if ($payload !== null) {
+                $masked[] = $payload;
+            }
+        }
+
+        return $masked;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function maskRow(EntityDefinition $definition, array $row, UserContext $actor, Action $action): ?array
+    {
+        $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($actor, $definition->name(), $action, $row);
+
+        // The predicate already filtered the query, so this should not
+        // happen; if it ever does, the row is dropped rather than returned
+        // unmasked. Failing closed is the only safe direction here.
+        if ($rolesWithAccess === []) {
+            return null;
+        }
+
+        return $this->mapper->toPayload(
+            $definition,
+            $row,
+            $this->fieldSecurity->readableFields($rolesWithAccess, $definition->name()),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array{0: array<string, mixed>, 1: array<int, string>|null}
+     */
+    private function extractTeams(array $payload): array
+    {
+        if (!array_key_exists(self::TEAMS_KEY, $payload)) {
+            return [$payload, null];
+        }
+
+        $teams = $payload[self::TEAMS_KEY];
+        unset($payload[self::TEAMS_KEY]);
+
+        if (!is_array($teams)) {
+            throw new \InvalidArgumentException('"teams" must be an array of team ids.');
+        }
+
+        return [$payload, array_values(array_map('strval', $teams))];
+    }
+
+    /**
+     * @param array<int, string>|null $requested
+     * @return array<int, string>|null null means "leave the record's teams alone"
+     */
+    private function resolveTeams(
+        EntityDefinition $definition,
+        ?array $requested,
+        UserContext $actor,
+        ScopePredicate $predicate,
+        bool $inheritWhenAbsent,
+    ): ?array {
+        if (!$definition->supportsTeamScope()) {
+            if ($requested !== null && $requested !== []) {
+                throw new FieldNotAllowedException($definition->name(), self::TEAMS_KEY);
+            }
+
+            return null;
+        }
+
+        if ($requested === null) {
+            // On create, teams are inherited from the actor. On update,
+            // saying nothing about teams must leave them exactly as they
+            // were - silently reassigning them to the editor's teams would
+            // quietly move records out of other people's sight.
+            if (!$inheritWhenAbsent) {
+                return null;
+            }
+
+            return $actor->teamIds === [] ? null : $actor->teamIds;
+        }
+
+        // The field permission says WHETHER the actor may touch teams; the
+        // action's access level says WHICH values are within reach. Without
+        // 'all', a record can only be handed to teams the actor belongs to -
+        // otherwise they could push it out of their own sight, or into
+        // someone else's (docs/03 §2.5).
+        if (!$predicate->fullAccess) {
+            foreach ($requested as $teamId) {
+                if (!in_array($teamId, $actor->teamIds, true)) {
+                    throw new TeamOutOfScopeException($teamId);
+                }
+            }
+        }
+
+        return $requested;
+    }
+
+    /**
+     * With fullAccess the predicate carries the roles that granted it;
+     * those are the roles the field mask must be computed from.
+     *
+     * @return array<int, string>
+     */
+    private function rolesGrantingFullAccess(ScopePredicate $predicate): array
+    {
+        return $predicate->contributingRoleIds;
+    }
+}

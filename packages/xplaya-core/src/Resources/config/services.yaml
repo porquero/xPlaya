@@ -42,6 +42,15 @@ services:
     Xplaya\Core\Contract\PermissionGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway
 
+    # La otra mitad del SQL: las entidades de negocio. Junto al gateway de
+    # permisos, son los dos unicos servicios con acceso a la conexion.
+    Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway:
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+
+    Xplaya\Core\Contract\EntityGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway
+
     # ------------------------------------------------------------------
     # Permission engine
     # ------------------------------------------------------------------
@@ -52,6 +61,15 @@ services:
     Xplaya\Core\Access\FieldSecurity: ~
     Xplaya\Core\Contract\FieldSecurityInterface:
         alias: Xplaya\Core\Access\FieldSecurity
+
+    # ------------------------------------------------------------------
+    # La fachada: el unico punto de entrada a lectura y escritura
+    # ------------------------------------------------------------------
+    Xplaya\Core\Access\RowMapper: ~
+
+    Xplaya\Core\Access\DataAccess: ~
+    Xplaya\Core\Contract\DataAccessInterface:
+        alias: Xplaya\Core\Access\DataAccess
 
     # ------------------------------------------------------------------
     # Bridge into Symfony Security

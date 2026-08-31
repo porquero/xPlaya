@@ -31,3 +31,16 @@ services:
     test.xplaya.voter:
         alias: Xplaya\Core\Security\XplayaVoter
         public: true
+
+    Xplaya\Core\Contract\DataAccessInterface:
+        alias: Xplaya\Core\Access\DataAccess
+        public: true
+
+    # Los tests de integracion necesitan mirar la base directamente para
+    # comprobar lo que DataAccess escribio. Es el unico consumidor legitimo
+    # de la conexion fuera del limite de persistencia, y existe SOLO aqui:
+    # ConnectionIsolationPass no policia el entorno de test... pero tampoco
+    # hace falta, porque este alias no existe en dev ni en produccion.
+    test.xplaya.connection:
+        alias: doctrine.dbal.default_connection
+        public: true

@@ -52,8 +52,14 @@ final class ScopeResolver implements ScopeResolverInterface
         $terms = [];
         $parameters = [];
 
+        // Columns are qualified with the table name, never left bare: the
+        // moment this fragment is composed with a JOIN onto a junction
+        // table (relate()), a bare `id` becomes ambiguous and MySQL rejects
+        // the query. Qualifying here keeps the fragment safe to compose.
+        $table = $meta->table;
+
         if ($ownRoleIds !== []) {
-            $terms[] = 'assigned_user_id = :scopeActorUserId';
+            $terms[] = "{$table}.assigned_user_id = :scopeActorUserId";
             $parameters['scopeActorUserId'] = $actor->userId;
         }
 
@@ -65,12 +71,12 @@ final class ScopeResolver implements ScopeResolverInterface
                 $parameters[$key] = $teamId;
             }
             $parameters['scopeEntityType'] = $entityType;
-            $terms[] = '(id IN (
+            $terms[] = "({$table}.id IN (
                 SELECT entity_id FROM entity_team
                 WHERE entity_type = :scopeEntityType
-                  AND team_id IN (' . implode(', ', $teamPlaceholders) . ')
+                  AND team_id IN (" . implode(', ', $teamPlaceholders) . ")
                   AND deleted = 0
-            ))';
+            ))";
         }
 
         if ($terms === []) {
