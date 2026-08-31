@@ -5,6 +5,8 @@
 
 # Symfony
 /backend/var/
+# Lo regenera FrameworkBundle en cada warmup: versionarlo solo produce ruido.
+/backend/config/reference.php
 /backend/.env.local
 /backend/.env.*.local
 /backend/public/bundles/
