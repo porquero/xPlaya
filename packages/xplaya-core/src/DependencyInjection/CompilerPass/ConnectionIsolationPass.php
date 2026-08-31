@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\DependencyInjection\CompilerPass;
 
+use Symfony\Component\DependencyInjection\Argument\ArgumentInterface;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -21,20 +22,27 @@ use Symfony\Component\DependencyInjection\Reference;
  * not boot, no one reviews a pull request too fast, and nothing reaches
  * production able to query around the permission engine.
  *
- * Adding a service here is a deliberate, visible act. That is the point.
+ * SCOPE: only OUR services are policed - anything whose class lives under
+ * Xplaya\ or App\, plus anything with an "xplaya." service id. Doctrine's
+ * own plumbing (connection factory, schema manager, profiler collector,
+ * console commands) holds the connection by definition and is none of this
+ * pass's business; policing it would only mean an allowlist that grows with
+ * every DoctrineBundle release and protects nothing.
+ *
+ * Adding a service to ALLOWED is a deliberate, visible act. That is the point.
  */
 final class ConnectionIsolationPass implements CompilerPassInterface
 {
     /**
-     * Services allowed to receive a database connection, and why.
+     * Service ids allowed to receive a database handle, and why.
      *
      * @var array<string, string>
      */
     private const ALLOWED = [
-        // Derives the native PDO handle from the DBAL connection. Hands it
-        // out only to the services below - it never queries anything itself.
-        'Xplaya\Core\Infrastructure\Persistence\PdoFactory'
-            => 'connection -> PDO adapter',
+        // The PDO handle itself, produced from the DBAL connection by
+        // PdoFactory. It is the boundary, not a consumer.
+        'xplaya.pdo'
+            => 'PDO handle derived from the DBAL connection',
 
         // Reads the permission engine's own three tables (role_permission,
         // role_permission_field, entity_team) with fixed queries.
@@ -56,7 +64,11 @@ final class ConnectionIsolationPass implements CompilerPassInterface
                 continue;
             }
 
-            $offending = $this->connectionReferencedBy($definition);
+            if (!$this->isOurs($container, $id, $definition)) {
+                continue;
+            }
+
+            $offending = $this->connectionReferencedBy($container, $definition);
             if ($offending === null) {
                 continue;
             }
@@ -64,8 +76,9 @@ final class ConnectionIsolationPass implements CompilerPassInterface
             throw new \LogicException(sprintf(
                 'Service "%s" receives the database connection ("%s"), which is not allowed. '
                 . 'Every read and write must go through DataAccess so that the permission engine '
-                . 'cannot be bypassed (see docs/07 §5). If this service genuinely belongs at the '
-                . 'persistence boundary, add it to %s::ALLOWED with a one-line justification.',
+                . 'cannot be bypassed (see docs/07 §5). Inject DataAccessInterface instead. If this '
+                . 'service genuinely belongs at the persistence boundary, add its service id to '
+                . '%s::ALLOWED with a one-line justification.',
                 $id,
                 $offending,
                 self::class,
@@ -73,20 +86,95 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         }
     }
 
-    private function connectionReferencedBy(Definition $definition): ?string
+    /**
+     * Whether a definition is ours to police. Deliberately based on the
+     * class namespace rather than on a list of framework prefixes to
+     * exclude: an allowlist of what we own stays correct as dependencies
+     * come and go, a denylist of theirs does not.
+     */
+    private function isOurs(ContainerBuilder $container, string $id, Definition $definition): bool
     {
-        $arguments = [...$definition->getArguments(), ...array_values($definition->getProperties())];
-
-        foreach ($definition->getMethodCalls() as [, $callArguments]) {
-            $arguments = [...$arguments, ...$callArguments];
+        if (str_starts_with($id, 'xplaya.')) {
+            return true;
         }
 
-        foreach ($arguments as $argument) {
-            if ($argument instanceof Reference && in_array((string) $argument, self::CONNECTION_IDS, true)) {
-                return (string) $argument;
+        $class = $definition->getClass();
+        if ($class === null) {
+            return false;
+        }
+
+        $class = (string) $container->getParameterBag()->resolveValue($class);
+
+        return str_starts_with($class, 'Xplaya\\') || str_starts_with($class, 'App\\');
+    }
+
+    private function connectionReferencedBy(ContainerBuilder $container, Definition $definition): ?string
+    {
+        $candidates = [
+            ...$definition->getArguments(),
+            ...array_values($definition->getProperties()),
+        ];
+
+        foreach ($definition->getMethodCalls() as $call) {
+            $candidates = [...$candidates, ...($call[1] ?? [])];
+        }
+
+        // A factory can be [new Reference('...'), 'method'] too.
+        $factory = $definition->getFactory();
+        if (is_array($factory)) {
+            $candidates = [...$candidates, ...$factory];
+        }
+
+        return $this->findConnectionReference($container, $candidates);
+    }
+
+    /**
+     * Walks nested arrays and wrapped arguments (service locators, tagged
+     * iterators) as well as plain ones - otherwise the rule would be one
+     * indirection away from meaningless.
+     *
+     * @param iterable<mixed> $values
+     */
+    private function findConnectionReference(ContainerBuilder $container, iterable $values): ?string
+    {
+        foreach ($values as $value) {
+            if ($value instanceof Reference) {
+                $id = (string) $value;
+                if (in_array($this->canonicalId($container, $id), self::CONNECTION_IDS, true)) {
+                    return $id;
+                }
+                continue;
+            }
+
+            if ($value instanceof ArgumentInterface) {
+                $found = $this->findConnectionReference($container, $value->getValues());
+                if ($found !== null) {
+                    return $found;
+                }
+                continue;
+            }
+
+            if (is_array($value)) {
+                $found = $this->findConnectionReference($container, $value);
+                if ($found !== null) {
+                    return $found;
+                }
             }
         }
 
         return null;
+    }
+
+    /** Follows aliases so that Doctrine\DBAL\Connection and doctrine.dbal.default_connection are the same thing. */
+    private function canonicalId(ContainerBuilder $container, string $id): string
+    {
+        $seen = [];
+
+        while ($container->hasAlias($id) && !isset($seen[$id])) {
+            $seen[$id] = true;
+            $id = (string) $container->getAlias($id);
+        }
+
+        return $id;
     }
 }

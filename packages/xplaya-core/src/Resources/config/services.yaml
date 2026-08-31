@@ -28,8 +28,8 @@ services:
     # allowed to hold a database handle - enforced at container compile
     # time by ConnectionIsolationPass.
     # ------------------------------------------------------------------
-    Xplaya\Core\Infrastructure\Persistence\PdoFactory: ~
-
+    # PdoFactory no se registra como servicio: fromDbal() es estatica y la
+    # factory de abajo la invoca por nombre de clase.
     xplaya.pdo:
         class: PDO
         factory: ['Xplaya\Core\Infrastructure\Persistence\PdoFactory', 'fromDbal']
