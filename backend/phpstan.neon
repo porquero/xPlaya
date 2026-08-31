@@ -1,0 +1,8 @@
+parameters:
+    level: 8
+    paths:
+        - src
+        - tests
+        - ../packages/xplaya-core/src
+    excludePaths:
+        - ../packages/xplaya-core/vendor

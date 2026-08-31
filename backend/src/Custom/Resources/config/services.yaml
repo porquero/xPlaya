@@ -1,0 +1,26 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    App\Custom\:
+        resource: '../../'
+        exclude:
+            - '../../CustomBundle.php'
+            - '../../DependencyInjection/'
+            - '../../Resources/'
+
+# Cómo se extiende, sin tocar el núcleo (docs/07 §3):
+#
+#   1. Entidad nueva: crea App\Custom\Entity\ContractDefinition extends
+#      EntityDefinition. La autoconfiguración la etiqueta y EntityRegistry
+#      la recoge. No se edita ningún archivo de core.
+#
+#   2. Cambiar comportamiento del núcleo: decora su interfaz.
+#
+#      App\Custom\Access\AuditedDataAccess:
+#          decorates: Xplaya\Core\Contract\DataAccessInterface
+#          arguments: ['@.inner']
+#
+#   3. Reaccionar a algo: un EventSubscriber, recogido por autoconfiguración.

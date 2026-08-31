@@ -9,6 +9,13 @@ use PHPUnit\Framework\TestCase;
 use Xplaya\Core\Access\FieldSecurity;
 use Xplaya\Core\Access\ScopeResolver;
 use Xplaya\Core\Contract\UserContext;
+use Xplaya\Core\Domain\Entity\AccountDefinition;
+use Xplaya\Core\Domain\Entity\ContactDefinition;
+use Xplaya\Core\Domain\Entity\EntityRegistry;
+use Xplaya\Core\Domain\Entity\RoleDefinition;
+use Xplaya\Core\Domain\Entity\TaskDefinition;
+use Xplaya\Core\Domain\Entity\TeamDefinition;
+use Xplaya\Core\Domain\Entity\UserDefinition;
 use Xplaya\Core\Domain\Permission\Action;
 use Xplaya\Core\Domain\Permission\UserType;
 use Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway;
@@ -47,8 +54,21 @@ final class AccessLayerTest extends TestCase
         }
 
         $gateway = new PdoPermissionGateway($this->pdo);
-        $this->scopeResolver = new ScopeResolver($gateway);
-        $this->fieldSecurity = new FieldSecurity($gateway);
+
+        // In production these come from the container (tagged iterator);
+        // built by hand here so this test stays independent of the kernel -
+        // ContainerWiringTest is what checks the wiring itself.
+        $entities = new EntityRegistry([
+            new UserDefinition(),
+            new TeamDefinition(),
+            new RoleDefinition(),
+            new AccountDefinition(),
+            new ContactDefinition(),
+            new TaskDefinition(),
+        ]);
+
+        $this->scopeResolver = new ScopeResolver($gateway, $entities);
+        $this->fieldSecurity = new FieldSecurity($gateway, $entities);
     }
 
     private function fetchRow(string $table, string $id): array

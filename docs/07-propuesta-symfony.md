@@ -1,7 +1,7 @@
 ---
 title: Propuesta — xPlaya sobre Symfony
 fecha: 2026-08-31
-estado: propuesta para tu decisión (no ejecutada todavía)
+estado: APROBADA y ejecutada el 2026-08-31 — se eligieron las 4 recomendaciones (7.4 LTS, DBAL con la Connection encerrada, monorepo con path repository, controladores propios). La estructura resultante está en docs/01.
 ---
 
 # 0. Lo primero: qué se pierde con el cambio

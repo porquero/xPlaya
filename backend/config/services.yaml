@@ -1,0 +1,14 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+            # The custom bundle registers its own services, so that it can
+            # be extracted into its own package per client without touching
+            # this file. See docs/07 §2.
+            - '../src/Custom/'

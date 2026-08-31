@@ -1,67 +1,85 @@
 ---
-title: Estructura de directorios (v2 — core/custom, en inglés)
-fecha: 2026-08-28
+title: Estructura de directorios (v3 — Symfony 7.4 LTS, motor como paquete)
+fecha: 2026-08-31
 ---
 
 # Estructura de directorios
 
 ```
 xPlaya/
-├── backend/                         Slim 4 · PHP 8.2+
-│   ├── bin/                         scripts de consola — vacío, reservado
-│   ├── config/                      settings/dependencias/rutas — vacío, no se toca hasta aprobar la capa de acceso
-│   ├── core/                        EL SISTEMA BASE — intocable por customizaciones de cliente
-│   │   ├── Domain/
-│   │   │   ├── Entity/              Clase+Modelo+Layout por entidad (FieldDefinition, EntityDefinition, {Entity}Definition, EntityRegistry) — ver docs/04
-│   │   │   └── Permission/          Action, AccessLevel, UserType (enums)
-│   │   ├── Contract/                interfaces estables: DataAccessInterface, ScopeResolverInterface, FieldSecurityInterface, UserContext, EntityMeta, ScopePredicate, QueryFragment, QueryCriteria, ResultCollection
-│   │   ├── Access/
-│   │   │   ├── ScopeResolver.php    implementación real del algoritmo de union de predicados — ver docs/05
-│   │   │   ├── FieldSecurity.php    implementación real del enmascarado de campos — ver docs/05
-│   │   │   └── Exception/           AccessException y sus subclases
-│   │   ├── Infrastructure/
-│   │   │   ├── Persistence/         PdoPermissionGateway.php (motor de permisos, PDO puro) — ver docs/05. El adaptador Doctrine DBAL para las entidades de negocio sigue pendiente de `composer install`
-│   │   │   ├── Repository/          wrappers delgados por entidad — vacío, pendiente de DataAccess
-│   │   │   └── IdGenerator.php      generador de ids estilo EspoCRM (string aleatorio de 17 caracteres)
-│   │   └── Resources/
-│   │       └── i18n/                labels por idioma, ver README ahí — ejemplo completo para Account
-│   ├── custom/                      EXTENSIÓN — lo único que cambia por cliente/vertical. Ver custom/README.md
-│   │   ├── Entity/                  entidades adicionales a las 6 fijas (ej. un hipotético "Contract") — vacío en Fase 1
-│   │   ├── Extension/               extensiones de entidades del sistema base (campos adicionales, etc.)
-│   │   ├── Service/                 servicios de aplicación custom (ej. el futuro addon de contactabilidad)
-│   │   └── Resource/                otros recursos custom (metadata, overrides de i18n, etc.)
-│   ├── public/
-│   │   └── index.php                front controller — no se implementa en esta fase
-│   ├── tests/
-│   │   ├── Unit/                    EntityRegistryTest.php — cobertura del mapeo camelCase/snake_case, sin base de datos
-│   │   └── Integration/             AccessLayerTest.php — contra MySQL/MariaDB real, no mocks (ver docs/05)
-│   └── composer.json                slim/slim, slim/psr7, doctrine/dbal declarados — NO instalado todavía, ver docs/06 (por qué, y los comandos para tu WSL)
-├── frontend/                        Vue 3 (Composition API) + Tailwind
-│   ├── core/                        UI base genérica — vacío, placeholder
-│   └── custom/                      UI específica de cliente/vertical — vacío, placeholder
-├── database/
-│   ├── schema.sql                   DDL completo, sin FKs, validado contra MariaDB 10.11 real
-│   ├── seed_demo.sql                datos de ejemplo (CRM B2B, 3 departamentos)
-│   └── migraciones/                 vacío — herramienta de migraciones a definir cuando se apruebe avanzar
+├── packages/
+│   └── xplaya-core/                 EL MOTOR — paquete Composer propio (playa/xplaya-core)
+│       ├── composer.json            se instala en cada instancia; nunca se edita por cliente
+│       └── src/
+│           ├── XplayaCoreBundle.php
+│           ├── DependencyInjection/
+│           │   ├── XplayaCoreExtension.php     autoconfigura toda EntityDefinition
+│           │   ├── Configuration.php
+│           │   └── CompilerPass/
+│           │       └── ConnectionIsolationPass.php   impide inyectar la conexión fuera de la allowlist
+│           ├── Domain/
+│           │   ├── Entity/          Clase+Modelo+Layout por entidad + EntityRegistry (docs/04)
+│           │   └── Permission/      Action, AccessLevel, UserType
+│           ├── Contract/            interfaces estables + value objects (sin dependencias de framework)
+│           ├── Access/
+│           │   ├── ScopeResolver.php    unión de predicados — verificado (docs/05)
+│           │   ├── FieldSecurity.php    enmascarado por acceso a fila — verificado
+│           │   └── Exception/
+│           ├── Security/            puente hacia Symfony Security: XplayaVoter, UserContextFactory
+│           ├── Infrastructure/
+│           │   ├── Persistence/     PdoFactory, PdoPermissionGateway — único lugar con SQL
+│           │   └── IdGenerator.php
+│           └── Resources/
+│               ├── config/services.yaml
+│               └── i18n/            labels por idioma
+├── backend/                         UNA INSTANCIA — app Symfony delgada
+│   ├── composer.json                require: playa/xplaya-core (vía path repository en dev)
+│   ├── config/
+│   │   ├── bundles.php
+│   │   ├── services.yaml
+│   │   ├── routes.yaml
+│   │   └── packages/{framework,doctrine,security,xplaya_core}.yaml + test/
+│   ├── src/
+│   │   ├── Kernel.php
+│   │   └── Custom/                  TODO lo específico de este cliente/vertical
+│   │       ├── CustomBundle.php
+│   │       ├── DependencyInjection/
+│   │       ├── Entity/              entidades adicionales (se autoetiquetan)
+│   │       └── Resources/config/services.yaml
+│   ├── public/index.php
+│   ├── bin/console
+│   ├── tests/{Unit,Integration}/
+│   ├── phpunit.xml.dist
+│   └── phpstan.neon
+├── frontend/{core,custom}/          Vue 3 + Tailwind — sin código todavía
+├── database/{schema.sql,seed_demo.sql}
 ├── docs/
-│   ├── 00-decisiones-y-contrapuntos.md
-│   ├── 01-estructura-directorios.md
-│   ├── 02-esquema-base-datos.md
-│   ├── 03-capa-acceso-datos.md
-│   ├── 04-definicion-de-entidades.md
-│   ├── 05-motor-de-permisos-implementacion.md
-│   ├── 06-entorno-e-instalacion.md
-│   └── diagramas/
-├── ejemplo_entidad.sql              tu dump de referencia de EspoCRM — se mantiene en el repo como fuente de verdad
-└── README.md
+├── deptrac.yaml                     las reglas de arquitectura, ejecutables
+├── CLAUDE.md                        instrucciones para asistentes de IA
+└── ejemplo_entidad.sql              dump de referencia de EspoCRM
 ```
 
-## Por qué core/custom y no otra cosa
+## Por qué el motor es un paquete y no una carpeta
 
-Es exactamente la separación que pediste, calcada de EspoCRM: `application/Espo/Core/` (motor, intocable) vs. `custom/Espo/Custom/` (todo lo que varía por instalación/cliente). La regla de dependencia es de una sola vía — `core/` nunca importa nada de `custom/` — para que actualizar el motor base no dependa de qué customizaciones tenga cada instancia desplegada. Con el modelo de despliegue instancia-por-cliente, esto es lo que hace posible, en teoría, actualizar `core/` en todas las instancias sin tocar lo que cada cliente agregó en su propio `custom/`.
+Es la diferencia entre "core intocable" como disciplina y como hecho. Si el motor y lo custom comparten repositorio y `composer.json`, nada impide editar el núcleo un viernes a las siete. Como paquete Composer separado, el núcleo llega a la instancia dentro de `vendor/`: editarlo ahí es absurdo y se pierde en el siguiente `composer update`. Actualizar el motor en un cliente pasa a ser `composer update playa/xplaya-core`, sin tocar una línea de lo suyo.
 
-**Namespaces:** `Xplaya\Core\` mapea a `backend/core/`, `Xplaya\Custom\` mapea a `backend/custom/` (ver `composer.json`, autoload PSR-4). Todo el código — clases, namespaces, propiedades, comentarios de código — está en inglés; los documentos de `docs/` se mantienen en español porque son para tu lectura y decisión, no código.
+En desarrollo los dos viven en este mismo repositorio y se enlazan con un *path repository* (ver `backend/composer.json`), así se editan juntos sin publicar nada. El día que convenga, publicarlo en un Satis privado es cambiar el bloque `repositories`.
 
-**`Domain/Entity/` ya no está vacío.** Tu propuesta de estructura (Clase, Modelo, Layout, i18n) quedó implementada ahí: un `{Entity}Definition.php` por cada una de las 6 entidades fijas, más `FieldDefinition`/`EntityDefinition`/`EntityRegistry` como la infraestructura compartida. Ver docs/04 para el diseño completo y por qué i18n se queda deliberadamente fuera de esta carpeta.
+## Las tres formas de extender sin tocar el núcleo
 
-**`Resources/i18n/` tiene un ejemplo completo, no las 6 entidades.** El objetivo de esta fase era probar la convención (nombres técnicos en inglés, labels resueltos por idioma desde un diccionario separado, sin tocar código ni esquema para agregar un idioma), no traducir un sistema que todavía no tiene UI donde mostrar esas etiquetas. `Account.json` en `en_US`/`es_ES` es la prueba de concepto.
+1. **Agregar una entidad** — una clase que extienda `EntityDefinition` en `backend/src/Custom/Entity/`. La autoconfiguración la etiqueta `xplaya.entity` y `EntityRegistry` la recoge por inyección. Cero archivos de core editados.
+2. **Cambiar comportamiento del núcleo** — decorar el servicio (`decorates:` + `@.inner`). El contrato es la interfaz; el original sigue disponible.
+3. **Reaccionar a algo** — un `EventSubscriber` en el bundle custom.
+
+La regla de dependencia es de una sola vía: `packages/xplaya-core/` nunca referencia `backend/src/Custom/`. No es una convención escrita — `deptrac.yaml` la verifica y una violación rompe el build.
+
+## Namespaces
+
+| Namespace | Ruta |
+|---|---|
+| `Xplaya\Core\` | `packages/xplaya-core/src/` |
+| `App\` | `backend/src/` |
+| `App\Custom\` | `backend/src/Custom/` |
+| `Xplaya\Tests\` | `backend/tests/` |
+
+Todo el código — clases, namespaces, propiedades, comentarios de código — está en inglés. Los documentos de `docs/` y `CLAUDE.md` se mantienen en español porque son para leer y decidir, no para ejecutar.

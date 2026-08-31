@@ -1,0 +1,2 @@
+# No HTTP endpoints yet - the API layer is the next step, once DataAccess
+# is built on top of the verified permission engine.

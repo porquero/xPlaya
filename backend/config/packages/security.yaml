@@ -1,0 +1,14 @@
+# Placeholder: authentication is deliberately out of scope in this phase
+# (see README). The firewall exists so SecurityBundle can boot and so
+# XplayaVoter is registered; there is no user provider wired yet.
+security:
+    providers:
+        in_memory:
+            memory: null
+    firewalls:
+        dev:
+            pattern: ^/(_(profiler|wdt)|css|images|js)/
+            security: false
+        main:
+            lazy: true
+    access_control: []

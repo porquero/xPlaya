@@ -1,0 +1,65 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        # Private by default: nothing can pull these out of the container,
+        # it has to be injected. This is the encapsulation guarantee - see
+        # docs/07 §7.
+        public: false
+
+    # ------------------------------------------------------------------
+    # Entity definitions - the six fixed entities of the base engine.
+    # A client bundle adds its own the same way; autoconfiguration tags
+    # every EntityDefinition subclass, so nothing here needs editing.
+    # ------------------------------------------------------------------
+    Xplaya\Core\Domain\Entity\UserDefinition: ~
+    Xplaya\Core\Domain\Entity\TeamDefinition: ~
+    Xplaya\Core\Domain\Entity\RoleDefinition: ~
+    Xplaya\Core\Domain\Entity\AccountDefinition: ~
+    Xplaya\Core\Domain\Entity\ContactDefinition: ~
+    Xplaya\Core\Domain\Entity\TaskDefinition: ~
+
+    Xplaya\Core\Domain\Entity\EntityRegistry:
+        arguments:
+            $definitions: !tagged_iterator xplaya.entity
+
+    # ------------------------------------------------------------------
+    # Persistence boundary. These two services, and only these two, are
+    # allowed to hold a database handle - enforced at container compile
+    # time by ConnectionIsolationPass.
+    # ------------------------------------------------------------------
+    Xplaya\Core\Infrastructure\Persistence\PdoFactory: ~
+
+    xplaya.pdo:
+        class: PDO
+        factory: ['Xplaya\Core\Infrastructure\Persistence\PdoFactory', 'fromDbal']
+        arguments: ['@doctrine.dbal.default_connection']
+
+    Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+
+    Xplaya\Core\Contract\PermissionGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway
+
+    # ------------------------------------------------------------------
+    # Permission engine
+    # ------------------------------------------------------------------
+    Xplaya\Core\Access\ScopeResolver: ~
+    Xplaya\Core\Contract\ScopeResolverInterface:
+        alias: Xplaya\Core\Access\ScopeResolver
+
+    Xplaya\Core\Access\FieldSecurity: ~
+    Xplaya\Core\Contract\FieldSecurityInterface:
+        alias: Xplaya\Core\Access\FieldSecurity
+
+    # ------------------------------------------------------------------
+    # Bridge into Symfony Security
+    # ------------------------------------------------------------------
+    Xplaya\Core\Security\UserContextFactory: ~
+    Xplaya\Core\Security\XplayaVoter: ~
+
+    # ------------------------------------------------------------------
+    # Infrastructure
+    # ------------------------------------------------------------------
+    Xplaya\Core\Infrastructure\IdGenerator: ~

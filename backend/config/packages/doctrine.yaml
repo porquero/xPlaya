@@ -1,0 +1,10 @@
+# DBAL only - no ORM section, on purpose (docs/07 §5). The connection this
+# defines may be injected into exactly two services; ConnectionIsolationPass
+# refuses to compile the container otherwise.
+doctrine:
+    dbal:
+        url: '%env(resolve:DATABASE_URL)%'
+        charset: utf8mb4
+        default_table_options:
+            charset: utf8mb4
+            collate: utf8mb4_unicode_ci

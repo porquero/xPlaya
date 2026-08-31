@@ -1,21 +1,37 @@
 {
-    "name": "playa/xplaya-backend",
-    "description": "xPlaya base CRM engine - Phase 1 prototype backend",
+    "name": "playa/xplaya-app",
+    "description": "xPlaya - one client instance. Requires the engine as a package and never edits it (see docs/07).",
     "type": "project",
     "license": "proprietary",
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../packages/xplaya-core"
+        }
+    ],
     "require": {
         "php": ">=8.2",
-        "slim/slim": "^4.13",
-        "slim/psr7": "^1.7",
-        "doctrine/dbal": "^4.2"
+        "ext-pdo": "*",
+        "playa/xplaya-core": "@dev",
+        "doctrine/doctrine-bundle": "^2.12",
+        "symfony/console": "^7.4",
+        "symfony/dotenv": "^7.4",
+        "symfony/framework-bundle": "^7.4",
+        "symfony/security-bundle": "^7.4",
+        "symfony/yaml": "^7.4"
     },
     "require-dev": {
-        "phpunit/phpunit": "^11.0"
+        "deptrac/deptrac": "^4.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-symfony": "^2.0",
+        "phpunit/phpunit": "^11.0",
+        "symfony/phpunit-bridge": "^7.4"
     },
     "autoload": {
         "psr-4": {
-            "Xplaya\\Core\\": "core/",
-            "Xplaya\\Custom\\": "custom/"
+            "App\\": "src/"
         }
     },
     "autoload-dev": {

@@ -1,0 +1,81 @@
+# Las reglas de arquitectura, ejecutables. Un import que cruce una frontera
+# no declarada aquí rompe el build - no queda como comentario en un doc que
+# nadie relee. Ver docs/07 §6.
+#
+#   vendor/bin/deptrac analyse --config-file=../deptrac.yaml   (desde backend/)
+deptrac:
+    paths:
+        - ./packages/xplaya-core/src
+        - ./backend/src
+
+    layers:
+        - name: Domain
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Domain/.*
+
+        - name: Contract
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Contract/.*
+
+        - name: Access
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Access/.*
+
+        - name: Infrastructure
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Infrastructure/.*
+
+        - name: Security
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Security/.*
+
+        - name: CoreBundle
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/DependencyInjection/.*
+
+        - name: Custom
+          collectors:
+              - type: directory
+                value: backend/src/Custom/.*
+
+    ruleset:
+        # El dominio y los contratos no saben nada de persistencia: si algún
+        # día aparece un import de Doctrine o PDO acá arriba, falla el build.
+        Domain:
+            - Contract
+            - Access
+        Contract:
+            - Domain
+        Access:
+            - Contract
+            - Domain
+
+        Infrastructure:
+            - Contract
+            - Domain
+            - Access
+        Security:
+            - Contract
+            - Domain
+            - Access
+        CoreBundle:
+            - Contract
+            - Domain
+            - Access
+            - Infrastructure
+            - Security
+
+        # Custom puede apoyarse en todo el núcleo. Lo que importa es la
+        # regla que NO está escrita: ninguna capa del núcleo lista a Custom,
+        # así que el motor no puede depender de la customización de nadie.
+        Custom:
+            - Contract
+            - Domain
+            - Access
+            - Security

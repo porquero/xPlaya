@@ -1,0 +1,23 @@
+{
+    "name": "playa/xplaya-core",
+    "description": "xPlaya base CRM engine: permission engine, entity definitions and centralized data access. Never edited per client - see docs/07.",
+    "type": "symfony-bundle",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2",
+        "ext-pdo": "*",
+        "doctrine/dbal": "^4.2",
+        "symfony/config": "^7.4",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/http-kernel": "^7.4",
+        "symfony/security-core": "^7.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Xplaya\\Core\\": "src/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
