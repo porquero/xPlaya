@@ -1,0 +1,16 @@
+{
+    "fields": {
+        "name": "Nombre de la cuenta",
+        "industry": "Industria",
+        "website": "Sitio web",
+        "creditLimit": "Línea de crédito",
+        "description": "Descripción",
+        "assignedUserId": "Usuario asignado",
+        "createdAt": "Creado el",
+        "modifiedAt": "Modificado el"
+    },
+    "labels": {
+        "Account": "Cuenta",
+        "Accounts": "Cuentas"
+    }
+}

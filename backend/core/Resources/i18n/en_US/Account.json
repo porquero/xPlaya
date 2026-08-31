@@ -1,0 +1,16 @@
+{
+    "fields": {
+        "name": "Account Name",
+        "industry": "Industry",
+        "website": "Website",
+        "creditLimit": "Credit Limit",
+        "description": "Description",
+        "assignedUserId": "Assigned User",
+        "createdAt": "Created At",
+        "modifiedAt": "Modified At"
+    },
+    "labels": {
+        "Account": "Account",
+        "Accounts": "Accounts"
+    }
+}

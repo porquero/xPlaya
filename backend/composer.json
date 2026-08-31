@@ -1,0 +1,29 @@
+{
+    "name": "playa/xplaya-backend",
+    "description": "xPlaya base CRM engine - Phase 1 prototype backend",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2",
+        "slim/slim": "^4.13",
+        "slim/psr7": "^1.7",
+        "doctrine/dbal": "^4.2"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Xplaya\\Core\\": "core/",
+            "Xplaya\\Custom\\": "custom/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Xplaya\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

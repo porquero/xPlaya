@@ -1,0 +1,21 @@
+# Dependencias
+/backend/vendor/
+/packages/*/vendor/
+/frontend/**/node_modules/
+
+# Symfony
+/backend/var/
+/backend/.env.local
+/backend/.env.*.local
+/backend/public/bundles/
+
+# Herramientas
+/backend/.phpunit.cache/
+/backend/.php-cs-fixer.cache
+/backend/.deptrac.cache
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

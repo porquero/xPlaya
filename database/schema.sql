@@ -1,0 +1,275 @@
+-- ============================================================
+-- xPlaya - Base CRM engine (Phase 1 prototype)
+-- Engine: MySQL 8.0+ / MariaDB 10.6+
+-- Charset: utf8mb4 / utf8mb4_unicode_ci - Engine: InnoDB
+--
+-- NO FOREIGN KEYS ANYWHERE, on purpose. This mirrors EspoCRM's own
+-- approach (confirmed against a real production dump of Cristian's
+-- EspoCRM `account` table plus EspoCRM's public source and docs -
+-- see docs/00-decisions-and-tradeoffs.md for the sources). Referential
+-- integrity is enforced exclusively by the data access layer
+-- (backend/core/Access), never by the database. This is what lets the
+-- future Entity Manager add/drop entities and fields without ever
+-- hitting a constraint violation - see docs/00 for the trade-off this
+-- accepts (integrity depends entirely on nothing writing outside the
+-- access layer, ever).
+--
+-- IDs: entity tables use an application-generated VARCHAR(24) id
+-- (matching EspoCRM's own id shape), never AUTO_INCREMENT - keeps ids
+-- portable across per-tenant instances without collision. Junction
+-- tables use a plain surrogate AUTO_INCREMENT id instead, exactly like
+-- EspoCRM's own junction tables (see docs/02).
+--
+-- Validated against a real MariaDB 10.11.14 instance, including a
+-- negative test that the CHECK constraint below rejects a violation.
+-- ============================================================
+SET NAMES utf8mb4;
+
+-- ------------------------------------------------------------
+-- 1. ENTITY CATALOG
+-- Seeded with the 6 fixed entities of this phase. Exists so that
+-- role_permission / role_permission_field reference a real catalog
+-- instead of a closed ENUM - Phase 2's Entity Manager only needs to
+-- INSERT a row here for a new custom entity, never migrate the
+-- permission tables. See docs/00.
+-- ------------------------------------------------------------
+CREATE TABLE entity_type (
+    name       VARCHAR(100) NOT NULL,
+    is_custom  TINYINT(1)   NOT NULL DEFAULT 0, -- 0 = fixed in code (Phase 1), 1 = created by the Entity Manager (Phase 2)
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO entity_type (name, is_custom) VALUES
+    ('User', 0), ('Team', 0), ('Role', 0),
+    ('Account', 0), ('Contact', 0), ('Task', 0);
+
+-- ------------------------------------------------------------
+-- 2. IDENTITY
+-- ------------------------------------------------------------
+CREATE TABLE user (
+    id            VARCHAR(24)  NOT NULL,
+    name          VARCHAR(150) NOT NULL,
+    email         VARCHAR(190) NOT NULL,
+    password_hash VARCHAR(255) NULL,       -- reserved; auth is not built in this phase
+    user_type     ENUM('regular','service') NOT NULL DEFAULT 'regular',
+    is_active     TINYINT(1)   NOT NULL DEFAULT 1,
+    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted       TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_user_email (email),
+    KEY idx_user_deleted (deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE team (
+    id          VARCHAR(24)  NOT NULL,
+    name        VARCHAR(150) NOT NULL,
+    description VARCHAR(500) NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted     TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_team_name (name),
+    KEY idx_team_deleted (deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE role (
+    id           VARCHAR(24)  NOT NULL,
+    name         VARCHAR(100) NOT NULL,
+    description  VARCHAR(500) NULL,
+    is_synthetic TINYINT(1)   NOT NULL DEFAULT 0, -- 1 = only assignable to user_type='service'
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted      TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_role_name (name),
+    KEY idx_role_deleted (deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE user_role (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id     VARCHAR(24) NOT NULL,
+    role_id     VARCHAR(24) NOT NULL,
+    assigned_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted     TINYINT(1)  NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_user_role (user_id, role_id),
+    KEY idx_user_role_user (user_id),
+    KEY idx_user_role_role (role_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Note on the unique key vs. soft delete: matches EspoCRM's own junction
+-- tables exactly (see docs/02) - `deleted` is NOT part of the unique key,
+-- so re-linking a user and role that were previously unlinked must be an
+-- UPDATE (deleted=0 on the existing row), never a blind INSERT. This is
+-- an access-layer responsibility, not a database one - see docs/03.
+
+CREATE TABLE user_team (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id     VARCHAR(24) NOT NULL,
+    team_id     VARCHAR(24) NOT NULL,
+    assigned_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted     TINYINT(1)  NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_user_team (user_id, team_id),
+    KEY idx_user_team_user (user_id),
+    KEY idx_user_team_team (team_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- 3. TEAM ASSIGNMENT FOR BUSINESS RECORDS - generic, EspoCRM-style
+--
+-- Confirmed against EspoCRM's own Account.json entityDefs: the "teams"
+-- link is defined as {"type":"hasMany","entity":"Team",
+-- "relationName":"entityTeam"} - ONE shared table for every entity's
+-- team assignment, not a dedicated `account_team`/`contact_team`/
+-- `task_team` per entity. Adopted here for the same reason EspoCRM
+-- has it: a custom entity added later by the Entity Manager gets
+-- team-based access control for free, with zero schema change -
+-- see docs/00 for why this supersedes the per-entity link tables of
+-- the first draft of this schema.
+-- ------------------------------------------------------------
+CREATE TABLE entity_team (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    entity_type VARCHAR(100) NOT NULL,  -- 'Account' | 'Contact' | 'Task' | ... (references entity_type.name, no FK)
+    entity_id   VARCHAR(24)  NOT NULL,
+    team_id     VARCHAR(24)  NOT NULL,
+    deleted     TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_entity_team (entity_type, entity_id, team_id),
+    KEY idx_entity_team_entity (entity_type, entity_id),
+    KEY idx_entity_team_team (team_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- 4. PERMISSION ENGINE (the centerpiece of this prototype)
+-- ------------------------------------------------------------
+CREATE TABLE role_permission (
+    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    role_id      VARCHAR(24) NOT NULL,
+    entity_type  VARCHAR(100) NOT NULL,
+    action       ENUM('create','read','edit','delete') NOT NULL,
+    access_level ENUM('no','own','team','all') NOT NULL DEFAULT 'no',
+    created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted      TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_role_permission (role_id, entity_type, action),
+    KEY idx_role_permission_role (role_id),
+    KEY idx_role_permission_entity (entity_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE role_permission_field (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    role_id     VARCHAR(24) NOT NULL,
+    entity_type VARCHAR(100) NOT NULL,
+    field       VARCHAR(100) NOT NULL, -- validated against the static field registry in code (see docs/03), not a DB table
+    can_read    TINYINT(1) NOT NULL DEFAULT 0, -- default-deny: undeclared means not visible
+    can_edit    TINYINT(1) NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted     TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_role_permission_field (role_id, entity_type, field),
+    KEY idx_role_permission_field_role (role_id),
+    KEY idx_role_permission_field_entity (entity_type),
+    CONSTRAINT chk_field_edit_implies_read CHECK (can_edit = 0 OR can_read = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Field-level security is a plain read/edit boolean per role, matching
+-- EspoCRM exactly (confirmed via docs.espocrm.com/administration/
+-- roles-management: "There are two options: yes and no" - no own/team/
+-- all scoping at the field level, only at the entity/action level above).
+-- The CHECK constraint is our own addition on top of that, not present
+-- in EspoCRM's model - kept because it is cheap and closes a whole class
+-- of inconsistent data even if something writes to this table directly.
+
+-- ------------------------------------------------------------
+-- 5. BUSINESS ENTITIES
+-- Illustrative domain: a B2B client-management CRM with three
+-- departments (Sales, Account Management, Finance) - see
+-- database/seed_demo.sql and docs/00 for why this domain and not
+-- the previous one.
+-- ------------------------------------------------------------
+CREATE TABLE account (
+    id               VARCHAR(24)  NOT NULL,
+    name             VARCHAR(255) NOT NULL,
+    industry         VARCHAR(120) NULL,
+    website          VARCHAR(255) NULL,
+    credit_limit     DECIMAL(14,2) NULL, -- SAMPLE SENSITIVE FIELD - see role_permission_field / seed_demo.sql
+    description      MEDIUMTEXT NULL,
+    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by_id    VARCHAR(24) NULL, -- audit only, never used for ACL by itself
+    modified_by_id   VARCHAR(24) NULL,
+    assigned_user_id VARCHAR(24) NULL, -- the ACL 'own' scope is resolved against THIS field, not created_by_id
+    deleted          TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_account_name (name, deleted),
+    KEY idx_account_assigned_user (assigned_user_id, deleted),
+    KEY idx_account_created_by (created_by_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE contact (
+    id               VARCHAR(24)  NOT NULL,
+    first_name       VARCHAR(100) NOT NULL,
+    last_name        VARCHAR(100) NOT NULL,
+    email            VARCHAR(190) NULL,
+    phone            VARCHAR(40)  NULL,
+    title            VARCHAR(120) NULL, -- job title at the account
+    account_id       VARCHAR(24)  NULL, -- primary employer, single-valued (no FK)
+    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by_id    VARCHAR(24) NULL,
+    modified_by_id   VARCHAR(24) NULL,
+    assigned_user_id VARCHAR(24) NULL,
+    deleted          TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_contact_account (account_id, deleted),
+    KEY idx_contact_assigned_user (assigned_user_id, deleted),
+    KEY idx_contact_created_by (created_by_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE task (
+    id               VARCHAR(24)  NOT NULL,
+    name             VARCHAR(200) NOT NULL,
+    description      TEXT NULL,
+    status           ENUM('not_started','in_progress','completed','deferred') NOT NULL DEFAULT 'not_started',
+    date_end         DATETIME NULL,
+    -- Generic polymorphic attachment - matches EspoCRM's Task.parent field
+    -- exactly (type=linkParent, columns parentType/parentId, confirmed
+    -- against EspoCRM's own Task.json). This is the ONLY relation
+    -- mechanism a Task uses to attach to an Account or a Contact - there
+    -- is no dedicated account_task / contact_task table, on purpose.
+    parent_type      VARCHAR(100) NULL,
+    parent_id        VARCHAR(24)  NULL,
+    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by_id    VARCHAR(24) NULL,
+    modified_by_id   VARCHAR(24) NULL,
+    assigned_user_id VARCHAR(24) NULL,
+    deleted          TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_task_parent (parent_type, parent_id, deleted),
+    KEY idx_task_assigned_user (assigned_user_id, deleted),
+    KEY idx_task_created_by (created_by_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- 6. DEDICATED MANY-TO-MANY RELATIONSHIP - Account <-> Contact
+-- Real junction table (matches Cristian's own EspoCRM `account_contact`
+-- dump exactly: surrogate id, no FK, unique pair, per-side index, plus
+-- `deleted`) because this is a relationship between two SPECIFIC, known
+-- entity types - not a cross-cutting concern like team assignment, so
+-- it does not use the generic entity_type/entity_id mechanism.
+-- ------------------------------------------------------------
+CREATE TABLE account_contact (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    account_id  VARCHAR(24) NOT NULL,
+    contact_id  VARCHAR(24) NOT NULL,
+    role        VARCHAR(100) NULL, -- e.g. 'Decision Maker' - descriptive only, plays no part in ACL
+    deleted     TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_account_contact (account_id, contact_id),
+    KEY idx_account_contact_account (account_id),
+    KEY idx_account_contact_contact (contact_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
