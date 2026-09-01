@@ -159,6 +159,30 @@ CREATE TABLE role_permission (
     KEY idx_role_permission_entity (entity_type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- ROLE-LEVEL PERMISSIONS - the third axis
+--
+-- The ones that hang off no entity at all: export, assignment, data
+-- privacy, mass update... Key/value on purpose rather than columns on
+-- `role`: the catalogue is expected to grow, and adding a parameter should
+-- be inserting rows, not migrating a table - the same reasoning as
+-- entity_type. An ABSENT row means "not set" and grants nothing: unlike a
+-- field, which inherits from its entity, a role-level permission has no
+-- enclosing scope to fall back to. See docs/09.
+-- ------------------------------------------------------------
+CREATE TABLE role_permission_global (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    role_id     VARCHAR(24) NOT NULL,
+    permission  VARCHAR(60) NOT NULL,  -- matches Xplaya\Core\Domain\Permission\GlobalPermission
+    value       ENUM('no','team','all','yes') NOT NULL,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted     TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_role_permission_global (role_id, permission),
+    KEY idx_role_permission_global_role (role_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE role_permission_field (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     role_id     VARCHAR(24) NOT NULL,

@@ -29,6 +29,12 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
     /** @var array<string, array<int, string>> */
     private array $recordTeamCache = [];
 
+    /** @var array<string, array<int, array<string, mixed>>> */
+    private array $globalPermissionCache = [];
+
+    /** @var array<string, array<int, string>> */
+    private array $userTeamCache = [];
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -146,6 +152,44 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $this->recordTeamCache[$entityType . '|' . $row['entity_id']][] = $row['team_id'];
         }
+    }
+
+    public function findGlobalPermissions(array $roleIds): array
+    {
+        if ($roleIds === []) {
+            return [];
+        }
+
+        $cacheKey = implode(',', $roleIds);
+        if (isset($this->globalPermissionCache[$cacheKey])) {
+            return $this->globalPermissionCache[$cacheKey];
+        }
+
+        $placeholders = $this->placeholders($roleIds);
+        $stmt = $this->pdo->prepare(
+            "SELECT role_id, permission, value
+             FROM role_permission_global
+             WHERE deleted = 0
+               AND role_id IN ({$placeholders})"
+        );
+        $this->bindList($stmt, $roleIds);
+        $stmt->execute();
+
+        return $this->globalPermissionCache[$cacheKey] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function findUserTeamIds(string $userId): array
+    {
+        if (isset($this->userTeamCache[$userId])) {
+            return $this->userTeamCache[$userId];
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT team_id FROM user_team WHERE user_id = :userId AND deleted = 0'
+        );
+        $stmt->execute(['userId' => $userId]);
+
+        return $this->userTeamCache[$userId] = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), 'team_id');
     }
 
     /** @param array<int, string> $values */

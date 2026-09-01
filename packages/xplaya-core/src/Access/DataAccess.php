@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access;
 
 use Xplaya\Core\Access\Exception\AccessDeniedException;
+use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Contract\DataAccessInterface;
@@ -20,6 +21,8 @@ use Xplaya\Core\Domain\Entity\EntityDefinition;
 use Xplaya\Core\Domain\Entity\EntityRegistry;
 use Xplaya\Core\Domain\Entity\RelationType;
 use Xplaya\Core\Domain\Permission\Action;
+use Xplaya\Core\Domain\Permission\GlobalPermission;
+use Xplaya\Core\Domain\Permission\GlobalPermissionValue;
 use Xplaya\Core\Infrastructure\IdGenerator;
 
 /**
@@ -60,6 +63,7 @@ final class DataAccess implements DataAccessInterface
         private readonly PermissionGatewayInterface $permissions,
         private readonly EntityRegistry $entities,
         private readonly RowMapper $mapper,
+        private readonly GlobalPermissionResolver $globalPermissions,
     ) {
     }
 
@@ -145,6 +149,8 @@ final class DataAccess implements DataAccessInterface
             $columns['assigned_user_id'] = $actor->userId;
         }
 
+        $this->assertMayAssign($columns['assigned_user_id'] ?? null, $actor);
+
         $teams = $this->resolveTeams($definition, $requestedTeams, $actor, $predicate, inheritWhenAbsent: true);
 
         return $this->gateway->transactional(function () use ($definition, $columns, $teams, $entityType, $id): string {
@@ -179,6 +185,8 @@ final class DataAccess implements DataAccessInterface
         if ($definition->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
         }
+
+        $this->assertMayAssign($columns['assigned_user_id'] ?? null, $actor);
 
         $teams = $this->resolveTeams($definition, $requestedTeams, $actor, $predicate, inheritWhenAbsent: false);
 
@@ -338,6 +346,46 @@ final class DataAccess implements DataAccessInterface
         // be declared on the relation rather than derived, but deriving it
         // is honest for the one dedicated junction table that exists today.
         return strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $entityName) ?? $entityName) . '_id';
+    }
+
+    /**
+     * Two different questions govern assignedUserId, and both have to be
+     * answered (docs/09):
+     *
+     *   - MAY the actor touch the field at all? That is field security, and
+     *     RowMapper::toColumns() already resolved it.
+     *   - To WHOM may they point it? That is the role-level Assignment
+     *     permission, and it is this method.
+     *
+     * Assigning to oneself is always allowed - that is precisely what the
+     * most restrictive value, 'no', means. And since an unset permission
+     * grants nothing, a role that never mentions assignment can only
+     * self-assign, which is the intended default.
+     */
+    private function assertMayAssign(?string $targetUserId, UserContext $actor): void
+    {
+        if ($targetUserId === null || $targetUserId === $actor->userId) {
+            return;
+        }
+
+        $permission = $this->globalPermissions->resolve($actor, GlobalPermission::Assignment);
+
+        if ($permission === GlobalPermissionValue::All) {
+            return;
+        }
+
+        if ($permission === GlobalPermissionValue::Team) {
+            $shared = array_intersect(
+                $this->permissions->findUserTeamIds($targetUserId),
+                $actor->teamIds,
+            );
+
+            if ($shared !== []) {
+                return;
+            }
+        }
+
+        throw new AssignmentNotAllowedException($targetUserId);
     }
 
     /**

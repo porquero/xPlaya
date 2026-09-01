@@ -26,14 +26,15 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
    el nivel más alto".** Quedarse con el mayor pierde registros `own` cuando el
    actor también tiene un rol `team` que no cubre ese registro.
 
-4. **El rol es explícito; los campos se heredan de la entidad.** Un
-   usuario sin roles no accede a nada, y un rol sin permiso sobre una
-   entidad no alcanza ninguno de sus campos. Pero dentro de una entidad
-   concedida, los campos se heredan: `role_permission_field` guarda las
-   EXCEPCIONES, no las concesiones. Un campo nuevo lo alcanzan de inmediato
-   los roles que ya tenían la entidad. Ojo con la unión de roles: para
-   ocultar un campo hay que declarar la excepción en TODOS los roles que no
-   deban verlo, porque uno silencioso lo concede por herencia. Ver docs/08.
+4. **"Sin establecer" difiere a lo que lo contiene; si nada lo contiene,
+   deniega.** Es la regla única de los tres ejes: un permiso global del rol
+   sin declarar deniega (no tiene padre); una entidad+acción sin declarar
+   deniega; un CAMPO sin declarar hereda del permiso de su entidad, porque
+   ahí sí hay padre. `role_permission_field` guarda excepciones, no
+   concesiones. Un usuario sin roles no accede a nada. Ojo con la unión:
+   los roles se fusionan por lo más permisivo, así que para quitar algo hay
+   que quitarlo en TODOS los roles del usuario — uno que calle lo devuelve.
+   Ver docs/08 y docs/09.
 
 5. **`isPersonalData` NO es un permiso.** Marca datos personales para las
    funciones de privacidad (ver/borrar), y es un eje independiente: no hace

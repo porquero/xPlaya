@@ -17,6 +17,7 @@ El esquema de base de datos y el diseño de la capa de acceso están aprobados. 
 7. `docs/06-entorno-e-instalacion.md` — por qué no pude instalar Composer/Slim por ti, y los comandos exactos para tu WSL.
 8. `docs/07-propuesta-symfony.md` — la migración a Symfony 7.4 LTS: estructura de paquetes, mecanismos de extensión y qué sobrevivió intacto. Aprobada y ejecutada.
 9. `docs/08-permisos-explicitos-y-datos-personales.md` — cómo se combinan el permiso explícito del rol y la herencia de campos, y por qué "dato personal" es un eje distinto.
+10. `docs/09-permisos-globales-del-rol.md` — el tercer eje (asignación, exportación, privacidad de datos...) y la regla que unifica los tres.
 
 ## Qué hay hoy en el filesystem
 

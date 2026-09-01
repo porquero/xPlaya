@@ -51,4 +51,24 @@ interface PermissionGatewayInterface
      * @param array<int, string> $entityIds
      */
     public function warmRecordTeamIds(string $entityType, array $entityIds): void;
+
+    /**
+     * Role-level permission rows for the given roles (deleted = 0). An
+     * absent row means "not set" and is simply not returned - the resolver
+     * decides what that means, not this gateway.
+     *
+     * @param array<int, string> $roleIds
+     * @return array<int, array{role_id: string, permission: string, value: string}>
+     */
+    public function findGlobalPermissions(array $roleIds): array;
+
+    /**
+     * Teams a USER belongs to (user_team), as opposed to the teams a RECORD
+     * is assigned to (entity_team). Needed to answer whether an actor may
+     * assign a record to somebody: with 'team' assignment permission, the
+     * target has to be a teammate.
+     *
+     * @return array<int, string>
+     */
+    public function findUserTeamIds(string $userId): array;
 }

@@ -99,6 +99,27 @@ INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_ed
     ('role-integration', 'Account', 'creditLimit', 0, 0);
 
 -- ------------------------------------------------------------
+-- ROLE-LEVEL PERMISSIONS - the third axis (docs/09)
+--
+-- These hang off no entity. An ABSENT row means "not set", and grants
+-- nothing: unlike a field, a role-level permission has nothing enclosing it
+-- to inherit from. So a role that never mentions assignment can only
+-- self-assign, which is the intended default.
+--
+-- Only 'assignment' is enforced today. The rest of the catalogue exists in
+-- the model (see GlobalPermission) but has no subject yet: there is no
+-- export, no mass update, no email, no messaging, and the data-privacy
+-- operations are not built.
+-- ------------------------------------------------------------
+INSERT INTO role_permission_global (role_id, permission, value) VALUES
+    ('role-acct-mgr',    'assignment',  'team'),
+    ('role-admin',       'assignment',  'all'),
+    ('role-admin',       'dataPrivacy', 'yes'),
+    ('role-integration', 'assignment',  'no');
+-- Sales Representative and Finance Analyst are absent on purpose: not set,
+-- so they can only assign records to themselves.
+
+-- ------------------------------------------------------------
 -- USERS
 -- ------------------------------------------------------------
 INSERT INTO user (id, name, email, user_type) VALUES

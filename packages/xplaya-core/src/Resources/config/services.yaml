@@ -65,6 +65,8 @@ services:
     # ------------------------------------------------------------------
     # La fachada: el unico punto de entrada a lectura y escritura
     # ------------------------------------------------------------------
+    Xplaya\Core\Access\GlobalPermissionResolver: ~
+
     Xplaya\Core\Access\RowMapper: ~
 
     Xplaya\Core\Access\DataAccess: ~
