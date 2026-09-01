@@ -9,6 +9,7 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
+use Xplaya\Core\Access\Contract\DataAccessInterface;
 
 /**
  * Makes "every read and write goes through DataAccess" a compile-time fact

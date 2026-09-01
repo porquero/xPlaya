@@ -20,7 +20,7 @@ services:
 #   2. Cambiar comportamiento del núcleo: decora su interfaz.
 #
 #      App\Custom\Access\AuditedDataAccess:
-#          decorates: Xplaya\Core\Contract\DataAccessInterface
+#          decorates: Xplaya\Core\Access\Contract\DataAccessInterface
 #          arguments: ['@.inner']
 #
 #   3. Reaccionar a algo: un EventSubscriber, recogido por autoconfiguración.

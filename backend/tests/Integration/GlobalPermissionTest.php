@@ -8,11 +8,11 @@ use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\GlobalPermissionResolver;
-use Xplaya\Core\Contract\DataAccessInterface;
-use Xplaya\Core\Contract\UserContext;
-use Xplaya\Core\Domain\Permission\GlobalPermission;
-use Xplaya\Core\Domain\Permission\GlobalPermissionValue;
-use Xplaya\Core\Domain\Permission\UserType;
+use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Access\Permission\GlobalPermission;
+use Xplaya\Core\Access\Permission\GlobalPermissionValue;
+use Xplaya\Core\Access\Permission\UserType;
 
 /**
  * The third axis: role-level permissions, the ones that hang off no entity

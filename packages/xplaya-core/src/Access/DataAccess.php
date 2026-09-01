@@ -4,26 +4,28 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access;
 
+use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Contract\EntityGatewayInterface;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\FieldSecurityInterface;
+use Xplaya\Core\Access\Contract\IdGeneratorInterface;
+use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
+use Xplaya\Core\Access\Contract\ScopeResolverInterface;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
-use Xplaya\Core\Contract\DataAccessInterface;
-use Xplaya\Core\Contract\EntityGatewayInterface;
-use Xplaya\Core\Contract\FieldSecurityInterface;
-use Xplaya\Core\Contract\PermissionGatewayInterface;
-use Xplaya\Core\Contract\QueryCriteria;
-use Xplaya\Core\Contract\ResultCollection;
-use Xplaya\Core\Contract\ScopePredicate;
-use Xplaya\Core\Contract\ScopeResolverInterface;
-use Xplaya\Core\Contract\UserContext;
-use Xplaya\Core\Domain\Entity\EntityDefinition;
-use Xplaya\Core\Domain\Entity\EntityRegistry;
-use Xplaya\Core\Domain\Entity\RelationType;
-use Xplaya\Core\Domain\Permission\Action;
-use Xplaya\Core\Domain\Permission\GlobalPermission;
-use Xplaya\Core\Domain\Permission\GlobalPermissionValue;
-use Xplaya\Core\Infrastructure\IdGenerator;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\TableNaming;
+use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Access\Permission\Action;
+use Xplaya\Core\Access\Permission\GlobalPermission;
+use Xplaya\Core\Access\Permission\GlobalPermissionValue;
+use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\Query\ResultCollection;
+use Xplaya\Core\Access\Query\ScopePredicate;
+use Xplaya\Core\Access\UserContext;
 
 /**
  * The single entry point to every read and write of the business entities
@@ -61,28 +63,30 @@ final class DataAccess implements DataAccessInterface
         private readonly ScopeResolverInterface $scopeResolver,
         private readonly FieldSecurityInterface $fieldSecurity,
         private readonly PermissionGatewayInterface $permissions,
-        private readonly EntityRegistry $entities,
+        private readonly EntityMetaProviderInterface $entities,
         private readonly RowMapper $mapper,
         private readonly GlobalPermissionResolver $globalPermissions,
+        private readonly IdGeneratorInterface $ids,
+        private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
 
     public function find(string $entityType, string $id, UserContext $actor): ?array
     {
-        $definition = $this->entities->get($entityType);
+        $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Read);
 
-        $row = $this->gateway->fetchRow($definition->table(), $id, $predicate->where);
+        $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
         if ($row === null) {
             return null;
         }
 
-        return $this->maskRow($definition, $row, $actor, Action::Read);
+        return $this->maskRow($meta, $row, $actor, Action::Read);
     }
 
     public function list(string $entityType, QueryCriteria $criteria, UserContext $actor): ResultCollection
     {
-        $definition = $this->entities->get($entityType);
+        $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Read);
 
         // Filters and sorts are translated against what this actor may
@@ -95,16 +99,16 @@ final class DataAccess implements DataAccessInterface
 
         $filters = [];
         foreach ($criteria->filters as $logicalName => $value) {
-            $filters[$this->mapper->columnForReadableField($definition, (string) $logicalName, $readableForFilters)] = $value;
+            $filters[$this->mapper->columnForReadableField($meta, (string) $logicalName, $readableForFilters)] = $value;
         }
 
         $orderBy = [];
         foreach ($criteria->orderBy as $logicalName => $direction) {
-            $orderBy[$this->mapper->columnForReadableField($definition, (string) $logicalName, $readableForFilters)] = $direction;
+            $orderBy[$this->mapper->columnForReadableField($meta, (string) $logicalName, $readableForFilters)] = $direction;
         }
 
         $rows = $this->gateway->fetchRows(
-            $definition->table(),
+            $meta->table,
             $predicate->where,
             $filters,
             $orderBy,
@@ -112,14 +116,14 @@ final class DataAccess implements DataAccessInterface
             $criteria->offset,
         );
 
-        $total = $this->gateway->countRows($definition->table(), $predicate->where, $filters);
+        $total = $this->gateway->countRows($meta->table, $predicate->where, $filters);
 
-        return new ResultCollection($this->maskRows($definition, $rows, $actor, Action::Read), $total);
+        return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), $total);
     }
 
     public function create(string $entityType, array $data, UserContext $actor): string
     {
-        $definition = $this->entities->get($entityType);
+        $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Create);
 
         [$data, $requestedTeams] = $this->extractTeams($data);
@@ -128,33 +132,33 @@ final class DataAccess implements DataAccessInterface
             ? $this->rolesGrantingFullAccess($predicate)
             : $predicate->contributingRoleIds;
 
-        $columns = $this->mapper->toColumns($definition, $data, $this->fieldSecurity->editableFields($rolesForCreate, $entityType));
+        $columns = $this->mapper->toColumns($meta, $data, $this->fieldSecurity->editableFields($rolesForCreate, $entityType));
 
-        $id = IdGenerator::generate();
+        $id = $this->ids->generate();
         $columns['id'] = $id;
 
         // Audit is never client-supplied: toColumns() already refuses a
         // System field in the payload, so this cannot be an override.
         // Guarded by what the entity actually declares - User/Team/Role
         // carry no audit columns, and writing them would be a SQL error.
-        if ($definition->fieldByLogicalName('createdById') !== null) {
+        if ($meta->fieldByLogicalName('createdById') !== null) {
             $columns['created_by_id'] = $actor->userId;
         }
-        if ($definition->fieldByLogicalName('modifiedById') !== null) {
+        if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
         }
 
         // Inherited from the actor unless their role let them set it.
-        if ($definition->supportsOwnScope() && !array_key_exists('assigned_user_id', $columns)) {
+        if ($meta->supportsOwnScope && !array_key_exists('assigned_user_id', $columns)) {
             $columns['assigned_user_id'] = $actor->userId;
         }
 
         $this->assertMayAssign($columns['assigned_user_id'] ?? null, $actor);
 
-        $teams = $this->resolveTeams($definition, $requestedTeams, $actor, $predicate, inheritWhenAbsent: true);
+        $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: true);
 
-        return $this->gateway->transactional(function () use ($definition, $columns, $teams, $entityType, $id): string {
-            $this->gateway->insert($definition->table(), $columns);
+        return $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id): string {
+            $this->gateway->insert($meta->table, $columns);
 
             if ($teams !== null) {
                 $this->gateway->replaceTeams($entityType, $id, $teams);
@@ -166,10 +170,10 @@ final class DataAccess implements DataAccessInterface
 
     public function update(string $entityType, string $id, array $changes, UserContext $actor): void
     {
-        $definition = $this->entities->get($entityType);
+        $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
 
-        $row = $this->gateway->fetchRow($definition->table(), $id, $predicate->where);
+        $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
         if ($row === null) {
             throw new AccessDeniedException($entityType, Action::Edit, $id);
         }
@@ -181,17 +185,17 @@ final class DataAccess implements DataAccessInterface
 
         [$changes, $requestedTeams] = $this->extractTeams($changes);
 
-        $columns = $this->mapper->toColumns($definition, $changes, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType));
-        if ($definition->fieldByLogicalName('modifiedById') !== null) {
+        $columns = $this->mapper->toColumns($meta, $changes, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType));
+        if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
         }
 
         $this->assertMayAssign($columns['assigned_user_id'] ?? null, $actor);
 
-        $teams = $this->resolveTeams($definition, $requestedTeams, $actor, $predicate, inheritWhenAbsent: false);
+        $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: false);
 
-        $this->gateway->transactional(function () use ($definition, $id, $columns, $teams, $entityType): void {
-            $this->gateway->update($definition->table(), $id, $columns);
+        $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType): void {
+            $this->gateway->update($meta->table, $id, $columns);
 
             if ($teams !== null) {
                 $this->gateway->replaceTeams($entityType, $id, $teams);
@@ -201,10 +205,10 @@ final class DataAccess implements DataAccessInterface
 
     public function delete(string $entityType, string $id, UserContext $actor): void
     {
-        $definition = $this->entities->get($entityType);
+        $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Delete);
 
-        $row = $this->gateway->fetchRow($definition->table(), $id, $predicate->where);
+        $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
         if ($row === null) {
             throw new AccessDeniedException($entityType, Action::Delete, $id);
         }
@@ -213,7 +217,7 @@ final class DataAccess implements DataAccessInterface
             throw new AccessDeniedException($entityType, Action::Delete, $id);
         }
 
-        $this->gateway->softDelete($definition->table(), $id);
+        $this->gateway->softDelete($meta->table, $id);
     }
 
     public function relate(
@@ -223,10 +227,10 @@ final class DataAccess implements DataAccessInterface
         QueryCriteria $criteria,
         UserContext $actor,
     ): ResultCollection {
-        $sourceDefinition = $this->entities->get($sourceEntityType);
+        $sourceMeta = $this->entities->get($sourceEntityType);
 
         $relation = null;
-        foreach ($sourceDefinition->relations() as $candidate) {
+        foreach ($sourceMeta->relations as $candidate) {
             if ($candidate->name === $relationName) {
                 $relation = $candidate;
                 break;
@@ -250,7 +254,7 @@ final class DataAccess implements DataAccessInterface
 
         // The target entity's ACL is resolved from scratch. It is never
         // inherited from the source, whatever the source's scope was.
-        $targetDefinition = $this->entities->get($relation->targetEntity);
+        $targetMeta = $this->entities->get($relation->targetEntity);
         $targetPredicate = $this->requireAccess($actor, $relation->targetEntity, Action::Read);
 
         $orderBy = [];
@@ -259,15 +263,15 @@ final class DataAccess implements DataAccessInterface
             $relation->targetEntity,
         );
         foreach ($criteria->orderBy as $logicalName => $direction) {
-            $orderBy[$this->mapper->columnForReadableField($targetDefinition, (string) $logicalName, $readable)] = $direction;
+            $orderBy[$this->mapper->columnForReadableField($targetMeta, (string) $logicalName, $readable)] = $direction;
         }
 
         [$rows, $total] = match ($relation->type) {
             RelationType::ManyToMany, RelationType::HasMany => $this->relateViaJunction(
-                $sourceEntityType, $sourceId, $relation->viaTable, $targetDefinition, $targetPredicate, $orderBy, $criteria,
+                $sourceEntityType, $sourceId, $relation->viaTable, $targetMeta, $targetPredicate, $orderBy, $criteria,
             ),
             RelationType::PolymorphicChildren => $this->relateViaParentColumns(
-                $sourceEntityType, $sourceId, $targetDefinition, $targetPredicate, $orderBy, $criteria,
+                $sourceEntityType, $sourceId, $targetMeta, $targetPredicate, $orderBy, $criteria,
             ),
             default => throw new \InvalidArgumentException(sprintf(
                 'Relation "%s" on "%s" is of type "%s", which relate() does not handle yet.',
@@ -278,7 +282,7 @@ final class DataAccess implements DataAccessInterface
         };
 
         return new ResultCollection(
-            $this->maskRows($targetDefinition, $rows, $actor, Action::Read),
+            $this->maskRows($targetMeta, $rows, $actor, Action::Read),
             $total,
         );
     }
@@ -288,7 +292,7 @@ final class DataAccess implements DataAccessInterface
         string $sourceEntityType,
         string $sourceId,
         ?string $junctionTable,
-        EntityDefinition $targetDefinition,
+        EntityMeta $targetMeta,
         ScopePredicate $targetPredicate,
         array $orderBy,
         QueryCriteria $criteria,
@@ -300,18 +304,21 @@ final class DataAccess implements DataAccessInterface
         // entity_team is the generic one: it is shared by every entity, so
         // it needs the entity_type discriminator that a dedicated junction
         // table (account_contact) does not.
-        $isGeneric = $junctionTable === 'entity_team';
+        // Comparacion contra el nombre FISICO: EntityMeta ya trae la tabla
+        // puente prefijada, asi que compararla con el literal logico
+        // daria falso en cualquier instalacion con prefijo (docs/11 §5).
+        $isGeneric = $junctionTable === $this->naming->physical('entity_team');
         $sourceColumn = $isGeneric ? 'entity_id' : $this->junctionColumnFor($sourceEntityType);
-        $targetColumn = $isGeneric ? 'team_id' : $this->junctionColumnFor($targetDefinition->name());
+        $targetColumn = $isGeneric ? 'team_id' : $this->junctionColumnFor($targetMeta->name);
         $extra = $isGeneric ? ['entity_type' => $sourceEntityType] : [];
 
         return [
             $this->gateway->fetchRowsViaJunction(
-                $targetDefinition->table(), $junctionTable, $targetColumn, $sourceColumn, $sourceId,
+                $targetMeta->table, $junctionTable, $targetColumn, $sourceColumn, $sourceId,
                 $targetPredicate->where, $orderBy, $criteria->limit, $criteria->offset, $extra,
             ),
             $this->gateway->countRowsViaJunction(
-                $targetDefinition->table(), $junctionTable, $targetColumn, $sourceColumn, $sourceId,
+                $targetMeta->table, $junctionTable, $targetColumn, $sourceColumn, $sourceId,
                 $targetPredicate->where, $extra,
             ),
         ];
@@ -321,7 +328,7 @@ final class DataAccess implements DataAccessInterface
     private function relateViaParentColumns(
         string $sourceEntityType,
         string $sourceId,
-        EntityDefinition $targetDefinition,
+        EntityMeta $targetMeta,
         ScopePredicate $targetPredicate,
         array $orderBy,
         QueryCriteria $criteria,
@@ -333,9 +340,9 @@ final class DataAccess implements DataAccessInterface
 
         return [
             $this->gateway->fetchRows(
-                $targetDefinition->table(), $targetPredicate->where, $filters, $orderBy, $criteria->limit, $criteria->offset,
+                $targetMeta->table, $targetPredicate->where, $filters, $orderBy, $criteria->limit, $criteria->offset,
             ),
-            $this->gateway->countRows($targetDefinition->table(), $targetPredicate->where, $filters),
+            $this->gateway->countRows($targetMeta->table, $targetPredicate->where, $filters),
         ];
     }
 
@@ -408,20 +415,20 @@ final class DataAccess implements DataAccessInterface
      * @param array<int, array<string, mixed>> $rows
      * @return array<int, array<string, mixed>>
      */
-    private function maskRows(EntityDefinition $definition, array $rows, UserContext $actor, Action $action): array
+    private function maskRows(EntityMeta $meta, array $rows, UserContext $actor, Action $action): array
     {
         // One query for every row's teams instead of one per row: the mask
         // is computed per row by design, but that must not mean an N+1.
-        if ($definition->supportsTeamScope() && $rows !== []) {
+        if ($meta->supportsTeamScope && $rows !== []) {
             $this->permissions->warmRecordTeamIds(
-                $definition->name(),
+                $meta->name,
                 array_values(array_filter(array_column($rows, 'id'))),
             );
         }
 
         $masked = [];
         foreach ($rows as $row) {
-            $payload = $this->maskRow($definition, $row, $actor, $action);
+            $payload = $this->maskRow($meta, $row, $actor, $action);
             if ($payload !== null) {
                 $masked[] = $payload;
             }
@@ -431,9 +438,9 @@ final class DataAccess implements DataAccessInterface
     }
 
     /** @return array<string, mixed>|null */
-    private function maskRow(EntityDefinition $definition, array $row, UserContext $actor, Action $action): ?array
+    private function maskRow(EntityMeta $meta, array $row, UserContext $actor, Action $action): ?array
     {
-        $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($actor, $definition->name(), $action, $row);
+        $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($actor, $meta->name, $action, $row);
 
         // The predicate already filtered the query, so this should not
         // happen; if it ever does, the row is dropped rather than returned
@@ -443,9 +450,9 @@ final class DataAccess implements DataAccessInterface
         }
 
         return $this->mapper->toPayload(
-            $definition,
+            $meta,
             $row,
-            $this->fieldSecurity->readableFields($rolesWithAccess, $definition->name()),
+            $this->fieldSecurity->readableFields($rolesWithAccess, $meta->name),
         );
     }
 
@@ -474,15 +481,15 @@ final class DataAccess implements DataAccessInterface
      * @return array<int, string>|null null means "leave the record's teams alone"
      */
     private function resolveTeams(
-        EntityDefinition $definition,
+        EntityMeta $meta,
         ?array $requested,
         UserContext $actor,
         ScopePredicate $predicate,
         bool $inheritWhenAbsent,
     ): ?array {
-        if (!$definition->supportsTeamScope()) {
+        if (!$meta->supportsTeamScope) {
             if ($requested !== null && $requested !== []) {
-                throw new FieldNotAllowedException($definition->name(), self::TEAMS_KEY);
+                throw new FieldNotAllowedException($meta->name, self::TEAMS_KEY);
             }
 
             return null;

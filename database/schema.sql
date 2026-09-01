@@ -33,21 +33,21 @@ SET NAMES utf8mb4;
 -- INSERT a row here for a new custom entity, never migrate the
 -- permission tables. See docs/00.
 -- ------------------------------------------------------------
-CREATE TABLE entity_type (
+CREATE TABLE xplaya_entity_type (
     name       VARCHAR(100) NOT NULL,
     is_custom  TINYINT(1)   NOT NULL DEFAULT 0, -- 0 = fixed in code (Phase 1), 1 = created by the Entity Manager (Phase 2)
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO entity_type (name, is_custom) VALUES
+INSERT INTO xplaya_entity_type (name, is_custom) VALUES
     ('User', 0), ('Team', 0), ('Role', 0),
     ('Account', 0), ('Contact', 0), ('Task', 0);
 
 -- ------------------------------------------------------------
 -- 2. IDENTITY
 -- ------------------------------------------------------------
-CREATE TABLE user (
+CREATE TABLE xplaya_user (
     id            VARCHAR(24)  NOT NULL,
     name          VARCHAR(150) NOT NULL,
     email         VARCHAR(190) NOT NULL,
@@ -62,7 +62,7 @@ CREATE TABLE user (
     KEY idx_user_deleted (deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE team (
+CREATE TABLE xplaya_team (
     id          VARCHAR(24)  NOT NULL,
     name        VARCHAR(150) NOT NULL,
     description VARCHAR(500) NULL,
@@ -74,7 +74,7 @@ CREATE TABLE team (
     KEY idx_team_deleted (deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE role (
+CREATE TABLE xplaya_role (
     id           VARCHAR(24)  NOT NULL,
     name         VARCHAR(100) NOT NULL,
     description  VARCHAR(500) NULL,
@@ -87,7 +87,7 @@ CREATE TABLE role (
     KEY idx_role_deleted (deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE user_role (
+CREATE TABLE xplaya_user_role (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id     VARCHAR(24) NOT NULL,
     role_id     VARCHAR(24) NOT NULL,
@@ -104,7 +104,7 @@ CREATE TABLE user_role (
 -- UPDATE (deleted=0 on the existing row), never a blind INSERT. This is
 -- an access-layer responsibility, not a database one - see docs/03.
 
-CREATE TABLE user_team (
+CREATE TABLE xplaya_user_team (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id     VARCHAR(24) NOT NULL,
     team_id     VARCHAR(24) NOT NULL,
@@ -129,9 +129,9 @@ CREATE TABLE user_team (
 -- see docs/00 for why this supersedes the per-entity link tables of
 -- the first draft of this schema.
 -- ------------------------------------------------------------
-CREATE TABLE entity_team (
+CREATE TABLE xplaya_entity_team (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    entity_type VARCHAR(100) NOT NULL,  -- 'Account' | 'Contact' | 'Task' | ... (references entity_type.name, no FK)
+    entity_type VARCHAR(100) NOT NULL,  -- 'Account' | 'Contact' | 'Task' | ... (references xplaya_entity_type.name, no FK)
     entity_id   VARCHAR(24)  NOT NULL,
     team_id     VARCHAR(24)  NOT NULL,
     deleted     TINYINT(1)   NOT NULL DEFAULT 0,
@@ -144,7 +144,7 @@ CREATE TABLE entity_team (
 -- ------------------------------------------------------------
 -- 4. PERMISSION ENGINE (the centerpiece of this prototype)
 -- ------------------------------------------------------------
-CREATE TABLE role_permission (
+CREATE TABLE xplaya_role_permission (
     id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     role_id      VARCHAR(24) NOT NULL,
     entity_type  VARCHAR(100) NOT NULL,
@@ -170,7 +170,7 @@ CREATE TABLE role_permission (
 -- field, which inherits from its entity, a role-level permission has no
 -- enclosing scope to fall back to. See docs/09.
 -- ------------------------------------------------------------
-CREATE TABLE role_permission_global (
+CREATE TABLE xplaya_role_permission_global (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     role_id     VARCHAR(24) NOT NULL,
     permission  VARCHAR(60) NOT NULL,  -- matches Xplaya\Core\Domain\Permission\GlobalPermission
@@ -183,7 +183,7 @@ CREATE TABLE role_permission_global (
     KEY idx_role_permission_global_role (role_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE role_permission_field (
+CREATE TABLE xplaya_role_permission_field (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     role_id     VARCHAR(24) NOT NULL,
     entity_type VARCHAR(100) NOT NULL,
@@ -214,7 +214,7 @@ CREATE TABLE role_permission_field (
 -- database/seed_demo.sql and docs/00 for why this domain and not
 -- the previous one.
 -- ------------------------------------------------------------
-CREATE TABLE account (
+CREATE TABLE xplaya_account (
     id               VARCHAR(24)  NOT NULL,
     name             VARCHAR(255) NOT NULL,
     industry         VARCHAR(120) NULL,
@@ -233,7 +233,7 @@ CREATE TABLE account (
     KEY idx_account_created_by (created_by_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE contact (
+CREATE TABLE xplaya_contact (
     id               VARCHAR(24)  NOT NULL,
     first_name       VARCHAR(100) NOT NULL,
     last_name        VARCHAR(100) NOT NULL,
@@ -253,7 +253,7 @@ CREATE TABLE contact (
     KEY idx_contact_created_by (created_by_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE task (
+CREATE TABLE xplaya_task (
     id               VARCHAR(24)  NOT NULL,
     name             VARCHAR(200) NOT NULL,
     description      TEXT NULL,
@@ -286,7 +286,7 @@ CREATE TABLE task (
 -- entity types - not a cross-cutting concern like team assignment, so
 -- it does not use the generic entity_type/entity_id mechanism.
 -- ------------------------------------------------------------
-CREATE TABLE account_contact (
+CREATE TABLE xplaya_account_contact (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     account_id  VARCHAR(24) NOT NULL,
     contact_id  VARCHAR(24) NOT NULL,

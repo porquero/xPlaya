@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access;
 
-use Xplaya\Core\Contract\FieldSecurityInterface;
-use Xplaya\Core\Contract\PermissionGatewayInterface;
-use Xplaya\Core\Domain\Entity\EntityRegistry;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\FieldSecurityInterface;
+use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
+use Xplaya\Core\Access\Contract\ScopeResolverInterface;
 
 /**
  * Plain read/edit boolean per role and field, matching EspoCRM (docs/03
@@ -41,7 +42,7 @@ final class FieldSecurity implements FieldSecurityInterface
 {
     public function __construct(
         private readonly PermissionGatewayInterface $gateway,
-        private readonly EntityRegistry $entities,
+        private readonly EntityMetaProviderInterface $entities,
     ) {
     }
 
@@ -65,7 +66,7 @@ final class FieldSecurity implements FieldSecurityInterface
             return [];
         }
 
-        $definition = $this->entities->get($entityType);
+        $meta = $this->entities->get($entityType);
 
         // field => [role id => granted?]. Only the roles that declared an
         // exception for the field appear here; the rest inherit.
@@ -77,7 +78,7 @@ final class FieldSecurity implements FieldSecurityInterface
         $roleCount = count(array_unique($roleIds));
         $allowed = [];
 
-        foreach ($definition->securableFields() as $field) {
+        foreach ($meta->securableFields() as $field) {
             $exceptions = $declared[$field->logicalName] ?? [];
 
             // Granted if some role allows it outright, or if some role said

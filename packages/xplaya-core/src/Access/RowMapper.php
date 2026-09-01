@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access;
 
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
-use Xplaya\Core\Domain\Entity\EntityDefinition;
-use Xplaya\Core\Domain\Entity\FieldDefinition;
-use Xplaya\Core\Domain\Entity\FieldType;
-use Xplaya\Core\Domain\Entity\FieldVisibility;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FieldVisibility;
 
 /**
  * The camelCase/snake_case boundary, and the place the field mask is
@@ -33,18 +33,29 @@ final class RowMapper
      * @param array<int, string> $readableFields Logical names from FieldSecurity
      * @return array<string, mixed>
      */
-    public function toPayload(EntityDefinition $definition, array $row, array $readableFields): array
+    public function toPayload(EntityMeta $meta, array $row, array $readableFields): array
     {
         $readable = array_flip($readableFields);
         $payload = [];
 
-        foreach ($definition->fields() as $field) {
-            if ($field->visibility === FieldVisibility::Internal) {
-                continue; // never leaves the access layer, whatever the role says
-            }
+        foreach ($meta->fields as $field) {
+            // Allow-list rather than a chain of exclusions: a field is in
+            // the payload only for a positive reason. Written as
+            // "skip Internal, skip masked", a fourth visibility - Deprecated -
+            // would have fallen through into the payload unnoticed, which is
+            // exactly what happened while adding it.
+            $included = match ($field->visibility) {
+                FieldVisibility::System => true,
+                FieldVisibility::Standard => isset($readable[$field->logicalName]),
+                // Retired: the column and its data survive, nothing reads
+                // them through the engine (docs/10).
+                FieldVisibility::Deprecated => false,
+                // Never leaves the access layer, whatever the role says.
+                FieldVisibility::Internal => false,
+            };
 
-            if ($this->isSecurable($field) && !isset($readable[$field->logicalName])) {
-                continue; // masked
+            if (!$included) {
+                continue;
             }
 
             if (!array_key_exists($field->column, $row)) {
@@ -68,24 +79,24 @@ final class RowMapper
      * @param array<int, string> $editableFields Logical names from FieldSecurity
      * @return array<string, mixed> Columns => values
      */
-    public function toColumns(EntityDefinition $definition, array $payload, array $editableFields): array
+    public function toColumns(EntityMeta $meta, array $payload, array $editableFields): array
     {
         $editable = array_flip($editableFields);
         $columns = [];
 
         foreach ($payload as $logicalName => $value) {
-            $field = $definition->fieldByLogicalName((string) $logicalName);
+            $field = $meta->fieldByLogicalName((string) $logicalName);
 
             // Unknown, system-managed and internal fields are all refused
             // the same way: the client does not get to set them, and
             // saying which of the three it was would only help someone
             // enumerate the schema.
             if ($field === null || !$this->isSecurable($field)) {
-                throw new FieldNotAllowedException($definition->name(), (string) $logicalName);
+                throw new FieldNotAllowedException($meta->name, (string) $logicalName);
             }
 
             if (!isset($editable[$field->logicalName])) {
-                throw new FieldNotAllowedException($definition->name(), $field->logicalName);
+                throw new FieldNotAllowedException($meta->name, $field->logicalName);
             }
 
             $columns[$field->column] = $value;
@@ -100,24 +111,28 @@ final class RowMapper
      * permissions, and because an unknown sort key is a caller bug rather
      * than a permission problem.
      */
-    public function columnForReadableField(EntityDefinition $definition, string $logicalName, array $readableFields): string
+    public function columnForReadableField(EntityMeta $meta, string $logicalName, array $readableFields): string
     {
-        $field = $definition->fieldByLogicalName($logicalName);
+        $field = $meta->fieldByLogicalName($logicalName);
 
         if ($field === null || $field->visibility === FieldVisibility::Internal) {
-            throw new FieldNotAllowedException($definition->name(), $logicalName);
+            throw new FieldNotAllowedException($meta->name, $logicalName);
         }
 
         if ($this->isSecurable($field) && !in_array($logicalName, $readableFields, true)) {
             // Filtering or sorting by a field you cannot read is a side
             // channel: the result set would tell you about its values.
-            throw new FieldNotAllowedException($definition->name(), $logicalName);
+            throw new FieldNotAllowedException($meta->name, $logicalName);
         }
 
         return $field->column;
     }
 
-    /** Only Standard fields are governed by role_permission_field; System and Internal are not. */
+    /**
+     * Only Standard fields are governed by role_permission_field. System
+     * and Internal never were; Deprecated no longer is - a retired field
+     * cannot be granted back by a role, it has to be un-deprecated first.
+     */
     private function isSecurable(FieldDefinition $field): bool
     {
         return $field->visibility === FieldVisibility::Standard;

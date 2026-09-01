@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Xplaya\Core\Infrastructure\Persistence;
 
 use Doctrine\DBAL\Connection;
-use Xplaya\Core\Contract\EntityGatewayInterface;
-use Xplaya\Core\Contract\QueryFragment;
+use Xplaya\Core\Access\Contract\EntityGatewayInterface;
+use Xplaya\Core\Access\Meta\TableNaming;
+use Xplaya\Core\Access\Query\QueryFragment;
 
 /**
  * Doctrine DBAL as a parameterized query builder - never the ORM, never
@@ -20,7 +21,10 @@ use Xplaya\Core\Contract\QueryFragment;
  */
 final class DbalEntityGateway implements EntityGatewayInterface
 {
-    public function __construct(private readonly Connection $connection)
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TableNaming $naming = new TableNaming(),
+    )
     {
     }
 
@@ -129,7 +133,7 @@ final class DbalEntityGateway implements EntityGatewayInterface
     {
         // Unlink whatever is no longer wanted.
         $qb = $this->connection->createQueryBuilder()
-            ->update('entity_team')
+            ->update($this->naming->physical('entity_team'))
             ->set('deleted', '1')
             ->where('entity_type = :entityType')
             ->andWhere('entity_id = :entityId')
@@ -151,7 +155,7 @@ final class DbalEntityGateway implements EntityGatewayInterface
         foreach ($teamIds as $teamId) {
             $exists = (int) $this->connection->createQueryBuilder()
                 ->select('COUNT(*)')
-                ->from('entity_team')
+                ->from($this->naming->physical('entity_team'))
                 ->where('entity_type = :entityType')
                 ->andWhere('entity_id = :entityId')
                 ->andWhere('team_id = :teamId')
@@ -161,14 +165,14 @@ final class DbalEntityGateway implements EntityGatewayInterface
 
             if ($exists > 0) {
                 $this->connection->update(
-                    'entity_team',
+                    $this->naming->physical('entity_team'),
                     ['deleted' => 0],
                     ['entity_type' => $entityType, 'entity_id' => $entityId, 'team_id' => $teamId],
                 );
                 continue;
             }
 
-            $this->connection->insert('entity_team', [
+            $this->connection->insert($this->naming->physical('entity_team'), [
                 'entity_type' => $entityType,
                 'entity_id' => $entityId,
                 'team_id' => $teamId,
@@ -239,7 +243,7 @@ final class DbalEntityGateway implements EntityGatewayInterface
     private function applyOrder(\Doctrine\DBAL\Query\QueryBuilder $qb, string $table, array $orderBy): void
     {
         foreach ($orderBy as $column => $direction) {
-            // Column names here always came from EntityDefinition, never
+            // Column names here always came from an entity definition, never
             // from user input - but the direction has to be constrained
             // anyway, since it cannot be a bound parameter.
             $qb->addOrderBy(

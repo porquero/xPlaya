@@ -10,29 +10,29 @@
 # un test. Estos alias publicos existen para que ContainerWiringTest pueda
 # pedirlos por su contrato, sin tocar la visibilidad en dev ni en produccion.
 services:
-    Xplaya\Core\Contract\ScopeResolverInterface:
+    Xplaya\Core\Access\Contract\ScopeResolverInterface:
         alias: Xplaya\Core\Access\ScopeResolver
         public: true
 
-    Xplaya\Core\Contract\FieldSecurityInterface:
+    Xplaya\Core\Access\Contract\FieldSecurityInterface:
         alias: Xplaya\Core\Access\FieldSecurity
         public: true
 
-    Xplaya\Core\Contract\PermissionGatewayInterface:
+    Xplaya\Core\Access\Contract\PermissionGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway
         public: true
 
     # EntityRegistry es una clase concreta, no una interfaz: no se puede
     # aliasear a si misma, asi que el alias de test lleva su propio id.
     test.xplaya.entity_registry:
-        alias: Xplaya\Core\Domain\Entity\EntityRegistry
+        alias: Xplaya\Core\Schema\EntityRegistry
         public: true
 
     test.xplaya.voter:
         alias: Xplaya\Core\Security\XplayaVoter
         public: true
 
-    Xplaya\Core\Contract\DataAccessInterface:
+    Xplaya\Core\Access\Contract\DataAccessInterface:
         alias: Xplaya\Core\Access\DataAccess
         public: true
 

@@ -22,7 +22,7 @@
 -- ------------------------------------------------------------
 -- TEAMS (departments)
 -- ------------------------------------------------------------
-INSERT INTO team (id, name, description) VALUES
+INSERT INTO xplaya_team (id, name, description) VALUES
     ('team-sales',    'Sales',             'New business and upsell to existing accounts'),
     ('team-actmgmt',  'Account Management','Ongoing relationship and commercial terms for existing clients'),
     ('team-finance',  'Finance',           'Credit terms, billing and financial oversight');
@@ -30,7 +30,7 @@ INSERT INTO team (id, name, description) VALUES
 -- ------------------------------------------------------------
 -- ROLES
 -- ------------------------------------------------------------
-INSERT INTO role (id, name, description, is_synthetic) VALUES
+INSERT INTO xplaya_role (id, name, description, is_synthetic) VALUES
     ('role-sales-rep',   'Sales Representative', 'Manages accounts and contacts within their team(s)', 0),
     ('role-acct-mgr',    'Account Manager',      'Manages the ongoing commercial relationship, including credit terms', 0),
     ('role-finance',     'Finance Analyst',      'Financial oversight across all accounts, read-only on business fields', 0),
@@ -42,24 +42,24 @@ INSERT INTO role (id, name, description, is_synthetic) VALUES
 -- ------------------------------------------------------------
 
 -- Sales Representative: team-scoped C/R/U on the 3 business entities, no delete
-INSERT INTO role_permission (role_id, entity_type, action, access_level)
+INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
 SELECT 'role-sales-rep', e.entity_type, a.action, 'team'
 FROM (SELECT 'Account' AS entity_type UNION SELECT 'Contact' UNION SELECT 'Task') e
 JOIN (SELECT 'create' AS action UNION SELECT 'read' UNION SELECT 'edit') a ON 1=1;
 
 -- Account Manager: team-scoped full CRUD on the 3 business entities
-INSERT INTO role_permission (role_id, entity_type, action, access_level)
+INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
 SELECT 'role-acct-mgr', e.entity_type, a.action, 'team'
 FROM (SELECT 'Account' AS entity_type UNION SELECT 'Contact' UNION SELECT 'Task') e
 JOIN (SELECT 'create' AS action UNION SELECT 'read' UNION SELECT 'edit' UNION SELECT 'delete') a ON 1=1;
 
 -- Finance Analyst: all-scope read on Account (needs to see every account, not just their team's)
-INSERT INTO role_permission (role_id, entity_type, action, access_level) VALUES
+INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level) VALUES
     ('role-finance', 'Account', 'read', 'all'),
     ('role-finance', 'Task',    'read', 'all');
 
 -- Administrator: all CRUD on everything, including the identity entities
-INSERT INTO role_permission (role_id, entity_type, action, access_level)
+INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
 SELECT 'role-admin', e.entity_type, a.action, 'all'
 FROM (SELECT 'User' AS entity_type UNION SELECT 'Team' UNION SELECT 'Role'
       UNION SELECT 'Account' UNION SELECT 'Contact' UNION SELECT 'Task') e
@@ -70,7 +70,7 @@ JOIN (SELECT 'create' AS action UNION SELECT 'read' UNION SELECT 'edit' UNION SE
 -- through the API/access layer, never with direct database credentials
 -- (see docs/00 and docs/03 on why this closes the earlier open question
 -- about how a dashboard tool is supposed to connect).
-INSERT INTO role_permission (role_id, entity_type, action, access_level)
+INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
 SELECT 'role-integration', e.entity_type, 'read', 'all'
 FROM (SELECT 'Account' AS entity_type UNION SELECT 'Contact' UNION SELECT 'Task') e;
 
@@ -94,7 +94,7 @@ FROM (SELECT 'Account' AS entity_type UNION SELECT 'Contact' UNION SELECT 'Task'
 -- see the field: roles merge permissively, so one silent role would grant
 -- it back by inheritance.
 -- ------------------------------------------------------------
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit) VALUES
+INSERT INTO xplaya_role_permission_field (role_id, entity_type, field, can_read, can_edit) VALUES
     ('role-sales-rep',   'Account', 'creditLimit', 0, 0),
     ('role-integration', 'Account', 'creditLimit', 0, 0);
 
@@ -111,7 +111,7 @@ INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_ed
 -- export, no mass update, no email, no messaging, and the data-privacy
 -- operations are not built.
 -- ------------------------------------------------------------
-INSERT INTO role_permission_global (role_id, permission, value) VALUES
+INSERT INTO xplaya_role_permission_global (role_id, permission, value) VALUES
     ('role-acct-mgr',    'assignment',  'team'),
     ('role-admin',       'assignment',  'all'),
     ('role-admin',       'dataPrivacy', 'yes'),
@@ -122,7 +122,7 @@ INSERT INTO role_permission_global (role_id, permission, value) VALUES
 -- ------------------------------------------------------------
 -- USERS
 -- ------------------------------------------------------------
-INSERT INTO user (id, name, email, user_type) VALUES
+INSERT INTO xplaya_user (id, name, email, user_type) VALUES
     ('user-matias',   'Matias Contreras',  'matias.contreras@example.com',  'regular'),
     ('user-rocio',    'Rocio Fernandez',   'rocio.fernandez@example.com',   'regular'),
     ('user-ignacio',  'Ignacio Bravo',     'ignacio.bravo@example.com',     'regular'),
@@ -133,7 +133,7 @@ INSERT INTO user (id, name, email, user_type) VALUES
 -- USER_ROLE - the multi-role case lives here:
 -- Rocio Fernandez = Sales Representative + Account Manager at once
 -- ------------------------------------------------------------
-INSERT INTO user_role (user_id, role_id) VALUES
+INSERT INTO xplaya_user_role (user_id, role_id) VALUES
     ('user-matias',  'role-sales-rep'),
     ('user-rocio',   'role-sales-rep'),
     ('user-rocio',   'role-acct-mgr'),
@@ -144,7 +144,7 @@ INSERT INTO user_role (user_id, role_id) VALUES
 -- ------------------------------------------------------------
 -- USER_TEAM
 -- ------------------------------------------------------------
-INSERT INTO user_team (user_id, team_id) VALUES
+INSERT INTO xplaya_user_team (user_id, team_id) VALUES
     ('user-matias',  'team-sales'),
     ('user-rocio',   'team-sales'),
     ('user-rocio',   'team-actmgmt'),
@@ -158,44 +158,44 @@ INSERT INTO user_team (user_id, team_id) VALUES
 -- actively managed for its ongoing commercial terms (Account Management) -
 -- so it belongs to BOTH teams at once.
 -- ------------------------------------------------------------
-INSERT INTO account (id, name, industry, website, credit_limit, assigned_user_id, created_by_id)
+INSERT INTO xplaya_account (id, name, industry, website, credit_limit, assigned_user_id, created_by_id)
 VALUES ('acct-andes-sur', 'Constructora Andes Sur SpA', 'Construction', 'https://andessur.example.com',
         15000000.00, 'user-rocio', 'user-rocio');
 
-INSERT INTO entity_team (entity_type, entity_id, team_id) VALUES
+INSERT INTO xplaya_entity_team (entity_type, entity_id, team_id) VALUES
     ('Account', 'acct-andes-sur', 'team-sales'),
     ('Account', 'acct-andes-sur', 'team-actmgmt');
 
 -- Contrast account: single team, no credit terms negotiated yet
-INSERT INTO account (id, name, industry, website, credit_limit, assigned_user_id, created_by_id)
+INSERT INTO xplaya_account (id, name, industry, website, credit_limit, assigned_user_id, created_by_id)
 VALUES ('acct-el-pilar', 'Ferreteria El Pilar Ltda.', 'Retail', 'https://elpilar.example.com',
         NULL, 'user-matias', 'user-matias');
 
-INSERT INTO entity_team (entity_type, entity_id, team_id) VALUES
+INSERT INTO xplaya_entity_team (entity_type, entity_id, team_id) VALUES
     ('Account', 'acct-el-pilar', 'team-sales');
 
 -- ------------------------------------------------------------
 -- CONTACTS
 -- ------------------------------------------------------------
-INSERT INTO contact (id, first_name, last_name, email, phone, title, account_id, assigned_user_id, created_by_id)
+INSERT INTO xplaya_contact (id, first_name, last_name, email, phone, title, account_id, assigned_user_id, created_by_id)
 VALUES ('cont-javiera', 'Javiera', 'Munoz', 'javiera.munoz@andessur.example.com', '+56 9 1111 1111',
         'Procurement Lead', 'acct-andes-sur', 'user-rocio', 'user-rocio');
 
-INSERT INTO entity_team (entity_type, entity_id, team_id) VALUES
+INSERT INTO xplaya_entity_team (entity_type, entity_id, team_id) VALUES
     ('Contact', 'cont-javiera', 'team-sales'),
     ('Contact', 'cont-javiera', 'team-actmgmt');
 
-INSERT INTO account_contact (account_id, contact_id, role)
+INSERT INTO xplaya_account_contact (account_id, contact_id, role)
 VALUES ('acct-andes-sur', 'cont-javiera', 'Decision Maker');
 
-INSERT INTO contact (id, first_name, last_name, email, phone, title, account_id, assigned_user_id, created_by_id)
+INSERT INTO xplaya_contact (id, first_name, last_name, email, phone, title, account_id, assigned_user_id, created_by_id)
 VALUES ('cont-bastian', 'Bastian', 'Herrera', 'bastian.herrera@elpilar.example.com', '+56 9 2222 2222',
         'General Manager', 'acct-el-pilar', 'user-matias', 'user-matias');
 
-INSERT INTO entity_team (entity_type, entity_id, team_id) VALUES
+INSERT INTO xplaya_entity_team (entity_type, entity_id, team_id) VALUES
     ('Contact', 'cont-bastian', 'team-sales');
 
-INSERT INTO account_contact (account_id, contact_id, role)
+INSERT INTO xplaya_account_contact (account_id, contact_id, role)
 VALUES ('acct-el-pilar', 'cont-bastian', 'Decision Maker');
 
 -- ------------------------------------------------------------
@@ -203,17 +203,17 @@ VALUES ('acct-el-pilar', 'cont-bastian', 'Decision Maker');
 -- (no dedicated account_task/contact_task table - see docs/00 and
 -- docs/02 on why this matches EspoCRM's own Task.parent field exactly).
 -- ------------------------------------------------------------
-INSERT INTO task (id, name, status, date_end, parent_type, parent_id, assigned_user_id, created_by_id)
+INSERT INTO xplaya_task (id, name, status, date_end, parent_type, parent_id, assigned_user_id, created_by_id)
 VALUES ('task-followup', 'Post-sale follow-up call', 'not_started',
         DATE_ADD(NOW(), INTERVAL 7 DAY), 'Account', 'acct-andes-sur', 'user-rocio', 'user-rocio');
 
-INSERT INTO entity_team (entity_type, entity_id, team_id) VALUES
+INSERT INTO xplaya_entity_team (entity_type, entity_id, team_id) VALUES
     ('Task', 'task-followup', 'team-sales'),
     ('Task', 'task-followup', 'team-actmgmt');
 
-INSERT INTO task (id, name, status, date_end, parent_type, parent_id, assigned_user_id, created_by_id)
+INSERT INTO xplaya_task (id, name, status, date_end, parent_type, parent_id, assigned_user_id, created_by_id)
 VALUES ('task-credit-review', 'Review credit line', 'not_started',
         DATE_ADD(NOW(), INTERVAL 3 DAY), 'Account', 'acct-andes-sur', 'user-ignacio', 'user-ignacio');
 
-INSERT INTO entity_team (entity_type, entity_id, team_id) VALUES
+INSERT INTO xplaya_entity_team (entity_type, entity_id, team_id) VALUES
     ('Task', 'task-credit-review', 'team-finance');

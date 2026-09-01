@@ -100,7 +100,7 @@ final class ConnectionIsolationPassTest extends TestCase
         $container->setDefinition(
             'Xplaya\Core\Access\ScopeResolver',
             (new Definition('Xplaya\Core\Access\ScopeResolver'))
-                ->addArgument(new Reference('Xplaya\Core\Contract\PermissionGatewayInterface')),
+                ->addArgument(new Reference('Xplaya\Core\Access\Contract\PermissionGatewayInterface')),
         );
 
         (new ConnectionIsolationPass())->process($container);

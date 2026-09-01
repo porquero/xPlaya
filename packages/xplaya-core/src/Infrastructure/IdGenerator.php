@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Infrastructure;
 
+use Xplaya\Core\Access\Contract\IdGeneratorInterface;
+
 /**
  * Generates application-side record ids, matching EspoCRM's own id shape:
  * a short random string, generated in PHP before the INSERT, never an
@@ -17,8 +19,11 @@ namespace Xplaya\Core\Infrastructure;
  * random_bytes() is used anyway because it is the standard, always-available
  * source of randomness in PHP 8.2+, with no reason to reach for anything
  * weaker.
+ *
+ * El motor no la conoce: pide Access\Contract\IdGeneratorInterface y el
+ * contenedor pone esta. Cambiar a ULID es registrar otra implementacion.
  */
-final class IdGenerator
+final class IdGenerator implements IdGeneratorInterface
 {
     private const LENGTH = 17;
 
@@ -26,7 +31,7 @@ final class IdGenerator
     // read aloud or tell apart in a support conversation.
     private const ALPHABET = '23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ';
 
-    public static function generate(): string
+    public function generate(): string
     {
         $alphabetLength = strlen(self::ALPHABET);
         $bytes = random_bytes(self::LENGTH);

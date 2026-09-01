@@ -9,10 +9,10 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
-use Xplaya\Core\Contract\DataAccessInterface;
-use Xplaya\Core\Contract\QueryCriteria;
-use Xplaya\Core\Contract\UserContext;
-use Xplaya\Core\Domain\Permission\UserType;
+use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Access\Permission\UserType;
 
 /**
  * DataAccess end to end, through the real container and a real database.
@@ -326,7 +326,7 @@ final class DataAccessTest extends KernelTestCase
     public function test_personal_data_marking_is_independent_from_permissions(): void
     {
         $container = self::getContainer();
-        /** @var \Xplaya\Core\Domain\Entity\EntityRegistry $registry */
+        /** @var \Xplaya\Core\Schema\EntityRegistry $registry */
         $registry = $container->get('test.xplaya.entity_registry');
 
         $personal = array_map(

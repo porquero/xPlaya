@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Exception;
 
-use Xplaya\Core\Domain\Permission\Action;
+use Xplaya\Core\Access\Permission\Action;
+use Xplaya\Core\Access\Query\ScopePredicate;
 
 /**
  * None of the actor's roles grant access to the entity/action/row in

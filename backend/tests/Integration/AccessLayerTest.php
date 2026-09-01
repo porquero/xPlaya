@@ -8,16 +8,16 @@ use PDO;
 use PHPUnit\Framework\TestCase;
 use Xplaya\Core\Access\FieldSecurity;
 use Xplaya\Core\Access\ScopeResolver;
-use Xplaya\Core\Contract\UserContext;
-use Xplaya\Core\Domain\Entity\AccountDefinition;
-use Xplaya\Core\Domain\Entity\ContactDefinition;
-use Xplaya\Core\Domain\Entity\EntityRegistry;
-use Xplaya\Core\Domain\Entity\RoleDefinition;
-use Xplaya\Core\Domain\Entity\TaskDefinition;
-use Xplaya\Core\Domain\Entity\TeamDefinition;
-use Xplaya\Core\Domain\Entity\UserDefinition;
-use Xplaya\Core\Domain\Permission\Action;
-use Xplaya\Core\Domain\Permission\UserType;
+use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Schema\Definition\AccountDefinition;
+use Xplaya\Core\Schema\Definition\ContactDefinition;
+use Xplaya\Core\Schema\EntityRegistry;
+use Xplaya\Core\Schema\Definition\RoleDefinition;
+use Xplaya\Core\Schema\Definition\TaskDefinition;
+use Xplaya\Core\Schema\Definition\TeamDefinition;
+use Xplaya\Core\Schema\Definition\UserDefinition;
+use Xplaya\Core\Access\Permission\Action;
+use Xplaya\Core\Access\Permission\UserType;
 use Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway;
 
 /**
@@ -82,7 +82,7 @@ final class AccessLayerTest extends TestCase
     }
 
     /** @return array<int,string> */
-    private function idsMatchingPredicate(string $table, \Xplaya\Core\Contract\ScopePredicate $predicate): array
+    private function idsMatchingPredicate(string $table, \Xplaya\Core\Access\Query\ScopePredicate $predicate): array
     {
         $sql = "SELECT id FROM {$table} WHERE deleted = 0 AND {$predicate->where->sql} ORDER BY id";
         $stmt = $this->pdo->prepare($sql);

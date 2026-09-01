@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Xplaya\Tests\Integration;
 
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Xplaya\Core\Contract\FieldSecurityInterface;
-use Xplaya\Core\Contract\PermissionGatewayInterface;
-use Xplaya\Core\Contract\ScopeResolverInterface;
-use Xplaya\Core\Domain\Entity\EntityRegistry;
+use Xplaya\Core\Access\Contract\FieldSecurityInterface;
+use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
+use Xplaya\Core\Access\Contract\ScopeResolverInterface;
+use Xplaya\Core\Schema\EntityRegistry;
 use Xplaya\Core\Security\XplayaVoter;
 
 /**

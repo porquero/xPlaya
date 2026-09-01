@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Schema\Definition;
+
+use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\Layout;
+use Xplaya\Core\Access\Meta\RelationDefinition;
+use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Schema\EntityDefinition;
+
+/**
+ * User does not support own/team scope in Phase 1 (a regular user cannot
+ * be assigned to a business team via entity_team semantics, and "own"
+ * would mean "a user's own user record", which is not a scope this phase
+ * models) - only 'no'/'all' access levels are meaningful for it. See
+ * docs/00's note on this simplification, carried over from v1.
+ */
+final class UserDefinition extends EntityDefinition
+{
+    public function name(): string
+    {
+        return 'User';
+    }
+
+    public function table(): string
+    {
+        return 'user';
+    }
+
+    public function fields(): array
+    {
+        return [
+            new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+            new FieldDefinition('name', 'name', FieldType::String, FieldVisibility::Standard, nullable: false, isPersonalData: true),
+            new FieldDefinition('email', 'email', FieldType::String, FieldVisibility::Standard, nullable: false, isPersonalData: true),
+            // Never leaves the access layer through the generic CRUD path - see FieldVisibility::Internal.
+            new FieldDefinition('passwordHash', 'password_hash', FieldType::String, FieldVisibility::Internal),
+            new FieldDefinition('userType', 'user_type', FieldType::Enum, FieldVisibility::Standard, nullable: false),
+            new FieldDefinition('isActive', 'is_active', FieldType::Bool, FieldVisibility::Standard, nullable: false),
+            new FieldDefinition('createdAt', 'created_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
+            new FieldDefinition('modifiedAt', 'modified_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
+            new FieldDefinition('deleted', 'deleted', FieldType::Bool, FieldVisibility::System, nullable: false),
+        ];
+    }
+
+    public function relations(): array
+    {
+        return [
+            new RelationDefinition('roles', RelationType::ManyToMany, 'Role', viaTable: 'user_role'),
+            new RelationDefinition('teams', RelationType::ManyToMany, 'Team', viaTable: 'user_team'),
+        ];
+    }
+
+    public function supportsOwnScope(): bool
+    {
+        return false;
+    }
+
+    public function supportsTeamScope(): bool
+    {
+        return false;
+    }
+
+    public function layout(): Layout
+    {
+        return new Layout(
+            listFields: ['name', 'email', 'userType', 'isActive'],
+            detailFields: ['name', 'email', 'userType', 'isActive', 'createdAt', 'modifiedAt'],
+        );
+    }
+}

@@ -1,4 +1,4 @@
-CREATE TABLE `account` (
+CREATE TABLE `xplaya_account (
   `id` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `deleted` tinyint(1) DEFAULT '0',
@@ -57,7 +57,7 @@ CREATE TABLE `account` (
 -- Estructura de tabla para la tabla `account_contact`
 --
 
-CREATE TABLE `account_contact` (
+CREATE TABLE `xplaya_account_contact (
   `id` bigint NOT NULL,
   `account_id` varchar(24) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `contact_id` varchar(24) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -147,7 +147,7 @@ CREATE TABLE `action_history_record` (
 --
 -- Indices de la tabla `account`
 --
-ALTER TABLE `account`
+ALTER TABLE `xplaya_account
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `UNIQ_CREATED_AT_ID` (`created_at`,`id`),
   ADD KEY `IDX_CREATED_AT` (`created_at`,`deleted`),
@@ -165,7 +165,7 @@ ALTER TABLE `account`
 --
 -- Indices de la tabla `account_contact`
 --
-ALTER TABLE `account_contact`
+ALTER TABLE `xplaya_account_contact
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `UNIQ_ACCOUNT_ID_CONTACT_ID` (`account_id`,`contact_id`),
   ADD KEY `IDX_ACCOUNT_ID` (`account_id`),
@@ -225,7 +225,7 @@ ALTER TABLE `action_history_record`
 --
 -- AUTO_INCREMENT de la tabla `account_contact`
 --
-ALTER TABLE `account_contact`
+ALTER TABLE `xplaya_account_contact
   MODIFY `id` bigint NOT NULL AUTO_INCREMENT;
 
 --

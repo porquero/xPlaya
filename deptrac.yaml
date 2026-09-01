@@ -1,28 +1,42 @@
 # Las reglas de arquitectura, ejecutables. Un import que cruce una frontera
 # no declarada aquí rompe el build - no queda como comentario en un doc que
-# nadie relee. Ver docs/07 §6.
+# nadie relee. Ver docs/11 §3.
 #
-#   vendor/bin/deptrac analyse --config-file=../deptrac.yaml   (desde backend/)
+#   backend\vendor\bin\deptrac analyse --config-file=deptrac.yaml   (desde la raíz)
+#
+# El monolito modular de docs/11 §2 se sostiene sobre una sola regla, y es
+# la que este archivo hace fallar: Access no importa de Schema. Mientras eso
+# se cumpla, partir Access en su propio paquete (docs/11 §4) es un
+# subtree-split y no una reescritura.
 deptrac:
     paths:
         - ./packages/xplaya-core/src
         - ./backend/src
 
     layers:
-        - name: Domain
-          collectors:
-              - type: directory
-                value: packages/xplaya-core/src/Domain/.*
-
-        - name: Contract
-          collectors:
-              - type: directory
-                value: packages/xplaya-core/src/Contract/.*
-
+        # El motor: permisos de fila y de campo, y el vocabulario que
+        # necesita para trabajar (Meta, Query, Permission, Contract).
+        # Que EntityMeta viva acá y no en Schema es deliberado: el
+        # consumidor declara lo que necesita, el productor lo cumple.
         - name: Access
           collectors:
               - type: directory
                 value: packages/xplaya-core/src/Access/.*
+
+        # El productor de metadatos: de dónde salen las entidades. Hoy
+        # clases PHP; en la Fase 2, filas de entity_definition.
+        - name: Schema
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Schema/.*
+
+        # Entity Manager: controladores y formularios. Todavía vacío; la
+        # capa existe desde ahora para que el día que aparezca ya tenga
+        # sus límites puestos y no se descubran después.
+        - name: Admin
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Admin/.*
 
         - name: Infrastructure
           collectors:
@@ -45,29 +59,34 @@ deptrac:
                 value: backend/src/Custom/.*
 
     ruleset:
-        # El dominio y los contratos no saben nada de persistencia: si algún
-        # día aparece un import de Doctrine o PDO acá arriba, falla el build.
-        Domain:
-            - Contract
+        # LA REGLA. Access no lista nada: ni Schema, ni Infrastructure, ni
+        # Security. Se tipa contra sus propias interfaces y alguien más las
+        # satisface. No es purismo - es lo que permite que exista un
+        # xplaya/access instalable sobre entidades Doctrine tradicionales,
+        # sin arrastrar el Entity Manager dinámico (docs/11 §4).
+        Access: ~
+
+        # Un solo sentido: Schema conoce a Access porque produce el
+        # EntityMeta que Access consume. Al revés nunca.
+        Schema:
             - Access
-        Contract:
-            - Domain
-        Access:
-            - Contract
-            - Domain
 
         Infrastructure:
-            - Contract
-            - Domain
             - Access
         Security:
-            - Contract
-            - Domain
             - Access
+
+        # Admin es la única capa del núcleo que ve las dos, y por eso es la
+        # única que puede quedar acoplada al Entity Manager. Está bien: es
+        # justo la parte que no viaja en el paquete recortado.
+        Admin:
+            - Access
+            - Schema
+
         CoreBundle:
-            - Contract
-            - Domain
             - Access
+            - Schema
+            - Admin
             - Infrastructure
             - Security
 
@@ -75,7 +94,6 @@ deptrac:
         # regla que NO está escrita: ninguna capa del núcleo lista a Custom,
         # así que el motor no puede depender de la customización de nadie.
         Custom:
-            - Contract
-            - Domain
             - Access
+            - Schema
             - Security

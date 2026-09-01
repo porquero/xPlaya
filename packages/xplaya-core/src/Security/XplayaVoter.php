@@ -6,8 +6,8 @@ namespace Xplaya\Core\Security;
 
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
-use Xplaya\Core\Contract\ScopeResolverInterface;
-use Xplaya\Core\Domain\Permission\Action;
+use Xplaya\Core\Access\Contract\ScopeResolverInterface;
+use Xplaya\Core\Access\Permission\Action;
 
 /**
  * Exposes the permission engine through Symfony's own security contract, so

@@ -12,16 +12,29 @@ services:
     # A client bundle adds its own the same way; autoconfiguration tags
     # every EntityDefinition subclass, so nothing here needs editing.
     # ------------------------------------------------------------------
-    Xplaya\Core\Domain\Entity\UserDefinition: ~
-    Xplaya\Core\Domain\Entity\TeamDefinition: ~
-    Xplaya\Core\Domain\Entity\RoleDefinition: ~
-    Xplaya\Core\Domain\Entity\AccountDefinition: ~
-    Xplaya\Core\Domain\Entity\ContactDefinition: ~
-    Xplaya\Core\Domain\Entity\TaskDefinition: ~
+    Xplaya\Core\Schema\Definition\UserDefinition: ~
+    Xplaya\Core\Schema\Definition\TeamDefinition: ~
+    Xplaya\Core\Schema\Definition\RoleDefinition: ~
+    Xplaya\Core\Schema\Definition\AccountDefinition: ~
+    Xplaya\Core\Schema\Definition\ContactDefinition: ~
+    Xplaya\Core\Schema\Definition\TaskDefinition: ~
 
-    Xplaya\Core\Domain\Entity\EntityRegistry:
+    # La convencion de nombres fisicos. Un solo servicio, inyectado en
+    # todo lo que nombra una tabla, para que el prefijo no pueda quedar
+    # aplicado a medias (docs/11 §5).
+    Xplaya\Core\Access\Meta\TableNaming:
+        arguments:
+            $prefix: '%xplaya_core.table_prefix%'
+
+    Xplaya\Core\Schema\EntityRegistry:
         arguments:
             $definitions: !tagged_iterator xplaya.entity
+
+    # El motor se tipa contra la interfaz, nunca contra el registro concreto:
+    # es lo que permite que en la Fase 2 el origen de las definiciones pase a
+    # ser la tabla entity_definition sin tocar una linea del motor (docs/04 §1).
+    Xplaya\Core\Access\Contract\EntityMetaProviderInterface:
+        alias: Xplaya\Core\Schema\EntityRegistry
 
     # ------------------------------------------------------------------
     # Persistence boundary. These two services, and only these two, are
@@ -39,7 +52,7 @@ services:
         arguments:
             $pdo: '@xplaya.pdo'
 
-    Xplaya\Core\Contract\PermissionGatewayInterface:
+    Xplaya\Core\Access\Contract\PermissionGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway
 
     # La otra mitad del SQL: las entidades de negocio. Junto al gateway de
@@ -48,18 +61,18 @@ services:
         arguments:
             $connection: '@doctrine.dbal.default_connection'
 
-    Xplaya\Core\Contract\EntityGatewayInterface:
+    Xplaya\Core\Access\Contract\EntityGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway
 
     # ------------------------------------------------------------------
     # Permission engine
     # ------------------------------------------------------------------
     Xplaya\Core\Access\ScopeResolver: ~
-    Xplaya\Core\Contract\ScopeResolverInterface:
+    Xplaya\Core\Access\Contract\ScopeResolverInterface:
         alias: Xplaya\Core\Access\ScopeResolver
 
     Xplaya\Core\Access\FieldSecurity: ~
-    Xplaya\Core\Contract\FieldSecurityInterface:
+    Xplaya\Core\Access\Contract\FieldSecurityInterface:
         alias: Xplaya\Core\Access\FieldSecurity
 
     # ------------------------------------------------------------------
@@ -70,7 +83,7 @@ services:
     Xplaya\Core\Access\RowMapper: ~
 
     Xplaya\Core\Access\DataAccess: ~
-    Xplaya\Core\Contract\DataAccessInterface:
+    Xplaya\Core\Access\Contract\DataAccessInterface:
         alias: Xplaya\Core\Access\DataAccess
 
     # ------------------------------------------------------------------
@@ -83,3 +96,9 @@ services:
     # Infrastructure
     # ------------------------------------------------------------------
     Xplaya\Core\Infrastructure\IdGenerator: ~
+
+    # DataAccess se tipa contra la interfaz, nunca contra esta clase:
+    # es lo que mantiene a Access sin dependencias hacia afuera, y lo
+    # que deptrac verifica en cada build (docs/11 §3).
+    Xplaya\Core\Access\Contract\IdGeneratorInterface:
+        alias: Xplaya\Core\Infrastructure\IdGenerator

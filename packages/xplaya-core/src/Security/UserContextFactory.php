@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Security;
 
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
-use Xplaya\Core\Contract\UserContext;
+use Xplaya\Core\Access\UserContext;
 
 /**
  * Turns Symfony's authenticated token into the engine's UserContext.

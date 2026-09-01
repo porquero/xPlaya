@@ -8,7 +8,8 @@ use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
-use Xplaya\Core\Domain\Entity\EntityDefinition;
+use Xplaya\Core\Schema\EntityDefinition;
+use Xplaya\Core\Schema\EntityRegistry;
 
 final class XplayaCoreExtension extends Extension
 {
@@ -16,6 +17,7 @@ final class XplayaCoreExtension extends Extension
     {
         $config = $this->processConfiguration(new Configuration(), $configs);
         $container->setParameter('xplaya_core.default_locale', $config['default_locale']);
+        $container->setParameter('xplaya_core.table_prefix', $config['table_prefix']);
 
         (new YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config')))
             ->load('services.yaml');

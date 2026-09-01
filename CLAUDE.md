@@ -44,7 +44,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 6. **Nombres: camelCase para el nombre lógico, snake_case para la columna.**
    Todo lo que no sea la capa de persistencia habla camelCase — incluidos
    `role_permission_field.field` y las claves de i18n. La traducción ocurre
-   solo en `EntityDefinition::columnFor()` / `logicalNameFor()`. Nunca
+   solo en `EntityMeta::columnFor()` / `logicalNameFor()`. Nunca
    escribas un nombre de columna a mano fuera de `Infrastructure/`.
 
 7. **Nada en `packages/xplaya-core/` puede depender de `backend/src/Custom/`.**
@@ -56,14 +56,35 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 
 9. **Borrado lógico**: `deleted = 1`, nunca `DELETE`.
 
+10. **El motor sólo ve `EntityMeta`.** `EntityDefinition::toMeta()` es el
+    único puente, y es `final`. Nada en `Access/` importa de `Schema/`: el
+    motor se tipa contra `EntityMetaProviderInterface`, y de dónde salen las
+    definiciones (clases hoy, tabla `entity_definition` en la Fase 2) no es
+    asunto suyo. `deptrac` rompe el build si alguien cruza. Ver docs/04 §1 y
+    docs/11 §2.
+
+11. **El nombre lógico y el tipo de un campo son inmutables.** Ni para el
+    administrador ni para nadie. Renombrar corrompe en silencio
+    `role_permission_field.field` y las claves de i18n; cambiar el tipo se
+    hace con *expand and contract* y el campo viejo pasa a `Deprecated`, que
+    conserva el dato y lo saca del motor. Ver docs/04 §2 y §3.
+
+12. **Toda tabla se nombra con `TableNaming::physical()`.** El prefijo
+    (`xplaya_` por defecto) se decide al instalar y no se cambia después.
+    Nunca escribas un nombre de tabla literal en SQL — incluidas las tablas
+    puente de las relaciones, que son las que se olvidan. Ver docs/11 §5.
+
 ## Dónde va cada cosa
 
 | Quiero... | Va en |
 |---|---|
-| Una entidad nueva del sistema base | `packages/xplaya-core/src/Domain/Entity/` |
+| Una entidad nueva del sistema base | `packages/xplaya-core/src/Schema/Definition/` |
 | Una entidad de un cliente concreto | `backend/src/Custom/Entity/` (se autoetiqueta) |
 | Cambiar comportamiento del núcleo desde un cliente | decorar el servicio, nunca editar core |
 | Lógica de permisos | `packages/xplaya-core/src/Access/` y en ningún otro lugar |
+| Vocabulario que consume el motor (EntityMeta, FieldType, Action...) | `packages/xplaya-core/src/Access/{Meta,Permission,Query}/` |
+| Una interfaz que el motor necesita que otro cumpla | `packages/xplaya-core/src/Access/Contract/` |
+| Cómo se producen las definiciones de entidad | `packages/xplaya-core/src/Schema/` |
 | SQL | `packages/xplaya-core/src/Infrastructure/Persistence/` y en ningún otro lugar |
 | Etiquetas visibles para el usuario | `packages/xplaya-core/src/Resources/i18n/{locale}/` |
 
@@ -81,5 +102,10 @@ Symfony, y **`DataAccess` completo** (find/list/create/update/delete/relate,
 con enmascarado por fila, herencia de `createdBy`/`assignedUser`/`teams`,
 relink por upsert y re-evaluación del ACL en cada salto de relación).
 
-**Falta**: autenticación, capa HTTP/API, UI, y el Entity Manager dinámico.
-No inventes que existen.
+La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
+de metadatos), `Admin/` (vacío) — y `deptrac.yaml` la verifica en cada build.
+
+**Falta**: autenticación, capa HTTP/API, UI, el Entity Manager dinámico y
+`SchemaSynchronizer` (diseñado en docs/10, sin una línea escrita). Tampoco
+existen las operaciones de privacidad de datos ni los 7 permisos globales
+que no son `assignment`. No inventes que existen.

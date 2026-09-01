@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Security;
 
-use Xplaya\Core\Domain\Permission\UserType;
+use Xplaya\Core\Access\Permission\UserType;
 
 /**
  * What the engine needs from whatever the app calls "the logged-in user".

@@ -24,6 +24,14 @@ final class Configuration implements ConfigurationInterface
                     ->defaultValue('es_ES')
                     ->info('Locale used to resolve entity/field labels when the request carries none.')
                 ->end()
+                ->scalarNode('table_prefix')
+                    ->defaultValue('xplaya_')
+                    ->info(
+                        'Prefijo de TODAS las tablas del motor. Se decide al instalar y no se '
+                        . 'cambia despues: cambiarlo no renombra nada, deja al motor consultando '
+                        . 'tablas que no existen. Cadena vacia = sin prefijo (docs/11 §5).'
+                    )
+                ->end()
             ->end();
 
         return $treeBuilder;

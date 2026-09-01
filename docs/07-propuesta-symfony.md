@@ -141,11 +141,11 @@ Pediste un manual para desarrolladores y archivos `.md` con instrucciones para I
 
 **Para humanos:** `docs/manual-desarrollador.md` — cómo agregar una entidad, cómo extender sin tocar core, cómo se resuelve un permiso de punta a punta, qué NO hacer nunca.
 
-**Para IA:** `CLAUDE.md` en la raíz — es la convención que Claude Code lee automáticamente al abrir el proyecto. Y `CLAUDE.md` por subdirectorio para reglas locales: uno en `src/Access/` que diga "nunca construyas SQL de permisos fuera de `ScopeResolver`; si necesitas un predicado nuevo, va acá", uno en `src/Domain/Entity/` que explique la regla camelCase/snake_case. Se leen solos, en el momento en que importan.
+**Para IA:** `CLAUDE.md` en la raíz — es la convención que Claude Code lee automáticamente al abrir el proyecto. Y `CLAUDE.md` por subdirectorio para reglas locales: uno en `src/Access/` que diga "nunca construyas SQL de permisos fuera de `ScopeResolver`; si necesitas un predicado nuevo, va acá", uno en `src/Schema/Definition/` que explique la regla camelCase/snake_case. Se leen solos, en el momento en que importan.
 
 **Y lo que de verdad hace que se cumplan: verificarlas en el pipeline.**
 
-- **Deptrac** (`qossmic/deptrac`) — declaras capas (`Domain`, `Contract`, `Access`, `Infrastructure`, `Controller`) y reglas entre ellas: *Domain no depende de Infrastructure*, *CoreBundle no depende de CustomBundle*, *solo Infrastructure puede importar Doctrine*. Una violación es un build rojo, no un comentario que alguien ignoró en un code review. Esto convierte tus seis requisitos —encapsulamiento, atomización, control de acceso a datos— en aserciones ejecutables.
+- **Deptrac** (`deptrac/deptrac`) — declaras capas y reglas entre ellas. Las que finalmente quedaron están en `deptrac.yaml` y se explican en docs/11 §3: `Access` no depende de nada, `Schema` depende de `Access` y nunca al revés, y ninguna capa del núcleo depende de `Custom`. Una violación es un build rojo, no un comentario que alguien ignoró en un code review. Esto convierte tus seis requisitos —encapsulamiento, atomización, control de acceso a datos— en aserciones ejecutables.
 - **PHPStan** nivel máximo con `phpstan/phpstan-symfony`.
 - **PHP-CS-Fixer** con el ruleset de Symfony.
 - **Rector** — te automatiza buena parte del salto entre versiones mayores de Symfony, que es tu costo recurrente con N instancias.

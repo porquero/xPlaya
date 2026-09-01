@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Meta;
+
+use Xplaya\Core\Access\Query\QueryCriteria;
+
+/**
+ * One field of an entity, and the ONE place the camelCase (logical) /
+ * snake_case (physical column) split lives - matching EspoCRM, where the
+ * ORM/API/metadata speak camelCase (`creditLimit`) and the database column
+ * stays snake_case (`credit_limit`). See docs/04.
+ *
+ * $logicalName is what role_permission_field.field, i18n dictionary keys,
+ * QueryCriteria filters/orderBy keys, and DataAccess's create()/update()
+ * payloads all use from now on. $column is a persistence-layer detail -
+ * only Infrastructure/Persistence and this class itself should ever read
+ * it. Nothing else in `core/` should hardcode a snake_case name again.
+ */
+final class FieldDefinition
+{
+    public function __construct(
+        public readonly string $logicalName,
+        public readonly string $column,
+        public readonly FieldType $type,
+        public readonly FieldVisibility $visibility = FieldVisibility::Standard,
+        public readonly bool $nullable = true,
+        /**
+         * Whether this field holds personal data about an identifiable
+         * person, in the data-protection sense.
+         *
+         * This is a SEPARATE axis from permissions and the two must not be
+         * conflated: it does not make a field harder to read, and a field
+         * being readable says nothing about whether it is personal. It
+         * exists so the system can answer "what personal data do we hold
+         * about this person" and "erase it", governed by its own role
+         * permission - exactly how EspoCRM separates Data Privacy from
+         * CRUD and field-level access. See docs/08.
+         */
+        public readonly bool $isPersonalData = false,
+    ) {
+    }
+}

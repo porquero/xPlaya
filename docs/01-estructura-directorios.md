@@ -17,17 +17,26 @@ xPlaya/
 │           │   ├── Configuration.php
 │           │   └── CompilerPass/
 │           │       └── ConnectionIsolationPass.php   impide inyectar la conexión fuera de la allowlist
-│           ├── Domain/
-│           │   ├── Entity/          Clase+Modelo+Layout por entidad + EntityRegistry (docs/04)
-│           │   └── Permission/      Action, AccessLevel, UserType
-│           ├── Contract/            interfaces estables + value objects (sin dependencias de framework)
-│           ├── Access/
+│           ├── Access/             EL MOTOR — no importa NADA de las capas de abajo (docs/11 §2)
+│           │   ├── DataAccess.php       único punto de entrada a lectura y escritura (docs/03)
 │           │   ├── ScopeResolver.php    unión de predicados — verificado (docs/05)
 │           │   ├── FieldSecurity.php    enmascarado por acceso a fila — verificado
+│           │   ├── RowMapper.php        frontera camelCase/snake_case + aplicación de la máscara
+│           │   ├── GlobalPermissionResolver.php   tercer eje de permisos (docs/09)
+│           │   ├── UserContext.php
+│           │   ├── Contract/        las interfaces que el motor DECLARA necesitar
+│           │   ├── Meta/            EntityMeta, FieldDefinition, FieldVisibility, TableNaming
+│           │   ├── Permission/      Action, AccessLevel, UserType, GlobalPermission
+│           │   ├── Query/           QueryCriteria, ScopePredicate, ResultCollection
 │           │   └── Exception/
+│           ├── Schema/              EL PRODUCTOR DE METADATOS — depende de Access, nunca al revés
+│           │   ├── EntityDefinition.php   toMeta() es el único puente hacia el motor (docs/04 §1)
+│           │   ├── EntityRegistry.php
+│           │   └── Definition/      Clase+Modelo+Layout por entidad (docs/04)
+│           ├── Admin/               Entity Manager — declarado y vacío (docs/11 §2)
 │           ├── Security/            puente hacia Symfony Security: XplayaVoter, UserContextFactory
 │           ├── Infrastructure/
-│           │   ├── Persistence/     PdoFactory, PdoPermissionGateway — único lugar con SQL
+│           │   ├── Persistence/     PdoFactory, PdoPermissionGateway, DbalEntityGateway — único lugar con SQL
 │           │   └── IdGenerator.php
 │           └── Resources/
 │               ├── config/services.yaml

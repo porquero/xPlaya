@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Xplaya\Core\Infrastructure\Persistence;
 
 use PDO;
-use Xplaya\Core\Contract\PermissionGatewayInterface;
+use Xplaya\Core\Access\Meta\TableNaming;
+use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 
 /**
  * Plain PDO implementation - the permission engine's own tables are read
@@ -35,7 +36,10 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
     /** @var array<string, array<int, string>> */
     private array $userTeamCache = [];
 
-    public function __construct(private readonly PDO $pdo)
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly TableNaming $naming = new TableNaming(),
+    )
     {
     }
 
@@ -53,7 +57,7 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         $placeholders = $this->placeholders($roleIds);
         $stmt = $this->pdo->prepare(
             "SELECT role_id, action, access_level
-             FROM role_permission
+             FROM {$this->naming->physical('role_permission')}
              WHERE entity_type = :entityType
                AND deleted = 0
                AND role_id IN ({$placeholders})"
@@ -74,7 +78,7 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         $placeholders = $this->placeholders($roleIds);
         $stmt = $this->pdo->prepare(
             "SELECT role_id, field, can_read, can_edit
-             FROM role_permission_field
+             FROM {$this->naming->physical('role_permission_field')}
              WHERE entity_type = :entityType
                AND deleted = 0
                AND role_id IN ({$placeholders})"
@@ -104,11 +108,11 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         }
 
         $stmt = $this->pdo->prepare(
-            'SELECT team_id
-             FROM entity_team
+            "SELECT team_id
+             FROM {$this->naming->physical('entity_team')}
              WHERE entity_type = :entityType
                AND entity_id = :entityId
-               AND deleted = 0'
+               AND deleted = 0"
         );
         $stmt->execute(['entityType' => $entityType, 'entityId' => $entityId]);
 
@@ -131,7 +135,7 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         $placeholders = implode(', ', array_map(static fn (int $i) => ":e{$i}", array_keys($missing)));
         $stmt = $this->pdo->prepare(
             "SELECT entity_id, team_id
-             FROM entity_team
+             FROM {$this->naming->physical('entity_team')}
              WHERE entity_type = :entityType
                AND deleted = 0
                AND entity_id IN ({$placeholders})"
@@ -168,7 +172,7 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         $placeholders = $this->placeholders($roleIds);
         $stmt = $this->pdo->prepare(
             "SELECT role_id, permission, value
-             FROM role_permission_global
+             FROM {$this->naming->physical('role_permission_global')}
              WHERE deleted = 0
                AND role_id IN ({$placeholders})"
         );
@@ -185,7 +189,7 @@ final class PdoPermissionGateway implements PermissionGatewayInterface
         }
 
         $stmt = $this->pdo->prepare(
-            'SELECT team_id FROM user_team WHERE user_id = :userId AND deleted = 0'
+            "SELECT team_id FROM {$this->naming->physical('user_team')} WHERE user_id = :userId AND deleted = 0"
         );
         $stmt->execute(['userId' => $userId]);
 

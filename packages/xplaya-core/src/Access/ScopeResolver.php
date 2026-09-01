@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access;
 
-use Xplaya\Core\Contract\PermissionGatewayInterface;
-use Xplaya\Core\Contract\QueryFragment;
-use Xplaya\Core\Contract\ScopePredicate;
-use Xplaya\Core\Contract\ScopeResolverInterface;
-use Xplaya\Core\Contract\UserContext;
-use Xplaya\Core\Domain\Entity\EntityRegistry;
-use Xplaya\Core\Domain\Permission\AccessLevel;
-use Xplaya\Core\Domain\Permission\Action;
+use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
+use Xplaya\Core\Access\Query\QueryFragment;
+use Xplaya\Core\Access\Query\ScopePredicate;
+use Xplaya\Core\Access\Contract\ScopeResolverInterface;
+use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\TableNaming;
+use Xplaya\Core\Access\Permission\AccessLevel;
+use Xplaya\Core\Access\Permission\Action;
 
 /**
  * First real implementation of the algorithm described in docs/03 §2.3 -
@@ -30,13 +31,14 @@ final class ScopeResolver implements ScopeResolverInterface
 {
     public function __construct(
         private readonly PermissionGatewayInterface $gateway,
-        private readonly EntityRegistry $entities,
+        private readonly EntityMetaProviderInterface $entities,
+        private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
 
     public function resolve(UserContext $actor, string $entityType, Action $action): ScopePredicate
     {
-        $meta = $this->entities->get($entityType)->toMeta();
+        $meta = $this->entities->get($entityType);
         $levelByRole = $this->effectiveLevelsByRole($actor->roleIds, $entityType, $action);
 
         [$allRoleIds, $ownRoleIds, $teamRoleIds] = $this->partitionByLevel($levelByRole, $meta->supportsOwnScope, $meta->supportsTeamScope);
@@ -72,7 +74,7 @@ final class ScopeResolver implements ScopeResolverInterface
             }
             $parameters['scopeEntityType'] = $entityType;
             $terms[] = "({$table}.id IN (
-                SELECT entity_id FROM entity_team
+                SELECT entity_id FROM {$this->naming->physical('entity_team')}
                 WHERE entity_type = :scopeEntityType
                   AND team_id IN (" . implode(', ', $teamPlaceholders) . ")
                   AND deleted = 0
@@ -94,7 +96,7 @@ final class ScopeResolver implements ScopeResolverInterface
 
     public function rolesWithAccessToRow(UserContext $actor, string $entityType, Action $action, array $row): array
     {
-        $meta = $this->entities->get($entityType)->toMeta();
+        $meta = $this->entities->get($entityType);
         $levelByRole = $this->effectiveLevelsByRole($actor->roleIds, $entityType, $action);
 
         if ($levelByRole === []) {

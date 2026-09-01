@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access;
 
-use Xplaya\Core\Contract\PermissionGatewayInterface;
-use Xplaya\Core\Contract\UserContext;
-use Xplaya\Core\Domain\Permission\GlobalPermission;
-use Xplaya\Core\Domain\Permission\GlobalPermissionValue;
+use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
+use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Access\Permission\GlobalPermission;
+use Xplaya\Core\Access\Permission\GlobalPermissionValue;
 
 /**
  * Resolves the role-level permissions of an actor (docs/09).

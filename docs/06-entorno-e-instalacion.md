@@ -15,7 +15,7 @@ Esto cierra la pregunta 1 de `docs/00`: no instalé Slim/Doctrine DBAL porque no
 
 Con PHP 8.4 (ya presente en mi sandbox) armé una réplica exacta de `backend/core/` y corrí dos scripts contra ella:
 
-1. Un smoke test de `Domain/Entity/*` (el registro de las 6 entidades, el mapeo camelCase↔snake_case, las exclusiones de campos System/Internal, que cada layout referencia campos que existen) - 100% en PHP puro, sin dependencias.
+1. Un smoke test de `Schema/*` (el registro de las 6 entidades, el mapeo camelCase↔snake_case, las exclusiones de campos System/Internal, que cada layout referencia campos que existen) - 100% en PHP puro, sin dependencias.
 2. Un test de integración de `Access/ScopeResolver.php` y `Access/FieldSecurity.php` contra una MariaDB real (instalada solo en mi sandbox, con tu `schema.sql` + `seed_demo.sql` cargados) - usando `PdoPermissionGateway`, que habla PDO puro, sin Doctrine.
 
 Los 15 escenarios pasaron, incluyendo los 3 requisitos de validación del prototipo (ver docs/05 para el detalle). El código que quedó en tu carpeta es exactamente el que pasó esas pruebas (mismos checksums) - no es una versión "a ciegas" sin verificar, sólo no puede ejecutarse en tu propia máquina todavía.
