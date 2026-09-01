@@ -27,8 +27,8 @@ final class UserDefinition extends EntityDefinition
     {
         return [
             new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
-            new FieldDefinition('name', 'name', FieldType::String, FieldVisibility::Standard, nullable: false),
-            new FieldDefinition('email', 'email', FieldType::String, FieldVisibility::Standard, nullable: false),
+            new FieldDefinition('name', 'name', FieldType::String, FieldVisibility::Standard, nullable: false, isPersonalData: true),
+            new FieldDefinition('email', 'email', FieldType::String, FieldVisibility::Standard, nullable: false, isPersonalData: true),
             // Never leaves the access layer through the generic CRUD path - see FieldVisibility::Internal.
             new FieldDefinition('passwordHash', 'password_hash', FieldType::String, FieldVisibility::Internal),
             new FieldDefinition('userType', 'user_type', FieldType::Enum, FieldVisibility::Standard, nullable: false),

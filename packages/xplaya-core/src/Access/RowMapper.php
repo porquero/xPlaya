@@ -117,11 +117,10 @@ final class RowMapper
         return $field->column;
     }
 
-    /** Standard and Sensitive are both governed by role_permission_field; System and Internal are not. */
+    /** Only Standard fields are governed by role_permission_field; System and Internal are not. */
     private function isSecurable(FieldDefinition $field): bool
     {
-        return $field->visibility === FieldVisibility::Standard
-            || $field->visibility === FieldVisibility::Sensitive;
+        return $field->visibility === FieldVisibility::Standard;
     }
 
     private function cast(FieldDefinition $field, mixed $value): mixed

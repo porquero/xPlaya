@@ -241,4 +241,58 @@ final class DataAccessTest extends KernelTestCase
 
         self::assertCount(2, $teams->rows, 'the multi-team account, via entity_team');
     }
+
+    public function test_a_user_with_no_roles_reaches_nothing(): void
+    {
+        // The rule, stated plainly: an active user without roles may log in
+        // and nothing else. Not an edge case - the intended answer.
+        $nobody = new UserContext('user-sin-roles', [], [], UserType::Regular);
+
+        $this->expectException(AccessDeniedException::class);
+        $this->dataAccess->find('Account', 'acct-andes-sur', $nobody);
+    }
+
+    public function test_entity_permission_does_not_imply_field_permission(): void
+    {
+        // A role with read-all on Account and not one row in
+        // role_permission_field: it reaches the record and sees no business
+        // field whatsoever. Permission is granted, never inferred (docs/08).
+        $this->connection->executeStatement(
+            "INSERT INTO role (id, name, is_synthetic) VALUES ('role-mudo', 'Rol sin campos', 0)",
+        );
+        $this->connection->executeStatement(
+            "INSERT INTO role_permission (role_id, entity_type, action, access_level)
+             VALUES ('role-mudo', 'Account', 'read', 'all')",
+        );
+
+        $actor = new UserContext('user-mudo', ['role-mudo'], [], UserType::Regular);
+        $record = $this->dataAccess->find('Account', 'acct-andes-sur', $actor);
+
+        self::assertNotNull($record, 'the entity permission does reach the row');
+        self::assertArrayNotHasKey('name', $record);
+        self::assertArrayNotHasKey('creditLimit', $record);
+        self::assertArrayHasKey('id', $record, 'only System fields remain - they are not role-configurable');
+    }
+
+    public function test_personal_data_marking_is_independent_from_permissions(): void
+    {
+        $container = self::getContainer();
+        /** @var \Xplaya\Core\Domain\Entity\EntityRegistry $registry */
+        $registry = $container->get('test.xplaya.entity_registry');
+
+        $personal = array_map(
+            static fn ($field) => $field->logicalName,
+            $registry->get('Contact')->personalDataFields(),
+        );
+        sort($personal);
+        self::assertSame(['email', 'firstName', 'lastName', 'phone'], $personal);
+
+        // Commercially sensitive is not the same as personal.
+        self::assertSame([], $registry->get('Account')->personalDataFields());
+
+        // And the marking does not restrict anything: whoever was granted
+        // the field reads it, personal or not.
+        $contact = $this->dataAccess->find('Contact', 'cont-javiera', $this->matias);
+        self::assertSame('Javiera', $contact['firstName']);
+    }
 }

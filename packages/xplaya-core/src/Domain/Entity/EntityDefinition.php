@@ -96,11 +96,7 @@ abstract class EntityDefinition
     {
         return array_values(array_filter(
             $this->fields(),
-            static fn (FieldDefinition $f) => in_array(
-                $f->visibility,
-                [FieldVisibility::Standard, FieldVisibility::Sensitive],
-                true,
-            ),
+            static fn (FieldDefinition $f) => $f->visibility === FieldVisibility::Standard,
         ));
     }
 
@@ -119,6 +115,21 @@ abstract class EntityDefinition
         return array_values(array_filter(
             $this->fields(),
             static fn (FieldDefinition $f) => $f->visibility === FieldVisibility::Internal,
+        ));
+    }
+
+    /**
+     * Fields holding personal data, for the data-privacy features (view and
+     * erase). Independent of permissions: this list is not consulted when
+     * deciding what an actor may read. See docs/08.
+     *
+     * @return array<int, FieldDefinition>
+     */
+    public function personalDataFields(): array
+    {
+        return array_values(array_filter(
+            $this->fields(),
+            static fn (FieldDefinition $f) => $f->isPersonalData,
         ));
     }
 

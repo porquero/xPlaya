@@ -16,7 +16,7 @@ El esquema de base de datos y el diseño de la capa de acceso están aprobados. 
 6. `docs/05-motor-de-permisos-implementacion.md` — la implementación real de `ScopeResolver`/`FieldSecurity`, y cómo se verificó.
 7. `docs/06-entorno-e-instalacion.md` — por qué no pude instalar Composer/Slim por ti, y los comandos exactos para tu WSL.
 8. `docs/07-propuesta-symfony.md` — la migración a Symfony 7.4 LTS: estructura de paquetes, mecanismos de extensión y qué sobrevivió intacto. Aprobada y ejecutada.
-9. `docs/08-permisos-de-campo-por-omision.md` — qué pasa con un campo que ningún rol declaró, y por qué cambié el criterio de docs/03. **Necesita tu decisión.**
+9. `docs/08-permisos-explicitos-y-datos-personales.md` — por qué nada se concede por omisión, y por qué "dato personal" es un eje distinto de los permisos.
 
 ## Qué hay hoy en el filesystem
 

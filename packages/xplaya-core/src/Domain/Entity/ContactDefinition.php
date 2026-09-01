@@ -20,10 +20,10 @@ final class ContactDefinition extends EntityDefinition
     {
         return [
             new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
-            new FieldDefinition('firstName', 'first_name', FieldType::String, FieldVisibility::Standard, nullable: false),
-            new FieldDefinition('lastName', 'last_name', FieldType::String, FieldVisibility::Standard, nullable: false),
-            new FieldDefinition('email', 'email', FieldType::String, FieldVisibility::Standard),
-            new FieldDefinition('phone', 'phone', FieldType::String, FieldVisibility::Standard),
+            new FieldDefinition('firstName', 'first_name', FieldType::String, FieldVisibility::Standard, nullable: false, isPersonalData: true),
+            new FieldDefinition('lastName', 'last_name', FieldType::String, FieldVisibility::Standard, nullable: false, isPersonalData: true),
+            new FieldDefinition('email', 'email', FieldType::String, FieldVisibility::Standard, isPersonalData: true),
+            new FieldDefinition('phone', 'phone', FieldType::String, FieldVisibility::Standard, isPersonalData: true),
             new FieldDefinition('title', 'title', FieldType::String, FieldVisibility::Standard),
             // Primary employer, single-valued (no FK) - distinct from the full history in the 'accounts' relation below.
             new FieldDefinition('accountId', 'account_id', FieldType::Id, FieldVisibility::Standard),

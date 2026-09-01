@@ -24,6 +24,19 @@ final class FieldDefinition
         public readonly FieldType $type,
         public readonly FieldVisibility $visibility = FieldVisibility::Standard,
         public readonly bool $nullable = true,
+        /**
+         * Whether this field holds personal data about an identifiable
+         * person, in the data-protection sense.
+         *
+         * This is a SEPARATE axis from permissions and the two must not be
+         * conflated: it does not make a field harder to read, and a field
+         * being readable says nothing about whether it is personal. It
+         * exists so the system can answer "what personal data do we hold
+         * about this person" and "erase it", governed by its own role
+         * permission - exactly how EspoCRM separates Data Privacy from
+         * CRUD and field-level access. See docs/08.
+         */
+        public readonly bool $isPersonalData = false,
     ) {
     }
 }

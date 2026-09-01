@@ -23,8 +23,9 @@ final class AccountDefinition extends EntityDefinition
             new FieldDefinition('name', 'name', FieldType::String, FieldVisibility::Standard, nullable: false),
             new FieldDefinition('industry', 'industry', FieldType::String, FieldVisibility::Standard),
             new FieldDefinition('website', 'website', FieldType::String, FieldVisibility::Standard),
-            // Deny-by-default: invisible unless a role explicitly grants it.
-            new FieldDefinition('creditLimit', 'credit_limit', FieldType::Decimal, FieldVisibility::Sensitive),
+            // Like every other field: visible only to a role that was
+            // explicitly granted it in role_permission_field.
+            new FieldDefinition('creditLimit', 'credit_limit', FieldType::Decimal, FieldVisibility::Standard),
             new FieldDefinition('description', 'description', FieldType::Text, FieldVisibility::Standard),
             new FieldDefinition('createdAt', 'created_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
             new FieldDefinition('modifiedAt', 'modified_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
