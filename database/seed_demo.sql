@@ -9,10 +9,10 @@
 --
 -- Covers the prototype's 3 validation requirements:
 --   1) sensitive field with role-dependent visibility:
---        account.credit_limit - protected by NOT being granted to the roles
---        that must not see it. Permissions are stated, never inferred
---        (docs/08). role_permission_field.field speaks the LOGICAL name,
---        'creditLimit' (docs/04).
+--        account.credit_limit - fields are inherited from the entity
+--        permission, so this one is hidden by declaring an EXCEPTION on the
+--        roles that must not see it (docs/08). role_permission_field.field
+--        speaks the LOGICAL name, 'creditLimit' (docs/04).
 --   2) a record belonging to more than one team at once:
 --        account "andes-sur" -> Sales AND Account Management
 --   3) a user with more than one simultaneous role:
@@ -75,120 +75,28 @@ SELECT 'role-integration', e.entity_type, 'read', 'all'
 FROM (SELECT 'Account' AS entity_type UNION SELECT 'Contact' UNION SELECT 'Task') e;
 
 -- ------------------------------------------------------------
--- FIELD-LEVEL PERMISSIONS
+-- FIELD-LEVEL PERMISSIONS - only the EXCEPTIONS
 --
--- Default-deny, without exceptions: a field is readable or editable only
--- because a role says so here. Silence grants nothing - not for an ordinary
--- field, not for a new one, not for anybody. That means every role has to
--- enumerate every field it needs, and that cost is the point: an
--- administrator who cannot enumerate what a role sees does not know what a
--- role sees. This block is what that configuration actually looks like.
+-- A role granted an action on an entity reaches that entity's fields for
+-- that action. This table is where the administrator takes a specific field
+-- away from a specific role. Everything not listed here is inherited -
+-- which is why adding a field to an entity does not mean revisiting every
+-- role, and why removing one from a role is a deliberate, visible act.
 --
--- The prototype's sensitive field, account.creditLimit, is protected by its
--- ABSENCE from the Sales Representative and Integration grants - not by any
--- special category on the field itself. Sensitivity is a permission
--- decision an administrator makes, not a property the engine infers.
+-- The prototype's sensitive field, account.creditLimit, is denied to the
+-- two roles that must not see it. Account Manager, Finance Analyst and
+-- Administrator are absent from this list on purpose: they inherit it from
+-- their permission on Account. Finance cannot edit it either - not because
+-- of a row here, but because the role has no 'edit' action on Account at
+-- all, and the entity gate is resolved before field security ever runs.
+--
+-- Note that a restriction must be declared on EVERY role that should not
+-- see the field: roles merge permissively, so one silent role would grant
+-- it back by inheritance.
 -- ------------------------------------------------------------
-
--- Sales Representative: business fields, read and write, WITHOUT creditLimit
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-sales-rep', 'Account', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'industry' UNION SELECT 'website'
-      UNION SELECT 'description' UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-sales-rep', 'Contact', f.field, 1, 1
-FROM (SELECT 'firstName' AS field UNION SELECT 'lastName' UNION SELECT 'email'
-      UNION SELECT 'phone' UNION SELECT 'title' UNION SELECT 'accountId'
-      UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-sales-rep', 'Task', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'description' UNION SELECT 'status'
-      UNION SELECT 'dateEnd' UNION SELECT 'parentType' UNION SELECT 'parentId'
-      UNION SELECT 'assignedUserId') f;
-
--- Account Manager: the same, plus creditLimit read and write
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-acct-mgr', 'Account', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'industry' UNION SELECT 'website'
-      UNION SELECT 'creditLimit' UNION SELECT 'description'
-      UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-acct-mgr', 'Contact', f.field, 1, 1
-FROM (SELECT 'firstName' AS field UNION SELECT 'lastName' UNION SELECT 'email'
-      UNION SELECT 'phone' UNION SELECT 'title' UNION SELECT 'accountId'
-      UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-acct-mgr', 'Task', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'description' UNION SELECT 'status'
-      UNION SELECT 'dateEnd' UNION SELECT 'parentType' UNION SELECT 'parentId'
-      UNION SELECT 'assignedUserId') f;
-
--- Finance Analyst: sees everything on Account including creditLimit, edits nothing
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-finance', 'Account', f.field, 1, 0
-FROM (SELECT 'name' AS field UNION SELECT 'industry' UNION SELECT 'website'
-      UNION SELECT 'creditLimit' UNION SELECT 'description'
-      UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-finance', 'Task', f.field, 1, 0
-FROM (SELECT 'name' AS field UNION SELECT 'description' UNION SELECT 'status'
-      UNION SELECT 'dateEnd' UNION SELECT 'parentType' UNION SELECT 'parentId'
-      UNION SELECT 'assignedUserId') f;
-
--- Integration Service (the BI credential): read-only, and NOT the credit line
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-integration', 'Account', f.field, 1, 0
-FROM (SELECT 'name' AS field UNION SELECT 'industry' UNION SELECT 'website'
-      UNION SELECT 'description' UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-integration', 'Contact', f.field, 1, 0
-FROM (SELECT 'firstName' AS field UNION SELECT 'lastName' UNION SELECT 'email'
-      UNION SELECT 'phone' UNION SELECT 'title' UNION SELECT 'accountId'
-      UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-integration', 'Task', f.field, 1, 0
-FROM (SELECT 'name' AS field UNION SELECT 'description' UNION SELECT 'status'
-      UNION SELECT 'dateEnd' UNION SELECT 'parentType' UNION SELECT 'parentId'
-      UNION SELECT 'assignedUserId') f;
-
--- Administrator: everything, on every entity, including the identity ones
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-admin', 'Account', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'industry' UNION SELECT 'website'
-      UNION SELECT 'creditLimit' UNION SELECT 'description'
-      UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-admin', 'Contact', f.field, 1, 1
-FROM (SELECT 'firstName' AS field UNION SELECT 'lastName' UNION SELECT 'email'
-      UNION SELECT 'phone' UNION SELECT 'title' UNION SELECT 'accountId'
-      UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-admin', 'Task', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'description' UNION SELECT 'status'
-      UNION SELECT 'dateEnd' UNION SELECT 'parentType' UNION SELECT 'parentId'
-      UNION SELECT 'assignedUserId') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-admin', 'User', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'email' UNION SELECT 'userType'
-      UNION SELECT 'isActive') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-admin', 'Team', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'description') f;
-
-INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
-SELECT 'role-admin', 'Role', f.field, 1, 1
-FROM (SELECT 'name' AS field UNION SELECT 'description' UNION SELECT 'isSynthetic') f;
+INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit) VALUES
+    ('role-sales-rep',   'Account', 'creditLimit', 0, 0),
+    ('role-integration', 'Account', 'creditLimit', 0, 0);
 
 -- ------------------------------------------------------------
 -- USERS

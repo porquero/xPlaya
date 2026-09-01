@@ -252,26 +252,75 @@ final class DataAccessTest extends KernelTestCase
         $this->dataAccess->find('Account', 'acct-andes-sur', $nobody);
     }
 
-    public function test_entity_permission_does_not_imply_field_permission(): void
+    public function test_fields_are_inherited_from_the_entity_permission(): void
     {
-        // A role with read-all on Account and not one row in
-        // role_permission_field: it reaches the record and sees no business
-        // field whatsoever. Permission is granted, never inferred (docs/08).
+        // THE RULE: a role granted an action on an entity reaches that
+        // entity's fields. Nobody has to enumerate them - which is what
+        // makes a field added later immediately usable by the roles that
+        // already had the entity (docs/08).
         $this->connection->executeStatement(
-            "INSERT INTO role (id, name, is_synthetic) VALUES ('role-mudo', 'Rol sin campos', 0)",
+            "INSERT INTO role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
         );
         $this->connection->executeStatement(
             "INSERT INTO role_permission (role_id, entity_type, action, access_level)
-             VALUES ('role-mudo', 'Account', 'read', 'all')",
+             VALUES ('role-heredado', 'Account', 'read', 'all')",
         );
 
-        $actor = new UserContext('user-mudo', ['role-mudo'], [], UserType::Regular);
+        $actor = new UserContext('user-heredado', ['role-heredado'], [], UserType::Regular);
         $record = $this->dataAccess->find('Account', 'acct-andes-sur', $actor);
 
-        self::assertNotNull($record, 'the entity permission does reach the row');
-        self::assertArrayNotHasKey('name', $record);
-        self::assertArrayNotHasKey('creditLimit', $record);
-        self::assertArrayHasKey('id', $record, 'only System fields remain - they are not role-configurable');
+        self::assertNotNull($record);
+        self::assertSame('Constructora Andes Sur SpA', $record['name'], 'inherited, with no field row anywhere');
+        self::assertSame('15000000.00', $record['creditLimit'], 'inherited too: no exception declared for THIS role');
+    }
+
+    public function test_an_explicit_exception_overrides_the_inheritance(): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
+        );
+        $this->connection->executeStatement(
+            "INSERT INTO role_permission (role_id, entity_type, action, access_level)
+             VALUES ('role-heredado', 'Account', 'read', 'all')",
+        );
+        $this->connection->executeStatement(
+            "INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
+             VALUES ('role-heredado', 'Account', 'creditLimit', 0, 0)",
+        );
+
+        $actor = new UserContext('user-heredado', ['role-heredado'], [], UserType::Regular);
+        $record = $this->dataAccess->find('Account', 'acct-andes-sur', $actor);
+
+        self::assertSame('Constructora Andes Sur SpA', $record['name'], 'the rest keeps being inherited');
+        self::assertArrayNotHasKey('creditLimit', $record, 'the declared exception wins over the inheritance');
+    }
+
+    public function test_one_silent_role_grants_a_field_another_role_restricts(): void
+    {
+        // The consequence of merging roles permissively, and the reason a
+        // restriction has to be declared on EVERY role that must not see
+        // the field. Account Manager says nothing about creditLimit, so it
+        // inherits it - and that grant survives Sales Rep's denial.
+        $this->connection->executeStatement(
+            "INSERT INTO role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
+        );
+        $this->connection->executeStatement(
+            "INSERT INTO role_permission (role_id, entity_type, action, access_level)
+             VALUES ('role-heredado', 'Account', 'read', 'all')",
+        );
+
+        $onlyRestricting = new UserContext('user-a', ['role-sales-rep'], ['team-sales'], UserType::Regular);
+        self::assertArrayNotHasKey(
+            'creditLimit',
+            $this->dataAccess->find('Account', 'acct-andes-sur', $onlyRestricting),
+        );
+
+        $withASilentRole = new UserContext('user-b', ['role-sales-rep', 'role-heredado'], ['team-sales'], UserType::Regular);
+        self::assertSame(
+            '15000000.00',
+            $this->dataAccess->find('Account', 'acct-andes-sur', $withASilentRole)['creditLimit'],
+            'the silent role grants it back by inheritance',
+        );
     }
 
     public function test_personal_data_marking_is_independent_from_permissions(): void

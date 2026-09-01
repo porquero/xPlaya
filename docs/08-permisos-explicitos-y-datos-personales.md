@@ -4,34 +4,35 @@ fecha: 2026-09-01
 estado: criterio fijado por Cristian — implementado y verificado
 ---
 
-# 1. El criterio: el permiso se declara, nunca se infiere
+# 1. El criterio: el rol es explícito, el campo se hereda
 
-**Un rol solo puede lo que se le concedió explícitamente.** Un usuario sin ningún rol no tiene acceso a nada — solo a entrar al sistema, si está activo. Un rol con permiso sobre una entidad pero sin ninguna fila de campo alcanza el registro y no ve un solo campo de negocio: el permiso de campo no se hereda del permiso de entidad.
+Hay dos reglas y conviene no confundirlas, porque yo las confundí dos veces.
 
-La razón no es técnica sino de gobierno: **el administrador debe tener control y conocimiento de los permisos**. El sistema aplica criterios según rol; no los suple. Un administrador que no puede enumerar qué ve un rol, no sabe qué ve ese rol — y en un sistema que maneja datos de terceros eso no es un detalle de ergonomía.
+**La primera: el permiso del rol es explícito.** Un usuario sin ningún rol no tiene acceso a nada — solo a entrar al sistema, si está activo. Un rol sin permiso sobre una entidad no alcanza ninguno de sus campos, existan las filas que existan en `role_permission_field`: la puerta de entidad y acción se resuelve antes, en `DataAccess`, y ninguna configuración de campo la abre.
 
-El costo es real y se acepta a conciencia: cada rol tiene que enumerar cada campo que necesita. Se ve en `database/seed_demo.sql`, que ahora trae 17 bloques de concesiones en vez de cuatro filas. Esa verbosidad **es** la configuración; esconderla detrás de un default sería esconder la política.
+**La segunda: dentro de una entidad concedida, los campos se heredan.** Si un rol tiene permiso sobre Cuenta, alcanza los campos de Cuenta para esa acción. Nadie tiene que enumerarlos. `role_permission_field` es donde el administrador declara las **excepciones** — el campo que un rol concreto no debe ver o no debe editar.
 
-Consecuencia de diseño que conviene tener presente para la Fase 2: cuando el Entity Manager permita crear campos, el campo nuevo nace invisible para todos hasta que el administrador lo conceda. Eso es lo correcto bajo este criterio, pero significa que la interfaz de creación de campos tiene que llevar de la mano a la concesión, o los campos nuevos van a parecer rotos.
+La consecuencia práctica es la que importa: **si el administrador agrega un campo a una entidad, los roles que ya tenían esa entidad lo alcanzan de inmediato**, salvo que se declare otra cosa para ese campo. Un campo nuevo no nace roto ni invisible, y agregar campos no obliga a revisitar cada rol.
+
+Esto no debilita la primera regla, la refuerza: la concesión explícita es el permiso de entidad que el administrador le dio al rol. Lo que se hereda es el alcance de esa concesión, no un permiso que nadie otorgó.
 
 ## Cómo se protege un campo sensible
 
-`account.creditLimit` no está protegido por ninguna marca en el campo. Está protegido por **no aparecer** en las concesiones de Sales Representative ni de Integration Service. La sensibilidad de un campo es una decisión de permisos que toma el administrador, no una propiedad que el motor deduzca.
+`account.creditLimit` está oculto para Sales Representative e Integration Service porque hay una **excepción declarada** para cada uno de esos dos roles. Account Manager, Finance Analyst y Administrator no aparecen en esa lista a propósito: lo heredan de su permiso sobre Account.
 
-## Corrección de rumbo
+Un detalle que se deduce de la unión de roles y conviene tener presente al configurar: **la restricción hay que declararla en todos los roles que no deban ver el campo.** Los roles se combinan por lo más permisivo, así que basta con que uno calle para que la herencia se lo devuelva al usuario. Hay una prueba que fija exactamente ese caso, porque es el error de configuración más fácil de cometer.
 
-En la iteración anterior yo había cambiado esto a un esquema donde el campo declaraba su propio default (`Standard` permisivo / `Sensitive` restrictivo). El detonante fue real —con default-deny y un seed que solo concedía `creditLimit`, un Sales Representative no podía leer ni el nombre de la cuenta— pero la conclusión fue equivocada por dos motivos:
+Y otro que también se deduce: Finance Analyst no puede editar `creditLimit`, pero no por una fila de campo — su rol no tiene la acción `edit` sobre Account, y esa puerta se cierra antes. Las filas `can_edit` solo tienen sentido para roles que ya tienen la acción de edición a nivel de entidad.
 
-1. El seed estaba incompleto, no el criterio. La respuesta correcta era completar la configuración, que es lo que ahora hace.
-2. Y sobre todo: **la política la fijas tú.** Yo debí detenerme y preguntar en vez de implementar y avisar después. Que lo haya documentado y marcado como pendiente de confirmación no lo convierte en una decisión mía que tomar.
+## Dos correcciones de rumbo, para que quede el registro
 
-`FieldVisibility::Sensitive` fue eliminado. Quedan tres categorías, y solo la primera se configura por rol:
+Llegué aquí después de equivocarme dos veces, en direcciones opuestas:
 
-| Categoría | Gobernada por `role_permission_field` | Por omisión |
-|---|---|---|
-| `Standard` | sí | denegado |
-| `System` | no — `id`, timestamps, auditoría, `deleted` | siempre visible, nunca editable por el cliente |
-| `Internal` | no — `User.passwordHash` | nunca sale de la capa de acceso |
+1. Escribí en docs/03 que un campo sin declaración quedaba denegado (default-deny). El seed original, con solo cuatro filas de excepción, era el correcto y contradecía ese texto — pero las pruebas solo ejercitaban `creditLimit`, así que ninguno de los dos quedó falsificado.
+2. Al construir `DataAccess` y ejecutarlo, ese default-deny hizo que un Sales Representative no pudiera leer ni el nombre de la cuenta. En vez de reportarlo y esperar, cambié el criterio por mi cuenta a un esquema donde el campo declaraba su propio default. **La política la fijas tú**; lo correcto era detenerme y preguntar.
+3. Corregido eso, implementé el criterio estricto por campo — que tampoco era lo que habías dicho. Recién ahora, con la regla enunciada por ti sin ambigüedad, quedó lo que corresponde: herencia desde la entidad, con excepciones.
+
+Las tres reglas están fijadas en pruebas de integración (`test_fields_are_inherited_from_the_entity_permission`, `test_an_explicit_exception_overrides_the_inheritance`, `test_one_silent_role_grants_a_field_another_role_restricts`), para que la próxima vez que alguien —yo incluido— cambie el criterio, se entere en el acto.
 
 # 2. Dato personal: otro eje, no un permiso
 

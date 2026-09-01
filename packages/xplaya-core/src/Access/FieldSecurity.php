@@ -16,21 +16,26 @@ use Xplaya\Core\Domain\Entity\EntityRegistry;
  * so that discipline lives entirely in DataAccess (docs/00's documented
  * leak risk).
  *
- * DEFAULT-DENY, WITHOUT EXCEPTIONS. A field is readable or editable only
- * because some role that reaches this row says so, in a row of
- * role_permission_field. Silence grants nothing - not for an ordinary
- * field, not for a new field, not for anyone. A user with no roles can
- * therefore read no field of any record, which is the intended answer and
- * not an edge case (docs/08).
+ * FIELDS ARE INHERITED FROM THE ENTITY PERMISSION; role_permission_field
+ * states the EXCEPTIONS (docs/08).
  *
- * The engine applies the administrator's policy; it never supplies one on
- * their behalf. The cost of that is real - every field of every role has to
- * be stated - and it is accepted deliberately: an administrator who cannot
- * enumerate what a role can see does not know what a role can see.
+ * A role that was granted an action on an entity thereby reaches that
+ * entity's fields for that action. The administrator narrows specific
+ * fields by declaring a row that says otherwise - which is why a field
+ * added to an entity later is immediately usable by the roles that already
+ * had the entity, and why taking one away is a deliberate, visible act.
  *
- * Among the roles that DO say something, the union rule of the rest of the
- * engine applies: the more permissive one wins, matching EspoCRM's
- * documented behaviour for merging roles.
+ * This does NOT weaken the rule that permission is explicit: the explicit
+ * grant is the ENTITY permission the administrator gave the role. A user
+ * with no roles reaches nothing, and a role with no permission on an
+ * entity reaches none of its fields no matter what rows exist here -
+ * DataAccess resolves the entity/action gate before ever asking this class.
+ *
+ * Union across roles, as everywhere else in the engine: the more permissive
+ * one wins. So a role that stays silent about a field grants it (by
+ * inheritance) even if another role the actor holds restricts it. That is
+ * EspoCRM's documented behaviour for merging roles, and the reason a
+ * restriction has to be declared on every role that must not see the field.
  */
 final class FieldSecurity implements FieldSecurityInterface
 {
@@ -62,19 +67,23 @@ final class FieldSecurity implements FieldSecurityInterface
 
         $definition = $this->entities->get($entityType);
 
-        // field => [role id => granted?]. Only roles that said something
-        // about the field appear; silence is what the visibility resolves.
+        // field => [role id => granted?]. Only the roles that declared an
+        // exception for the field appear here; the rest inherit.
         $declared = [];
         foreach ($this->gateway->findRolePermissionFields($roleIds, $entityType) as $row) {
             $declared[$row['field']][$row['role_id']] = (bool) $row[$permission];
         }
 
+        $roleCount = count(array_unique($roleIds));
         $allowed = [];
 
         foreach ($definition->securableFields() as $field) {
-            // Explicitly granted by at least one role with access to the
-            // row. No declaration, no access.
-            if (in_array(true, $declared[$field->logicalName] ?? [], true)) {
+            $exceptions = $declared[$field->logicalName] ?? [];
+
+            // Granted if some role allows it outright, or if some role said
+            // nothing about it - that role's entity permission carries the
+            // field along, which is the inheritance.
+            if (in_array(true, $exceptions, true) || count($exceptions) < $roleCount) {
                 $allowed[] = $field->logicalName;
             }
         }

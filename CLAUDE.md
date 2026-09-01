@@ -26,14 +26,14 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
    el nivel más alto".** Quedarse con el mayor pierde registros `own` cuando el
    actor también tiene un rol `team` que no cubre ese registro.
 
-4. **El permiso se declara, nunca se infiere.** Default-deny sin
-   excepciones: un campo es legible o editable solo porque un rol lo
-   concedió explícitamente en `role_permission_field`. El silencio no
-   concede nada. Un usuario sin roles no accede a nada; un rol con permiso
-   de entidad pero sin filas de campo no ve un solo campo de negocio. No
-   agregues defaults permisivos "para que sea usable": si algo no se ve,
-   falta configurarlo, y esa configuración la decide el administrador.
-   Ver docs/08.
+4. **El rol es explícito; los campos se heredan de la entidad.** Un
+   usuario sin roles no accede a nada, y un rol sin permiso sobre una
+   entidad no alcanza ninguno de sus campos. Pero dentro de una entidad
+   concedida, los campos se heredan: `role_permission_field` guarda las
+   EXCEPCIONES, no las concesiones. Un campo nuevo lo alcanzan de inmediato
+   los roles que ya tenían la entidad. Ojo con la unión de roles: para
+   ocultar un campo hay que declarar la excepción en TODOS los roles que no
+   deban verlo, porque uno silencioso lo concede por herencia. Ver docs/08.
 
 5. **`isPersonalData` NO es un permiso.** Marca datos personales para las
    funciones de privacidad (ver/borrar), y es un eje independiente: no hace
