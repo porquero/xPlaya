@@ -44,3 +44,7 @@ services:
     test.xplaya.connection:
         alias: doctrine.dbal.default_connection
         public: true
+
+    test.xplaya.global_permissions:
+        alias: Xplaya\Core\Access\GlobalPermissionResolver
+        public: true
