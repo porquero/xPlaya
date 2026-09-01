@@ -96,7 +96,7 @@ final class GlobalPermissionTest extends KernelTestCase
 
         self::assertSame(
             'user-matias',
-            $this->connection->fetchOne('SELECT assigned_user_id FROM account WHERE id = ?', [$id]),
+            $this->connection->fetchOne('SELECT assigned_user_id FROM xplaya_account WHERE id = ?', [$id]),
         );
     }
 
@@ -112,7 +112,7 @@ final class GlobalPermissionTest extends KernelTestCase
         $id = $this->dataAccess->create('Account', ['name' => 'Para Matias', 'assignedUserId' => 'user-matias'], $this->rocio);
         self::assertSame(
             'user-matias',
-            $this->connection->fetchOne('SELECT assigned_user_id FROM account WHERE id = ?', [$id]),
+            $this->connection->fetchOne('SELECT assigned_user_id FROM xplaya_account WHERE id = ?', [$id]),
         );
 
         $this->expectException(AssignmentNotAllowedException::class);
@@ -135,7 +135,7 @@ final class GlobalPermissionTest extends KernelTestCase
         // export is a boolean permission; storing 'team' is a configuration
         // error and saying so beats inventing an interpretation.
         $this->connection->executeStatement(
-            "INSERT INTO role_permission_global (role_id, permission, value)
+            "INSERT INTO xplaya_role_permission_global (role_id, permission, value)
              VALUES ('role-admin', 'export', 'team')",
         );
 

@@ -110,12 +110,12 @@ final class DataAccessTest extends KernelTestCase
 
         self::assertSame(17, strlen($id), 'application-generated id, never AUTO_INCREMENT');
 
-        $row = $this->connection->fetchAssociative('SELECT * FROM account WHERE id = ?', [$id]);
+        $row = $this->connection->fetchAssociative('SELECT * FROM xplaya_account WHERE id = ?', [$id]);
         self::assertSame('user-matias', $row['created_by_id']);
         self::assertSame('user-matias', $row['assigned_user_id']);
 
         $teams = $this->connection->fetchFirstColumn(
-            'SELECT team_id FROM entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
+            'SELECT team_id FROM xplaya_entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
             ['Account', $id],
         );
         self::assertSame(['team-sales'], $teams);
@@ -138,7 +138,7 @@ final class DataAccessTest extends KernelTestCase
         $id = $this->dataAccess->create('Account', ['name' => 'De admin', 'teams' => ['team-finance']], $this->camila);
 
         self::assertSame(['team-finance'], $this->connection->fetchFirstColumn(
-            'SELECT team_id FROM entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
+            'SELECT team_id FROM xplaya_entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
             ['Account', $id],
         ));
     }
@@ -152,7 +152,7 @@ final class DataAccessTest extends KernelTestCase
             self::fail('expected FieldNotAllowedException');
         } catch (FieldNotAllowedException) {
             // The allowed half must not have been written either.
-            self::assertSame('Intacta', $this->connection->fetchOne('SELECT name FROM account WHERE id = ?', [$id]));
+            self::assertSame('Intacta', $this->connection->fetchOne('SELECT name FROM xplaya_account WHERE id = ?', [$id]));
         }
     }
 
@@ -162,7 +162,7 @@ final class DataAccessTest extends KernelTestCase
         $this->dataAccess->update('Account', $id, ['industry' => 'Otra'], $this->matias);
 
         self::assertSame(['team-sales'], $this->connection->fetchFirstColumn(
-            'SELECT team_id FROM entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
+            'SELECT team_id FROM xplaya_entity_team WHERE entity_type = ? AND entity_id = ? AND deleted = 0',
             ['Account', $id],
         ));
     }
@@ -176,7 +176,7 @@ final class DataAccessTest extends KernelTestCase
         $this->dataAccess->update('Account', $id, ['teams' => ['team-sales', 'team-actmgmt']], $this->rocio);
 
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT team_id, deleted FROM entity_team WHERE entity_type = ? AND entity_id = ?',
+            'SELECT team_id, deleted FROM xplaya_entity_team WHERE entity_type = ? AND entity_id = ?',
             ['Account', $id],
         );
 
@@ -202,7 +202,7 @@ final class DataAccessTest extends KernelTestCase
 
         $this->dataAccess->delete('Account', $id, $this->rocio);
 
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT deleted FROM account WHERE id = ?', [$id]));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT deleted FROM xplaya_account WHERE id = ?', [$id]));
         self::assertNull($this->dataAccess->find('Account', $id, $this->rocio));
     }
 
@@ -259,10 +259,10 @@ final class DataAccessTest extends KernelTestCase
         // makes a field added later immediately usable by the roles that
         // already had the entity (docs/08).
         $this->connection->executeStatement(
-            "INSERT INTO role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
+            "INSERT INTO xplaya_role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
         );
         $this->connection->executeStatement(
-            "INSERT INTO role_permission (role_id, entity_type, action, access_level)
+            "INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
              VALUES ('role-heredado', 'Account', 'read', 'all')",
         );
 
@@ -277,14 +277,14 @@ final class DataAccessTest extends KernelTestCase
     public function test_an_explicit_exception_overrides_the_inheritance(): void
     {
         $this->connection->executeStatement(
-            "INSERT INTO role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
+            "INSERT INTO xplaya_role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
         );
         $this->connection->executeStatement(
-            "INSERT INTO role_permission (role_id, entity_type, action, access_level)
+            "INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
              VALUES ('role-heredado', 'Account', 'read', 'all')",
         );
         $this->connection->executeStatement(
-            "INSERT INTO role_permission_field (role_id, entity_type, field, can_read, can_edit)
+            "INSERT INTO xplaya_role_permission_field (role_id, entity_type, field, can_read, can_edit)
              VALUES ('role-heredado', 'Account', 'creditLimit', 0, 0)",
         );
 
@@ -302,10 +302,10 @@ final class DataAccessTest extends KernelTestCase
         // the field. Account Manager says nothing about creditLimit, so it
         // inherits it - and that grant survives Sales Rep's denial.
         $this->connection->executeStatement(
-            "INSERT INTO role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
+            "INSERT INTO xplaya_role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
         );
         $this->connection->executeStatement(
-            "INSERT INTO role_permission (role_id, entity_type, action, access_level)
+            "INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
              VALUES ('role-heredado', 'Account', 'read', 'all')",
         );
 

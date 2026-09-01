@@ -1,2 +1,9 @@
 xplaya_core:
     default_locale: es_ES
+
+    # Prefijo de TODAS las tablas del motor: xplaya_account, xplaya_role...
+    # Se decide al instalar y NO se cambia después: cambiarlo no renombra
+    # nada, deja al motor consultando tablas que no existen. Si se cambia,
+    # database/schema.sql hay que regenerarlo con el mismo valor.
+    # Cadena vacía = sin prefijo, como Espo. Ver docs/11 §5.
+    table_prefix: 'xplaya_'

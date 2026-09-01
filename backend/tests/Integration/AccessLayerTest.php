@@ -102,7 +102,7 @@ final class AccessLayerTest extends TestCase
         self::assertFalse($predicate->fullAccess);
         self::assertFalse($predicate->noAccess);
 
-        self::assertSame(['acct-andes-sur', 'acct-el-pilar'], $this->idsMatchingPredicate('account', $predicate));
+        self::assertSame(['acct-andes-sur', 'acct-el-pilar'], $this->idsMatchingPredicate('xplaya_account', $predicate));
     }
 
     public function test_multi_team_resource_resolves_through_either_membership(): void
@@ -113,7 +113,7 @@ final class AccessLayerTest extends TestCase
         $matias = new UserContext('user-matias', ['role-sales-rep'], ['team-sales'], UserType::Regular);
 
         $predicate = $this->scopeResolver->resolve($matias, 'Account', Action::Read);
-        self::assertContains('acct-andes-sur', $this->idsMatchingPredicate('account', $predicate));
+        self::assertContains('acct-andes-sur', $this->idsMatchingPredicate('xplaya_account', $predicate));
     }
 
     public function test_all_scope_short_circuits_to_full_access(): void
@@ -140,7 +140,7 @@ final class AccessLayerTest extends TestCase
         // were computed over his full role list this would still be true
         // (he only has one role) - the real proof is the row-scoping test
         // right below, using Rocio's two roles on the SAME row.
-        $andesSur = $this->fetchRow('account', 'acct-andes-sur');
+        $andesSur = $this->fetchRow('xplaya_account', 'acct-andes-sur');
         $matias = new UserContext('user-matias', ['role-sales-rep'], ['team-sales'], UserType::Regular);
 
         $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($matias, 'Account', Action::Read, $andesSur);
@@ -152,7 +152,7 @@ final class AccessLayerTest extends TestCase
 
     public function test_second_role_on_the_same_row_unlocks_the_sensitive_field(): void
     {
-        $andesSur = $this->fetchRow('account', 'acct-andes-sur');
+        $andesSur = $this->fetchRow('xplaya_account', 'acct-andes-sur');
         $rocio = new UserContext('user-rocio', ['role-sales-rep', 'role-acct-mgr'], ['team-sales', 'team-actmgmt'], UserType::Regular);
 
         $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($rocio, 'Account', Action::Read, $andesSur);
@@ -165,7 +165,7 @@ final class AccessLayerTest extends TestCase
 
     public function test_system_fields_never_come_from_field_security(): void
     {
-        $andesSur = $this->fetchRow('account', 'acct-andes-sur');
+        $andesSur = $this->fetchRow('xplaya_account', 'acct-andes-sur');
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
 
         $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($camila, 'Account', Action::Read, $andesSur);
