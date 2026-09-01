@@ -24,3 +24,6 @@ Thumbs.db
 
 # Archivos que el puente no pudo borrar; se pueden eliminar a mano
 /_to_delete/
+
+# Clon suelto que quedo de una prueba: no es un submodulo, no se versiona
+/xPlaya/
