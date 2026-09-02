@@ -154,8 +154,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         // conditional, on the same flag ScopeResolver uses for 'own'.
         $columns = [
             'id VARCHAR(24) NOT NULL',
-            'created_at DATETIME NOT NULL',
-            'modified_at DATETIME NOT NULL',
+            'created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP',
+            'modified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP',
             'created_by_id VARCHAR(24) NULL',
             'modified_by_id VARCHAR(24) NULL',
         ];
