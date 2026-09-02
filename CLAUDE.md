@@ -74,6 +74,16 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
     Nunca escribas un nombre de tabla literal en SQL — incluidas las tablas
     puente de las relaciones, que son las que se olvidan. Ver docs/11 §5.
 
+13. **Ninguna clase fuera de `Security/`, `Http/` o `Infrastructure/` importa
+    un símbolo de Symfony.** Son las únicas tres carpetas que `deptrac.yaml`
+    deja tocar clases de Symfony, y no es arbitrario: son las que Symfony
+    reordena entre versiones con más frecuencia que su propia lógica pública
+    (pasó con `AccessTokenHandlerInterface` en docs/12). Mientras la frontera
+    se sostenga, una migración de LTS futura audita esas tres carpetas y
+    nada más — `Access/`, `Schema/` y `Admin/` quedan afuera del radio de
+    impacto porque son PHP puro. Ver el checklist de subida de LTS en
+    docs/06.
+
 ## Dónde va cada cosa
 
 | Quiero... | Va en |
@@ -138,3 +148,7 @@ Messenger, cambio de tipo con *expand and contract*, rollback y concurrencia
 (diseñado en docs/10 §1-§6, sin una línea escrita). Tampoco existen las
 operaciones de privacidad de datos ni los 7 permisos globales que no son
 `assignment`. No inventes que existen.
+
+Cuando toque subir la LTS de Symfony (todas las instancias suben juntas,
+es política del proyecto, no algo a decidir por instancia), seguir el
+checklist de docs/06 antes de dar la migración por cerrada.

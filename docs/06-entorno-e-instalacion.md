@@ -123,3 +123,22 @@ bin/console xplaya:schema:add-field "Vendor" "active" "active" bool --not-null -
 ```
 
 Una vez creada, "Vendor" es una entidad más para el resto del motor: aparece en `/api/entities/Vendor` igual que Account o Task en cuanto algún rol tenga permiso sobre ella en `role_permission` (eso todavía se hace a mano, no hay Entity Manager - ver docs/10 §7 sobre qué falta).
+
+# Checklist al subir de LTS de Symfony
+
+Esta sección nace de un susto concreto: al implementar docs/10 §7,
+`ApiTokenHandler` (docs/12) tenía mal el namespace de
+`AccessTokenHandlerInterface` desde el día en que se escribió - no porque
+Symfony lo hubiera movido entre versiones tuyas, sino porque se escribió
+sin una instalación real de Symfony contra la cual verificarlo, y nadie lo
+detectó hasta el primer `vendor/bin/phpunit` de verdad. La política
+acordada es que todas las instancias de xPlaya suben de LTS juntas, cuando
+vos decidís - así que esto no hace falta correrlo seguido, pero cuando
+toque, es esta lista y no una improvisación:
+
+1. **Subir las constraints de una sola vez.** En `packages/xplaya-core/composer.json`, todas las líneas `symfony/*` (hoy `^7.4`) suben juntas a la nueva LTS en el mismo commit. Nunca debería pasar lo que pasó con tu `composer.lock` local (algunos paquetes en v8.x, otros no) sin que sea una decisión explícita.
+2. **`composer update` y revisar el diff completo del lock**, no solo los paquetes `symfony/*` - `doctrine/dbal` y otras dependencias transitivas también pueden traer cambios de forma.
+3. **Re-auditar a mano cada `use` en `Security/`, `Http/` e `Infrastructure/`** contra el código fuente real de la nueva versión instalada (`vendor/symfony/...`). Son las únicas tres carpetas que `deptrac.yaml` deja importar símbolos de Symfony - todo lo demás (`Access/`, `Schema/`, `Admin/`) es PHP puro y no debería necesitar ni un cambio. Si algo movió de namespace (como pasó hoy con `AccessTokenHandlerInterface`, que vive en `Http\AccessToken\` y no en `Http\Authenticator\`), es en esas tres carpetas donde va a doler.
+4. **Correr `deptrac.phar` real contra el árbol completo**, no la auditoría manual que se usó como sustituto en esta pasada por costo de transferencia - una migración de LTS es exactamente el momento de no atajar esto.
+5. **`vendor/bin/phpunit` en verde es la condición de cierre**, no un paso opcional al final. Ninguna migración de LTS se da por terminada con tests en rojo, sin importar cuán chico parezca el fallo.
+6. **Actualizar esta sección y `CLAUDE.md`** si algo del entorno cambió (versión de PHP requerida, nombres de paquetes apt, etc.) - para que la próxima subida de LTS parta de instrucciones vigentes, no de las de la vez anterior.
