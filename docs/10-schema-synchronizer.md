@@ -92,3 +92,87 @@ Si `entity_definition` es una entidad del sistema gobernada por `role_permission
 - **Concurrencia entre instancias.** Con despliegue por cliente cada instancia tiene su base, así que el problema es acotado, pero dos administradores de la misma instancia sincronizando a la vez necesitan un lock a nivel de aplicación. No está diseñado.
 - **Rollback.** Un `ALTER TABLE` fallido no se deshace solo. La postura razonable es que el estado `failed` sea terminal y requiera intervención explícita, no un rollback automático que podría empeorar las cosas — pero hay que decidirlo.
 - **Backfill de tablas grandes.** El job existe en el flujo de cambio de tipo, pero copiar millones de filas necesita lotes, control de presión y reanudación. Es un diseño propio.
+
+
+# 7. Primera fase de implementación: solo el camino instantáneo
+
+Lo que sigue es el alcance acordado para la primera implementación real de este documento — no un diseño nuevo, un recorte del que ya está arriba.
+
+## Qué entra y qué no
+
+Entran dos operaciones, las dos ya descritas en §4: **crear entidad** (tabla vacía, solo columnas de sistema, gateada por `is_ready`) y **agregar campo** cuando la clasificación de §2 lo marca instantáneo — `ADD COLUMN` nullable, o `NOT NULL` con default explícito. Nada más se ejecuta; si una operación no clasifica como instantánea, `SchemaSynchronizer` la rechaza en vez de degradarla a ningún tipo de cola.
+
+Queda fuera, explícitamente, todo lo que necesita la máquina que el resto del documento describe: degradar por versión real del servidor (§2), llevar la cuenta de deuda física y reconstruir (§2), la cola de Messenger y sus estados `pending/running/applied/failed` (§3), "hacer buscable" como trabajo aparte (§4), cambio de tipo con *expand and contract* (§4), y concurrencia o rollback (§6). Mismo criterio que ya se aplicó en la auth humana (docs/12 §5): no se construye la máquina completa antes de que algo la necesite de verdad. Cuando el primer caso real pida cola o cambio de tipo, se retoma desde acá — el diseño de arriba sigue siendo el destino, no cambia por este recorte.
+
+## Una simplificación que no estaba en el brief anterior
+
+§5 describe `entity_definition`/`field_definition` como entidades del sistema gobernadas por `role_permission`, expuestas por la API genérica igual que Account o Task. Eso sigue siendo el diseño correcto — para cuando exista el Entity Manager. Hoy no existe: sin UI que edite entidades y sin nadie más llamando a esa API, gobernarlas por rol es una capa de permisos protegiendo una puerta que nadie más usa.
+
+Así que en esta fase `SchemaSynchronizer` no se opera por la API genérica sino por comando de consola — el mismo patrón que `xplaya:api-credential:create` en docs/12 §6, elegido por la misma razón: sin UI, es la única puerta que hace falta. `entity_definition`/`field_definition` son tablas simples en esta fase, sin fila en `role_permission`, sin ruta en `/api/entities/`. §5 no se contradice, se aplaza — igual que docs/12 aplazó la autenticación humana con sesión.
+
+## Tablas
+
+```sql
+CREATE TABLE xplaya_entity_definition (
+    id                    VARCHAR(24)  NOT NULL,
+    name                  VARCHAR(100) NOT NULL,  -- nombre lógico, el que usa EntityMeta::name()
+    table_name            VARCHAR(64)  NOT NULL,  -- nombre lógico de tabla, sin prefijo (TableNaming lo aplica)
+    supports_own_scope    TINYINT(1)   NOT NULL DEFAULT 0,
+    supports_team_scope   TINYINT(1)   NOT NULL DEFAULT 0,
+    is_ready              TINYINT(1)   NOT NULL DEFAULT 0,  -- ver §1/§4: no se ofrece hasta verificar contra information_schema
+    created_at            DATETIME     NOT NULL,
+    modified_at           DATETIME     NOT NULL,
+    deleted               TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_entity_definition_name (name),
+    UNIQUE KEY uq_entity_definition_table_name (table_name)
+);
+
+CREATE TABLE xplaya_field_definition (
+    id                    VARCHAR(24)  NOT NULL,
+    entity_definition_id  VARCHAR(24)  NOT NULL,
+    logical_name          VARCHAR(100) NOT NULL,  -- FieldDefinition::$logicalName
+    column_name           VARCHAR(64)  NOT NULL,  -- FieldDefinition::$column
+    field_type            VARCHAR(20)  NOT NULL,  -- FieldType::value; nunca 'id' (siempre sintetizado, ver abajo)
+    nullable              TINYINT(1)   NOT NULL DEFAULT 1,
+    default_value         VARCHAR(255) NULL,      -- obligatorio cuando nullable=0 sobre tabla no vacía (§2 "Una corrección a la premisa")
+    is_personal_data      TINYINT(1)   NOT NULL DEFAULT 0,  -- FieldDefinition::$isPersonalData, docs/08
+    is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at            DATETIME     NOT NULL,
+    modified_at           DATETIME     NOT NULL,
+    deleted               TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_field_definition_logical (entity_definition_id, logical_name),
+    UNIQUE KEY uq_field_definition_column (entity_definition_id, column_name)
+);
+```
+
+Deliberadamente sin columna `visibility`: todo campo creado por esta vía es `FieldVisibility::Standard` por construcción. `Deprecated` solo tiene sentido en el flujo de cambio de tipo (fuera de alcance); `System` e `Internal` solo aplican a entidades escritas a mano (`User.passwordHash`, las columnas de auditoría) y esas siguen viniendo de código, nunca de esta tabla — ver "Columnas de auditoría" abajo.
+
+## Arquitectura de clases
+
+La misma frontera que ya separó `PermissionGatewayInterface` de `PdoPermissionGateway` aplica acá, por la misma regla de deptrac: `Security` e `Infrastructure` no pueden depender entre sí, así que cualquier contrato que ambos lados necesiten vive en `Access/Contract`. `Schema` y el nuevo `Admin` quedan del lado que ya permite `deptrac.yaml` (`Schema: [Access]`, `Admin: [Access, Schema]`):
+
+- **`Access/Contract/EntityDefinitionGatewayInterface`** — lectura únicamente: definiciones de entidad y campo con `is_ready = true`. Lo consume `Schema/DbEntityMetaProvider`.
+- **`Access/Contract/SchemaGatewayInterface`** — escritura de las dos tablas, ejecución del DDL (`CREATE TABLE`, `ALTER TABLE ... ADD COLUMN`) y verificación contra `information_schema`. Lo consume `Admin/SchemaSynchronizer`.
+- **`Infrastructure/Persistence/SchemaGateway`** — una sola clase implementa ambas interfaces, PDO plano, mismo estilo que `PdoPermissionGateway`: sin Doctrine DBAL para esto, consultas de forma fija.
+- **`Schema/DbEntityMetaProvider`** — implementa `EntityMetaProviderInterface` leyendo `EntityDefinitionGatewayInterface`. No extiende `EntityDefinition` (su `toMeta()` es `final` y está pensado para la ergonomía de clases escritas a mano, docs/04 §1) — construye `EntityMeta`/`FieldDefinition`/`Layout` directamente por constructor, sintetizando las columnas de sistema igual que hace cada `*Definition` de código (ver `AccountDefinition` como referencia).
+- **`Schema/CompositeEntityMetaProvider`** — implementa `EntityMetaProviderInterface` combinando `EntityRegistry` (código) y `DbEntityMetaProvider` (tabla), con la misma regla de nombre duplicado → `\LogicException` que ya tiene `EntityRegistry::all()`. Reemplaza el alias directo a `EntityRegistry` en `services.yaml` — el motor (`ScopeResolver`, `FieldSecurity`, `DataAccess`) no se entera del cambio, que es exactamente lo que la interfaz existe para permitir.
+- **`Admin/SchemaSynchronizer`** — el punto de entrada, en la capa `Admin` reservada desde el `deptrac.yaml` original. Dos métodos únicamente: `createEntity(...)` y `addField(...)`. Nada de clasificación de costo con ramas para cola: si `addField` recibe una operación que no es instantánea, lanza — no hay a dónde encolarla todavía.
+- **`Command/CreateEntityCommand`**, **`Command/AddFieldCommand`** — consola, mismo patrón que `CreateApiCredentialCommand`.
+
+## Columnas de auditoría
+
+Toda entidad creada por esta vía recibe `created_by_id`/`modified_by_id` sin condición — es lo que ya tiene cada entidad escrita a mano (`AccountDefinition` y las demás). `assigned_user_id` se agrega solo cuando `supports_own_scope` es verdadero, porque es la única de las tres cuyo propósito depende de esa bandera (docs/03: el alcance "own" se resuelve contra `assigned_user_id`). No se introduce ninguna bandera de configuración nueva para esto — las tres columnas siguen la misma regla implícita que ya rige en código, simplemente aplicada por `SchemaSynchronizer` en vez de por quien escribe la clase.
+
+## El flujo, en esta fase
+
+**Crear entidad**: `SchemaSynchronizer::createEntity()` inserta la fila en `xplaya_entity_definition` con `is_ready = false`, arma la lista de columnas de sistema (más `assigned_user_id` si aplica) y pide a `SchemaGateway` un `CREATE TABLE`. Verifica la tabla contra `information_schema.columns` y recién entonces marca `is_ready = true`. Si el `CREATE TABLE` falla, la fila de definición queda con `is_ready = false` — visible, no oculta — y no se ofrece por `DbEntityMetaProvider` hasta que alguien lo resuelva; no hay reintento automático en esta fase.
+
+**Agregar campo**: `SchemaSynchronizer::addField()` clasifica primero (§2: nullable, o `NOT NULL` con default explícito — cualquier otra combinación se rechaza antes de tocar la base), inserta la fila en `xplaya_field_definition` con `is_ready = false`, ejecuta el `ALTER TABLE ... ADD COLUMN`, verifica la columna contra `information_schema.columns` (tipo y nulabilidad incluidos, no solo que el nombre exista) y marca `is_ready = true`.
+
+Las dos operaciones son síncronas de punta a punta — sin separar "intención" de "ejecución" como haría la cola, porque en esta fase no hay cola. Es la misma razón por la que `is_ready` sigue existiendo aunque no haya nada asíncrono que lo justifique todavía: el `ALTER TABLE`/`CREATE TABLE` es DDL auto-commit (§5), así que puede fallar a la mitad sin que ninguna transacción lo cubra, con o sin cola.
+
+## Lo que sigue sin resolver
+
+Sin cambios respecto a §6, más lo que esta fase agrega deliberadamente a la lista: exponer `entity_definition`/`field_definition` por la API genérica y gobernarlas por `role_permission` (§5) queda pendiente de que exista el Entity Manager que las consuma.
