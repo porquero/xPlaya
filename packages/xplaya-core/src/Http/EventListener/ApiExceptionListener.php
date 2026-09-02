@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Http\EventListener;
+
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\KernelEvents;
+use Xplaya\Core\Access\Exception\AccessDeniedException;
+use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
+use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
+use Xplaya\Core\Access\Exception\UnknownEntityException;
+
+/**
+ * Translates the engine's own exceptions into the HTTP codes docs/12
+ * section 4 settled on, in one place instead of a try/catch repeated in
+ * five controllers. Scoped to /api/ - it must never change how errors
+ * render anywhere else the kernel might grow into later (docs/12 section 1:
+ * this is xPlaya's API in general, but the mapping itself is API-specific).
+ *
+ * NotFoundHttpException (an unknown {type}, or find() returning null) and
+ * authentication failures on the `api` firewall are left to Symfony's own
+ * defaults - they already produce sensible 404/401 JSON on a stateless
+ * API firewall, and duplicating that here would be the same mapping
+ * written twice.
+ */
+final class ApiExceptionListener implements EventSubscriberInterface
+{
+    public static function getSubscribedEvents(): array
+    {
+        return [KernelEvents::EXCEPTION => 'onKernelException'];
+    }
+
+    public function onKernelException(ExceptionEvent $event): void
+    {
+        if (!str_starts_with($event->getRequest()->getPathInfo(), '/api/')) {
+            return;
+        }
+
+        $status = $this->statusFor($event->getThrowable());
+        if ($status === null) {
+            return;
+        }
+
+        $event->setResponse(new JsonResponse(['error' => $event->getThrowable()->getMessage()], $status));
+    }
+
+    private function statusFor(\Throwable $e): ?int
+    {
+        return match (true) {
+            $e instanceof AccessDeniedException => 403,
+            $e instanceof UnknownEntityException => 404,
+            $e instanceof FieldNotAllowedException,
+            $e instanceof AssignmentNotAllowedException,
+            $e instanceof TeamOutOfScopeException => 422,
+            $e instanceof \JsonException => 400,
+            // A relate() with an unknown relation name, or "teams" sent as
+            // something other than an array - both DataAccess's own input
+            // validation, both the caller's fault (docs/03).
+            $e instanceof \InvalidArgumentException => 422,
+            default => null,
+        };
+    }
+}

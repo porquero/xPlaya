@@ -69,3 +69,43 @@ existen, así que si los ves mencionados en algún lado viejo, ignóralos.
 Ajusta la ruta del paso 4 a donde OneDrive monta la carpeta dentro de tu WSL (normalmente bajo `/mnt/c/Users/...`, como en el ejemplo). Si `php8.3` no existe en tus repositorios de apt (depende de tu versión de Ubuntu), el paquete equivalente en Ubuntu 24.04 es `php8.3`, y en versiones más viejas puede requerir el PPA `ppa:ondrej/php` - dime qué versión de Ubuntu corre tu WSL (`lsb_release -a`) si el primer bloque falla y te doy los comandos exactos.
 
 Cuando corras `composer install`, avísame si algo falla - puede haber un conflicto de versiones que no vi porque nunca llegué a resolver el árbol de dependencias real contra Packagist.
+
+# Auth + API (docs/12)
+
+Esta sección se agregó junto con la implementación de docs/12. Tres pasos nuevos sobre lo de arriba.
+
+## 1) Actualizar dependencias
+
+`packages/xplaya-core/composer.json` ahora declara explícitamente `symfony/security-http`, `symfony/routing`, `symfony/console` y `symfony/event-dispatcher`. Ya estaban instalados como dependencias transitivas de `symfony/security-bundle` y `symfony/framework-bundle` (por eso los tests pueden correr sin este paso), pero conviene regenerar el lock para que quede prolijo:
+
+```bash
+cd backend
+composer update playa/xplaya-core --with-all-dependencies
+```
+
+## 2) Cargar la base con la columna nueva
+
+`schema.sql` sumó `api_token_selector` a `xplaya_user`. Si ya tenías `xplaya`/`xplaya_test` cargadas de antes, hay que recrearlas (no hay migraciones todavía - `SchemaSynchronizer` es justamente lo que falta para no tener que hacer esto a mano, ver docs/10):
+
+```bash
+mysql -u xplaya -p xplaya < ../database/schema.sql
+mysql -u xplaya -p xplaya < ../database/seed_demo.sql
+mysql -u xplaya -p xplaya_test < ../database/schema.sql
+```
+
+## 3) Probar la API a mano
+
+`seed_demo.sql` trae una credencial de servicio de prueba ya activa (`user-svc-bi`, rol "Integration Service", solo lectura y sin ver `creditLimit` - ver database/seed_demo.sql). Es un token de demo, no un secreto real, pensado exactamente para esto:
+
+```bash
+curl -H "Authorization: Bearer 0b2a7b64d426530f785a2875.b866f08b943fbae461ecf9e2a5c1d453848c49c34423d2736c13c468d40688e4" \
+     http://localhost:8000/api/entities/Account
+```
+
+Para crear una credencial propia (la única forma que existe hoy - no hay UI, ver docs/12 §6):
+
+```bash
+bin/console xplaya:api-credential:create "Autofocus produccion" "Integration Service"
+```
+
+El token se muestra una sola vez, en esa salida. Si se pierde, no hay forma de recuperarlo - solo crear uno nuevo.

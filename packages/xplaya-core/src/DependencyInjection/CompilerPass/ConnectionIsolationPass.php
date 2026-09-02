@@ -54,6 +54,12 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // the reason this list exists - and the reason it must stay short.
         'Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway'
             => 'DataAccess persistence boundary',
+
+        // Resolves a bearer token BEFORE a UserContext exists, so it
+        // cannot go through DataAccess - one of the few things
+        // genuinely allowed at the persistence boundary (docs/12 §3).
+        'Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway'
+            => 'service-credential lookup and provisioning (docs/12)',
     ];
 
     /** Service ids that represent a database handle. */

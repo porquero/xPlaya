@@ -77,6 +77,29 @@ final class ConnectionIsolationPassTest extends TestCase
         $this->addToAssertionCount(1); // no exception: the boundary compiles
     }
 
+    public function test_the_service_credential_gateway_is_also_allowlisted(): void
+    {
+        // Added alongside docs/12: resolving a bearer token happens before
+        // a UserContext exists, so it cannot go through DataAccess either -
+        // the same exception PdoPermissionGateway already has, for the
+        // same reason.
+        $container = $this->containerWithConnection();
+        $container->setDefinition(
+            'xplaya.pdo',
+            (new Definition(\PDO::class))
+                ->addArgument(new Reference('doctrine.dbal.default_connection')),
+        );
+        $container->setDefinition(
+            'Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway',
+            (new Definition('Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway'))
+                ->addArgument(new Reference('xplaya.pdo')),
+        );
+
+        (new ConnectionIsolationPass())->process($container);
+
+        $this->addToAssertionCount(1);
+    }
+
     public function test_third_party_plumbing_is_not_policed(): void
     {
         // DoctrineBundle's own services hold the connection by definition.

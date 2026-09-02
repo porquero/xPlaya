@@ -92,6 +92,18 @@ services:
     Xplaya\Core\Security\UserContextFactory: ~
     Xplaya\Core\Security\XplayaVoter: ~
 
+    # Credenciales de servicio (docs/12). El gateway es el unico consumidor
+    # de xplaya.pdo fuera del motor de permisos - ver ConnectionIsolationPass.
+    Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ServiceCredentialGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway
+
+    # Referenciado por su FQCN desde backend/config/packages/security.yaml
+    # (token_handler:) - no necesita alias propio.
+    Xplaya\Core\Security\ServiceCredential\ApiTokenHandler: ~
+
     # ------------------------------------------------------------------
     # Infrastructure
     # ------------------------------------------------------------------
@@ -102,3 +114,19 @@ services:
     # que deptrac verifica en cada build (docs/11 §3).
     Xplaya\Core\Access\Contract\IdGeneratorInterface:
         alias: Xplaya\Core\Infrastructure\IdGenerator
+
+    # ------------------------------------------------------------------
+    # HTTP API - endpoint generico via EntityMeta (docs/12 §4)
+    # ------------------------------------------------------------------
+    Xplaya\Core\Http\Controller\ListEntitiesController: ~
+    Xplaya\Core\Http\Controller\FindEntityController: ~
+    Xplaya\Core\Http\Controller\CreateEntityController: ~
+    Xplaya\Core\Http\Controller\UpdateEntityController: ~
+    Xplaya\Core\Http\Controller\DeleteEntityController: ~
+
+    Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
+
+    # ------------------------------------------------------------------
+    # Comandos de consola
+    # ------------------------------------------------------------------
+    Xplaya\Core\Command\CreateApiCredentialCommand: ~

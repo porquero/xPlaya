@@ -87,6 +87,9 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Cómo se producen las definiciones de entidad | `packages/xplaya-core/src/Schema/` |
 | SQL | `packages/xplaya-core/src/Infrastructure/Persistence/` y en ningún otro lugar |
 | Etiquetas visibles para el usuario | `packages/xplaya-core/src/Resources/i18n/{locale}/` |
+| Un endpoint HTTP del motor | `packages/xplaya-core/src/Http/Controller/` (controlador invocable, uno por caso de uso - docs/12) |
+| Autenticación / credenciales de servicio | `packages/xplaya-core/src/Security/ServiceCredential/` |
+| Un comando de consola del motor | `packages/xplaya-core/src/Command/` |
 
 ## Idiomas
 
@@ -102,10 +105,20 @@ Symfony, y **`DataAccess` completo** (find/list/create/update/delete/relate,
 con enmascarado por fila, herencia de `createdBy`/`assignedUser`/`teams`,
 relink por upsert y re-evaluación del ACL en cada salto de relación).
 
-La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
-de metadatos), `Admin/` (vacío) — y `deptrac.yaml` la verifica en cada build.
+También implementado (docs/12): **autenticación de credenciales de servicio**
+(`user_type='service'` en `xplaya_user`, token selector+verificador vía
+`ApiTokenCodec`, firewall `api` con `AccessTokenHandlerInterface`) y una
+**API HTTP genérica** sobre `EntityMeta`
+(`GET/POST/PATCH/DELETE /api/entities/{type}[/{id}]`), con su propio
+comando de alta (`xplaya:api-credential:create`). La autenticación humana
+con sesión sigue sin existir — deliberadamente diferida hasta que haya una
+UI real (docs/12 §5).
 
-**Falta**: autenticación, capa HTTP/API, UI, el Entity Manager dinámico y
+La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
+de metadatos), `Admin/` (vacío) — más `Http/` y `Command/` de docs/12, y
+`deptrac.yaml` la verifica en cada build.
+
+**Falta**: UI, autenticación humana con sesión, el Entity Manager dinámico y
 `SchemaSynchronizer` (diseñado en docs/10, sin una línea escrita). Tampoco
 existen las operaciones de privacidad de datos ni los 7 permisos globales
 que no son `assignment`. No inventes que existen.

@@ -47,4 +47,8 @@ services:
 
     test.xplaya.global_permissions:
         alias: Xplaya\Core\Access\GlobalPermissionResolver
+
+    test.xplaya.api_token_handler:
+        alias: Xplaya\Core\Security\ServiceCredential\ApiTokenHandler
+        public: true
         public: true

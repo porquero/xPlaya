@@ -53,6 +53,20 @@ deptrac:
               - type: directory
                 value: packages/xplaya-core/src/DependencyInjection/.*
 
+        # La API generica via EntityMeta (docs/12 §4): controladores y el
+        # listener que traduce las excepciones del motor a HTTP.
+        - name: Http
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Http/.*
+
+        # Comandos de consola (docs/12 §6): hoy solo el alta de
+        # credenciales de servicio.
+        - name: Command
+          collectors:
+              - type: directory
+                value: packages/xplaya-core/src/Command/.*
+
         - name: Custom
           collectors:
               - type: directory
@@ -88,6 +102,17 @@ deptrac:
             - Schema
             - Admin
             - Infrastructure
+            - Security
+
+        # El controlador generico solo necesita el contrato de DataAccess
+        # (para leer/escribir) y Security (para armar el UserContext desde
+        # el token) - nunca Infrastructure ni Schema directamente.
+        Http:
+            - Access
+            - Security
+
+        Command:
+            - Access
             - Security
 
         # Custom puede apoyarse en todo el núcleo. Lo que importa es la

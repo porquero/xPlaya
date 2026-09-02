@@ -9,6 +9,13 @@ security:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
+        # Credenciales de servicio (docs/12). Stateless: cada request se
+        # autentica de nuevo con el bearer token que trae, no hay sesion.
+        api:
+            pattern: ^/api/
+            stateless: true
+            access_token:
+                token_handler: Xplaya\Core\Security\ServiceCredential\ApiTokenHandler
         main:
             lazy: true
     access_control: []

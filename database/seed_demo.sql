@@ -122,12 +122,20 @@ INSERT INTO xplaya_role_permission_global (role_id, permission, value) VALUES
 -- ------------------------------------------------------------
 -- USERS
 -- ------------------------------------------------------------
-INSERT INTO xplaya_user (id, name, email, user_type) VALUES
-    ('user-matias',   'Matias Contreras',  'matias.contreras@example.com',  'regular'),
-    ('user-rocio',    'Rocio Fernandez',   'rocio.fernandez@example.com',   'regular'),
-    ('user-ignacio',  'Ignacio Bravo',     'ignacio.bravo@example.com',     'regular'),
-    ('user-camila',   'Camila Soto',       'camila.soto@example.com',       'regular'),
-    ('user-svc-bi',   'svc-bi-dashboard',  'svc-bi-dashboard@example.com',  'service');
+INSERT INTO xplaya_user (id, name, email, user_type, password_hash, api_token_selector) VALUES
+    ('user-matias',   'Matias Contreras',  'matias.contreras@example.com',  'regular', NULL, NULL),
+    ('user-rocio',    'Rocio Fernandez',   'rocio.fernandez@example.com',   'regular', NULL, NULL),
+    ('user-ignacio',  'Ignacio Bravo',     'ignacio.bravo@example.com',     'regular', NULL, NULL),
+    ('user-camila',   'Camila Soto',       'camila.soto@example.com',       'regular', NULL, NULL),
+    -- Demo service credential (docs/12): password_hash holds the SHA-256
+    -- verifier, api_token_selector the lookup half. The plaintext token
+    -- below is checked into git on purpose - seed/demo data, not a real
+    -- secret - so a manual curl test and ServiceCredentialAuthTest both
+    -- have a known-good credential without provisioning one first. Never
+    -- follow this pattern for anything touching real data.
+    -- Plaintext: 0b2a7b64d426530f785a2875.b866f08b943fbae461ecf9e2a5c1d453848c49c34423d2736c13c468d40688e4
+    ('user-svc-bi',   'svc-bi-dashboard',  'svc-bi-dashboard@example.com',  'service',
+     'fcb924e7628489408ce934122c6ff841cb82d7a5b088bcbd2272dedfd8d1a456', '0b2a7b64d426530f785a2875');
 
 -- ------------------------------------------------------------
 -- USER_ROLE - the multi-role case lives here:

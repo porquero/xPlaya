@@ -1,2 +1,6 @@
-# No HTTP endpoints yet - the API layer is the next step, once DataAccess
-# is built on top of the verified permission engine.
+# Rutas del motor - controladores propios, invocables, uno por caso de
+# uso (docs/07 §4, docs/12 §4). El motor las declara, la app solo las
+# importa; agregar una entidad nueva no toca este archivo.
+xplaya_core_api:
+    resource: '../vendor/playa/xplaya-core/src/Http/Controller/'
+    type: attribute

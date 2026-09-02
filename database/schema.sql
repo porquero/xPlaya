@@ -51,7 +51,12 @@ CREATE TABLE xplaya_user (
     id            VARCHAR(24)  NOT NULL,
     name          VARCHAR(150) NOT NULL,
     email         VARCHAR(190) NOT NULL,
-    password_hash VARCHAR(255) NULL,       -- see docs/12 - service-credential token hash today, future human password hash
+    password_hash VARCHAR(255) NULL,       -- see docs/12 - service-credential verifier hash today, future human password hash
+    -- Lookup half of the selector+verifier split (docs/12 section 2) - NULL
+    -- for every regular user, populated only for user_type='service'. A
+    -- unique index on this is what makes resolving a bearer token an
+    -- indexed point lookup instead of a scan over every active credential.
+    api_token_selector VARCHAR(40) NULL,
     user_type     ENUM('regular','service') NOT NULL DEFAULT 'regular',
     is_active     TINYINT(1)   NOT NULL DEFAULT 1,
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -59,6 +64,7 @@ CREATE TABLE xplaya_user (
     deleted       TINYINT(1)   NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     UNIQUE KEY uq_user_email (email),
+    UNIQUE KEY uq_user_api_token_selector (api_token_selector),
     KEY idx_user_deleted (deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
