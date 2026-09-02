@@ -51,7 +51,7 @@ CREATE TABLE xplaya_user (
     id            VARCHAR(24)  NOT NULL,
     name          VARCHAR(150) NOT NULL,
     email         VARCHAR(190) NOT NULL,
-    password_hash VARCHAR(255) NULL,       -- reserved; auth is not built in this phase
+    password_hash VARCHAR(255) NULL,       -- see docs/12 - service-credential token hash today, future human password hash
     user_type     ENUM('regular','service') NOT NULL DEFAULT 'regular',
     is_active     TINYINT(1)   NOT NULL DEFAULT 1,
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
