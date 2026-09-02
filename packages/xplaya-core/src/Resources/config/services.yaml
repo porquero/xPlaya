@@ -30,11 +30,16 @@ services:
         arguments:
             $definitions: !tagged_iterator xplaya.entity
 
+    # Fase 2 (docs/10 §7): entidades creadas por SchemaSynchronizer se leen
+    # de entity_definition, coexistiendo con las seis definidas en codigo.
+    Xplaya\Core\Schema\DbEntityMetaProvider: ~
+    Xplaya\Core\Schema\CompositeEntityMetaProvider: ~
+
     # El motor se tipa contra la interfaz, nunca contra el registro concreto:
-    # es lo que permite que en la Fase 2 el origen de las definiciones pase a
-    # ser la tabla entity_definition sin tocar una linea del motor (docs/04 §1).
+    # es lo que permite que el origen de las definiciones sea codigo, tabla,
+    # o ambos, sin tocar una linea del motor (docs/04 §1).
     Xplaya\Core\Access\Contract\EntityMetaProviderInterface:
-        alias: Xplaya\Core\Schema\EntityRegistry
+        alias: Xplaya\Core\Schema\CompositeEntityMetaProvider
 
     # ------------------------------------------------------------------
     # Persistence boundary. These two services, and only these two, are
@@ -100,6 +105,18 @@ services:
     Xplaya\Core\Access\Contract\ServiceCredentialGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway
 
+    # Catalogo de esquema (docs/10 §7): entity_definition/field_definition,
+    # el DDL que las materializa, y la verificacion contra information_schema.
+    # Una sola clase para las dos interfaces - ver Access/Contract para el
+    # porque del split.
+    Xplaya\Core\Infrastructure\Persistence\SchemaGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\SchemaGateway
+    Xplaya\Core\Access\Contract\SchemaGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\SchemaGateway
+
     # Referenciado por su FQCN desde backend/config/packages/security.yaml
     # (token_handler:) - no necesita alias propio.
     Xplaya\Core\Security\ServiceCredential\ApiTokenHandler: ~
@@ -127,6 +144,14 @@ services:
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
 
     # ------------------------------------------------------------------
+    # Admin: el unico punto de entrada autorizado de definicion a tabla
+    # fisica (docs/10 §7)
+    # ------------------------------------------------------------------
+    Xplaya\Core\Admin\SchemaSynchronizer: ~
+
+    # ------------------------------------------------------------------
     # Comandos de consola
     # ------------------------------------------------------------------
     Xplaya\Core\Command\CreateApiCredentialCommand: ~
+    Xplaya\Core\Command\CreateEntityCommand: ~
+    Xplaya\Core\Command\AddFieldCommand: ~

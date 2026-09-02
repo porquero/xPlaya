@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Tests\Unit\Schema;
+
+use PHPUnit\Framework\TestCase;
+use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
+use Xplaya\Core\Access\Exception\UnknownEntityException;
+use Xplaya\Core\Schema\CompositeEntityMetaProvider;
+use Xplaya\Core\Schema\DbEntityMetaProvider;
+use Xplaya\Core\Schema\Definition\AccountDefinition;
+use Xplaya\Core\Schema\EntityRegistry;
+
+/**
+ * The merge docs/10 §7 describes: EntityRegistry (code) and
+ * DbEntityMetaProvider (entity_definition rows) behind one
+ * EntityMetaProviderInterface. PHP puro - same style as EntityRegistryTest
+ * and DbEntityMetaProviderTest, no container and no database.
+ */
+final class CompositeEntityMetaProviderTest extends TestCase
+{
+    private function fakeGateway(array $entities): EntityDefinitionGatewayInterface
+    {
+        return new class($entities) implements EntityDefinitionGatewayInterface {
+            public function __construct(private readonly array $entities)
+            {
+            }
+
+            public function findReadyEntities(): array
+            {
+                return $this->entities;
+            }
+
+            public function findReadyFields(string $entityDefinitionId): array
+            {
+                return [];
+            }
+        };
+    }
+
+    public function test_code_and_database_entities_both_resolve_through_the_same_interface(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new AccountDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([
+                ['id' => 'ent-1', 'name' => 'Vendor', 'tableName' => 'vendor', 'supportsOwnScope' => false, 'supportsTeamScope' => false],
+            ])),
+        );
+
+        self::assertTrue($composite->has('Account'));
+        self::assertTrue($composite->has('Vendor'));
+        self::assertSame(['Account', 'Vendor'], array_keys($composite->all()));
+    }
+
+    public function test_a_database_entity_reusing_a_code_entity_name_fails_loudly(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new AccountDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([
+                ['id' => 'ent-1', 'name' => 'Account', 'tableName' => 'account_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false],
+            ])),
+        );
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/Duplicate entity definition for "Account"/');
+        $composite->all();
+    }
+
+    public function test_an_entity_in_neither_source_is_unknown(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new AccountDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+        );
+
+        $this->expectException(UnknownEntityException::class);
+        $composite->get('NotAnEntity');
+    }
+
+    public function test_meta_is_memoised_not_rebuilt_on_every_call(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new AccountDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+        );
+
+        self::assertSame($composite->get('Account'), $composite->get('Account'));
+    }
+}

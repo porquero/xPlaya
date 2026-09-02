@@ -1,0 +1,318 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Infrastructure\Persistence;
+
+use PDO;
+use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
+use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\TableNaming;
+
+/**
+ * Plain PDO, same reasoning as PdoPermissionGateway: the schema catalog's
+ * own tables are read and written with fixed, simply-keyed queries, so
+ * there is no need for Doctrine DBAL here. One class implements both
+ * interfaces because both read and write the same two tables and run the
+ * same DDL - splitting the interfaces was about the Access/Contract
+ * boundary (docs/10 §7), not about needing two implementations.
+ */
+final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGatewayInterface
+{
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly TableNaming $naming = new TableNaming(),
+    ) {
+    }
+
+    // ------------------------------------------------------------------
+    // EntityDefinitionGatewayInterface
+    // ------------------------------------------------------------------
+
+    public function findReadyEntities(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT id, name, table_name, supports_own_scope, supports_team_scope
+             FROM {$this->naming->physical('entity_definition')}
+             WHERE is_ready = 1 AND deleted = 0"
+        );
+
+        $rows = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $rows[] = [
+                'id' => $row['id'],
+                'name' => $row['name'],
+                'tableName' => $row['table_name'],
+                'supportsOwnScope' => (bool) $row['supports_own_scope'],
+                'supportsTeamScope' => (bool) $row['supports_team_scope'],
+            ];
+        }
+
+        return $rows;
+    }
+
+    public function findReadyFields(string $entityDefinitionId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT logical_name, column_name, field_type, nullable, is_personal_data
+             FROM {$this->naming->physical('field_definition')}
+             WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
+             ORDER BY created_at ASC, id ASC"
+        );
+        $stmt->execute(['entityDefinitionId' => $entityDefinitionId]);
+
+        $rows = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $rows[] = [
+                'logicalName' => $row['logical_name'],
+                'column' => $row['column_name'],
+                'type' => $row['field_type'],
+                'nullable' => (bool) $row['nullable'],
+                'isPersonalData' => (bool) $row['is_personal_data'],
+            ];
+        }
+
+        return $rows;
+    }
+
+    // ------------------------------------------------------------------
+    // SchemaGatewayInterface
+    // ------------------------------------------------------------------
+
+    public function findEntityDefinitionByName(string $name): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id, table_name, supports_own_scope, supports_team_scope
+             FROM {$this->naming->physical('entity_definition')}
+             WHERE name = :name AND deleted = 0"
+        );
+        $stmt->execute(['name' => $name]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($row === false) {
+            return null;
+        }
+
+        return [
+            'id' => $row['id'],
+            'tableName' => $row['table_name'],
+            'supportsOwnScope' => (bool) $row['supports_own_scope'],
+            'supportsTeamScope' => (bool) $row['supports_team_scope'],
+        ];
+    }
+
+    public function insertEntityDefinition(
+        string $id,
+        string $name,
+        string $tableName,
+        bool $supportsOwnScope,
+        bool $supportsTeamScope,
+    ): void {
+        $this->assertIdentifier($tableName);
+
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('entity_definition')}
+                (id, name, table_name, supports_own_scope, supports_team_scope, is_ready, created_at, modified_at, deleted)
+             VALUES (:id, :name, :tableName, :supportsOwnScope, :supportsTeamScope, 0, NOW(), NOW(), 0)"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'name' => $name,
+            'tableName' => $tableName,
+            'supportsOwnScope' => $supportsOwnScope ? 1 : 0,
+            'supportsTeamScope' => $supportsTeamScope ? 1 : 0,
+        ]);
+    }
+
+    public function insertEntityTypeCatalogRow(string $name): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('entity_type')} (name, is_custom, created_at)
+             VALUES (:name, 1, NOW())"
+        );
+        $stmt->execute(['name' => $name]);
+    }
+
+    public function markEntityReady(string $id): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('entity_definition')}
+             SET is_ready = 1, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id]);
+    }
+
+    public function createEntityTable(string $tableName, bool $supportsOwnScope): void
+    {
+        $this->assertIdentifier($tableName);
+        $physical = $this->naming->physical($tableName);
+
+        // Mirrors every hand-written entity's system columns exactly
+        // (docs/10 §7 "Columnas de auditoría") - only assignedUserId is
+        // conditional, on the same flag ScopeResolver uses for 'own'.
+        $columns = [
+            'id VARCHAR(24) NOT NULL',
+            'created_at DATETIME NOT NULL',
+            'modified_at DATETIME NOT NULL',
+            'created_by_id VARCHAR(24) NULL',
+            'modified_by_id VARCHAR(24) NULL',
+        ];
+        if ($supportsOwnScope) {
+            $columns[] = 'assigned_user_id VARCHAR(24) NULL';
+        }
+        $columns[] = 'deleted TINYINT(1) NOT NULL DEFAULT 0';
+
+        // Table/column names are concatenated, never bound - see
+        // assertIdentifier(). $columns above is fixed, code-authored SQL,
+        // not caller input.
+        $sql = sprintf(
+            'CREATE TABLE `%s` (%s, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            $physical,
+            implode(', ', $columns),
+        );
+
+        $this->pdo->exec($sql);
+    }
+
+    public function describeColumns(string $tableName): array
+    {
+        $physical = $this->naming->physical($tableName);
+
+        $stmt = $this->pdo->prepare(
+            'SELECT COLUMN_NAME, IS_NULLABLE
+             FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = :tableName'
+        );
+        $stmt->execute(['tableName' => $physical]);
+
+        $columns = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $columns[$row['COLUMN_NAME']] = ['nullable' => $row['IS_NULLABLE'] === 'YES'];
+        }
+
+        return $columns;
+    }
+
+    public function fieldExists(string $entityDefinitionId, string $logicalName): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT 1
+             FROM {$this->naming->physical('field_definition')}
+             WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
+        );
+        $stmt->execute(['entityDefinitionId' => $entityDefinitionId, 'logicalName' => $logicalName]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function insertFieldDefinition(
+        string $id,
+        string $entityDefinitionId,
+        string $logicalName,
+        string $columnName,
+        FieldType $type,
+        bool $nullable,
+        ?string $defaultValue,
+        bool $isPersonalData,
+    ): void {
+        $this->assertIdentifier($columnName);
+
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('field_definition')}
+                (id, entity_definition_id, logical_name, column_name, field_type, nullable, default_value, is_personal_data, is_ready, created_at, modified_at, deleted)
+             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :nullable, :defaultValue, :isPersonalData, 0, NOW(), NOW(), 0)"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'entityDefinitionId' => $entityDefinitionId,
+            'logicalName' => $logicalName,
+            'columnName' => $columnName,
+            'fieldType' => $type->value,
+            'nullable' => $nullable ? 1 : 0,
+            'defaultValue' => $defaultValue,
+            'isPersonalData' => $isPersonalData ? 1 : 0,
+        ]);
+    }
+
+    public function addColumn(
+        string $tableName,
+        string $columnName,
+        FieldType $type,
+        bool $nullable,
+        ?string $defaultValue,
+    ): void {
+        $this->assertIdentifier($tableName);
+        $this->assertIdentifier($columnName);
+
+        $physical = $this->naming->physical($tableName);
+        $sqlType = $this->sqlTypeFor($type);
+        $nullSql = $nullable ? 'NULL' : 'NOT NULL';
+
+        // Quoted uniformly, numeric defaults included: MariaDB/MySQL
+        // coerce a quoted numeric literal to the column type, and this
+        // is the only way a VARCHAR/TEXT default with arbitrary content
+        // can be embedded in DDL without becoming a second parser for
+        // SQL syntax.
+        $defaultSql = $defaultValue !== null ? ' DEFAULT ' . $this->pdo->quote($defaultValue) : '';
+
+        $sql = sprintf(
+            'ALTER TABLE `%s` ADD COLUMN `%s` %s %s%s, ALGORITHM=INSTANT',
+            $physical,
+            $columnName,
+            $sqlType,
+            $nullSql,
+            $defaultSql,
+        );
+
+        $this->pdo->exec($sql);
+    }
+
+    public function markFieldReady(string $id): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET is_ready = 1, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id]);
+    }
+
+    /**
+     * FieldType::Id and ::Enum have no mapping here on purpose -
+     * SchemaSynchronizer rejects both before addColumn() is ever called
+     * (docs/10 §7): Id is always the synthesized primary key, and Enum
+     * would need a value set this schema does not model yet.
+     */
+    private function sqlTypeFor(FieldType $type): string
+    {
+        return match ($type) {
+            FieldType::String => 'VARCHAR(255)',
+            FieldType::Text => 'TEXT',
+            FieldType::Int => 'INT',
+            FieldType::Decimal => 'DECIMAL(14,2)',
+            FieldType::Bool => 'TINYINT(1)',
+            FieldType::DateTime => 'DATETIME',
+            FieldType::Id, FieldType::Enum => throw new \LogicException(sprintf(
+                'SchemaGateway cannot map FieldType::%s to a SQL column type in this phase (docs/10 §7).',
+                $type->name,
+            )),
+        };
+    }
+
+    /**
+     * Table and column names are concatenated into DDL, never bound as a
+     * parameter - an identifier can never be a placeholder. Same shape and
+     * same reasoning as TableNaming's own constructor guard.
+     */
+    private function assertIdentifier(string $identifier): void
+    {
+        if (preg_match('/^[a-z][a-z0-9_]*$/', $identifier) !== 1) {
+            throw new \InvalidArgumentException(sprintf(
+                'Invalid identifier "%s": must start with a lowercase letter and contain only [a-z0-9_].',
+                $identifier,
+            ));
+        }
+    }
+}

@@ -285,6 +285,47 @@ CREATE TABLE xplaya_task (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- ------------------------------------------------------------
+-- 7. SCHEMA CATALOG (docs/10 §7) - "camino instantaneo" only: entity and
+-- field definitions written and read exclusively by Admin\SchemaSynchronizer
+-- (create entity, add an instant field). No queue, no type changes yet.
+-- Not exposed by the generic API or governed by role_permission in this
+-- phase - see docs/10 §7 for why.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_entity_definition (
+    id                    VARCHAR(24)  NOT NULL,
+    name                  VARCHAR(100) NOT NULL,
+    table_name            VARCHAR(64)  NOT NULL,
+    supports_own_scope    TINYINT(1)   NOT NULL DEFAULT 0,
+    supports_team_scope   TINYINT(1)   NOT NULL DEFAULT 0,
+    is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at            DATETIME     NOT NULL,
+    modified_at           DATETIME     NOT NULL,
+    deleted               TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_entity_definition_name (name),
+    UNIQUE KEY uq_entity_definition_table_name (table_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_field_definition (
+    id                    VARCHAR(24)  NOT NULL,
+    entity_definition_id  VARCHAR(24)  NOT NULL,
+    logical_name          VARCHAR(100) NOT NULL,
+    column_name           VARCHAR(64)  NOT NULL,
+    field_type            VARCHAR(20)  NOT NULL,
+    nullable              TINYINT(1)   NOT NULL DEFAULT 1,
+    default_value         VARCHAR(255) NULL,
+    is_personal_data      TINYINT(1)   NOT NULL DEFAULT 0,
+    is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at            DATETIME     NOT NULL,
+    modified_at           DATETIME     NOT NULL,
+    deleted               TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_field_definition_logical (entity_definition_id, logical_name),
+    UNIQUE KEY uq_field_definition_column (entity_definition_id, column_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- 6. DEDICATED MANY-TO-MANY RELATIONSHIP - Account <-> Contact
 -- Real junction table (matches Cristian's own EspoCRM `account_contact`
 -- dump exactly: surrogate id, no FK, unique pair, per-side index, plus

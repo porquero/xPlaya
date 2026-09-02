@@ -90,6 +90,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Un endpoint HTTP del motor | `packages/xplaya-core/src/Http/Controller/` (controlador invocable, uno por caso de uso - docs/12) |
 | Autenticación / credenciales de servicio | `packages/xplaya-core/src/Security/ServiceCredential/` |
 | Un comando de consola del motor | `packages/xplaya-core/src/Command/` |
+| De definición guardada a tabla física (crear entidad, agregar campo) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php` (docs/10 §7) |
+| Metadatos de una entidad creada por `SchemaSynchronizer` | `packages/xplaya-core/src/Schema/DbEntityMetaProvider.php` (coexiste con `EntityRegistry` vía `CompositeEntityMetaProvider`) |
 
 ## Idiomas
 
@@ -114,11 +116,25 @@ comando de alta (`xplaya:api-credential:create`). La autenticación humana
 con sesión sigue sin existir — deliberadamente diferida hasta que haya una
 UI real (docs/12 §5).
 
-La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
-de metadatos), `Admin/` (vacío) — más `Http/` y `Command/` de docs/12, y
-`deptrac.yaml` la verifica en cada build.
+También implementado (docs/10 §7, alcance reducido — "solo el camino
+instantáneo"): **`SchemaSynchronizer`** crea una entidad (tabla vacía, solo
+columnas de sistema) y agrega un campo cuando la operación es instantánea
+(`ADD COLUMN` nullable, o `NOT NULL` con default explícito), verificando
+cada paso contra `information_schema` antes de marcar `is_ready`. Se opera
+por consola (`xplaya:schema:create-entity`, `xplaya:schema:add-field`) — no
+por la API genérica todavía, ver docs/10 §7. Las entidades que crea se
+sirven a través de `DbEntityMetaProvider`, combinado con el `EntityRegistry`
+de código vía `CompositeEntityMetaProvider` (que es ahora la implementación
+real de `EntityMetaProviderInterface`). Sin cola, sin cambio de tipo, sin
+rollback/concurrencia — eso sigue siendo solo diseño (docs/10 §1-§6).
 
-**Falta**: UI, autenticación humana con sesión, el Entity Manager dinámico y
-`SchemaSynchronizer` (diseñado en docs/10, sin una línea escrita). Tampoco
-existen las operaciones de privacidad de datos ni los 7 permisos globales
-que no son `assignment`. No inventes que existen.
+La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
+de metadatos), `Admin/` (`SchemaSynchronizer`, docs/10 §7) — más `Http/` y
+`Command/` de docs/12, y `deptrac.yaml` la verifica en cada build.
+
+**Falta**: UI, autenticación humana con sesión, el Entity Manager dinámico,
+y el resto de `SchemaSynchronizer` más allá del camino instantáneo — cola de
+Messenger, cambio de tipo con *expand and contract*, rollback y concurrencia
+(diseñado en docs/10 §1-§6, sin una línea escrita). Tampoco existen las
+operaciones de privacidad de datos ni los 7 permisos globales que no son
+`assignment`. No inventes que existen.

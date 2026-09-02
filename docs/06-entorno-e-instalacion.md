@@ -109,3 +109,17 @@ bin/console xplaya:api-credential:create "Autofocus produccion" "Integration Ser
 ```
 
 El token se muestra una sola vez, en esa salida. Si se pierde, no hay forma de recuperarlo - solo crear uno nuevo.
+
+# SchemaSynchronizer (docs/10 §7)
+
+`schema.sql` sumó `xplaya_entity_definition` y `xplaya_field_definition` - si recargaste la base para la sección anterior ya las tenés; si no, repetí el paso 2 de arriba.
+
+Crear una entidad nueva (tabla vacía, solo columnas de sistema) y agregarle un campo - las dos únicas operaciones que existen hoy, sin cola y sin cambio de tipo (docs/10 §7):
+
+```bash
+bin/console xplaya:schema:create-entity "Vendor" "vendor" --own-scope
+bin/console xplaya:schema:add-field "Vendor" "taxId" "tax_id" string
+bin/console xplaya:schema:add-field "Vendor" "active" "active" bool --not-null --default=1
+```
+
+Una vez creada, "Vendor" es una entidad más para el resto del motor: aparece en `/api/entities/Vendor` igual que Account o Task en cuanto algún rol tenga permiso sobre ella en `role_permission` (eso todavía se hace a mano, no hay Entity Manager - ver docs/10 §7 sobre qué falta).

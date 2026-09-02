@@ -60,8 +60,8 @@ deptrac:
               - type: directory
                 value: packages/xplaya-core/src/Http/.*
 
-        # Comandos de consola (docs/12 §6): hoy solo el alta de
-        # credenciales de servicio.
+        # Comandos de consola: alta de credenciales de servicio (docs/12 §6)
+        # y las dos operaciones de SchemaSynchronizer (docs/10 §7).
         - name: Command
           collectors:
               - type: directory
@@ -114,6 +114,7 @@ deptrac:
         Command:
             - Access
             - Security
+            - Admin
 
         # Custom puede apoyarse en todo el núcleo. Lo que importa es la
         # regla que NO está escrita: ninguna capa del núcleo lista a Custom,

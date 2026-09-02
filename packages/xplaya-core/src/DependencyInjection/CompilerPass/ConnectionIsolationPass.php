@@ -60,6 +60,14 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // genuinely allowed at the persistence boundary (docs/12 §3).
         'Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway'
             => 'service-credential lookup and provisioning (docs/12)',
+
+        // Reads/writes entity_definition and field_definition and runs
+        // the DDL that brings a table in line with them - the schema
+        // catalog is bootstrapping data DataAccess itself depends on to
+        // know what a table looks like, so it cannot go through
+        // DataAccess either (docs/10 §7).
+        'Xplaya\Core\Infrastructure\Persistence\SchemaGateway'
+            => 'schema catalog reads/writes and DDL execution (docs/10 §7)',
     ];
 
     /** Service ids that represent a database handle. */

@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Schema;
+
+use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Exception\UnknownEntityException;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\Layout;
+use Xplaya\Core\Access\Meta\TableNaming;
+
+/**
+ * The Phase 2 half of EntityMetaProviderInterface promised in EntityRegistry's
+ * own docblock: this one builds EntityMeta from `entity_definition` /
+ * `field_definition` rows instead of hand-written PHP classes (docs/10 §7).
+ *
+ * It does NOT extend EntityDefinition - that class's toMeta() is `final`
+ * and shaped for a hand-written subclass's ergonomics (docs/04 §1). Instead
+ * this constructs EntityMeta/FieldDefinition/Layout directly, synthesizing
+ * the same system fields every *Definition class declares by hand - see
+ * AccountDefinition for the reference shape this mirrors field-for-field.
+ *
+ * Only entities and fields with is_ready = true are ever visible here -
+ * the same gate SchemaSynchronizer flips only after verifying against
+ * information_schema (docs/10 §1/§4).
+ */
+final class DbEntityMetaProvider implements EntityMetaProviderInterface
+{
+    /** @var array<string, EntityMeta>|null Built once, on first access - same memoisation as EntityRegistry. */
+    private ?array $metaByName = null;
+
+    public function __construct(
+        private readonly EntityDefinitionGatewayInterface $gateway,
+        private readonly TableNaming $naming = new TableNaming(),
+    ) {
+    }
+
+    public function get(string $entityType): EntityMeta
+    {
+        return $this->all()[$entityType] ?? throw new UnknownEntityException($entityType);
+    }
+
+    public function has(string $entityType): bool
+    {
+        return isset($this->all()[$entityType]);
+    }
+
+    /** @return array<string, EntityMeta> */
+    public function all(): array
+    {
+        if ($this->metaByName !== null) {
+            return $this->metaByName;
+        }
+
+        $metaByName = [];
+        foreach ($this->gateway->findReadyEntities() as $entity) {
+            $metaByName[$entity['name']] = $this->toMeta($entity);
+        }
+
+        return $this->metaByName = $metaByName;
+    }
+
+    /**
+     * @param array{
+     *     id: string, name: string, tableName: string,
+     *     supportsOwnScope: bool, supportsTeamScope: bool,
+     * } $entity
+     */
+    private function toMeta(array $entity): EntityMeta
+    {
+        $business = [];
+        foreach ($this->gateway->findReadyFields($entity['id']) as $row) {
+            $business[] = new FieldDefinition(
+                $row['logicalName'],
+                $row['column'],
+                FieldType::from($row['type']),
+                FieldVisibility::Standard,
+                $row['nullable'],
+                $row['isPersonalData'],
+            );
+        }
+
+        $fields = [
+            new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+            ...$business,
+            new FieldDefinition('createdAt', 'created_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
+            new FieldDefinition('modifiedAt', 'modified_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
+            new FieldDefinition('createdById', 'created_by_id', FieldType::Id, FieldVisibility::System),
+            new FieldDefinition('modifiedById', 'modified_by_id', FieldType::Id, FieldVisibility::System),
+        ];
+
+        if ($entity['supportsOwnScope']) {
+            $fields[] = new FieldDefinition('assignedUserId', 'assigned_user_id', FieldType::Id, FieldVisibility::Standard);
+        }
+
+        $fields[] = new FieldDefinition('deleted', 'deleted', FieldType::Bool, FieldVisibility::System, nullable: false);
+
+        $businessNames = array_map(static fn (FieldDefinition $f) => $f->logicalName, $business);
+
+        return new EntityMeta(
+            $entity['name'],
+            $this->naming->physical($entity['tableName']),
+            $entity['supportsOwnScope'],
+            $entity['supportsTeamScope'],
+            $fields,
+            [], // No relations yet - the Entity Manager this phase precedes is what would let one be declared.
+            new Layout(
+                listFields: $businessNames,
+                detailFields: [...$businessNames, 'createdAt', 'modifiedAt'],
+            ),
+        );
+    }
+}
