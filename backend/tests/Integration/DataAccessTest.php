@@ -63,8 +63,14 @@ final class DataAccessTest extends KernelTestCase
                 }
             }
 
-            // Strip comment-only lines, then split on statement boundaries.
-            $sql = preg_replace('/^\s*--.*$/m', '', $sql) ?? '';
+            // Strip SQL comments before splitting: a naive split on ';'
+            // does not know a comment from real SQL, so a semicolon
+            // inside an INLINE comment (not just a whole comment line)
+            // would otherwise cut a CREATE TABLE in half. Found live: the
+            // 'password_hash ... -- reserved; auth is not built...' line
+            // in schema.sql broke exactly this way the first time this
+            // suite ran against a freshly created database.
+            $sql = preg_replace('/--.*$/m', '', $sql) ?? '';
             foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
                 $this->connection->executeStatement($statement);
             }

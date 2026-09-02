@@ -47,7 +47,11 @@ final class GlobalPermissionTest extends KernelTestCase
                     $this->connection->executeStatement("DROP TABLE IF EXISTS `{$table}`");
                 }
             }
-            $sql = preg_replace('/^\s*--.*$/m', '', (string) file_get_contents($database . '/' . $file)) ?? '';
+            // See DataAccessTest::reloadFixtures() for why this strips
+            // from '--' to end of line anywhere, not just whole-comment
+            // lines: an inline comment's own semicolon can otherwise cut
+            // a statement in half under a naive split on ';'.
+            $sql = preg_replace('/--.*$/m', '', (string) file_get_contents($database . '/' . $file)) ?? '';
             foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
                 $this->connection->executeStatement($statement);
             }
