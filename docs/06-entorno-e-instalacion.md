@@ -47,17 +47,24 @@ sudo mysql -e "GRANT ALL PRIVILEGES ON xplaya_test.* TO 'xplaya'@'localhost';"
 cd /mnt/c/Users/criff/OneDrive/Documentos/Prgs/xPlaya/backend
 composer install
 
-# 5) Cargar el esquema y los datos de ejemplo
+# 5) Cargar el esquema y los datos de ejemplo en xplaya (desarrollo)
 mysql -u xplaya -p xplaya < ../database/schema.sql
 mysql -u xplaya -p xplaya < ../database/seed_demo.sql
 
-# 6) Correr los tests (deberían pasar exactamente igual que en mi sandbox)
-XPLAYA_TEST_DSN="mysql:host=127.0.0.1;dbname=xplaya_test;charset=utf8mb4" \
-XPLAYA_TEST_DB_USER=xplaya XPLAYA_TEST_DB_PASS=CAMBIA_ESTA_CLAVE \
+# xplaya_test la recarga phpunit solo, en cada corrida (DROP/CREATE +
+# seed_demo.sql antes de cada test de integracion) - alcanza con que exista
+# y que xplaya tenga privilegios, no hace falta cargarle nada a mano.
 mysql -u xplaya -p xplaya_test < ../database/schema.sql
-mysql -u xplaya -p xplaya_test < ../database/seed_demo.sql
-vendor/bin/phpunit tests/
+
+# 6) Correr los tests
+vendor/bin/phpunit
 ```
+
+El paso 6 ya no necesita variables de entorno: `backend/.env.test` fija
+`DATABASE_URL` apuntando a `xplaya_test`, y `tests/bootstrap.php` la carga
+antes de que arranque el kernel. `XPLAYA_TEST_DSN` y compañía eran de los
+scripts PHP crudos previos a la migración a Symfony (docs/07) - ya no
+existen, así que si los ves mencionados en algún lado viejo, ignóralos.
 
 Ajusta la ruta del paso 4 a donde OneDrive monta la carpeta dentro de tu WSL (normalmente bajo `/mnt/c/Users/...`, como en el ejemplo). Si `php8.3` no existe en tus repositorios de apt (depende de tu versión de Ubuntu), el paquete equivalente en Ubuntu 24.04 es `php8.3`, y en versiones más viejas puede requerir el PPA `ppa:ondrej/php` - dime qué versión de Ubuntu corre tu WSL (`lsb_release -a`) si el primer bloque falla y te doy los comandos exactos.
 
