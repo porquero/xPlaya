@@ -15,11 +15,11 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
  * there is no broader scope for it to inherit from, unlike a field, which
  * inherits from its entity.
  *
- * Only Assignment is enforced today, because it is the only one whose
- * subject already exists in the engine. The rest are declared here on
- * purpose: the catalogue is the design, and a permission that exists in the
- * model but has no consumer yet is honest, while one that is enforced
- * against a feature that does not exist is theatre.
+ * Only Assignment and DataPrivacy are enforced today, because those are
+ * the only ones whose subject already exists in the engine. The rest are
+ * declared here on purpose: the catalogue is the design, and a permission
+ * that exists in the model but has no consumer yet is honest, while one
+ * that is enforced against a feature that does not exist is theatre.
  */
 enum GlobalPermission: string
 {
@@ -36,7 +36,10 @@ enum GlobalPermission: string
      */
     case User = 'user';
 
-    /** View and erase personal data (FieldDefinition::$isPersonalData). yes/no. Not enforced yet: the operations do not exist. */
+    /**
+     * View and erase (anonymize) personal data (FieldDefinition::$isPersonalData).
+     * yes/no. ENFORCED - see Access\DataPrivacy (docs/08 §2).
+     */
     case DataPrivacy = 'dataPrivacy';
 
     /** Export records. yes/no. Not enforced yet: there is no export. */
@@ -79,6 +82,9 @@ enum GlobalPermission: string
     /** Whether the engine acts on this permission today. */
     public function isEnforced(): bool
     {
-        return $this === self::Assignment;
+        return match ($this) {
+            self::Assignment, self::DataPrivacy => true,
+            default => false,
+        };
     }
 }

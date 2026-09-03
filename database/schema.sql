@@ -390,3 +390,26 @@ CREATE TABLE xplaya_account_contact (
     KEY idx_account_contact_account (account_id),
     KEY idx_account_contact_contact (contact_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- 7. DATA PRIVACY AUDIT LOG (docs/08 §2)
+-- Who viewed or anonymized personal data on which record, and when.
+-- Deliberately insert-only: no `deleted` column, unlike every other table
+-- in this schema - an audit trail that can be edited or soft-deleted is
+-- not an audit trail. `fields` is a comma-joined list of the logical field
+-- names actually affected by that one operation (a partial anonymize -
+-- some fields skipped for lack of field-edit permission - still logs only
+-- the fields it actually touched).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_data_privacy_log (
+    id          VARCHAR(24)  NOT NULL,
+    entity_type VARCHAR(100) NOT NULL,
+    entity_id   VARCHAR(24)  NOT NULL,
+    action      VARCHAR(20)  NOT NULL, -- 'view' | 'anonymize'
+    fields      TEXT         NOT NULL,
+    user_id     VARCHAR(24)  NOT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_data_privacy_log_entity (entity_type, entity_id),
+    KEY idx_data_privacy_log_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -50,12 +50,18 @@ Campos marcados hoy — **revísalos, son una propuesta**:
 
 Espo marca por defecto Nombre, Teléfono y Dirección en Contact y Lead; esto sigue ese criterio con los campos que hoy existen. `title` y `accountId` los dejé fuera por ser información profesional, no identificatoria — dime si prefieres incluirlos.
 
-## Lo que falta de este eje, y no hice a propósito
+## Las tres piezas, ya construidas — con las decisiones que tomaste
 
-La marca por sí sola no hace nada todavía. Para que sirva faltan tres piezas, y **ninguna la voy a construir sin que la pidas**, porque cada una es una decisión de producto:
+La marca por sí sola no hacía nada. Las tres piezas que faltaban eran decisiones de producto, y respondiste las tres antes de que las construyera: te aplica la **Ley 21.719** (Chile), el borrado es **anonimización** (no eliminación real — el registro se queda, sus campos personales no) y **sí** se audita quién hizo la operación y cuándo.
 
-1. **Un permiso de rol propio** (`dataPrivacy` a nivel de rol, no de entidad ni de campo) que habilite ver y borrar datos personales. Requiere una columna o tabla nueva: hoy `role_permission` es por entidad y acción, y esto no es ninguna de las dos.
-2. **La operación "ver datos personales" de un registro** — reúne los campos marcados de ese registro en una vista aparte, que es lo que permite responder a una solicitud de acceso.
-3. **La operación de borrado** — anonimizar los campos marcados dejando el registro. En Espo exige además permiso de edición sobre esos campos, o sea que los dos ejes se componen: necesitas el permiso de privacidad *y* el permiso de campo.
+Con eso fijado, `Access\DataPrivacy` (`Access\Contract\DataPrivacyInterface`) implementa las dos operaciones:
 
-Además hay una pregunta que no es técnica y que conviene contestar antes de construir: qué normativa te aplica de verdad. Para clientes chilenos es la Ley 21.719, que entró en vigencia con obligaciones bastante concretas sobre acceso, rectificación y supresión. Eso define si el borrado tiene que ser anonimización o eliminación real, y qué registro de la operación hay que conservar — y de eso depende cómo se diseñan las tres piezas de arriba. No es algo que deba resolver yo por defecto.
+1. **El permiso de rol** `dataPrivacy` (yes/no) ya estaba declarado en `GlobalPermission` y sembrado para `role-admin`; ahora está **enforced** — `GlobalPermission::DataPrivacy->isEnforced()` devuelve `true` — y es lo único que abre cualquiera de las dos operaciones. Sin él, ambas lanzan `DataPrivacyNotAllowedException` antes de tocar una fila.
+2. **`viewPersonalData(entityType, id, actor)`** reúne los campos marcados de un registro. Deliberadamente **no compone** con el resto del motor: pasa un scope `null` al gateway, así que se salta el ACL de fila y el permiso de lectura de campo por completo. El punto de la operación es responder "qué datos personales tenemos de esta persona" para **cualquier** registro, no solo los que el actor vería normalmente — así lo redacta este mismo documento arriba, sin la composición que sí pide el borrado.
+3. **`anonymizePersonalData(entityType, id, actor)`** sí compone, exactamente como describe Espo: además del permiso `dataPrivacy`, cada campo requiere permiso de **edición** ordinario (`FieldSecurity::editableFields()`, calculado sobre los roles con acceso de edición a la entidad — sin scope de fila, igual que `DataAccess::create()` cuando no hay una fila existente contra la cual acotar). Un campo sin permiso de edición se **omite**, nunca falla la operación entera — `RowMapper::toColumns()` es todo-o-nada a propósito para las escrituras normales, así que esta operación escribe directo por `EntityGatewayInterface::update()` en vez de reusarlo.
+
+Detalle de implementación que vale la pena dejar escrito: anonimizar un campo `NOT NULL` no puede dejarlo en `NULL` (los nullable sí van a `null`), así que usa un placeholder por tipo — y para texto, `[Anonymized:<id>]`, con el id del propio registro incrustado. Es necesario: `xplaya_user.email` tiene `UNIQUE KEY`, y un placeholder fijo colisionaría al anonimizar un segundo usuario.
+
+Cada llamada a cualquiera de las dos operaciones queda en `xplaya_data_privacy_log` (quién, cuándo, sobre qué registro, qué campos) — una tabla **insert-only**, sin columna `deleted` a propósito: una bitácora de auditoría editable no es una bitácora de auditoría.
+
+Falta una sola cosa, y la dejo fuera de este cambio a propósito: **cómo se expone esto operativamente** — ¿comando de consola, ruta de API, ninguna de las dos todavía? `DataAccess` (el análogo más cercano) no tiene comandos de consola porque corre siempre como un actor concreto, y hoy no existe una forma de construir un `UserContext` fuera de un token de Symfony Security ya autenticado. Prefiero preguntarte esto antes de inventar una forma, en vez de exponerlo sin que lo hayas pedido.

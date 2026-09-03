@@ -70,3 +70,9 @@ services:
     test.xplaya.lock_factory:
         alias: Symfony\Component\Lock\LockFactory
         public: true
+
+    # Datos personales (docs/08 §2): el test de integracion necesita pedir
+    # la fachada directamente, igual que DataAccessInterface arriba.
+    Xplaya\Core\Access\Contract\DataPrivacyInterface:
+        alias: Xplaya\Core\Access\DataPrivacy
+        public: true

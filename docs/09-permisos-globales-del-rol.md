@@ -1,7 +1,7 @@
 ---
 title: Permisos globales del rol — el tercer eje
 fecha: 2026-09-01
-estado: mecanismo implementado y verificado; solo "assignment" está aplicado
+estado: mecanismo implementado y verificado; "assignment" y "dataPrivacy" están aplicados
 ---
 
 # La regla que unifica los tres ejes
@@ -32,7 +32,7 @@ Los ocho parámetros están declarados en `Domain/Permission/GlobalPermission.ph
 |---|---|---|
 | `assignment` | all · team · no | **sí** |
 | `user` | all · team · no | no |
-| `dataPrivacy` | yes · no | no |
+| `dataPrivacy` | yes · no | **sí** |
 | `export` | yes · no | no |
 | `massUpdate` | yes · no | no |
 | `groupEmailAccount` | yes · no | no |
@@ -64,8 +64,12 @@ Asignarse a uno mismo siempre se puede: eso es exactamente lo que significa `no`
 
 En el seed: Account Manager tiene `team` (reparte cuentas entre los reps de sus equipos), Administrator tiene `all`, Integration Service tiene `no` explícito, y Sales Representative y Finance Analyst están ausentes a propósito — sin establecer, o sea solo a sí mismos.
 
+# `dataPrivacy`, el segundo aplicado
+
+Gobierna las dos operaciones de docs/08 §2: `viewPersonalData()` y `anonymizePersonalData()` (`Access\DataPrivacy`). A diferencia de `assignment`, que compone con la seguridad de campo para una sola pregunta (a quién se puede asignar), `dataPrivacy` compone distinto según la operación — ver no compone con nada más (se salta ACL de fila y de campo), borrar sí compone con el permiso de edición de cada campo. Ese detalle es de docs/08 §2, no de este documento: aquí solo constaba el permiso, ahí vive la lógica que lo consume.
+
+Sigue concedido solo a Administrator en el seed. Ley 21.719 (Chile) fue la que definió que el borrado es anonimización, no eliminación real, y que cada operación queda auditada — ver docs/08 §2 para el resto de las decisiones.
+
 # Lo que sigue pendiente
 
-`dataPrivacy` ya está declarado y concedido al Administrator en el seed, pero **no hace nada todavía**: faltan las dos operaciones que gobierna (ver y borrar datos personales de un registro), y esas siguen dependiendo de decisiones que no me corresponden — entre ellas qué normativa aplica, que define si el borrado es anonimización o eliminación real. Ver docs/08 §2.
-
-Los otros seis esperan a que exista la función que gobiernan.
+Los otros seis parámetros (`user`, `export`, `massUpdate`, `groupEmailAccount`, `followerManagement`, `message`) esperan a que exista la función que gobiernan.

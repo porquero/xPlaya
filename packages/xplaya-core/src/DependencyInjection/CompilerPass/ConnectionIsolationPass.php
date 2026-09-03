@@ -68,6 +68,14 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // DataAccess either (docs/10 §7).
         'Xplaya\Core\Infrastructure\Persistence\SchemaGateway'
             => 'schema catalog reads/writes and DDL execution (docs/10 §7)',
+
+        // Insert-only audit log for viewing/anonymizing personal data
+        // (docs/08 §2). Its own table, never a business table, and it
+        // cannot go through DataAccess either - the whole point of this
+        // log is to record an action DataAccess's own ACL is deliberately
+        // bypassed for (Access\DataPrivacy).
+        'Xplaya\Core\Infrastructure\Persistence\DataPrivacyLogGateway'
+            => 'audit log for viewing/anonymizing personal data (docs/08 §2)',
     ];
 
     /** Service ids that represent a database handle. */

@@ -104,6 +104,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Metadatos de una entidad creada por `SchemaSynchronizer` | `packages/xplaya-core/src/Schema/DbEntityMetaProvider.php` (coexiste con `EntityRegistry` vía `CompositeEntityMetaProvider`) |
 | Cambio de tipo de un campo (docs/10 §8) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php::changeFieldType()`/`contractFieldTypeChange()` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
+| Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
 ## Idiomas
 
@@ -162,6 +163,19 @@ docs/06). Sin rollback más allá de `failed` terminal, sin concurrencia
 entre instancias distintas, sin destino `NOT NULL` — eso sigue siendo solo
 diseño o fuera de alcance (docs/10 §6, §8 "Lo que sigue sin resolver").
 
+También implementado (docs/08 §2, docs/09): **ver y anonimizar datos
+personales** — `Access\DataPrivacy` (`Access\Contract\DataPrivacyInterface`).
+El permiso de rol `dataPrivacy` está ahora **enforced**
+(`GlobalPermission::DataPrivacy->isEnforced()` es `true`). `viewPersonalData()`
+se salta ACL de fila y de campo por completo — solo exige `dataPrivacy` — y
+`anonymizePersonalData()` compone ese mismo permiso con el permiso de
+edición ordinario por campo (un campo sin permiso de edición se omite, nunca
+falla la operación entera). Decisiones de Cristian, no defaults míos: Ley
+21.719 (Chile), anonimización y no eliminación real, con auditoría de quién
+y cuándo en `xplaya_data_privacy_log` (tabla insert-only, sin `deleted`).
+Falta decidir cómo se expone operativamente (consola, API, ninguna
+todavía) — ver docs/08 §2, última sección.
+
 La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
 de metadatos), `Admin/` (`SchemaSynchronizer`, docs/10 §7) — más `Http/` y
 `Command/` de docs/12, y `deptrac.yaml` la verifica en cada build.
@@ -171,9 +185,11 @@ De `SchemaSynchronizer` (docs/10 §6, §8): concurrencia entre instancias
 distintas (el lock de docs/10 §8 es de una sola instancia contra sí misma),
 rollback más allá de que `failed` sea terminal, un destino `NOT NULL` en
 cambio de tipo, y conversión desde/hacia tipos de texto libre hacia
-`Int`/`Decimal`/`DateTime`. Tampoco existen las operaciones de privacidad de
-datos ni los 7 permisos globales que no son `assignment`. No inventes que
-existen.
+`Int`/`Decimal`/`DateTime`. Tampoco existen los 6 permisos globales que no son
+`assignment` ni `dataPrivacy` (`user`, `export`, `massUpdate`,
+`groupEmailAccount`, `followerManagement`, `message`), ni una forma de
+exponer `DataPrivacy` fuera de PHP directo (docs/08 §2, última sección). No
+inventes que existen.
 
 Cuando toque subir la LTS de Symfony (todas las instancias suben juntas,
 es política del proyecto, no algo a decidir por instancia), seguir el

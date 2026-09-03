@@ -92,6 +92,24 @@ services:
         alias: Xplaya\Core\Access\DataAccess
 
     # ------------------------------------------------------------------
+    # Ver/anonimizar datos personales (docs/08 Â§2). Fachada propia,
+    # deliberadamente separada de DataAccess - ver el docblock de
+    # Access\DataPrivacy para la asimetria de como compone con el resto
+    # del motor de permisos.
+    # ------------------------------------------------------------------
+    Xplaya\Core\Access\DataPrivacy: ~
+    Xplaya\Core\Access\Contract\DataPrivacyInterface:
+        alias: Xplaya\Core\Access\DataPrivacy
+
+    # Bitacora de auditoria de datos personales (docs/08 Â§2): insert-only,
+    # su propia tabla - ver ConnectionIsolationPass.
+    Xplaya\Core\Infrastructure\Persistence\DataPrivacyLogGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\DataPrivacyLogGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\DataPrivacyLogGateway
+
+    # ------------------------------------------------------------------
     # Bridge into Symfony Security
     # ------------------------------------------------------------------
     Xplaya\Core\Security\UserContextFactory: ~
