@@ -317,6 +317,11 @@ CREATE TABLE xplaya_field_definition (
     default_value         VARCHAR(255) NULL,
     is_personal_data      TINYINT(1)   NOT NULL DEFAULT 0,
     is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
+    -- Fase 2 (docs/10 §8): true una vez que change-field-type contrajo el
+    -- campo viejo tras el backfill. FieldVisibility::Deprecated ya excluia
+    -- este caso del Layout desde antes de que existiera una fila que lo
+    -- produjera - ver DbEntityMetaProvider::toMeta().
+    deprecated            TINYINT(1)   NOT NULL DEFAULT 0,
     created_at            DATETIME     NOT NULL,
     modified_at           DATETIME     NOT NULL,
     deleted               TINYINT(1)   NOT NULL DEFAULT 0,
@@ -324,6 +329,47 @@ CREATE TABLE xplaya_field_definition (
     UNIQUE KEY uq_field_definition_logical (entity_definition_id, logical_name),
     UNIQUE KEY uq_field_definition_column (entity_definition_id, column_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Fase 2 de SchemaSynchronizer (docs/10 §8): cambio de tipo de un campo
+-- vía expand-and-contract. Una fila por cada llamada a changeFieldType() -
+-- el rastro que BackfillFieldBatchHandler retoma en cada lote y que
+-- jobStatus()/xplaya:schema:job-status leen para mostrar progreso.
+--
+-- El estado lo gobierna Infrastructure/SchemaJobStateMachine, un
+-- Symfony\Component\Workflow\StateMachine real (pending -> running ->
+-- applied|failed) - esta columna es storage, la maquina de estados vive
+-- en PHP, no en un CHECK de MySQL.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_schema_job (
+    id                       VARCHAR(24)  NOT NULL,
+    entity_definition_id     VARCHAR(24)  NOT NULL,
+    old_field_definition_id  VARCHAR(24)  NOT NULL,
+    new_field_definition_id  VARCHAR(24)  NOT NULL,
+    status                   VARCHAR(20)  NOT NULL DEFAULT 'pending',
+    rows_total               INT          NULL,
+    rows_processed           INT          NOT NULL DEFAULT 0,
+    last_processed_id        VARCHAR(24)  NULL,
+    error_message            TEXT         NULL,
+    created_at               DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at              DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted                  TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Symfony Lock (docs/10 §8): almacen de Symfony\Component\Lock\Store\PdoStore
+-- sobre la misma conexion PDO del motor (xplaya.pdo), para serializar
+-- operaciones concurrentes de SchemaSynchronizer. Nombres de columna y de
+-- tabla son los que PdoStore espera - ver services.yaml, donde db_table
+-- se fija a este nombre. No la toca ningun otro codigo del motor.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_lock_keys (
+    key_id         VARCHAR(64) NOT NULL,
+    key_token      VARCHAR(44) NOT NULL,
+    key_expiration INTEGER UNSIGNED NOT NULL,
+    PRIMARY KEY (key_id)
+) COLLATE utf8mb4_bin, ENGINE = InnoDB;
 
 -- ------------------------------------------------------------
 -- 6. DEDICATED MANY-TO-MANY RELATIONSHIP - Account <-> Contact

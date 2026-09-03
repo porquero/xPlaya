@@ -6,29 +6,57 @@ namespace Xplaya\Core\Admin;
 
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
+use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
+use Xplaya\Core\Access\Contract\SchemaLockInterface;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\SchemaJobStatus;
+use Xplaya\Core\Access\SchemaJob;
 
 /**
  * The one authorized path from "an administrator wants this" to "the table
- * matches" - docs/10 §1, scoped for now to the two operations docs/10 §7
- * approved: create an entity, and add a field when the operation is
- * instant. No cost classification with branches for a queue, no
- * expand-and-contract, no rollback - none of that exists yet, so both
- * methods either do the whole thing synchronously or reject the request.
+ * matches" - docs/10 §1. Covers: creating an entity, adding a field when
+ * the operation is instant (docs/10 §7), and changing a field's type via
+ * expand-and-contract (docs/10 §8). Type-change is the only operation that
+ * touches the lock and the async machinery - the other two stay fully
+ * synchronous, exactly as before.
  *
  * Lives in the Admin layer reserved in deptrac.yaml since before this
  * class existed - the one layer of the core allowed to depend on both
  * Access and Schema, because it is the part that will not travel in a
- * trimmed-down xplaya/access package (docs/11 §4).
+ * trimmed-down xplaya/access package (docs/11 §4). It never imports a
+ * Symfony class (CLAUDE.md regla 13) - SchemaJobDispatcherInterface and
+ * SchemaLockInterface are the seams into Messenger and Lock.
  */
 final class SchemaSynchronizer
 {
     /** FieldType::Id is always the synthesized primary key; FieldType::Enum has no value-set storage in this schema yet (docs/10 §7). */
     private const UNSUPPORTED_FIELD_TYPES = [FieldType::Id, FieldType::Enum];
 
+    /**
+     * Only conversions where MySQL's CAST() is deterministic and does not
+     * silently lose or reject data are allowed (docs/10 §8) - notably,
+     * nothing converts *into* Int, Decimal, or DateTime from text, because
+     * that is exactly where a real row's data can turn out not to be
+     * convertible and the backfill would fail mid-way for a reason no one
+     * could have predicted from the type alone.
+     *
+     * @var array<string, list<FieldType>>
+     */
+    private const SUPPORTED_TYPE_TRANSITIONS = [
+        'Int' => [FieldType::Decimal, FieldType::String, FieldType::Text],
+        'Decimal' => [FieldType::String, FieldType::Text],
+        'Bool' => [FieldType::Int],
+        'DateTime' => [FieldType::String],
+    ];
+
+    private const LOCK_RESOURCE = 'xplaya_schema_sync';
+    private const LOCK_TTL_SECONDS = 300.0;
+
     public function __construct(
         private readonly SchemaGatewayInterface $schema,
         private readonly IdGeneratorInterface $ids,
+        private readonly SchemaJobDispatcherInterface $dispatcher,
+        private readonly SchemaLockInterface $lock,
     ) {
     }
 
@@ -111,6 +139,137 @@ final class SchemaSynchronizer
         $this->verifyColumn($entity['tableName'], $columnName, $nullable);
 
         $this->schema->markFieldReady($fieldId);
+    }
+
+    /**
+     * "Expand": creates the new field alongside the old one (instant - it
+     * is a plain nullable ADD COLUMN) and kicks off the backfill as an
+     * async job (docs/10 §8). Returns the job id; the caller polls it
+     * (there is no UI) and, once it reaches `applied`, calls
+     * contractFieldTypeChange() - a separate, deliberate step, never
+     * automatic (docs/10 §4 "la contracción la confirma el administrador").
+     *
+     * The whole call is wrapped in a real Symfony Lock (docs/10 §6): two
+     * administrators on the same instance cannot both be mid-way through a
+     * schema change at once. If the lock is already held, this throws
+     * immediately rather than waiting - the caller is expected to retry,
+     * not to block a request.
+     */
+    public function changeFieldType(
+        string $entityName,
+        string $oldLogicalName,
+        string $newLogicalName,
+        string $newColumnName,
+        FieldType $newType,
+    ): string {
+        if (!$this->lock->acquire(self::LOCK_RESOURCE, self::LOCK_TTL_SECONDS)) {
+            throw new \RuntimeException(
+                'Another schema operation is already in progress on this instance (docs/10 §6) - retry shortly.',
+            );
+        }
+
+        try {
+            return $this->doChangeFieldType($entityName, $oldLogicalName, $newLogicalName, $newColumnName, $newType);
+        } finally {
+            $this->lock->release(self::LOCK_RESOURCE);
+        }
+    }
+
+    private function doChangeFieldType(
+        string $entityName,
+        string $oldLogicalName,
+        string $newLogicalName,
+        string $newColumnName,
+        FieldType $newType,
+    ): string {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $oldField = $this->schema->findFieldDefinition($entity['id'], $oldLogicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $oldLogicalName, $entityName));
+
+        if ($oldField['deprecated']) {
+            throw new \LogicException(sprintf(
+                'Field "%s" on "%s" is already deprecated - its type cannot be changed again.',
+                $oldLogicalName,
+                $entityName,
+            ));
+        }
+
+        $oldType = FieldType::from($oldField['type']);
+        $allowedTargets = self::SUPPORTED_TYPE_TRANSITIONS[$oldType->name] ?? [];
+        if (!in_array($newType, $allowedTargets, true)) {
+            throw new \InvalidArgumentException(sprintf(
+                'FieldType::%s -> FieldType::%s is not a supported conversion in this phase (docs/10 §8). '
+                . 'Only conversions where CAST() cannot fail or lose data ambiguously are allowed.',
+                $oldType->name,
+                $newType->name,
+            ));
+        }
+
+        if ($this->schema->fieldExists($entity['id'], $newLogicalName)) {
+            throw new \LogicException(sprintf('Field "%s" already exists on "%s".', $newLogicalName, $entityName));
+        }
+
+        // The new field is always nullable while it is being backfilled -
+        // a NOT NULL result is future work (docs/10 §8), same restraint
+        // addField() already takes with unsupported field types.
+        $newFieldId = $this->ids->generate();
+        $this->schema->insertFieldDefinition(
+            $newFieldId,
+            $entity['id'],
+            $newLogicalName,
+            $newColumnName,
+            $newType,
+            nullable: true,
+            defaultValue: null,
+            isPersonalData: false,
+        );
+        $this->schema->addColumn($entity['tableName'], $newColumnName, $newType, nullable: true, defaultValue: null);
+        $this->verifyColumn($entity['tableName'], $newColumnName, expectedNullable: true);
+
+        $rowsTotal = $this->schema->countRows($entity['tableName']);
+
+        $jobId = $this->ids->generate();
+        $this->schema->insertSchemaJob($jobId, $entity['id'], $oldField['id'], $newFieldId, $rowsTotal);
+
+        $this->dispatcher->dispatchBackfillBatch($jobId);
+
+        return $jobId;
+    }
+
+    /**
+     * Read-only lookup for the console (there is no UI): lets an
+     * administrator check a job's progress before deciding to contract it,
+     * or to see why it failed.
+     */
+    public function jobStatus(string $jobId): SchemaJob
+    {
+        return $this->schema->findSchemaJob($jobId)
+            ?? throw new \LogicException(sprintf('No schema job "%s" exists.', $jobId));
+    }
+
+    /**
+     * "Contract": the old field is retired - its column and data stay,
+     * it simply stops being served (FieldVisibility::Deprecated, docs/04
+     * §3). Deliberately a second call, never triggered automatically when
+     * the backfill finishes (docs/10 §4).
+     */
+    public function contractFieldTypeChange(string $jobId): void
+    {
+        $job = $this->schema->findSchemaJob($jobId)
+            ?? throw new \LogicException(sprintf('No schema job "%s" exists.', $jobId));
+
+        if ($job->status() !== SchemaJobStatus::Applied) {
+            throw new \LogicException(sprintf(
+                'Schema job "%s" is "%s", not "applied" - the backfill has to finish before the old '
+                . 'field can be retired (docs/10 §4).',
+                $jobId,
+                $job->getStatus(),
+            ));
+        }
+
+        $this->schema->markFieldDeprecated($job->oldFieldDefinitionId);
     }
 
     private function verifySystemColumns(string $tableName, bool $supportsOwnScope): void

@@ -8,21 +8,25 @@ use PDO;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
+use Xplaya\Core\Access\SchemaJob;
+use Xplaya\Core\Infrastructure\SchemaJobStateMachine;
 
 /**
  * Plain PDO, same reasoning as PdoPermissionGateway: the schema catalog's
  * own tables are read and written with fixed, simply-keyed queries, so
  * there is no need for Doctrine DBAL here. One class implements both
- * interfaces because both read and write the same two tables and run the
- * same DDL - splitting the interfaces was about the Access/Contract
- * boundary (docs/10 §7), not about needing two implementations.
+ * interfaces because both read and write the same tables and run the same
+ * DDL - splitting the interfaces was about the Access/Contract boundary
+ * (docs/10 §7), not about needing two implementations.
  */
 final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGatewayInterface
 {
     public function __construct(
         private readonly PDO $pdo,
         private readonly TableNaming $naming = new TableNaming(),
+        private readonly SchemaJobStateMachine $stateMachine = new SchemaJobStateMachine(),
     ) {
     }
 
@@ -55,7 +59,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, nullable, is_personal_data
+            "SELECT logical_name, column_name, field_type, nullable, is_personal_data, deprecated
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -70,6 +74,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'type' => $row['field_type'],
                 'nullable' => (bool) $row['nullable'],
                 'isPersonalData' => (bool) $row['is_personal_data'],
+                'deprecated' => (bool) $row['deprecated'],
             ];
         }
 
@@ -77,7 +82,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     }
 
     // ------------------------------------------------------------------
-    // SchemaGatewayInterface
+    // SchemaGatewayInterface - entity/field definitions (docs/10 §7)
     // ------------------------------------------------------------------
 
     public function findEntityDefinitionByName(string $name): ?array
@@ -100,6 +105,23 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'supportsOwnScope' => (bool) $row['supports_own_scope'],
             'supportsTeamScope' => (bool) $row['supports_team_scope'],
         ];
+    }
+
+    public function findEntityDefinitionById(string $id): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id, name, table_name
+             FROM {$this->naming->physical('entity_definition')}
+             WHERE id = :id AND deleted = 0"
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($row === false) {
+            return null;
+        }
+
+        return ['id' => $row['id'], 'name' => $row['name'], 'tableName' => $row['table_name']];
     }
 
     public function insertEntityDefinition(
@@ -207,6 +229,55 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         return $stmt->fetchColumn() !== false;
     }
 
+    public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id, logical_name, column_name, field_type, nullable, deprecated
+             FROM {$this->naming->physical('field_definition')}
+             WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
+        );
+        $stmt->execute(['entityDefinitionId' => $entityDefinitionId, 'logicalName' => $logicalName]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($row === false) {
+            return null;
+        }
+
+        return [
+            'id' => $row['id'],
+            'logicalName' => $row['logical_name'],
+            'columnName' => $row['column_name'],
+            'type' => $row['field_type'],
+            'nullable' => (bool) $row['nullable'],
+            'deprecated' => (bool) $row['deprecated'],
+        ];
+    }
+
+    public function findFieldDefinitionById(string $id): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id, entity_definition_id, logical_name, column_name, field_type, nullable, deprecated
+             FROM {$this->naming->physical('field_definition')}
+             WHERE id = :id AND deleted = 0"
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($row === false) {
+            return null;
+        }
+
+        return [
+            'id' => $row['id'],
+            'entityDefinitionId' => $row['entity_definition_id'],
+            'logicalName' => $row['logical_name'],
+            'columnName' => $row['column_name'],
+            'type' => $row['field_type'],
+            'nullable' => (bool) $row['nullable'],
+            'deprecated' => (bool) $row['deprecated'],
+        ];
+    }
+
     public function insertFieldDefinition(
         string $id,
         string $entityDefinitionId,
@@ -221,8 +292,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
 
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('field_definition')}
-                (id, entity_definition_id, logical_name, column_name, field_type, nullable, default_value, is_personal_data, is_ready, created_at, modified_at, deleted)
-             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :nullable, :defaultValue, :isPersonalData, 0, NOW(), NOW(), 0)"
+                (id, entity_definition_id, logical_name, column_name, field_type, nullable, default_value, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
+             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :nullable, :defaultValue, :isPersonalData, 0, 0, NOW(), NOW(), 0)"
         );
         $stmt->execute([
             'id' => $id,
@@ -279,6 +350,178 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         $stmt->execute(['id' => $id]);
     }
 
+    public function markFieldDeprecated(string $fieldDefinitionId): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET deprecated = 1, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $fieldDefinitionId]);
+    }
+
+    public function countRows(string $tableName): int
+    {
+        $this->assertIdentifier($tableName);
+        $physical = $this->naming->physical($tableName);
+
+        return (int) $this->pdo->query("SELECT COUNT(*) FROM `{$physical}`")->fetchColumn();
+    }
+
+    // ------------------------------------------------------------------
+    // SchemaGatewayInterface - cambio de tipo de un campo (docs/10 §8)
+    // ------------------------------------------------------------------
+
+    public function insertSchemaJob(
+        string $id,
+        string $entityDefinitionId,
+        string $oldFieldDefinitionId,
+        string $newFieldDefinitionId,
+        ?int $rowsTotal,
+    ): void {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('schema_job')}
+                (id, entity_definition_id, old_field_definition_id, new_field_definition_id, status, rows_total, rows_processed, created_at, modified_at, deleted)
+             VALUES (:id, :entityDefinitionId, :oldFieldDefinitionId, :newFieldDefinitionId, :status, :rowsTotal, 0, NOW(), NOW(), 0)"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'entityDefinitionId' => $entityDefinitionId,
+            'oldFieldDefinitionId' => $oldFieldDefinitionId,
+            'newFieldDefinitionId' => $newFieldDefinitionId,
+            'status' => SchemaJobStatus::Pending->value,
+            'rowsTotal' => $rowsTotal,
+        ]);
+    }
+
+    public function findSchemaJob(string $id): ?SchemaJob
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id, entity_definition_id, old_field_definition_id, new_field_definition_id,
+                    status, last_processed_id, rows_total, rows_processed, error_message
+             FROM {$this->naming->physical('schema_job')}
+             WHERE id = :id AND deleted = 0"
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($row === false) {
+            return null;
+        }
+
+        return new SchemaJob(
+            id: $row['id'],
+            entityDefinitionId: $row['entity_definition_id'],
+            oldFieldDefinitionId: $row['old_field_definition_id'],
+            newFieldDefinitionId: $row['new_field_definition_id'],
+            status: SchemaJobStatus::from($row['status']),
+            lastProcessedId: $row['last_processed_id'],
+            rowsTotal: $row['rows_total'] !== null ? (int) $row['rows_total'] : null,
+            rowsProcessed: (int) $row['rows_processed'],
+            errorMessage: $row['error_message'],
+        );
+    }
+
+    public function markSchemaJobRunning(string $id): void
+    {
+        $this->transitionSchemaJob($id, fn (SchemaJob $job) => $this->stateMachine->start($job));
+    }
+
+    public function markSchemaJobApplied(string $id): void
+    {
+        $this->transitionSchemaJob($id, fn (SchemaJob $job) => $this->stateMachine->complete($job));
+    }
+
+    public function markSchemaJobFailed(string $id, string $errorMessage): void
+    {
+        $this->transitionSchemaJob($id, fn (SchemaJob $job) => $this->stateMachine->fail($job), $errorMessage);
+    }
+
+    /** @param callable(SchemaJob): void $transition */
+    private function transitionSchemaJob(string $id, callable $transition, ?string $errorMessage = null): void
+    {
+        $job = $this->findSchemaJob($id);
+        if ($job === null) {
+            throw new \LogicException(sprintf('Schema job "%s" does not exist.', $id));
+        }
+
+        // Throws via SchemaJobStateMachine if the transition is not valid
+        // from the job's current status - nothing below is reached, and
+        // the row is left exactly as it was.
+        $transition($job);
+
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('schema_job')}
+             SET status = :status, error_message = :errorMessage, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute([
+            'status' => $job->getStatus(),
+            'errorMessage' => $errorMessage,
+            'id' => $id,
+        ]);
+    }
+
+    public function runBackfillBatch(
+        string $jobId,
+        string $tableName,
+        string $oldColumnName,
+        string $newColumnName,
+        FieldType $newType,
+        ?string $afterId,
+        int $batchSize,
+    ): array {
+        $this->assertIdentifier($tableName);
+        $this->assertIdentifier($oldColumnName);
+        $this->assertIdentifier($newColumnName);
+        $physical = $this->naming->physical($tableName);
+
+        // Fetch the exact set of ids this batch will touch first, so the
+        // UPDATE targets a known, fixed list (WHERE id IN (...)) instead
+        // of re-deriving "the next N rows" a second time - which a
+        // concurrent insert into this business table (unrelated to the
+        // schema lock, which only guards other schema operations) could
+        // otherwise make ambiguous.
+        if ($afterId !== null) {
+            $selectStmt = $this->pdo->prepare(
+                "SELECT id FROM `{$physical}` WHERE id > :afterId ORDER BY id ASC LIMIT :batchSize"
+            );
+            $selectStmt->bindValue('afterId', $afterId, PDO::PARAM_STR);
+        } else {
+            $selectStmt = $this->pdo->prepare(
+                "SELECT id FROM `{$physical}` ORDER BY id ASC LIMIT :batchSize"
+            );
+        }
+        $selectStmt->bindValue('batchSize', $batchSize, PDO::PARAM_INT);
+        $selectStmt->execute();
+        $ids = $selectStmt->fetchAll(PDO::FETCH_COLUMN);
+
+        if ($ids === []) {
+            return ['processed' => 0, 'lastId' => $afterId, 'done' => true];
+        }
+
+        $castType = $this->castTypeFor($newType);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $updateStmt = $this->pdo->prepare(
+            "UPDATE `{$physical}` SET `{$newColumnName}` = CAST(`{$oldColumnName}` AS {$castType}) WHERE id IN ({$placeholders})"
+        );
+        $updateStmt->execute($ids);
+
+        // $ids came back ORDER BY id ASC, so the last element is the
+        // batch's cursor regardless of what the id values actually mean.
+        $lastId = $ids[count($ids) - 1];
+        $done = count($ids) < $batchSize;
+
+        $progressStmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('schema_job')}
+             SET last_processed_id = :lastId, rows_processed = rows_processed + :count, modified_at = NOW()
+             WHERE id = :jobId"
+        );
+        $progressStmt->execute(['lastId' => $lastId, 'count' => count($ids), 'jobId' => $jobId]);
+
+        return ['processed' => count($ids), 'lastId' => $lastId, 'done' => $done];
+    }
+
     /**
      * FieldType::Id and ::Enum have no mapping here on purpose -
      * SchemaSynchronizer rejects both before addColumn() is ever called
@@ -296,6 +539,28 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             FieldType::DateTime => 'DATETIME',
             FieldType::Id, FieldType::Enum => throw new \LogicException(sprintf(
                 'SchemaGateway cannot map FieldType::%s to a SQL column type in this phase (docs/10 §7).',
+                $type->name,
+            )),
+        };
+    }
+
+    /**
+     * The MySQL/MariaDB CAST() target syntax for a field type - distinct
+     * from sqlTypeFor() above, which is column DDL syntax (e.g. CAST has
+     * no VARCHAR, TINYINT, or TEXT target; it has CHAR and SIGNED). Only
+     * ever called with a $type from SchemaSynchronizer's own supported
+     * transition matrix (docs/10 §8), never directly from user input.
+     */
+    private function castTypeFor(FieldType $type): string
+    {
+        return match ($type) {
+            FieldType::Int, FieldType::Bool => 'SIGNED',
+            FieldType::Decimal => 'DECIMAL(14,2)',
+            FieldType::String => 'CHAR(255)',
+            FieldType::Text => 'CHAR',
+            FieldType::DateTime => 'DATETIME',
+            FieldType::Id, FieldType::Enum => throw new \LogicException(sprintf(
+                'SchemaGateway cannot CAST into FieldType::%s (docs/10 §8).',
                 $type->name,
             )),
         };

@@ -102,6 +102,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Un comando de consola del motor | `packages/xplaya-core/src/Command/` |
 | De definición guardada a tabla física (crear entidad, agregar campo) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php` (docs/10 §7) |
 | Metadatos de una entidad creada por `SchemaSynchronizer` | `packages/xplaya-core/src/Schema/DbEntityMetaProvider.php` (coexiste con `EntityRegistry` vía `CompositeEntityMetaProvider`) |
+| Cambio de tipo de un campo (docs/10 §8) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php::changeFieldType()`/`contractFieldTypeChange()` |
+| Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 
 ## Idiomas
 
@@ -135,19 +137,43 @@ por consola (`xplaya:schema:create-entity`, `xplaya:schema:add-field`) — no
 por la API genérica todavía, ver docs/10 §7. Las entidades que crea se
 sirven a través de `DbEntityMetaProvider`, combinado con el `EntityRegistry`
 de código vía `CompositeEntityMetaProvider` (que es ahora la implementación
-real de `EntityMetaProviderInterface`). Sin cola, sin cambio de tipo, sin
-rollback/concurrencia — eso sigue siendo solo diseño (docs/10 §1-§6).
+real de `EntityMetaProviderInterface`).
+
+También implementado (docs/10 §8): **cambio de tipo de un campo vía
+*expand and contract*** — `SchemaSynchronizer::changeFieldType()` crea el
+campo nuevo (siempre nullable), backfillea con `Symfony\Messenger` real
+(transporte síncrono por defecto, sin worker que administrar), y
+`contractFieldTypeChange()` marca el viejo `deprecated` una vez el job
+llega a `applied`. Concurrencia entre operaciones de la misma instancia
+resuelta con `Symfony\Lock` (`PdoStore` sobre `xplaya.pdo`); el estado del
+job (`pending → running → applied|failed`, `failed` terminal) es un
+`Symfony\Workflow\StateMachine` real y programático. Los tres son
+dependencias nuevas en `packages/xplaya-core/composer.json`
+(`symfony/messenger`, `symfony/lock`, `symfony/workflow`) — nada de esto es
+un sistema de jobs o locking propio. `Admin/SchemaSynchronizer` sigue sin
+importar Symfony (regla 13 abajo): solo ve `SchemaJobDispatcherInterface` y
+`SchemaLockInterface` en `Access/Contract`. Consola:
+`xplaya:schema:change-field-type`, `xplaya:schema:job-status`,
+`xplaya:schema:contract-field-type`. Verificado contra MariaDB real en la
+capa de SQL/negocio; el cableado real de Messenger/Lock/Workflow lo
+verifica `backend/tests/Integration/FieldTypeChangeTest.php` (no se pudo
+instalar esos tres paquetes en el entorno donde se escribió esto — ver
+docs/06). Sin rollback más allá de `failed` terminal, sin concurrencia
+entre instancias distintas, sin destino `NOT NULL` — eso sigue siendo solo
+diseño o fuera de alcance (docs/10 §6, §8 "Lo que sigue sin resolver").
 
 La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
 de metadatos), `Admin/` (`SchemaSynchronizer`, docs/10 §7) — más `Http/` y
 `Command/` de docs/12, y `deptrac.yaml` la verifica en cada build.
 
-**Falta**: UI, autenticación humana con sesión, el Entity Manager dinámico,
-y el resto de `SchemaSynchronizer` más allá del camino instantáneo — cola de
-Messenger, cambio de tipo con *expand and contract*, rollback y concurrencia
-(diseñado en docs/10 §1-§6, sin una línea escrita). Tampoco existen las
-operaciones de privacidad de datos ni los 7 permisos globales que no son
-`assignment`. No inventes que existen.
+**Falta**: UI, autenticación humana con sesión, el Entity Manager dinámico.
+De `SchemaSynchronizer` (docs/10 §6, §8): concurrencia entre instancias
+distintas (el lock de docs/10 §8 es de una sola instancia contra sí misma),
+rollback más allá de que `failed` sea terminal, un destino `NOT NULL` en
+cambio de tipo, y conversión desde/hacia tipos de texto libre hacia
+`Int`/`Decimal`/`DateTime`. Tampoco existen las operaciones de privacidad de
+datos ni los 7 permisos globales que no son `assignment`. No inventes que
+existen.
 
 Cuando toque subir la LTS de Symfony (todas las instancias suben juntas,
 es política del proyecto, no algo a decidir por instancia), seguir el

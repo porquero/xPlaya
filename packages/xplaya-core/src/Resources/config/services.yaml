@@ -108,7 +108,9 @@ services:
     # Catalogo de esquema (docs/10 §7): entity_definition/field_definition,
     # el DDL que las materializa, y la verificacion contra information_schema.
     # Una sola clase para las dos interfaces - ver Access/Contract para el
-    # porque del split.
+    # porque del split. Fase 2 (docs/10 §8): tambien es el unico consumidor
+    # de SchemaJobStateMachine (Symfony\Component\Workflow real) - nadie
+    # mas toca esa clase directamente, ni siquiera SchemaSynchronizer.
     Xplaya\Core\Infrastructure\Persistence\SchemaGateway:
         arguments:
             $pdo: '@xplaya.pdo'
@@ -116,6 +118,48 @@ services:
         alias: Xplaya\Core\Infrastructure\Persistence\SchemaGateway
     Xplaya\Core\Access\Contract\SchemaGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\SchemaGateway
+
+    Xplaya\Core\Infrastructure\SchemaJobStateMachine: ~
+
+    # ------------------------------------------------------------------
+    # Fase 2 de SchemaSynchronizer (docs/10 §8): cambio de tipo de un
+    # campo via expand-and-contract, sobre recursos reales de Symfony -
+    # nunca un sistema de jobs o de locking propio.
+    # ------------------------------------------------------------------
+    # Symfony Lock, con PdoStore apuntando a la misma conexion PDO del
+    # motor (xplaya.pdo) y a su propia tabla (database/schema.sql). Se
+    # registra bajo su FQCN de Symfony, no bajo un id "xplaya." - eso es
+    # lo que lo deja fuera del radar de ConnectionIsolationPass (la clase
+    # no empieza con Xplaya\ ni App\), exactamente como la plomeria propia
+    # de Doctrine que ese pass ya excluye a proposito.
+    # Argumentos posicionales, no nombrados: el nombre exacto del segundo
+    # parametro del constructor de PdoStore ha variado entre versiones de
+    # symfony/lock, y no tengo forma de verificarlo por ejecucion en este
+    # entorno (docs/06, seccion de verificacion de esta fase) - posicional
+    # es lo unico que no depende de acertarle a ese nombre.
+    Symfony\Component\Lock\Store\PdoStore:
+        arguments:
+            - '@xplaya.pdo'
+            - { db_table: 'xplaya_lock_keys' }
+
+    Symfony\Component\Lock\LockFactory:
+        arguments: ['@Symfony\Component\Lock\Store\PdoStore']
+
+    Xplaya\Core\Infrastructure\SymfonyLockAdapter: ~
+    Xplaya\Core\Access\Contract\SchemaLockInterface:
+        alias: Xplaya\Core\Infrastructure\SymfonyLockAdapter
+
+    # El primer dispatch de cada change-field-type. Los lotes siguientes
+    # los reencola BackfillFieldBatchHandler llamando al mismo bus, no a
+    # este servicio - ver ese handler para el porque.
+    Xplaya\Core\Infrastructure\Messenger\MessengerSchemaJobDispatcher: ~
+    Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface:
+        alias: Xplaya\Core\Infrastructure\Messenger\MessengerSchemaJobDispatcher
+
+    # #[AsMessageHandler] ya lo etiqueta via autoconfigure - se declara
+    # igual, explicito, porque es el unico consumidor de un mensaje de
+    # Messenger que tiene el motor hoy.
+    Xplaya\Core\Infrastructure\Messenger\BackfillFieldBatchHandler: ~
 
     # Referenciado por su FQCN desde backend/config/packages/security.yaml
     # (token_handler:) - no necesita alias propio.
@@ -155,3 +199,6 @@ services:
     Xplaya\Core\Command\CreateApiCredentialCommand: ~
     Xplaya\Core\Command\CreateEntityCommand: ~
     Xplaya\Core\Command\AddFieldCommand: ~
+    Xplaya\Core\Command\ChangeFieldTypeCommand: ~
+    Xplaya\Core\Command\ContractFieldTypeCommand: ~
+    Xplaya\Core\Command\SchemaJobStatusCommand: ~

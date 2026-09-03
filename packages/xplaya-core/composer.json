@@ -12,9 +12,12 @@
         "symfony/console": "^7.4",
         "symfony/event-dispatcher": "^7.4",
         "symfony/http-kernel": "^7.4",
+        "symfony/lock": "^7.4",
+        "symfony/messenger": "^7.4",
         "symfony/routing": "^7.4",
         "symfony/security-core": "^7.4",
-        "symfony/security-http": "^7.4"
+        "symfony/security-http": "^7.4",
+        "symfony/workflow": "^7.4"
     },
     "autoload": {
         "psr-4": {

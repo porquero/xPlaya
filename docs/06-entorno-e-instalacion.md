@@ -124,6 +124,51 @@ bin/console xplaya:schema:add-field "Vendor" "active" "active" bool --not-null -
 
 Una vez creada, "Vendor" es una entidad más para el resto del motor: aparece en `/api/entities/Vendor` igual que Account o Task en cuanto algún rol tenga permiso sobre ella en `role_permission` (eso todavía se hace a mano, no hay Entity Manager - ver docs/10 §7 sobre qué falta).
 
+# Cambio de tipo de un campo (docs/10 §8)
+
+Esta sección se agregó junto con la Fase 2 de `SchemaSynchronizer`: cambio de tipo de un campo vía *expand and contract*. A diferencia de todo lo anterior, esto trae **tres paquetes nuevos de Symfony** que hay que instalar de verdad - no son transitivos de nada que ya estuviera.
+
+## 1) Instalar Symfony Messenger, Lock y Workflow
+
+`packages/xplaya-core/composer.json` ya declara `symfony/messenger`, `symfony/lock` y `symfony/workflow` (todos `^7.4`), pero eso solo dice qué se necesita - hasta que corras esto no están en `vendor/`:
+
+```bash
+cd backend
+composer update playa/xplaya-core --with-all-dependencies
+```
+
+Sin este paso el contenedor no arranca: `services.yaml` referencia `Symfony\Component\Lock\Store\PdoStore`, `Symfony\Component\Lock\LockFactory` y los handlers de Messenger apenas se carga.
+
+## 2) Cargar la base con las tablas y columna nuevas
+
+`schema.sql` sumó `xplaya_schema_job`, `xplaya_lock_keys` (la tabla que espera el `PdoStore` de Symfony Lock) y la columna `deprecated` en `xplaya_field_definition`. Recargá igual que en los pasos anteriores:
+
+```bash
+mysql -u xplaya -p xplaya < ../database/schema.sql
+mysql -u xplaya -p xplaya < ../database/seed_demo.sql
+mysql -u xplaya -p xplaya_test < ../database/schema.sql
+```
+
+## 3) Probar el cambio de tipo a mano
+
+```bash
+bin/console xplaya:schema:create-entity "Vendor" "vendor"
+bin/console xplaya:schema:add-field "Vendor" "amount" "amount" int
+
+bin/console xplaya:schema:change-field-type "Vendor" "amount" "amountDecimal" "amount_decimal" decimal
+# imprime un job id - con el transporte sincrono por defecto (sin
+# "routing:" en framework.yaml) el backfill ya termino cuando el comando
+# devuelve el control, no hace falta un worker aparte.
+
+bin/console xplaya:schema:job-status <job-id>
+bin/console xplaya:schema:contract-field-type <job-id>
+# recien aca "amount" pasa a deprecated=1 y desaparece de listFields/detailFields
+```
+
+## Verificación de esta fase - lo importante
+
+Todo lo que es SQL/lógica de negocio (la conversión de tipos, el backfill por lotes, la exclusión de un campo deprecado del layout) se verificó contra MariaDB real. Lo que **no** se pudo verificar en mi entorno de desarrollo, por no tener acceso a Packagist para instalar `symfony/messenger`/`lock`/`workflow`, es el cableado real de esos tres componentes con el contenedor de Symfony - eso es exactamente lo que corre por primera vez cuando ejecutás `vendor/bin/phpunit` después del paso 1 de arriba. `backend/tests/Integration/FieldTypeChangeTest.php` es la prueba de eso: si algo en `services.yaml` está mal cableado, o algún nombre de la API de Symfony Lock/Workflow no es el que asumí, es ahí donde va a fallar - no en un test que yo ya corrí con un stand-in.
+
 # Checklist al subir de LTS de Symfony
 
 Esta sección nace de un susto concreto: al implementar docs/10 §7,

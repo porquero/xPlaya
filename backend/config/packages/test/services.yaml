@@ -62,3 +62,11 @@ services:
     test.xplaya.schema_synchronizer:
         alias: Xplaya\Core\Admin\SchemaSynchronizer
         public: true
+
+    # Fase 2 (docs/10 §8): el test de cambio de tipo de campo necesita
+    # tomar el lock manualmente para probar que la seccion critica de
+    # SchemaSynchronizer respeta un Symfony\Component\Lock real - no hay
+    # otro consumidor legitimo de LockFactory fuera de SymfonyLockAdapter.
+    test.xplaya.lock_factory:
+        alias: Symfony\Component\Lock\LockFactory
+        public: true

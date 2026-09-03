@@ -176,3 +176,96 @@ Las dos operaciones son síncronas de punta a punta — sin separar "intención"
 ## Lo que sigue sin resolver
 
 Sin cambios respecto a §6, más lo que esta fase agrega deliberadamente a la lista: exponer `entity_definition`/`field_definition` por la API genérica y gobernarlas por `role_permission` (§5) queda pendiente de que exista el Entity Manager que las consuma.
+
+# 8. Segunda fase de implementación: cambio de tipo de un campo (expand and contract)
+
+Recorte deliberado sobre §4 "Cambiar el tipo de un campo": de todo lo que *expand and contract* podría cubrir, esta fase implementa solo el caso donde el campo nuevo es siempre nullable, sin recorte de referencias externas (no hay Entity Manager todavía que las genere) y con contracción manual — el administrador confirma, no hay barrido automático. Lo que sigue resuelve, para ese caso, los tres puntos que §6 dejaba abiertos, y lo hace con recursos reales de Symfony, no con un sistema de jobs, locking o máquina de estados propios: `symfony/messenger`, `symfony/lock` y `symfony/workflow`, todos nuevos en `packages/xplaya-core/composer.json`.
+
+## Por qué tres componentes de Symfony y no uno
+
+`Admin/SchemaSynchronizer` sigue sin importar ningún símbolo de Symfony (CLAUDE.md regla 13): ve únicamente sus propias interfaces en `Access/Contract/` — `SchemaJobDispatcherInterface`, `SchemaLockInterface` — igual que ya veía `SchemaGatewayInterface` en la fase anterior. Todo lo real vive en `Infrastructure/`:
+
+- **Symfony Messenger** resuelve el "cola" de §3 para este flujo específico: `BackfillFieldBatchMessage` (un DTO con el id del job) y `BackfillFieldBatchHandler` (`#[AsMessageHandler]`), que procesa un lote y, si quedan filas, se reencola a sí mismo despachando el siguiente mensaje al mismo bus — no hay un job que sostenga una conexión abierta por todo el backfill. El transporte es el **síncrono por defecto** de Messenger: sin `framework.messenger.routing` declarado (`backend/config/packages/framework.yaml`), el bus invoca el handler en el mismo proceso, así que no hay worker que arrancar ni supervisar todavía. Pasar a una cola real más adelante es una línea de configuración, no un cambio de código — el handler ya solo conoce un lote a la vez.
+- **Symfony Lock** resuelve el punto de concurrencia de §6, acotado a lo que dice esa sección: una sola instancia por cliente, así que el lock es de aplicación, no distribuido entre instancias. `Symfony\Component\Lock\Store\PdoStore` apunta a la misma conexión PDO del motor (`xplaya.pdo`, nunca una DSN nueva) y a su propia tabla, `xplaya_lock_keys` — nunca una tabla de negocio, así que `ConnectionIsolationPass` no tiene nada que decir sobre esto (la clase es de Symfony, no empieza con `Xplaya\` ni con un id `xplaya.`, ver el docblock de ese pass sobre la plomería propia de Doctrine). `Infrastructure/SymfonyLockAdapter` es el único punto donde `Symfony\Component\Lock` se importa; `SchemaSynchronizer::changeFieldType()` toma el lock (`xplaya_schema_sync`, TTL 300s) antes de validar nada y lo libera en un `finally`. Si el lock ya está tomado, `SchemaLockInterface::acquire()` devuelve `false` y `SchemaSynchronizer` lanza `\RuntimeException` — nunca deja avanzar dos cambios de esquema en paralelo.
+- **Symfony Workflow** resuelve el rollback de §6 con la postura que ese párrafo ya adelantaba como razonable: `failed` es terminal. `Infrastructure/SchemaJobStateMachine` construye un `Symfony\Component\Workflow\StateMachine` programático (no vía `framework.yaml`, para no adivinar la forma exacta de esa configuración) con lugares `pending, running, applied, failed` y transiciones `start` (pending→running), `complete` (running→applied) y `fail` (pending|running→failed). No existe transición fuera de `failed`: un job fallido no se reintenta ni se deshace solo, la recuperación es que el administrador dispare un `changeFieldType()` nuevo. El *subject* es `Access/SchemaJob`, una clase sin una sola importación de Symfony, con `getStatus()`/`setStatus()` para que `MethodMarkingStore` la gobierne. `Infrastructure/Persistence/SchemaGateway` es el único llamador de `SchemaJobStateMachine` — ni `SchemaSynchronizer` ni el handler de Messenger ven una transición por nombre, solo métodos semánticos (`markSchemaJobRunning/Applied/Failed`).
+
+## Tablas nuevas
+
+```sql
+ALTER TABLE xplaya_field_definition
+    ADD COLUMN deprecated TINYINT(1) NOT NULL DEFAULT 0;
+
+CREATE TABLE xplaya_schema_job (
+    id                       VARCHAR(24)  NOT NULL,
+    entity_definition_id     VARCHAR(24)  NOT NULL,
+    old_field_definition_id  VARCHAR(24)  NOT NULL,
+    new_field_definition_id  VARCHAR(24)  NOT NULL,
+    status                   VARCHAR(20)  NOT NULL DEFAULT 'pending',
+    rows_total               INT          NULL,
+    rows_processed           INT          NOT NULL DEFAULT 0,
+    last_processed_id        VARCHAR(24)  NULL,
+    error_message            TEXT         NULL,
+    created_at               DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at              DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted                  TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id)
+);
+
+-- Forma exacta que Symfony\Component\Lock\Store\PdoStore espera (nombres
+-- de columna por defecto; solo el nombre de tabla se fija en services.yaml).
+CREATE TABLE xplaya_lock_keys (
+    key_id         VARCHAR(64) NOT NULL,
+    key_token      VARCHAR(44) NOT NULL,
+    key_expiration INTEGER UNSIGNED NOT NULL,
+    PRIMARY KEY (key_id)
+);
+```
+
+`deprecated` es storage puro: la clasificación que ya existía en el motor (`FieldVisibility::Deprecated`, excluida de `RowMapper` y del `Layout` desde antes de que hubiera una fila que la produjera) simplemente empieza a recibir un valor real de `DbEntityMetaProvider::toMeta()` en vez de `Standard` siempre. Un campo deprecado sigue siendo una columna real y sigue en `EntityMeta::fields` — solo desaparece de `listFields`/`detailFields`.
+
+## La matriz de conversión soportada
+
+`Admin/SchemaSynchronizer::SUPPORTED_TYPE_TRANSITIONS` es una lista explícita, no "todo lo que `CAST()` acepte":
+
+| De | A |
+|---|---|
+| `Int` | `Decimal`, `String`, `Text` |
+| `Decimal` | `String`, `Text` |
+| `Bool` | `Int` |
+| `DateTime` | `String` |
+
+Deliberadamente no hay ninguna conversión *hacia* `Int`, `Decimal` o `DateTime` desde un tipo de texto: `CAST(texto AS SIGNED)` o `CAST(texto AS DATETIME)` sobre datos arbitrarios puede fallar fila por fila o, peor, truncar en silencio — ese caso queda fuera hasta que haya una estrategia de validación previa. Cualquier transición fuera de la tabla se rechaza con `\InvalidArgumentException` antes de tocar la base — igual que el resto de las validaciones del motor.
+
+## El flujo
+
+`changeFieldType(entityName, oldLogicalName, newLogicalName, newColumnName, newType)`:
+
+1. Toma el lock de esquema (`SchemaLockInterface::acquire`). Si está tomado, `\RuntimeException` — nada de lo que sigue se ejecuta.
+2. Valida entidad y campo viejo existentes, campo viejo no deprecado ya, transición permitida por la matriz, y el nuevo nombre lógico libre.
+3. Inserta el nuevo `field_definition` (siempre `nullable = true`, sin default — esta fase no soporta un destino `NOT NULL`) y ejecuta `ADD COLUMN`, verificado contra `information_schema` igual que en §7.
+4. Cuenta las filas de la tabla (`countRows`), inserta la fila en `xplaya_schema_job` y despacha el primer `BackfillFieldBatchMessage` vía `SchemaJobDispatcherInterface`.
+5. Libera el lock (`finally`) y devuelve el id del job.
+
+Cada lote de `BackfillFieldBatchHandler` corre dos sentencias, no una: primero `SELECT id FROM tabla [WHERE id > :afterId] ORDER BY id ASC LIMIT :batchSize` para fijar un conjunto de ids, después `UPDATE tabla SET nueva = CAST(vieja AS tipo) WHERE id IN (...)`. Es deliberado: un solo `UPDATE ... ORDER BY ... LIMIT` no garantiza qué filas tocó si hay inserciones concurrentes de tráfico normal durante un backfill largo (el lock de esquema protege contra otro *cambio de esquema* en paralelo, no contra el uso normal de la tabla) — con el `SELECT` primero, el lote siempre sabe exactamente qué ids procesó. Tamaño de lote fijo en 500 (`BackfillFieldBatchHandler::BATCH_SIZE`).
+
+Terminado el último lote, el handler marca el nuevo campo `is_ready` y el job `applied`. Cualquier `\Throwable` en el medio — de la conversión, de Messenger, de lo que sea — se atrapa y marca el job `failed` con el mensaje de error, **sin relanzar**: dejar que la excepción escape lo entregaría a la política de reintentos propia de Messenger, y "failed requiere intervención de un administrador" es exactamente el punto de que ese estado sea terminal.
+
+`contractFieldTypeChange(jobId)` exige el job en `applied` (si no, `\LogicException`) y marca `deprecated = true` en el campo viejo — nunca borra la columna. `jobStatus(jobId)` es lectura simple para consulta externa.
+
+## Consola
+
+`xplaya:schema:change-field-type <entity> <old-field> <new-field> <new-column> <type>`, `xplaya:schema:job-status <job>`, `xplaya:schema:contract-field-type <job>` — mismo patrón que `xplaya:schema:create-entity`/`add-field` de §7. Sin exposición por la API genérica todavía, misma razón que el resto de `SchemaSynchronizer`: no hay Entity Manager ni UI que lo consuma.
+
+## Verificación de esta fase
+
+A diferencia de §7, que se verificó de punta a punta contra MariaDB real, esta fase tiene dos capas de verificación distintas:
+
+- **El SQL y la lógica de negocio** (clasificación de transiciones, los dos `SELECT`/`UPDATE` del backfill, el `CAST()` por tipo, la exclusión de un campo deprecado del `Layout`) se verificaron contra MariaDB real con una máquina de estados equivalente pero sin una sola importación de Symfony, escrita solo para esa verificación y descartada después — nunca formó parte de lo que se entrega.
+- **El cableado real de Symfony Messenger/Lock/Workflow** — que `services.yaml` arma el contenedor correctamente, que `PdoStore`, `LockFactory`, `MessageBusInterface` y el `StateMachine` programático se instancian y funcionan como se espera — no se pudo ejecutar en este entorno de desarrollo (sin acceso a Packagist para instalar esos tres paquetes). Es exactamente lo que `backend/tests/Integration/FieldTypeChangeTest.php` ejercita contra el contenedor real: corre después de `composer update` y valida el flujo completo, incluida una prueba que toma el lock manualmente para confirmar que `Symfony\Component\Lock` está realmente sirviendo la sección crítica.
+
+## Lo que sigue sin resolver
+
+- **Concurrencia entre instancias distintas.** Sigue fuera de alcance, como en §6 — el lock de esta fase es de una sola instancia contra sí misma.
+- **Un destino `NOT NULL`.** El campo nuevo es siempre nullable en esta fase; ofrecer un destino obligatorio necesitaría decidir qué pasa con las filas que el `CAST()` deja en `NULL`.
+- **Conversión desde/hacia tipos de texto libres hacia `Int`/`Decimal`/`DateTime`.** Deliberadamente fuera de la matriz (ver arriba) hasta que exista una estrategia de validación previa al backfill.
+- **Recorte automático de referencias externas.** No hay Entity Manager que las genere todavía, así que no hay nada que recortar — la contracción de esta fase es solo marcar `deprecated`.

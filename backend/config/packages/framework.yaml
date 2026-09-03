@@ -2,3 +2,10 @@ framework:
     secret: '%env(APP_SECRET)%'
     php_errors:
         log: true
+    # Fase 2 de SchemaSynchronizer (docs/10 §8): sin "routing:" declarado,
+    # el transporte por defecto de Messenger es sincrono - el bus invoca
+    # el handler en el mismo proceso, sin worker que arrancar ni
+    # supervisar. Pasar a una cola real despues es cambiar esto, no el
+    # codigo que dispara los mensajes (BackfillFieldBatchHandler,
+    # MessengerSchemaJobDispatcher).
+    messenger: ~

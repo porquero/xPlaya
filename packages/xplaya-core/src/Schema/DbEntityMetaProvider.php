@@ -74,15 +74,20 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
     private function toMeta(array $entity): EntityMeta
     {
         $business = [];
+        $layoutNames = [];
         foreach ($this->gateway->findReadyFields($entity['id']) as $row) {
+            $deprecated = $row['deprecated'] ?? false;
             $business[] = new FieldDefinition(
                 $row['logicalName'],
                 $row['column'],
                 FieldType::from($row['type']),
-                FieldVisibility::Standard,
+                $deprecated ? FieldVisibility::Deprecated : FieldVisibility::Standard,
                 $row['nullable'],
                 $row['isPersonalData'],
             );
+            if (!$deprecated) {
+                $layoutNames[] = $row['logicalName'];
+            }
         }
 
         $fields = [
@@ -100,8 +105,6 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
 
         $fields[] = new FieldDefinition('deleted', 'deleted', FieldType::Bool, FieldVisibility::System, nullable: false);
 
-        $businessNames = array_map(static fn (FieldDefinition $f) => $f->logicalName, $business);
-
         return new EntityMeta(
             $entity['name'],
             $this->naming->physical($entity['tableName']),
@@ -110,8 +113,8 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
             $fields,
             [], // No relations yet - the Entity Manager this phase precedes is what would let one be declared.
             new Layout(
-                listFields: $businessNames,
-                detailFields: [...$businessNames, 'createdAt', 'modifiedAt'],
+                listFields: $layoutNames,
+                detailFields: [...$layoutNames, 'createdAt', 'modifiedAt'],
             ),
         );
     }
