@@ -1,0 +1,27 @@
+{% extends '@XplayaCore/base.html.twig' %}
+
+{% block title %}Iniciar sesión — xPlaya{% endblock %}
+
+{% block body %}
+    <div class="center-viewport">
+        <div class="card">
+            <h1>xPlaya</h1>
+
+            {% if error %}
+                <div class="error">Email o contraseña incorrectos.</div>
+            {% endif %}
+
+            <form method="post" action="{{ path('xplaya_login') }}">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" value="{{ last_username }}" autocomplete="username" required autofocus>
+
+                <label for="password">Contraseña</label>
+                <input type="password" id="password" name="password" autocomplete="current-password" required>
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+
+                <button type="submit">Iniciar sesión</button>
+            </form>
+        </div>
+    </div>
+{% endblock %}

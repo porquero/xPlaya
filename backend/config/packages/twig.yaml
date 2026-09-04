@@ -1,0 +1,8 @@
+# El namespace @XplayaCore se registra a mano en vez de confiar en el
+# auto-registro de Symfony para bundles con Resources/views (no lo pude
+# verificar por ejecución - ver docs/13). La ruta física NO es
+# packages/xplaya-core/src/... sino vendor/playa/xplaya-core/src/..., tal
+# como ya lo prueba backend/config/routes.yaml para el mismo paquete.
+twig:
+    paths:
+        '%kernel.project_dir%/vendor/playa/xplaya-core/src/Resources/views': XplayaCore

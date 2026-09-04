@@ -92,7 +92,7 @@ services:
         alias: Xplaya\Core\Access\DataAccess
 
     # ------------------------------------------------------------------
-    # Ver/anonimizar datos personales (docs/08 Â§2). Fachada propia,
+    # Ver/anonimizar datos personales (docs/08 §2). Fachada propia,
     # deliberadamente separada de DataAccess - ver el docblock de
     # Access\DataPrivacy para la asimetria de como compone con el resto
     # del motor de permisos.
@@ -101,7 +101,7 @@ services:
     Xplaya\Core\Access\Contract\DataPrivacyInterface:
         alias: Xplaya\Core\Access\DataPrivacy
 
-    # Bitacora de auditoria de datos personales (docs/08 Â§2): insert-only,
+    # Bitacora de auditoria de datos personales (docs/08 §2): insert-only,
     # su propia tabla - ver ConnectionIsolationPass.
     Xplaya\Core\Infrastructure\Persistence\DataPrivacyLogGateway:
         arguments:
@@ -122,6 +122,16 @@ services:
             $pdo: '@xplaya.pdo'
     Xplaya\Core\Access\Contract\ServiceCredentialGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway
+
+    # La mitad humana de xplaya_user (docs/13) - separado de
+    # ServiceCredentialGateway a propósito, ver el docblock de
+    # HumanUserGatewayInterface para por qué las dos consultas de
+    # búsqueda no se pueden colapsar en una.
+    Xplaya\Core\Infrastructure\Persistence\HumanUserGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\HumanUserGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\HumanUserGateway
 
     # Catalogo de esquema (docs/10 §7): entity_definition/field_definition,
     # el DDL que las materializa, y la verificacion contra information_schema.
@@ -183,6 +193,11 @@ services:
     # (token_handler:) - no necesita alias propio.
     Xplaya\Core\Security\ServiceCredential\ApiTokenHandler: ~
 
+    # Autenticación humana (docs/13). Referenciado por su FQCN desde
+    # backend/config/packages/security.yaml (providers.xplaya_human_users.id) -
+    # no necesita alias propio, igual que ApiTokenHandler arriba.
+    Xplaya\Core\Security\Human\HumanUserProvider: ~
+
     # ------------------------------------------------------------------
     # Infrastructure
     # ------------------------------------------------------------------
@@ -203,6 +218,12 @@ services:
     Xplaya\Core\Http\Controller\UpdateEntityController: ~
     Xplaya\Core\Http\Controller\DeleteEntityController: ~
 
+    # Autenticación humana y la página de bienvenida (docs/13) - registrados
+    # aquí igual que el resto de Http/Controller, aunque no son parte de la
+    # API JSON de docs/12.
+    Xplaya\Core\Http\Controller\LoginController: ~
+    Xplaya\Core\Http\Controller\DashboardController: ~
+
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
 
     # ------------------------------------------------------------------
@@ -220,3 +241,4 @@ services:
     Xplaya\Core\Command\ChangeFieldTypeCommand: ~
     Xplaya\Core\Command\ContractFieldTypeCommand: ~
     Xplaya\Core\Command\SchemaJobStatusCommand: ~
+    Xplaya\Core\Command\SetHumanPasswordCommand: ~

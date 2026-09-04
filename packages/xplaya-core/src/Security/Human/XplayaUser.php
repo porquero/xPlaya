@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Security\Human;
+
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
+use Xplaya\Core\Access\Permission\UserType;
+use Xplaya\Core\Security\XplayaUserInterface;
+
+/**
+ * The human counterpart to ServiceCredentialUser - the second real
+ * implementer of XplayaUserInterface. HumanUserProvider builds one of
+ * these from a session-authenticated login, Symfony wraps it in a
+ * TokenInterface, and UserContextFactory::fromToken() - unmodified by
+ * this - turns it into the engine's UserContext exactly as it already did
+ * for service credentials.
+ *
+ * $teamIds is NOT hardcoded to [] the way ServiceCredentialUser's is: a
+ * human user's team membership (user_team) is real and feeds directly
+ * into ScopeResolver's 'team' scope. Getting this wrong silently breaks
+ * every team-scoped permission for every human actor, with no error
+ * anywhere - HumanUserProvider populates it from
+ * PermissionGatewayInterface::findUserTeamIds(), the engine's own existing
+ * source for this, rather than a second query of its own.
+ */
+final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterface, XplayaUserInterface
+{
+    /**
+     * @param array<int, string> $roleIds xPlaya role ids from user_role, not Symfony roles.
+     * @param array<int, string> $teamIds xPlaya team ids from user_team.
+     */
+    public function __construct(
+        private readonly string $userId,
+        private readonly string $name,
+        private readonly string $email,
+        private readonly ?string $passwordHash,
+        private readonly array $roleIds,
+        private readonly array $teamIds = [],
+    ) {
+    }
+
+    public function getXplayaUserId(): string
+    {
+        return $this->userId;
+    }
+
+    public function getXplayaRoleIds(): array
+    {
+        return $this->roleIds;
+    }
+
+    public function getXplayaTeamIds(): array
+    {
+        return $this->teamIds;
+    }
+
+    public function getXplayaUserType(): UserType
+    {
+        return UserType::Regular;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getEmail(): string
+    {
+        return $this->email;
+    }
+
+    public function getPassword(): ?string
+    {
+        return $this->passwordHash;
+    }
+
+    /** @return array<int, string> */
+    public function getRoles(): array
+    {
+        return ['ROLE_USER'];
+    }
+
+    public function eraseCredentials(): void
+    {
+        // The hash lives only in the database, resolved fresh through
+        // HumanUserProvider on every request - never mutated on this object.
+    }
+
+    public function getUserIdentifier(): string
+    {
+        return $this->email;
+    }
+}

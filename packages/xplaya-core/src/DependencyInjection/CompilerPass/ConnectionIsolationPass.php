@@ -76,6 +76,12 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // bypassed for (Access\DataPrivacy).
         'Xplaya\Core\Infrastructure\Persistence\DataPrivacyLogGateway'
             => 'audit log for viewing/anonymizing personal data (docs/08 §2)',
+
+        // The human half of xplaya_user (docs/13) - login lookups and
+        // password provisioning. Its own gateway, kept separate from
+        // ServiceCredentialGateway on purpose (see HumanUserGatewayInterface).
+        'Xplaya\Core\Infrastructure\Persistence\HumanUserGateway'
+            => 'human login lookup and password provisioning (docs/13)',
     ];
 
     /** Service ids that represent a database handle. */

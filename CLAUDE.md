@@ -74,12 +74,13 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
     Nunca escribas un nombre de tabla literal en SQL — incluidas las tablas
     puente de las relaciones, que son las que se olvidan. Ver docs/11 §5.
 
-13. **Ninguna clase fuera de `Security/`, `Http/` o `Infrastructure/` importa
-    un símbolo de Symfony.** Son las únicas tres carpetas que `deptrac.yaml`
-    deja tocar clases de Symfony, y no es arbitrario: son las que Symfony
+13. **Ninguna clase fuera de `Security/`, `Http/`, `Infrastructure/` o
+    `Command/` importa un símbolo de Symfony.** Son las únicas cuatro
+    carpetas que `deptrac.yaml` deja tocar clases de Symfony, y no es
+    arbitrario: son las que Symfony
     reordena entre versiones con más frecuencia que su propia lógica pública
     (pasó con `AccessTokenHandlerInterface` en docs/12). Mientras la frontera
-    se sostenga, una migración de LTS futura audita esas tres carpetas y
+    se sostenga, una migración de LTS futura audita esas cuatro carpetas y
     nada más — `Access/`, `Schema/` y `Admin/` quedan afuera del radio de
     impacto porque son PHP puro. Ver el checklist de subida de LTS en
     docs/06.
@@ -99,6 +100,9 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Etiquetas visibles para el usuario | `packages/xplaya-core/src/Resources/i18n/{locale}/` |
 | Un endpoint HTTP del motor | `packages/xplaya-core/src/Http/Controller/` (controlador invocable, uno por caso de uso - docs/12) |
 | Autenticación / credenciales de servicio | `packages/xplaya-core/src/Security/ServiceCredential/` |
+| Autenticación humana (login/logout con sesión, docs/13) | `packages/xplaya-core/src/Security/Human/` |
+| Vistas Twig del motor (`@XplayaCore/...`, docs/13) | `packages/xplaya-core/src/Resources/views/` |
+| CSS/JS de esta instancia (AssetMapper, docs/13) | `backend/assets/` |
 | Un comando de consola del motor | `packages/xplaya-core/src/Command/` |
 | De definición guardada a tabla física (crear entidad, agregar campo) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php` (docs/10 §7) |
 | Metadatos de una entidad creada por `SchemaSynchronizer` | `packages/xplaya-core/src/Schema/DbEntityMetaProvider.php` (coexiste con `EntityRegistry` vía `CompositeEntityMetaProvider`) |
@@ -125,9 +129,19 @@ También implementado (docs/12): **autenticación de credenciales de servicio**
 `ApiTokenCodec`, firewall `api` con `AccessTokenHandlerInterface`) y una
 **API HTTP genérica** sobre `EntityMeta`
 (`GET/POST/PATCH/DELETE /api/entities/{type}[/{id}]`), con su propio
-comando de alta (`xplaya:api-credential:create`). La autenticación humana
-con sesión sigue sin existir — deliberadamente diferida hasta que haya una
-UI real (docs/12 §5).
+comando de alta (`xplaya:api-credential:create`).
+
+También implementado (docs/13): **UI decidida y autenticación humana** —
+Symfony renderiza las vistas con Twig (monolito, sin SPA ni CORS); decisión
+explícita de Cristian, no default mío. Login/logout con sesión sobre el
+firewall `main` (`form_login` + CSRF, `HumanUserProvider` vía PDO puro
+contra `xplaya_user` con `user_type='regular'`) y un dashboard de
+bienvenida vacío detrás de `#[IsGranted('IS_AUTHENTICATED_FULLY')]`.
+Alcance de esta pasada, también decisión explícita: **solo login** — nada
+de pantallas de negocio, CRUD ni Entity Manager todavía. La contraseña de
+un usuario existente se fija con `xplaya:user:set-password` (no hay UI de
+gestión de usuarios). Converge en el mismo `UserContextFactory` que las
+credenciales de servicio, sin tocarlo.
 
 También implementado (docs/10 §7, alcance reducido — "solo el camino
 instantáneo"): **`SchemaSynchronizer`** crea una entidad (tabla vacía, solo
@@ -180,7 +194,9 @@ La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
 de metadatos), `Admin/` (`SchemaSynchronizer`, docs/10 §7) — más `Http/` y
 `Command/` de docs/12, y `deptrac.yaml` la verifica en cada build.
 
-**Falta**: UI, autenticación humana con sesión, el Entity Manager dinámico.
+**Falta**: toda pantalla de negocio (nada de CRUD ni de datos reales tiene
+UI todavía, solo login/logout/dashboard vacío, docs/13), gestión de
+usuarios (alta, roles, equipos) desde una UI, y el Entity Manager dinámico.
 De `SchemaSynchronizer` (docs/10 §6, §8): concurrencia entre instancias
 distintas (el lock de docs/10 §8 es de una sola instancia contra sí misma),
 rollback más allá de que `failed` sea terminal, un destino `NOT NULL` en

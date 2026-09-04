@@ -1,0 +1,17 @@
+{% extends '@XplayaCore/base.html.twig' %}
+
+{% block title %}xPlaya{% endblock %}
+
+{% block body %}
+    <header>
+        <strong>xPlaya</strong>
+        <a href="{{ path('xplaya_logout') }}">Cerrar sesión</a>
+        {# xplaya_logout: ruta declarada a mano en backend/config/routes.yaml,
+           sin controlador propio - LogoutListener la intercepta antes de
+           que el kernel busque uno (patrón estándar de Symfony, docs/13). #}
+    </header>
+    <main>
+        <h1>Bienvenido{% if name %}, {{ name }}{% endif %}</h1>
+        <p>Iniciaste sesión correctamente. Todavía no hay nada más que ver acá.</p>
+    </main>
+{% endblock %}

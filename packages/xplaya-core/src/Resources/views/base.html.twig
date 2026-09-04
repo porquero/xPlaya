@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}xPlaya{% endblock %}</title>
+    {# AssetMapper (docs/13): un solo entrypoint JS que a su vez importa el
+       CSS compartido - sin build step, sin Node. #}
+    {{ importmap('app') }}
+</head>
+<body>
+    {% block body %}{% endblock %}
+</body>
+</html>

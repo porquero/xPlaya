@@ -1,0 +1,9 @@
+# AssetMapper (docs/13): sirve backend/assets/ directo, sin build step ni
+# Node. Los assets son de esta instancia, no del motor - packages/xplaya-core
+# es dueno de las vistas Twig (docs/13 §8) pero no (todavia) de CSS/JS
+# propios; si en el futuro hay mas de un cliente compartiendo el mismo
+# look, ese es el momento de mover esto a Resources/public del motor.
+framework:
+    asset_mapper:
+        paths:
+            - assets/

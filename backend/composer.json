@@ -16,10 +16,13 @@
         "ext-pdo": "*",
         "playa/xplaya-core": "@dev",
         "doctrine/doctrine-bundle": "^2.12",
+        "symfony/asset-mapper": "^7.4",
         "symfony/console": "^7.4",
         "symfony/dotenv": "^7.4",
         "symfony/framework-bundle": "^7.4",
         "symfony/security-bundle": "^7.4",
+        "symfony/security-csrf": "^7.4",
+        "symfony/twig-bundle": "^7.4",
         "symfony/yaml": "^7.4"
     },
     "require-dev": {

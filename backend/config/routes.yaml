@@ -4,3 +4,10 @@
 xplaya_core_api:
     resource: '../vendor/playa/xplaya-core/src/Http/Controller/'
     type: attribute
+
+# Sin controlador a propósito (docs/13): LogoutListener intercepta la
+# request en KernelEvents::REQUEST, antes de que el kernel busque un
+# controlador para esta ruta - es el patrón documentado de Symfony para
+# `logout.path` en security.yaml.
+xplaya_logout:
+    path: /logout

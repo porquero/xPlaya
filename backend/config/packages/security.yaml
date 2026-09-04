@@ -1,10 +1,17 @@
-# Placeholder: authentication is deliberately out of scope in this phase
-# (see README). The firewall exists so SecurityBundle can boot and so
-# XplayaVoter is registered; there is no user provider wired yet.
+# Autenticación de servicio (docs/12, firewall `api`) y humana (docs/13,
+# firewall `main`) conviven sin fricción, exactamente como docs/12 §5
+# anticipaba: cada una con su propio mecanismo, sin tocar la otra.
 security:
+    password_hashers:
+        Xplaya\Core\Security\Human\XplayaUser: 'auto'
+
     providers:
-        in_memory:
-            memory: null
+        # id: en vez de un provider "entity" - no hay ORM (docs/00), así
+        # que el provider habla PDO puro vía HumanUserGatewayInterface,
+        # igual que el resto del motor.
+        xplaya_human_users:
+            id: Xplaya\Core\Security\Human\HumanUserProvider
+
     firewalls:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
@@ -16,6 +23,23 @@ security:
             stateless: true
             access_token:
                 token_handler: Xplaya\Core\Security\ServiceCredential\ApiTokenHandler
+        # Personas (docs/13). Sesión + formulario, lo opuesto del firewall
+        # de arriba a propósito - son dos mecanismos de autenticación
+        # distintos sobre el mismo motor de permisos, nunca uno que
+        # aprenda del otro.
         main:
             lazy: true
+            provider: xplaya_human_users
+            form_login:
+                login_path: xplaya_login
+                check_path: xplaya_login
+                default_target_path: xplaya_dashboard
+                username_parameter: email
+                password_parameter: password
+                enable_csrf: true
+                csrf_token_id: authenticate
+            logout:
+                path: xplaya_logout
+                target: xplaya_login
+
     access_control: []

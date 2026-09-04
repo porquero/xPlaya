@@ -1,6 +1,6 @@
 # xPlaya — Motor CRM base
 
-Motor de CRM propio (cuentas, contactos, tareas) con permisos granulares por rol × entidad × acción × alcance, construido para reemplazar la dependencia de EspoCRM en el software de Playa SPA — tomando de EspoCRM lo que funciona como ingeniería (Entity Manager sin código, motor de permisos, esquema flexible sin FK), no como framework. Stack propio: Slim 4 (PHP 8.2+) + Vue 3 + Tailwind. Este repositorio contiene el **prototipo de validación** — Fase 1 — no el producto final.
+Motor de CRM propio (cuentas, contactos, tareas) con permisos granulares por rol × entidad × acción × alcance, construido para reemplazar la dependencia de EspoCRM en el software de Playa SPA — tomando de EspoCRM lo que funciona como ingeniería (Entity Manager sin código, motor de permisos, esquema flexible sin FK), no como framework. Stack: Symfony 7.4 LTS, sin ORM (PDO/DBAL puro) — ver `docs/07` para por qué se dejó Slim, y `docs/13` para por qué la UI es Symfony+Twig (monolito) y no una SPA separada. Este README describe el repositorio a alto nivel; **`CLAUDE.md` tiene el estado actual real y las reglas no negociables**, y se mantiene al día con cada pieza nueva — este archivo, en las secciones de abajo que listan el filesystem, no siempre lo está.
 
 ## Estado actual
 
@@ -34,4 +34,4 @@ El esquema de base de datos y el diseño de la capa de acceso están aprobados. 
 
 ## Qué falta explícitamente (fuera de alcance en esta fase)
 
-Autenticación, HTTP/API, UI, dashboards, contactabilidad avanzada, campañas de email, Entity Manager dinámico, y cualquier lógica de dominio automotor. `DataAccess` (la fachada CRUD completa) es el siguiente paso, no un "fuera de alcance" — solo está bloqueado por la instalación de Doctrine DBAL en tu máquina.
+Dashboards y pantallas de negocio (CRUD real sobre entidades — hoy solo existen login/logout y un dashboard vacío, ver docs/13), contactabilidad avanzada, campañas de email, Entity Manager dinámico, y cualquier lógica de dominio automotor. `DataAccess`, la autenticación (de servicio y humana) y la API HTTP genérica ya están implementadas — ver `CLAUDE.md` § Estado actual para el detalle real y qué falta de cada pieza.
