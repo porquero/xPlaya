@@ -88,7 +88,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findEntityDefinitionByName(string $name): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, table_name, supports_own_scope, supports_team_scope
+            "SELECT id, table_name, supports_own_scope, supports_team_scope, is_customizable
              FROM {$this->naming->physical('entity_definition')}
              WHERE name = :name AND deleted = 0"
         );
@@ -104,6 +104,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'tableName' => $row['table_name'],
             'supportsOwnScope' => (bool) $row['supports_own_scope'],
             'supportsTeamScope' => (bool) $row['supports_team_scope'],
+            'isCustomizable' => (bool) $row['is_customizable'],
         ];
     }
 
@@ -164,6 +165,16 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
              WHERE id = :id"
         );
         $stmt->execute(['id' => $id]);
+    }
+
+    public function setEntityCustomizable(string $entityDefinitionId, bool $isCustomizable): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('entity_definition')}
+             SET is_customizable = :isCustomizable, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $entityDefinitionId, 'isCustomizable' => $isCustomizable ? 1 : 0]);
     }
 
     public function createEntityTable(string $tableName, bool $supportsOwnScope): void

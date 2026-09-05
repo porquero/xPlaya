@@ -1,17 +1,45 @@
-{% extends '@XplayaCore/base.html.twig' %}
+{% extends '@XplayaCore/_app_layout.html.twig' %}
 
 {% block title %}xPlaya{% endblock %}
 
-{% block body %}
-    <header>
-        <strong>xPlaya</strong>
-        <a href="{{ path('xplaya_logout') }}">Cerrar sesión</a>
-        {# xplaya_logout: ruta declarada a mano en backend/config/routes.yaml,
-           sin controlador propio - LogoutListener la intercepta antes de
-           que el kernel busque uno (patrón estándar de Symfony, docs/13). #}
-    </header>
-    <main>
-        <h1>Bienvenido{% if name %}, {{ name }}{% endif %}</h1>
-        <p>Iniciaste sesión correctamente. Todavía no hay nada más que ver acá.</p>
-    </main>
+{% block page_title %}Inicio{% endblock %}
+
+{% block content %}
+    <p class="text-muted mb-4">Bienvenido{% if name %}, {{ name }}{% endif %}.</p>
+
+    <div class="row row-deck row-cards">
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ path('xplaya_entity_list', { type: 'Account' }) }}" class="card card-link">
+                <div class="card-body d-flex align-items-center">
+                    <span class="bg-blue-lt avatar me-3"><i class="ti ti-building"></i></span>
+                    <div>
+                        <div class="font-weight-medium">Cuentas</div>
+                        <div class="text-muted">Ver listado</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ path('xplaya_entity_list', { type: 'Contact' }) }}" class="card card-link">
+                <div class="card-body d-flex align-items-center">
+                    <span class="bg-azure-lt avatar me-3"><i class="ti ti-address-book"></i></span>
+                    <div>
+                        <div class="font-weight-medium">Contactos</div>
+                        <div class="text-muted">Ver listado</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ path('xplaya_entity_list', { type: 'Task' }) }}" class="card card-link">
+                <div class="card-body d-flex align-items-center">
+                    <span class="bg-green-lt avatar me-3"><i class="ti ti-checkbox"></i></span>
+                    <div>
+                        <div class="font-weight-medium">Tareas</div>
+                        <div class="text-muted">Ver listado</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
 {% endblock %}

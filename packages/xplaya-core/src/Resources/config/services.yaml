@@ -184,6 +184,19 @@ services:
     Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface:
         alias: Xplaya\Core\Infrastructure\Messenger\MessengerSchemaJobDispatcher
 
+    # Campos calculados (docs/19): el unico lugar del motor que importa el
+    # ExpressionLanguage de Symfony - DataAccess y SchemaSynchronizer solo
+    # ven FormulaEvaluatorInterface, igual que con Lock/Messenger arriba.
+    Xplaya\Core\Infrastructure\Formula\SymfonyFormulaEvaluator: ~
+    Xplaya\Core\Access\Contract\FormulaEvaluatorInterface:
+        alias: Xplaya\Core\Infrastructure\Formula\SymfonyFormulaEvaluator
+
+    Xplaya\Core\Infrastructure\Persistence\EntityFormulaGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\EntityFormulaGateway
+
     # #[AsMessageHandler] ya lo etiqueta via autoconfigure - se declara
     # igual, explicito, porque es el unico consumidor de un mensaje de
     # Messenger que tiene el motor hoy.
@@ -224,6 +237,28 @@ services:
     Xplaya\Core\Http\Controller\LoginController: ~
     Xplaya\Core\Http\Controller\DashboardController: ~
 
+    # Entity manager generico (docs/14): la vista humana de
+    # list()/find()/create()/update()/delete(), como Twig en vez de
+    # JSON. EntityFormFields es el unico servicio nuevo sin controlador
+    # propio - lo comparten los controladores de alta y edicion.
+    Xplaya\Core\Http\EntityFormFields: ~
+
+    Xplaya\Core\Http\Controller\EntityListPageController: ~
+    Xplaya\Core\Http\Controller\EntityDetailPageController: ~
+    Xplaya\Core\Http\Controller\EntityCreatePageController: ~
+    Xplaya\Core\Http\Controller\EntityEditPageController: ~
+    Xplaya\Core\Http\Controller\EntityDeletePageController: ~
+
+    # Entity Manager real (docs/17) - administración de esquema, no de
+    # registros: llama a Admin/SchemaSynchronizer, gateado por ROLE_ADMIN.
+    Xplaya\Core\Http\Controller\SchemaOverviewPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityDetailPageController: ~
+    Xplaya\Core\Http\Controller\SchemaCreateEntityPageController: ~
+    Xplaya\Core\Http\Controller\SchemaAddFieldPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEnableCustomizationController: ~
+    Xplaya\Core\Http\Controller\SchemaToggleCustomizableController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityFormulaPageController: ~  # docs/19
+
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
 
     # ------------------------------------------------------------------
@@ -242,3 +277,4 @@ services:
     Xplaya\Core\Command\ContractFieldTypeCommand: ~
     Xplaya\Core\Command\SchemaJobStatusCommand: ~
     Xplaya\Core\Command\SetHumanPasswordCommand: ~
+    Xplaya\Core\Command\SetAdminCommand: ~

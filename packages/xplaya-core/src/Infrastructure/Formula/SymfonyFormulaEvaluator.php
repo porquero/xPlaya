@@ -1,0 +1,259 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Infrastructure\Formula;
+
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
+use Symfony\Component\ExpressionLanguage\SyntaxError;
+use Xplaya\Core\Access\Contract\EntityGatewayInterface;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
+use Xplaya\Core\Access\Exception\FormulaException;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Access\RowMapper;
+
+/**
+ * Real implementation of FormulaEvaluatorInterface (docs/19), wrapping
+ * Symfony's ExpressionLanguage. Lives in Infrastructure, never in Access,
+ * Schema or Admin, because it is the one place in this feature that
+ * actually imports Symfony (regla 13, CLAUDE.md) - DataAccess and
+ * Admin\SchemaSynchronizer only ever see the interface.
+ *
+ * A script is a sequence of "campo: expresión" lines (§parseLines below),
+ * NOT one big multi-statement program - ExpressionLanguage itself has no
+ * notion of statements or assignment, it evaluates exactly one expression
+ * to exactly one value. The "one script sets many fields" ergonomics
+ * Cristian asked for come from this class evaluating each line as its own
+ * independent ExpressionLanguage call and collecting the results, not from
+ * a bigger scripting language - which is deliberate: the security model
+ * (§ComputedFieldFunctions) never has to grow to cover assignment,
+ * sequencing or control flow, only ever more read-only functions.
+ *
+ * related(relationName): the one deliberate, documented exception to
+ * "every read goes through DataAccess with the actor's own ACL" (docs/03).
+ * A computed field is a business rule an administrator authored, not a
+ * query the current actor is making - its result has to be the same
+ * regardless of who triggered the create/update that ran it, exactly
+ * like a database trigger would be. So related() reads the target row
+ * with EntityGatewayInterface::fetchRow($table, $id, scope: null) -
+ * "null scope" already means "no ACL predicate" in that interface, this
+ * is not a bypass invented here, just a legitimate call with no
+ * restriction - and maps it through RowMapper::toPayload() with every
+ * Standard field marked readable. The one wall this can never cross is
+ * RowMapper's own hardcoded `Internal => false`: a formula can no more
+ * read passwordHash off a related User than a normal API payload can
+ * (docs/08 documents the equivalent, narrower bypass in
+ * DataPrivacy::viewPersonalData()).
+ *
+ * Only BelongsTo and LinkParent relations resolve: both are backed by a
+ * column already present on the record being written (Contact.accountId,
+ * Task.parentType/parentId - docs/19). HasMany/ManyToMany/
+ * PolymorphicChildren are the reverse direction (a collection on the
+ * OTHER side) and cannot be resolved from a single record's own columns -
+ * a documented limitation, not a bug.
+ */
+final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface
+{
+    private const RELATION_ID_SUFFIX = 'Id';
+    private const RELATION_TYPE_SUFFIX = 'Type';
+
+    private readonly ExpressionLanguage $language;
+
+    public function __construct(
+        private readonly EntityGatewayInterface $gateway,
+        private readonly EntityMetaProviderInterface $entities,
+        private readonly RowMapper $mapper,
+    ) {
+        $this->language = new ExpressionLanguage(null, [new ComputedFieldFunctions()]);
+
+        // Aparte del provider: necesita cerrar sobre $this->resolveRelated(),
+        // y el evaluator de una funcion registrada recibe siempre el mismo
+        // array $values que se le paso a evaluate() - por eso
+        // resolveRelated() viaja adentro de $values bajo una clave propia
+        // en vez de vivir en un provider sin estado.
+        $this->language->register(
+            'related',
+            static fn (): string => throw new \LogicException('related() is not compilable - evaluate() only.'),
+            static fn (array $values, string $relationName): ?array => ($values['__related'])($relationName),
+        );
+    }
+
+    public function evaluate(string $script, EntityMeta $meta, array $record): array
+    {
+        $computed = [];
+
+        foreach ($this->parseLines($script) as [$lineNumber, $fieldName, $expression]) {
+            try {
+                $value = $this->language->evaluate($expression, [
+                    ...$record,
+                    '__related' => fn (string $relationName): ?array => $this->resolveRelated($meta, $record, $relationName),
+                ]);
+            } catch (FormulaException $e) {
+                throw $e;
+            } catch (\Throwable $e) {
+                throw new FormulaException(sprintf(
+                    'Línea %d ("%s") de la fórmula de "%s": %s',
+                    $lineNumber,
+                    $fieldName,
+                    $meta->name,
+                    $e->getMessage(),
+                ), previous: $e);
+            }
+
+            $computed[$fieldName] = $value;
+            // Un campo ya calculado queda visible para la siguiente línea
+            // (docs/19) - mismo comportamiento que tiene el Formula de
+            // EspoCRM dentro de un mismo guardado.
+            $record[$fieldName] = $value;
+        }
+
+        return $computed;
+    }
+
+    public function validate(string $script, EntityMeta $meta): void
+    {
+        $names = $this->referenceableFieldNames($meta);
+
+        foreach ($this->parseLines($script) as [$lineNumber, $fieldName, $expression]) {
+            $field = $meta->fieldByLogicalName($fieldName);
+            if ($field === null || $field->visibility === FieldVisibility::Internal) {
+                throw new FormulaException(sprintf(
+                    'Línea %d: "%s" no es un campo de "%s".',
+                    $lineNumber,
+                    $fieldName,
+                    $meta->name,
+                ));
+            }
+
+            try {
+                $this->language->parse($expression, $names);
+            } catch (SyntaxError $e) {
+                throw new FormulaException(sprintf(
+                    'Línea %d ("%s"): %s',
+                    $lineNumber,
+                    $fieldName,
+                    $e->getMessage(),
+                ), previous: $e);
+            }
+        }
+    }
+
+    /**
+     * Un script es una línea por campo: "campoLógico: expresión". Líneas
+     * vacías y las que empiezan con "#" se ignoran; todo lo demás tiene
+     * que tener esa forma exacta, y un mismo campo no puede aparecer dos
+     * veces en el mismo script - las dos cosas son errores de guardado
+     * (validate()), no silenciosos.
+     *
+     * @return array<int, array{0: int, 1: string, 2: string}> [línea, campo, expresión]
+     */
+    private function parseLines(string $script): array
+    {
+        $result = [];
+        $seen = [];
+
+        foreach (preg_split('/\r\n|\r|\n/', $script) as $index => $rawLine) {
+            $lineNumber = $index + 1;
+            $line = trim($rawLine);
+
+            if ($line === '' || str_starts_with($line, '#')) {
+                continue;
+            }
+
+            if (!str_contains($line, ':')) {
+                throw new FormulaException(sprintf(
+                    'Línea %d: falta ":" - el formato es "campo: expresión".',
+                    $lineNumber,
+                ));
+            }
+
+            [$fieldName, $expression] = explode(':', $line, 2);
+            $fieldName = trim($fieldName);
+            $expression = trim($expression);
+
+            if ($fieldName === '' || $expression === '') {
+                throw new FormulaException(sprintf('Línea %d: "campo: expresión" incompleta.', $lineNumber));
+            }
+
+            if (isset($seen[$fieldName])) {
+                throw new FormulaException(sprintf('El campo "%s" aparece más de una vez en el script.', $fieldName));
+            }
+            $seen[$fieldName] = true;
+
+            $result[] = [$lineNumber, $fieldName, $expression];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Internal (passwordHash, isAdmin) fields never become referenceable
+     * in una expresión - la misma pared que RowMapper::toPayload() aplica
+     * de salida, acá aplicada de entrada: ni siquiera se puede ESCRIBIR
+     * una fórmula que los mencione, mucho menos leerlos vía related().
+     *
+     * @return array<int, string>
+     */
+    private function referenceableFieldNames(EntityMeta $meta): array
+    {
+        return array_values(array_map(
+            static fn (FieldDefinition $f): string => $f->logicalName,
+            array_filter($meta->fields, static fn (FieldDefinition $f): bool => $f->visibility !== FieldVisibility::Internal),
+        ));
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @return array<string, mixed>|null
+     */
+    private function resolveRelated(EntityMeta $meta, array $record, string $relationName): ?array
+    {
+        $relation = $meta->relation($relationName)
+            ?? throw new FormulaException(sprintf(
+                'related("%s"): "%s" no tiene una relación con ese nombre.',
+                $relationName,
+                $meta->name,
+            ));
+
+        $targetEntityName = match ($relation->type) {
+            RelationType::BelongsTo => $relation->targetEntity,
+            RelationType::LinkParent => $record[$relationName . self::RELATION_TYPE_SUFFIX] ?? null,
+            default => throw new FormulaException(sprintf(
+                'related("%s"): la relación es de tipo "%s" - solo belongsTo y linkParent se pueden leer '
+                . 'desde una fórmula (docs/19), porque son las únicas que resuelven por una columna que el '
+                . 'registro ya trae al momento de escribirse.',
+                $relationName,
+                $relation->type->value,
+            )),
+        };
+
+        $targetId = $record[$relationName . self::RELATION_ID_SUFFIX] ?? null;
+        if ($targetId === null || $targetEntityName === null || $targetEntityName === '') {
+            return null;
+        }
+
+        if (!$this->entities->has($targetEntityName)) {
+            throw new FormulaException(sprintf(
+                'related("%s"): apunta a la entidad "%s", que no existe.',
+                $relationName,
+                $targetEntityName,
+            ));
+        }
+
+        $targetMeta = $this->entities->get($targetEntityName);
+
+        // scope: null = sin predicado de ACL, deliberado (ver docblock de
+        // la clase) - EntityGatewayInterface ya trata null como "sin
+        // restricción", no es un caso especial inventado acá.
+        $row = $this->gateway->fetchRow($targetMeta->table, (string) $targetId, null);
+        if ($row === null) {
+            return null;
+        }
+
+        return $this->mapper->toPayload($targetMeta, $row, $targetMeta->securableFieldNames());
+    }
+}

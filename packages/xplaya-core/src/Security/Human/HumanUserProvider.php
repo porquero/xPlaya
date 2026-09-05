@@ -61,7 +61,7 @@ final class HumanUserProvider implements UserProviderInterface
         return $class === XplayaUser::class || is_subclass_of($class, XplayaUser::class);
     }
 
-    /** @param array{id: string, name: string, email: string, passwordHash: string} $row */
+    /** @param array{id: string, name: string, email: string, passwordHash: string, isAdmin: bool} $row */
     private function hydrate(array $row): XplayaUser
     {
         return new XplayaUser(
@@ -71,6 +71,7 @@ final class HumanUserProvider implements UserProviderInterface
             $row['passwordHash'],
             $this->users->findRoleIds($row['id']),
             $this->permissions->findUserTeamIds($row['id']),
+            $row['isAdmin'],
         );
     }
 }

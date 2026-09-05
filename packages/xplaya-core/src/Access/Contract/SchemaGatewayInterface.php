@@ -21,7 +21,7 @@ use Xplaya\Core\Access\SchemaJob;
  */
 interface SchemaGatewayInterface
 {
-    /** @return array{id: string, tableName: string, supportsOwnScope: bool, supportsTeamScope: bool}|null */
+    /** @return array{id: string, tableName: string, supportsOwnScope: bool, supportsTeamScope: bool, isCustomizable: bool}|null */
     public function findEntityDefinitionByName(string $name): ?array;
 
     /** @return array{id: string, name: string, tableName: string}|null */
@@ -43,6 +43,13 @@ interface SchemaGatewayInterface
     public function insertEntityTypeCatalogRow(string $name): void;
 
     public function markEntityReady(string $id): void;
+
+    /**
+     * Toggles is_customizable (docs/18) - the only writer. false blocks
+     * addField() from now on without touching fields already added; it
+     * never runs DDL and never deletes a field_definition row.
+     */
+    public function setEntityCustomizable(string $entityDefinitionId, bool $isCustomizable): void;
 
     /**
      * CREATE TABLE with system columns only - id, timestamps, audit ids,

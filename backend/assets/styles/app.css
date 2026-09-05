@@ -1,90 +1,58 @@
-/* Estilos compartidos de la UI humana (docs/13) - un solo archivo servido
-   por AssetMapper. Minimo a proposito: nada de sistema de diseno ni
-   Tailwind todavia (docs/13 §3, fuera de alcance). */
+/* Ajustes propios de esta instancia, encima de Tabler (docs/15). Tabler ya
+   resuelve layout, tipografia, tabla, formularios y botones - esto es
+   deliberadamente chico: la superficie a mantener a mano es la mínima
+   posible. */
 
-body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    margin: 0;
-    color: #1f2933;
-    background: #f4f5f7;
+/* Import antes que este archivo en app.js: el orden de imports es el
+   orden de aparicion en el CSS final, así que esto sí puede pisar reglas
+   de Tabler si hiciera falta. */
+
+/* Paleta de marca (Playa/xPlaya), pisando las variables de Tabler. Tabler
+   define su tema entero como custom properties CSS (--tblr-<color> +
+   --tblr-<color>-rgb) - redefinirlas acá, que carga después del CSS de
+   Tabler (ver comentario de import de más abajo), alcanza para recolorear
+   toda la plantilla sin tocar el vendored ni un build de Sass. Las
+   variantes -lt (tintes claros de badges, por ejemplo bg-blue-lt) se
+   recalculan solas a partir de estas con color-mix() en navegadores
+   modernos - no hace falta redefinirlas a mano.
+
+   primary/blue: acento principal (botones, links, foco de inputs).
+   warning/yellow: el otro acento de marca.
+   dark: fondo de superficies oscuras (sidebar, data-bs-theme=dark).
+   Sin cambios en success/danger/info - se dejan los de Tabler por defecto. */
+:root {
+    --tblr-primary: #F86020;
+    --tblr-primary-rgb: 248, 96, 32;
+    --tblr-blue: #F86020;
+    --tblr-blue-rgb: 248, 96, 32;
+
+    --tblr-warning: #F0C830;
+    --tblr-warning-rgb: 240, 200, 48;
+    --tblr-yellow: #F0C830;
+    --tblr-yellow-rgb: 240, 200, 48;
+
+    --tblr-dark: #12202E;
+    --tblr-dark-rgb: 18, 32, 46;
 }
 
-/* /login: centra la tarjeta en el viewport. */
-.center-viewport {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-}
-
-.card {
-    background: #ffffff;
-    border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    padding: 2.5rem;
-    width: 100%;
-    max-width: 360px;
-}
-
-.card h1 {
-    font-size: 1.25rem;
-    margin: 0 0 1.5rem;
-}
-
-label {
-    display: block;
-    font-size: 0.875rem;
-    margin-bottom: 0.25rem;
-}
-
-input {
-    width: 100%;
-    padding: 0.5rem 0.625rem;
-    margin-bottom: 1rem;
-    border: 1px solid #cbd2d9;
-    border-radius: 4px;
-    box-sizing: border-box;
-    font-size: 1rem;
-}
-
-button {
-    width: 100%;
-    padding: 0.625rem;
-    border: none;
-    border-radius: 4px;
-    background: #1f2933;
-    color: #ffffff;
-    font-size: 1rem;
+/* Tabler no tiene una variante de "card" pensada para ser un <a> entero
+   (dashboard, accesos directos a cada entidad) - sin esto se ve como
+   texto con subrayado en vez de una tarjeta clickeable. */
+.card-link {
+    text-decoration: none;
+    color: inherit;
     cursor: pointer;
 }
 
-.error {
-    background: #fde8e8;
-    color: #9b1c1c;
-    padding: 0.625rem 0.75rem;
-    border-radius: 4px;
-    font-size: 0.875rem;
-    margin-bottom: 1rem;
+.card-link:hover {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08);
 }
 
-/* /: header + contenido del dashboard. */
-header {
-    background: #ffffff;
-    border-bottom: 1px solid #e4e7eb;
-    padding: 1rem 1.5rem;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+/* Ícono del toggle de tema (docs/16): luna en modo claro (invita a pasar a
+   oscuro), sol en modo oscuro (invita a volver a claro). Lee el atributo
+   que escriben el script inline de base.html.twig y el listener de
+   app.js sobre <html>, no sobre <body>. */
+html[data-bs-theme="dark"] .theme-icon-to-dark,
+html:not([data-bs-theme="dark"]) .theme-icon-to-light {
+    display: none;
 }
-
-header strong { font-size: 1.1rem; }
-header a { color: #52606d; text-decoration: none; font-size: 0.875rem; }
-header a:hover { text-decoration: underline; }
-
-main {
-    max-width: 720px;
-    margin: 3rem auto;
-    padding: 0 1.5rem;
-}
-
-main p { color: #52606d; }

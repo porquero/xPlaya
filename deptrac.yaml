@@ -30,9 +30,10 @@ deptrac:
               - type: directory
                 value: packages/xplaya-core/src/Schema/.*
 
-        # Entity Manager: controladores y formularios. Todavía vacío; la
-        # capa existe desde ahora para que el día que aparezca ya tenga
-        # sus límites puestos y no se descubran después.
+        # Entity Manager: la lógica de administración de esquema
+        # (SchemaSynchronizer), sin Symfony (regla 13, CLAUDE.md) - los
+        # controladores HTTP que la exponen viven en Http/ (docs/17), no
+        # acá, precisamente para no importar Symfony en esta capa.
         - name: Admin
           collectors:
               - type: directory
@@ -106,10 +107,17 @@ deptrac:
 
         # El controlador generico solo necesita el contrato de DataAccess
         # (para leer/escribir) y Security (para armar el UserContext desde
-        # el token) - nunca Infrastructure ni Schema directamente.
+        # el token) - nunca Infrastructure ni Schema directamente. Admin se
+        # suma acá (docs/17) para los controladores del Entity Manager real
+        # (crear entidad, agregar campo): llaman a Admin/SchemaSynchronizer
+        # exactamente como ya hacía Command más abajo, solo que por HTTP en
+        # vez de consola. Es la frontera que el comentario original de la
+        # capa Admin ("todavía vacío; la capa existe desde ahora...") ya
+        # anticipaba - hoy es cuando aparece.
         Http:
             - Access
             - Security
+            - Admin
 
         Command:
             - Access

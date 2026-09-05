@@ -34,6 +34,14 @@ final class EntityMeta
      * @param bool $supportsTeamScope Whether the entity participates in entity_team (ACL 'team')
      * @param array<int, FieldDefinition> $fields
      * @param array<int, RelationDefinition> $relations
+     * @param ?string $formulaOnCreate One script, evaluated by
+     *        FormulaEvaluatorInterface before a create() writes this
+     *        entity - one "campo: expresión" per line, null when nothing
+     *        is configured (docs/19). Populated by
+     *        CompositeEntityMetaProvider from xplaya_entity_formula,
+     *        never by EntityDefinition::toMeta() or DbEntityMetaProvider
+     *        directly - see that class for why.
+     * @param ?string $formulaOnUpdate Same as $formulaOnCreate, for update().
      */
     public function __construct(
         public readonly string $name,
@@ -43,6 +51,8 @@ final class EntityMeta
         public readonly array $fields,
         public readonly array $relations,
         public readonly Layout $layout,
+        public readonly ?string $formulaOnCreate = null,
+        public readonly ?string $formulaOnUpdate = null,
     ) {
     }
 

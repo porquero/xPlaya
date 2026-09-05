@@ -11,6 +11,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 
@@ -55,7 +56,8 @@ final class ApiExceptionListener implements EventSubscriberInterface
             $e instanceof UnknownEntityException => 404,
             $e instanceof FieldNotAllowedException,
             $e instanceof AssignmentNotAllowedException,
-            $e instanceof TeamOutOfScopeException => 422,
+            $e instanceof TeamOutOfScopeException,
+            $e instanceof FormulaException => 422,
             $e instanceof \JsonException => 400,
             // A relate() with an unknown relation name, or "teams" sent as
             // something other than an array - both DataAccess's own input

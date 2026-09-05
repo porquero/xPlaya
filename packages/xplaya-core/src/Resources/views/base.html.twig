@@ -2,9 +2,21 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}xPlaya{% endblock %}</title>
-    {# AssetMapper (docs/13): un solo entrypoint JS que a su vez importa el
-       CSS compartido - sin build step, sin Node. #}
+    {# Tema claro/oscuro (docs/16): se decide ANTES de que llegue el CSS de
+       Tabler, para no parpadear (flash) del tema por defecto al guardado.
+       Escribe sobre <html>, no sobre <body> - es lo que Bootstrap 5.3 (y
+       por lo tanto Tabler, que lo trae adentro) lee para `data-bs-theme`. #}
+    <script>
+        (function () {
+            var saved = localStorage.getItem('xplaya-theme');
+            var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-bs-theme', theme);
+        })();
+    </script>
+    {# AssetMapper (docs/13, docs/15): un solo entrypoint JS que a su vez
+       importa Tabler (CSS+JS) y el CSS propio - sin build step, sin Node. #}
     {{ importmap('app') }}
 </head>
 <body>

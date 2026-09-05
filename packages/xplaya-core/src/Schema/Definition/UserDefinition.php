@@ -40,6 +40,12 @@ final class UserDefinition extends EntityDefinition
             // Never leaves the access layer through the generic CRUD path - see FieldVisibility::Internal.
             new FieldDefinition('passwordHash', 'password_hash', FieldType::String, FieldVisibility::Internal),
             new FieldDefinition('userType', 'user_type', FieldType::Enum, FieldVisibility::Standard, nullable: false),
+            // Privilegio de administrador (docs/17) - eje aparte de userType
+            // (humano vs credencial de servicio). Internal, igual que
+            // passwordHash: nunca sale por el CRUD generico pase lo que pase
+            // con los permisos de Rol sobre User. Solo lo toca
+            // xplaya:user:set-admin, nunca un formulario.
+            new FieldDefinition('isAdmin', 'is_admin', FieldType::Bool, FieldVisibility::Internal, nullable: false),
             new FieldDefinition('isActive', 'is_active', FieldType::Bool, FieldVisibility::Standard, nullable: false),
             new FieldDefinition('createdAt', 'created_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
             new FieldDefinition('modifiedAt', 'modified_at', FieldType::DateTime, FieldVisibility::System, nullable: false),

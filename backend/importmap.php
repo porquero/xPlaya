@@ -1,14 +1,19 @@
 <?php
 
 /**
- * Importmap de esta instancia (docs/13, AssetMapper). Un solo entrypoint,
- * a proposito: no hay interactividad de cliente todavia (login/logout son
- * formularios puros) - cuando haga falta JS real, entra en assets/app.js
- * o en una entrada nueva aca.
+ * Returns the importmap for this application.
+ *
+ * - "path" is a path inside the asset mapper system. Use the
+ *     "debug:asset-map" command to see the full list of paths.
+ *
+ * - "entrypoint" (JavaScript only) set to true for any module that will
+ *     be used as an "entrypoint" (and passed to the importmap() Twig function).
+ *
+ * The "importmap:require" command can be used to add new entries to this file.
  */
 return [
-    'app' => [
-        'path' => './assets/app.js',
-        'entrypoint' => true,
-    ],
+    'app' => ['path' => './assets/app.js', 'entrypoint' => true],
+    '@tabler/core/dist/css/tabler.min.css' => ['version' => '1.4.0', 'type' => 'css'],
+    '@tabler/core/dist/js/tabler.min.js' => ['version' => '1.4.0'],
+    '@tabler/icons-webfont/dist/tabler-icons.min.css' => ['version' => '3.46.0', 'type' => 'css'],
 ];

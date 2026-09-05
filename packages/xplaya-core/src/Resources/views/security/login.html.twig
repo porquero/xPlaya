@@ -3,25 +3,37 @@
 {% block title %}Iniciar sesión — xPlaya{% endblock %}
 
 {% block body %}
-    <div class="center-viewport">
-        <div class="card">
-            <h1>xPlaya</h1>
+    <div class="page page-center">
+        <div class="container container-tight py-4">
+            <div class="text-center mb-4">
+                <h1 class="navbar-brand navbar-brand-autodark">xPlaya</h1>
+            </div>
+            <div class="card card-md">
+                <div class="card-body">
+                    <h2 class="h2 text-center mb-4">Iniciar sesión</h2>
 
-            {% if error %}
-                <div class="error">Email o contraseña incorrectos.</div>
-            {% endif %}
+                    {% if error %}
+                        <div class="alert alert-danger" role="alert">Email o contraseña incorrectos.</div>
+                    {% endif %}
 
-            <form method="post" action="{{ path('xplaya_login') }}">
-                <label for="email">Email</label>
-                <input type="email" id="email" name="email" value="{{ last_username }}" autocomplete="username" required autofocus>
+                    <form method="post" action="{{ path('xplaya_login') }}" autocomplete="off">
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" id="email" name="email" class="form-control" value="{{ last_username }}" autocomplete="username" required autofocus>
+                        </div>
+                        <div class="mb-2">
+                            <label for="password" class="form-label">Contraseña</label>
+                            <input type="password" id="password" name="password" class="form-control" autocomplete="current-password" required>
+                        </div>
 
-                <label for="password">Contraseña</label>
-                <input type="password" id="password" name="password" autocomplete="current-password" required>
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
 
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
-
-                <button type="submit">Iniciar sesión</button>
-            </form>
+                        <div class="form-footer">
+                            <button type="submit" class="btn btn-primary w-100">Iniciar sesión</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 {% endblock %}

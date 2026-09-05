@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Schema;
 
+use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\Layout;
 
 /**
  * Combines the two origins docs/10 §5 resolved the bootstrapping cycle
@@ -18,9 +21,15 @@ use Xplaya\Core\Access\Meta\EntityMeta;
  * only ever sees the interface, so neither origin - nor this merge - is
  * something it can notice (docs/04 §1).
  *
- * Same duplicate-name guard as EntityRegistry::all(), for the same reason:
- * a hand-written entity and a DB-created one both claiming 'Account' should
- * fail loudly at first use, not resolve to whichever happened to be read last.
+ * A name claimed by BOTH sources used to be an unconditional LogicException
+ * (still the reflex for a real accident: two sources should never silently
+ * pick a winner). docs/18 adds one deliberate exception: an administrator
+ * can open a code-defined entity up for customization
+ * (Admin\SchemaSynchronizer::enableCustomization()), which gives it a row
+ * here too - on purpose, not by accident. createEntity() itself refuses to
+ * create a new entity under a name EntityRegistry already claims (docs/18),
+ * so by the time all() runs, a collision can ONLY mean that deliberate case
+ * - it merges the extra fields onto the code EntityMeta instead of throwing.
  */
 final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
 {
@@ -30,6 +39,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
     public function __construct(
         private readonly EntityRegistry $codeDefinitions,
         private readonly DbEntityMetaProvider $dbDefinitions,
+        private readonly EntityFormulaGatewayInterface $entityFormulas,
     ) {
     }
 
@@ -54,15 +64,71 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
 
         foreach ($this->dbDefinitions->all() as $name => $meta) {
             if (isset($metaByName[$name])) {
-                throw new \LogicException(sprintf(
-                    'Duplicate entity definition for "%s": a hand-written class and an entity_definition row both claim it.',
-                    $name,
-                ));
+                // docs/18: a customization row, never a genuine accident -
+                // createEntity() already refuses this name (see class
+                // docblock). $meta itself (a full, independently-synthesized
+                // EntityMeta) is discarded here on purpose - only the extra
+                // fields the customization row actually added matter; the
+                // code entity already has its own system fields.
+                $metaByName[$name] = $this->withExtraFields($metaByName[$name], $name);
+
+                continue;
             }
 
             $metaByName[$name] = $meta;
         }
 
+        // Campos calculados (docs/19): un solo SELECT para TODAS las
+        // entidades, nunca uno por entidad - xplaya_entity_formula es
+        // independiente de xplaya_entity_definition, así que esto aplica
+        // por igual a una entidad de código nunca personalizada, una
+        // personalizada (docs/18), y una creada desde cero.
+        $formulasByName = $this->entityFormulas->findAll();
+        foreach ($formulasByName as $name => $formulas) {
+            if (isset($metaByName[$name])) {
+                $metaByName[$name] = $this->withFormulas($metaByName[$name], $formulas);
+            }
+        }
+
         return $this->metaByName = $metaByName;
+    }
+
+    private function withExtraFields(EntityMeta $meta, string $name): EntityMeta
+    {
+        $extraFields = $this->dbDefinitions->findExtraFieldsFor($name);
+        if ($extraFields === []) {
+            return $meta;
+        }
+
+        $extraNames = array_map(static fn (FieldDefinition $f): string => $f->logicalName, $extraFields);
+
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            [...$meta->fields, ...$extraFields],
+            $meta->relations,
+            new Layout(
+                listFields: [...$meta->layout->listFields, ...$extraNames],
+                detailFields: [...$meta->layout->detailFields, ...$extraNames],
+            ),
+        );
+    }
+
+    /** @param array{formulaOnCreate: ?string, formulaOnUpdate: ?string} $formulas */
+    private function withFormulas(EntityMeta $meta, array $formulas): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            $meta->layout,
+            $formulas['formulaOnCreate'],
+            $formulas['formulaOnUpdate'],
+        );
     }
 }

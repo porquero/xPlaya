@@ -1,0 +1,26 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Editar {{ type }}#{{ id }} — xPlaya{% endblock %}
+
+{% block page_title %}Editar {{ type }}{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post" action="{{ path('xplaya_entity_edit', { type: type, id: id }) }}">
+                {% include '@XplayaCore/entity/_form_fields.html.twig' %}
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_edit') }}">
+
+                <div class="form-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-link">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

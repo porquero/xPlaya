@@ -30,6 +30,10 @@ final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterf
     /**
      * @param array<int, string> $roleIds xPlaya role ids from user_role, not Symfony roles.
      * @param array<int, string> $teamIds xPlaya team ids from user_team.
+     * @param bool $isAdmin User.isAdmin (docs/17) - Internal field, never settable through the
+     *     generic CRUD path. Surfaced here only as Symfony's ROLE_ADMIN (see getRoles()), which is
+     *     what gates the schema-administration controllers via #[IsGranted('ROLE_ADMIN')] - a
+     *     separate axis from the row/field permission engine, exactly like docs/10 §7 left it.
      */
     public function __construct(
         private readonly string $userId,
@@ -38,6 +42,7 @@ final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterf
         private readonly ?string $passwordHash,
         private readonly array $roleIds,
         private readonly array $teamIds = [],
+        private readonly bool $isAdmin = false,
     ) {
     }
 
@@ -79,7 +84,7 @@ final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterf
     /** @return array<int, string> */
     public function getRoles(): array
     {
-        return ['ROLE_USER'];
+        return $this->isAdmin ? ['ROLE_USER', 'ROLE_ADMIN'] : ['ROLE_USER'];
     }
 
     public function eraseCredentials(): void

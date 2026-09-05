@@ -96,6 +96,8 @@ Si `entity_definition` es una entidad del sistema gobernada por `role_permission
 
 # 7. Primera fase de implementación: solo el camino instantáneo
 
+> **Actualización (docs/17):** las dos operaciones de esta fase ya tienen pantalla web (`/admin/schema/entities`, gateada por `User.isAdmin`), además del comando de consola — ambos caminos llaman al mismo `SchemaSynchronizer`. El resto de esta sección describe el alcance como se decidió originalmente, antes de que esa UI existiera.
+
 Lo que sigue es el alcance acordado para la primera implementación real de este documento — no un diseño nuevo, un recorte del que ya está arriba.
 
 ## Qué entra y qué no

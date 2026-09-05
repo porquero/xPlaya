@@ -1,0 +1,103 @@
+{# Shell de Tabler para toda pantalla detras del login (docs/15): sidebar
+   vertical + topbar + área de contenido. `login.html.twig` NO extiende
+   esto - tiene su propio layout de página centrada (`page page-center`,
+   patrón "auth" de Tabler) porque no hay nada que navegar antes de
+   loguearse.
+
+   El menú de la izquierda lista Account/Contact/Task a mano, igual que ya
+   hacía dashboard/index.html.twig antes de esta ronda (docs/14 §6: no hay
+   todavía una forma de listar "qué entidades existen" desde la UI). #}
+{% extends '@XplayaCore/base.html.twig' %}
+
+{% block body %}
+    <div class="page">
+        <aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
+            <div class="container-fluid">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <h1 class="navbar-brand navbar-brand-autodark">
+                    <a href="{{ path('xplaya_dashboard') }}">xPlaya</a>
+                </h1>
+                <div class="collapse navbar-collapse" id="sidebar-menu">
+                    <ul class="navbar-nav pt-lg-3">
+                        <li class="nav-item {% if app.request.attributes.get('_route') == 'xplaya_dashboard' %}active{% endif %}">
+                            <a class="nav-link" href="{{ path('xplaya_dashboard') }}">
+                                <span class="nav-link-icon"><i class="ti ti-home"></i></span>
+                                <span class="nav-link-title">Inicio</span>
+                            </a>
+                        </li>
+                        <li class="nav-item {% if type is defined and type == 'Account' %}active{% endif %}">
+                            <a class="nav-link" href="{{ path('xplaya_entity_list', { type: 'Account' }) }}">
+                                <span class="nav-link-icon"><i class="ti ti-building"></i></span>
+                                <span class="nav-link-title">Cuentas</span>
+                            </a>
+                        </li>
+                        <li class="nav-item {% if type is defined and type == 'Contact' %}active{% endif %}">
+                            <a class="nav-link" href="{{ path('xplaya_entity_list', { type: 'Contact' }) }}">
+                                <span class="nav-link-icon"><i class="ti ti-address-book"></i></span>
+                                <span class="nav-link-title">Contactos</span>
+                            </a>
+                        </li>
+                        <li class="nav-item {% if type is defined and type == 'Task' %}active{% endif %}">
+                            <a class="nav-link" href="{{ path('xplaya_entity_list', { type: 'Task' }) }}">
+                                <span class="nav-link-icon"><i class="ti ti-checkbox"></i></span>
+                                <span class="nav-link-title">Tareas</span>
+                            </a>
+                        </li>
+                        {# Entity Manager real (docs/17) - solo administradores, eje aparte
+                           del motor de permisos por fila/campo (User.isAdmin, no un Rol). #}
+                        {% if is_granted('ROLE_ADMIN') %}
+                            <li class="nav-item {% if app.request.attributes.get('_route') starts with 'xplaya_admin_schema' %}active{% endif %}">
+                                <a class="nav-link" href="{{ path('xplaya_admin_schema_list') }}">
+                                    <span class="nav-link-icon"><i class="ti ti-settings"></i></span>
+                                    <span class="nav-link-title">Administración</span>
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </aside>
+
+        <div class="page-wrapper">
+            <div class="page-header d-print-none">
+                <div class="container-xl">
+                    <div class="row g-2 align-items-center">
+                        <div class="col">
+                            <h2 class="page-title">{% block page_title %}{% endblock %}</h2>
+                        </div>
+                        <div class="col-auto ms-auto d-print-none">
+                            <div class="btn-list">
+                                {% block page_actions %}{% endblock %}
+                                <button type="button" class="btn btn-outline-secondary" id="theme-toggle" title="Cambiar tema" aria-label="Cambiar entre tema claro y oscuro">
+                                    <i class="ti ti-moon theme-icon-to-dark"></i>
+                                    <i class="ti ti-sun theme-icon-to-light"></i>
+                                </button>
+                                <a href="{{ path('xplaya_logout') }}" class="btn btn-outline-secondary">
+                                    <i class="ti ti-logout"></i>
+                                    Cerrar sesión
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page-body">
+                <div class="container-xl">
+                    {% for label, messages in app.flashes %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ label == 'error' ? 'danger' : 'success' }} alert-dismissible" role="alert">
+                                {{ message }}
+                                <a class="btn-close" data-bs-dismiss="alert" aria-label="close"></a>
+                            </div>
+                        {% endfor %}
+                    {% endfor %}
+
+                    {% block content %}{% endblock %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

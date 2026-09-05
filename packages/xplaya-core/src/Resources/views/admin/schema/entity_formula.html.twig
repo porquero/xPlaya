@@ -1,0 +1,46 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Fórmulas · {{ entity }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Fórmulas
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert" style="white-space: pre-line;">{{ error }}</div>
+    {% endif %}
+
+    <div class="card">
+        <div class="card-body">
+            <p class="text-secondary">
+                Un script por evento — una línea por campo, formato
+                <code>campo: expresión</code>. Las líneas vacías y las que
+                empiezan con <code>#</code> se ignoran. Cada campo se puede
+                usar en la línea de otro que venga después (se evalúan en
+                orden, de arriba hacia abajo). <code>related('relación')</code>
+                lee con acceso elevado — el resultado no depende de quién
+                crea o edita el registro (docs/19).
+            </p>
+
+            <form method="post" action="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}">
+                <div class="mb-3">
+                    <label for="formula-on-create" class="form-label">Al crear</label>
+                    <textarea id="formula-on-create" name="formulaOnCreate" class="form-control" rows="8" style="font-family: monospace;" placeholder="nombreCompleto: firstName ~ ' ' ~ lastName&#10;montoConImpuesto: monto * 1.19">{{ values.formulaOnCreate }}</textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label for="formula-on-update" class="form-label">Al actualizar</label>
+                    <textarea id="formula-on-update" name="formulaOnUpdate" class="form-control" rows="8" style="font-family: monospace;" placeholder="montoConImpuesto: monto * 1.19">{{ values.formulaOnUpdate }}</textarea>
+                </div>
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_formula') }}">
+
+                <div class="form-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Guardar fórmulas</button>
+                    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-link">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

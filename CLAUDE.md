@@ -107,6 +107,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | De definición guardada a tabla física (crear entidad, agregar campo) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php` (docs/10 §7) |
 | Metadatos de una entidad creada por `SchemaSynchronizer` | `packages/xplaya-core/src/Schema/DbEntityMetaProvider.php` (coexiste con `EntityRegistry` vía `CompositeEntityMetaProvider`) |
 | Cambio de tipo de un campo (docs/10 §8) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php::changeFieldType()`/`contractFieldTypeChange()` |
+| Administrar esquema por HTTP (crear entidad, agregar campo) | `packages/xplaya-core/src/Http/Controller/Schema*PageController.php` (docs/17, `#[IsGranted('ROLE_ADMIN')]`) |
+| Campos calculados (docs/19) | `packages/xplaya-core/src/Access/Contract/FormulaEvaluatorInterface.php`, implementado en `Infrastructure/Formula/SymfonyFormulaEvaluator.php` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -142,6 +144,103 @@ de pantallas de negocio, CRUD ni Entity Manager todavía. La contraseña de
 un usuario existente se fija con `xplaya:user:set-password` (no hay UI de
 gestión de usuarios). Converge en el mismo `UserContextFactory` que las
 credenciales de servicio, sin tocarlo.
+
+También implementado (docs/14): **CRUD humano genérico de registros**
+(no confundir con el Entity Manager real de administración de esquema,
+docs/17) — CRUD completo (listar, ver, crear, editar, borrar) sobre `Account`,
+`Contact` y `Task`, como cinco controladores `Http/Controller/Entity*`
+que espejan uno a uno los cinco de la API JSON (docs/12 §4), genéricos
+sobre `EntityMeta` — nada por entidad. Mismo `DataAccess`, mismo
+enmascarado por fila/campo, sin una línea nueva en el motor: lo único
+nuevo es la capa Twig. Decisión explícita de Cristian: CRUD completo de
+una (no solo lectura), y `assignedUserId` como selector real de
+usuarios en vez de una caja de texto con el id crudo. El lado de
+lectura de los formularios es optimista a propósito — no repite en
+Twig la decisión de editabilidad que `DataAccess` ya toma al escribir,
+ver docs/14 §3. Afuera de esta ronda: relaciones (`teams`, `contacts`,
+`tasks`) sin UI, botones de acción visibles aunque el actor no tenga el
+permiso (se entera al enviar), `Enum` sin catálogo de valores en
+ningún lado del motor todavía, sin i18n de etiquetas — ver docs/14 §6
+para la lista completa.
+
+También implementado (docs/15): **plantilla visual Tabler** (MIT,
+https://tabler.io) sobre todas las pantallas — login, dashboard y el
+CRUD humano de registros de docs/14. Traída sin Node vía `bin/console
+importmap:require` (AssetMapper baja los archivos ya compilados de
+`@tabler/core` y `@tabler/icons-webfont` desde jsDelivr, PHP/Composer
+solamente); su JS trae Bootstrap 5 compilado adentro, nunca se carga
+aparte. Decisión de Cristian frente a otras opciones gratis (CoreUI,
+AdminLTE, Sneat, Volt, Material Dashboard, SB Admin 2, Argon) y pagas
+(Metronic, Materio, Berry) — la mayoría de las gratis exige un build
+de Node para llegar a un CSS usable, lo que hubiera chocado con la
+decisión de docs/13. `EasyAdminBundle` se miró solo como referencia de
+UI/UX de un admin Symfony maduro, no se adoptó (genera y controla su
+propia sección de admin sobre Doctrine, incompatible con el motor sin
+ORM de este proyecto). Cero cambios de PHP en esta ronda — es
+puramente Twig/CSS/JS sobre las mismas variables que ya pasaban los
+controladores.
+
+También implementado (docs/16): **toggle de tema claro/oscuro**, sobre
+`data-bs-theme` (Bootstrap 5.3, nativo de Tabler — sin librería nueva).
+Botón en la topbar de `_app_layout.html.twig`; valor inicial fijado por
+un script inline en `base.html.twig` antes de que cargue el CSS (evita
+flash), con `localStorage` como persistencia (no hay preferencia de
+usuario en base de datos todavía). El sidebar sigue siempre oscuro por
+diseño (variante "vertical-dark" de Tabler, independiente del tema del
+cuerpo); el login respeta el tema guardado aunque no tiene el botón.
+Cero cambios de PHP.
+
+También implementado (docs/17): **Entity Manager real** — administración
+de esquema por HTTP (`/admin/schema/entities`), no de registros: crear
+entidad y agregar campo, llamando a los mismos dos métodos de
+`SchemaSynchronizer` que ya usaban los comandos de consola (docs/10 §7),
+sin duplicar ninguna validación. Gateado por `User.isAdmin` (campo nuevo,
+`FieldVisibility::Internal` como `passwordHash` — nunca editable por el
+CRUD genérico, solo por `xplaya:user:set-admin`), mapeado a `ROLE_ADMIN`
+de Symfony — un eje aparte del motor de permisos por fila/campo, elegido
+sobre un `GlobalPermission` nuevo porque ese catálogo está calcado de
+EspoCRM y ahí tampoco la administración de esquema es un permiso de Rol.
+`deptrac.yaml` ahora deja que `Http` dependa de `Admin` (mismo salto que
+ya tenía `Command`) — `Admin/SchemaSynchronizer` sigue sin importar
+Symfony. Cambio de tipo de campo (docs/10 §8) queda fuera de esta ronda,
+sigue por consola.
+
+También implementado (docs/18): **`isCustomizable`** — habilita agregar
+campos a una entidad de código (`Account`, `Contact`, `Task`, `User`,
+`Team`, `Role`), no solo a las creadas desde cero por el Entity Manager.
+`SchemaSynchronizer::enableCustomization()` le da a la entidad una fila de
+extensión en `xplaya_entity_definition` (tabla y alcance leídos del propio
+`EntityMeta`, sin `CREATE TABLE` ni reinsertar en `entity_type`, que ya la
+trae seedeada); `setCustomizable()` prende/apaga el booleano sin tocar los
+campos ya agregados. Requirió tocar un invariante documentado:
+`CompositeEntityMetaProvider::all()` ya no lanza `\LogicException` ante un
+nombre reclamado por `EntityRegistry` y por `entity_definition` a la vez
+— ahora fusiona (`DbEntityMetaProvider::findExtraFieldsFor()`, solo los
+campos extra, nunca columnas de sistema duplicadas) — garantizado seguro
+porque `createEntity()` ahora rechaza de entrada un nombre que
+`EntityRegistry` ya reclama, así que la superposición sólo puede venir de
+`enableCustomization()`, nunca de un accidente.
+
+También implementado (docs/19): **campos calculados** — un script por
+entidad por evento (crear y/o actualizar), no uno por campo: cada línea
+es `campo: expresión`, evaluadas en orden por una expresión restringida
+(`Symfony\Component\ExpressionLanguage`, no PHP libre — se descartó
+explícitamente por RCE), aplicadas por `DataAccess::create()`/`update()`
+antes de escribir. La implementación real vive en
+`Infrastructure/Formula/SymfonyFormulaEvaluator` detrás de
+`Access/Contract/FormulaEvaluatorInterface` (regla 13: `Access`/`Schema`/
+`Admin` no importan Symfony). `related(relationName)` lee una relación
+`belongsTo`/`linkParent` con acceso elevado, deliberado y documentado
+(mismo tipo de bypass acotado que `DataPrivacy::viewPersonalData()`,
+docs/08 §2) — el resultado de un campo calculado no depende de quién
+dispara el evento. Los scripts se guardan por entidad en la tabla nueva
+`xplaya_entity_formula` (independiente de `field_definition` — alcanza a
+cualquier entidad, gestionada o no por el Entity Manager), vía
+`SchemaSynchronizer::setEntityFormulas()`, configurable desde
+`/admin/schema/entities/{entity}/formula`. Requiere
+`composer require symfony/expression-language` y el
+`CREATE TABLE xplaya_entity_formula` de docs/19 §2.1 en una base ya
+existente.
 
 También implementado (docs/10 §7, alcance reducido — "solo el camino
 instantáneo"): **`SchemaSynchronizer`** crea una entidad (tabla vacía, solo
@@ -194,9 +293,15 @@ La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
 de metadatos), `Admin/` (`SchemaSynchronizer`, docs/10 §7) — más `Http/` y
 `Command/` de docs/12, y `deptrac.yaml` la verifica en cada build.
 
-**Falta**: toda pantalla de negocio (nada de CRUD ni de datos reales tiene
-UI todavía, solo login/logout/dashboard vacío, docs/13), gestión de
-usuarios (alta, roles, equipos) desde una UI, y el Entity Manager dinámico.
+**Falta**: gestión de usuarios (alta, roles, equipos) desde una UI —
+sigue siendo solo consola (`xplaya:user:set-password`,
+`xplaya:user:set-admin`). El CRUD humano de registros (docs/14) cubre
+Account/Contact/Task pero sin UI de relaciones, sin ocultar acciones que
+el rol no tiene permitidas, y sin el sistema de i18n de etiquetas de
+docs/04 §7 (sigue sin construirse). El Entity Manager real (docs/17)
+cubre crear entidad y agregar campo; falta editar/borrar una entidad o
+campo ya creado, catálogo de valores para `Enum`, y la UI de cambio de
+tipo de campo (docs/10 §8, sigue por consola).
 De `SchemaSynchronizer` (docs/10 §6, §8): concurrencia entre instancias
 distintas (el lock de docs/10 §8 es de una sola instancia contra sí misma),
 rollback más allá de que `failed` sea terminal, un destino `NOT NULL` en

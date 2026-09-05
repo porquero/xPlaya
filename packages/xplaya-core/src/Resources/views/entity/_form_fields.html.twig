@@ -1,0 +1,38 @@
+{# Shared by new.html.twig and edit.html.twig - un input Tabler por
+   EntityFormField (docs/14, docs/15). #}
+{% for field in fields %}
+    {% if field.widget == 'checkbox' %}
+        <div class="mb-3">
+            <label class="form-check">
+                <input type="checkbox" class="form-check-input" id="field-{{ field.name }}" name="{{ field.name }}" value="1" {% if field.value %}checked{% endif %}>
+                <span class="form-check-label">{{ field.label }}</span>
+            </label>
+        </div>
+    {% else %}
+        <div class="mb-3">
+            <label for="field-{{ field.name }}" class="form-label">{{ field.label }}</label>
+
+            {% if field.widget == 'textarea' %}
+                <textarea id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" rows="4">{{ field.value }}</textarea>
+            {% elseif field.widget == 'select' %}
+                <select id="field-{{ field.name }}" name="{{ field.name }}" class="form-select">
+                    <option value="">—</option>
+                    {% for option in field.options %}
+                        <option value="{{ option.value }}" {% if option.value == field.value %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+            {% elseif field.widget == 'number' %}
+                <input type="number" step="1" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+            {% elseif field.widget == 'decimal' %}
+                {# Texto, no number: docs/15 §3 / RowMapper::cast() - un
+                   <input type=number> dejaría que el navegador lo trate
+                   como float y redondee plata en silencio. #}
+                <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+            {% elseif field.widget == 'datetime' %}
+                <input type="datetime-local" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+            {% else %}
+                <input type="text" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+            {% endif %}
+        </div>
+    {% endif %}
+{% endfor %}

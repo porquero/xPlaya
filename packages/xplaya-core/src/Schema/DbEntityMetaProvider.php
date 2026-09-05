@@ -66,16 +66,34 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
     }
 
     /**
-     * @param array{
-     *     id: string, name: string, tableName: string,
-     *     supportsOwnScope: bool, supportsTeamScope: bool,
-     * } $entity
+     * The business fields a customization row (SchemaSynchronizer::
+     * enableCustomization(), docs/18) added on top of a CODE-defined
+     * entity - never called for a genuinely DB-defined entity, which gets
+     * its fields through all()/toMeta() like everything else.
+     * CompositeEntityMetaProvider is the only caller: when a name exists
+     * in BOTH EntityRegistry and here, that can only mean an admin opened
+     * it up for customization (createEntity() refuses the name otherwise,
+     * docs/18) - it merges these onto the code EntityMeta instead of
+     * synthesizing a second, redundant set of system fields for it.
+     *
+     * @return array<int, FieldDefinition>
      */
-    private function toMeta(array $entity): EntityMeta
+    public function findExtraFieldsFor(string $name): array
+    {
+        foreach ($this->gateway->findReadyEntities() as $entity) {
+            if ($entity['name'] === $name) {
+                return $this->businessFields($entity['id']);
+            }
+        }
+
+        return [];
+    }
+
+    /** @return array<int, FieldDefinition> */
+    private function businessFields(string $entityDefinitionId): array
     {
         $business = [];
-        $layoutNames = [];
-        foreach ($this->gateway->findReadyFields($entity['id']) as $row) {
+        foreach ($this->gateway->findReadyFields($entityDefinitionId) as $row) {
             $deprecated = $row['deprecated'] ?? false;
             $business[] = new FieldDefinition(
                 $row['logicalName'],
@@ -85,10 +103,24 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $row['nullable'],
                 $row['isPersonalData'],
             );
-            if (!$deprecated) {
-                $layoutNames[] = $row['logicalName'];
-            }
         }
+
+        return $business;
+    }
+
+    /**
+     * @param array{
+     *     id: string, name: string, tableName: string,
+     *     supportsOwnScope: bool, supportsTeamScope: bool,
+     * } $entity
+     */
+    private function toMeta(array $entity): EntityMeta
+    {
+        $business = $this->businessFields($entity['id']);
+        $layoutNames = array_values(array_map(
+            static fn (FieldDefinition $f): string => $f->logicalName,
+            array_filter($business, static fn (FieldDefinition $f): bool => $f->visibility !== FieldVisibility::Deprecated),
+        ));
 
         $fields = [
             new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),

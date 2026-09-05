@@ -8,6 +8,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\FieldSecurityInterface;
+use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\ScopeResolverInterface;
@@ -17,7 +18,6 @@ use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\TableNaming;
-use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Permission\Action;
 use Xplaya\Core\Access\Permission\GlobalPermission;
@@ -67,6 +67,7 @@ final class DataAccess implements DataAccessInterface
         private readonly RowMapper $mapper,
         private readonly GlobalPermissionResolver $globalPermissions,
         private readonly IdGeneratorInterface $ids,
+        private readonly FormulaEvaluatorInterface $formulas,
         private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
@@ -157,6 +158,14 @@ final class DataAccess implements DataAccessInterface
 
         $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: true);
 
+        // Campos calculados (docs/19): corre DESPUES de que id/audit/
+        // assignedUserId ya estan en $columns, para que una formula de
+        // creado pueda referenciarlos - y ANTES de transactional(), para
+        // que una formula rota aborte la escritura entera sin tocar la
+        // base (fail closed, misma logica que toColumns() siendo todo-o-
+        // nada).
+        $columns = $this->applyComputedFields($meta, $columns, $columns, onCreate: true);
+
         return $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id): string {
             $this->gateway->insert($meta->table, $columns);
 
@@ -193,6 +202,13 @@ final class DataAccess implements DataAccessInterface
         $this->assertMayAssign($columns['assigned_user_id'] ?? null, $actor);
 
         $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: false);
+
+        // Campos calculados (docs/19): el record que ve la formula es la
+        // fila existente con este update ya aplicado encima, no solo los
+        // campos que cambiaron - para que una formula pueda depender de
+        // un campo que esta llamada no toco. Solo $columns (los cambios,
+        // mas lo que la formula agregue) llega a gateway->update().
+        $columns = $this->applyComputedFields($meta, $columns, [...$row, ...$columns], onCreate: false);
 
         $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType): void {
             $this->gateway->update($meta->table, $id, $columns);
@@ -532,5 +548,68 @@ final class DataAccess implements DataAccessInterface
     private function rolesGrantingFullAccess(ScopePredicate $predicate): array
     {
         return $predicate->contributingRoleIds;
+    }
+
+    /**
+     * Runs the entity's whole computed-field script for this event
+     * (EntityMeta::$formulaOnCreate/$formulaOnUpdate, docs/19) - one
+     * script sets as many fields as it wants, not one expression per
+     * field (Cristian's own correction to the first cut of this feature:
+     * a form per field does not stay maintainable as an entity grows).
+     * Overwrites, in $columns, every field the script assigned -
+     * unconditionally: whatever a client sent for that field (if
+     * anything, and if its role even let it through toColumns()) never
+     * survives this call. $recordSource is read-only context for the
+     * script (translated to logical names first) and is never itself
+     * written back - only the columns the script actually assigned are.
+     *
+     * @param array<string, mixed> $columns Physical column => value, about to be written
+     * @param array<string, mixed> $recordSource Physical column => value, the fullest known view of the row for this event
+     * @return array<string, mixed>
+     */
+    private function applyComputedFields(EntityMeta $meta, array $columns, array $recordSource, bool $onCreate): array
+    {
+        $script = $onCreate ? $meta->formulaOnCreate : $meta->formulaOnUpdate;
+        if ($script === null) {
+            return $columns;
+        }
+
+        $record = $this->logicalRecordFrom($meta, $recordSource);
+        $computed = $this->formulas->evaluate($script, $meta, $record);
+
+        foreach ($computed as $logicalName => $value) {
+            $field = $meta->fieldByLogicalName($logicalName);
+            // validate() ya garantizo que cada nombre del script es un
+            // campo real al momento de guardarlo - este chequeo es
+            // defensivo nada mas, nunca deberia disparar en la practica.
+            if ($field !== null) {
+                $columns[$field->column] = $value;
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
+     * Physical row -> logical array, no masking - the formula author
+     * already has admin-level visibility of the schema by definition (they
+     * are the one who wrote the formula), so this is a plain translation,
+     * not a second field-security decision. Deliberately separate from
+     * RowMapper::toPayload(), which DOES mask: that method's contract is
+     * "what THIS actor may see", and a formula's inputs are not that.
+     *
+     * @param array<string, mixed> $physicalRow
+     * @return array<string, mixed>
+     */
+    private function logicalRecordFrom(EntityMeta $meta, array $physicalRow): array
+    {
+        $record = [];
+        foreach ($meta->fields as $field) {
+            if (array_key_exists($field->column, $physicalRow)) {
+                $record[$field->logicalName] = $physicalRow[$field->column];
+            }
+        }
+
+        return $record;
     }
 }

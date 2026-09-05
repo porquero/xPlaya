@@ -48,4 +48,30 @@ final class TableNaming
     {
         return $this->prefix . $logicalTable;
     }
+
+    /**
+     * The inverse of physical() (docs/18) - needed the day something
+     * already holds a physical table name (EntityMeta::$table, always
+     * prefixed via EntityDefinition::toMeta()) but has to store it back
+     * into entity_definition.table_name, which is logical by convention
+     * (docs/10 §7). Throws rather than silently returning the input
+     * unstripped - a caller passing something that was never physical to
+     * begin with is a bug worth surfacing, not a table to guess at.
+     */
+    public function logical(string $physicalTable): string
+    {
+        if ($this->prefix === '') {
+            return $physicalTable;
+        }
+
+        if (!str_starts_with($physicalTable, $this->prefix)) {
+            throw new \InvalidArgumentException(sprintf(
+                'Table "%s" does not start with the configured prefix "%s".',
+                $physicalTable,
+                $this->prefix,
+            ));
+        }
+
+        return substr($physicalTable, strlen($this->prefix));
+    }
 }

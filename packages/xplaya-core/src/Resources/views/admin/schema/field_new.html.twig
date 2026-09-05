@@ -1,0 +1,119 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Agregar campo · {{ entity }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Nuevo campo
+{% endblock %}
+
+{% block content %}
+    {% if unmanaged|default(false) %}
+        <div class="alert alert-warning" role="alert">
+            <strong>{{ entity }}</strong> todavía no acepta campos nuevos.
+            Es una entidad definida en código (<code>EntityRegistry</code>,
+            docs/04) — hay que habilitar la personalización primero, desde
+            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>
+            (docs/18).
+        </div>
+    {% elseif disabled|default(false) %}
+        <div class="alert alert-warning" role="alert">
+            La personalización de <strong>{{ entity }}</strong> está deshabilitada.
+            Rehabilitala desde
+            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>
+            para poder agregar campos de nuevo.
+        </div>
+    {% elseif error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="card"{% if unmanaged|default(false) or disabled|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
+        <div class="card-body">
+            <form method="post" action="{{ path('xplaya_admin_schema_field_new', { entity: entity }) }}">
+                <div class="mb-3">
+                    <label for="field-field" class="form-label">Nombre lógico</label>
+                    <input type="text" id="field-field" name="field" class="form-control" value="{{ values.field }}" placeholder="p. ej. taxId" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="field-column" class="form-label">Columna física</label>
+                    <input type="text" id="field-column" name="column" class="form-control" value="{{ values.column }}" placeholder="p. ej. tax_id" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="field-type" class="form-label">Tipo</label>
+                    <select id="field-type" name="type" class="form-select" required>
+                        <option value="">—</option>
+                        {% for option in typeOptions %}
+                            <option value="{{ option.value }}" {% if option.value == values.type %}selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" id="field-notNull" name="notNull" value="1" {% if values.notNull %}checked{% endif %}>
+                        <span class="form-check-label">Obligatorio (NOT NULL)</span>
+                    </label>
+                </div>
+
+                <div class="mb-3" id="default-value-wrapper">
+                    <label for="field-default" class="form-label">Valor por defecto</label>
+                    <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}">
+                    <small class="form-hint" id="default-value-hint">Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das (docs/10 §2).</small>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="personalData" value="1" {% if values.personalData %}checked{% endif %}>
+                        <span class="form-check-label">Dato personal (docs/08)</span>
+                    </label>
+                </div>
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_add_field') }}">
+
+                <div class="form-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Agregar campo</button>
+                    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-link">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {# Mejora progresiva nada más: resalta que el valor por defecto importa
+       cuando el campo es obligatorio. Si el JS no corre, el campo sigue
+       ahí y SchemaSynchronizer valida igual del lado del servidor. #}
+    <script>
+        (function () {
+            var notNull = document.getElementById('field-notNull');
+            var type = document.getElementById('field-type');
+            var defaultInput = document.getElementById('field-default');
+            var hint = document.getElementById('default-value-hint');
+            if (!notNull || !type || !defaultInput || !hint) {
+                return;
+            }
+
+            var TEXT_NO_DEFAULT_HINT = 'Los campos "Texto largo" no admiten valor por defecto '
+                + '(MySQL/MariaDB no permite DEFAULT en columnas TEXT salvo NULL) - '
+                + 'este campo va a quedar siempre anulable.';
+            var DEFAULT_HINT = 'Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das (docs/10 §2).';
+
+            function sync() {
+                var isText = type.value === 'text';
+                defaultInput.disabled = isText;
+                if (isText) {
+                    defaultInput.value = '';
+                }
+                notNull.disabled = isText;
+                if (isText) {
+                    notNull.checked = false;
+                }
+                hint.textContent = isText ? TEXT_NO_DEFAULT_HINT : DEFAULT_HINT;
+                hint.classList.toggle('text-danger', !isText && notNull.checked);
+            }
+
+            notNull.addEventListener('change', sync);
+            type.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+{% endblock %}

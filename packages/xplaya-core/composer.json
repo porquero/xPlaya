@@ -11,6 +11,7 @@
         "symfony/dependency-injection": "^7.4",
         "symfony/console": "^7.4",
         "symfony/event-dispatcher": "^7.4",
+        "symfony/expression-language": "^7.4",
         "symfony/http-kernel": "^7.4",
         "symfony/lock": "^7.4",
         "symfony/messenger": "^7.4",

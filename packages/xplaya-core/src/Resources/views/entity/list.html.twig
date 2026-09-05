@@ -1,0 +1,90 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ type }} — xPlaya{% endblock %}
+
+{% block page_title %}{{ type }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_entity_new', { type: type }) }}" class="btn btn-primary">
+        <i class="ti ti-plus"></i>
+        Nuevo
+    </a>
+{% endblock %}
+
+{% block content %}
+    {% if rows is empty %}
+        <div class="card">
+            <div class="empty">
+                <p class="empty-title">No hay registros para mostrar</p>
+                <p class="empty-subtitle text-muted">O ninguno alcanza a tu rol.</p>
+            </div>
+        </div>
+    {% else %}
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead>
+                        <tr>
+                            {% for column in columns %}
+                                <th>{{ column }}</th>
+                            {% endfor %}
+                            <th class="w-1"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                            <tr>
+                                {% for column in columns %}
+                                    <td>
+                                        {%- set value = row[column] ?? null -%}
+                                        {%- if loop.first -%}
+                                            {#- La primera columna de listFields es siempre el campo
+                                               identificador del registro (name, firstName, etc. - ver
+                                               Schema/Definition/*.php) - el link a detalle vive ahi en
+                                               vez de en un "Ver" aparte. #}
+                                            <a href="{{ path('xplaya_entity_detail', { type: type, id: row.id }) }}">
+                                                {%- if value is null or value == '' -%}
+                                                    <span class="text-muted">—</span>
+                                                {%- else -%}
+                                                    {{ value }}
+                                                {%- endif -%}
+                                            </a>
+                                        {%- elseif value is same as(true) -%}
+                                            <span class="badge bg-green-lt">Sí</span>
+                                        {%- elseif value is same as(false) -%}
+                                            <span class="badge bg-red-lt">No</span>
+                                        {%- elseif value is null or value == '' -%}
+                                            <span class="text-muted">—</span>
+                                        {%- else -%}
+                                            {{ value }}
+                                        {%- endif -%}
+                                    </td>
+                                {% endfor %}
+                                <td class="text-end">
+                                    <a href="{{ path('xplaya_entity_edit', { type: type, id: row.id }) }}" class="btn btn-sm btn-ghost-secondary" title="Editar" aria-label="Editar">
+                                        <i class="ti ti-edit"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer d-flex align-items-center">
+                <p class="m-0 text-muted">{{ offset + 1 }}–{{ offset + rows|length }} de {{ total }}</p>
+                <ul class="pagination m-0 ms-auto">
+                    <li class="page-item {% if offset <= 0 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: max(0, offset - limit) }) }}">
+                            <i class="ti ti-chevron-left"></i> Anterior
+                        </a>
+                    </li>
+                    <li class="page-item {% if offset + limit >= total %}disabled{% endif %}">
+                        <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: offset + limit }) }}">
+                            Siguiente <i class="ti ti-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

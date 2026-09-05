@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Http\Controller;
+
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Twig\Environment;
+use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Http\EntityFormFields;
+use Xplaya\Core\Security\UserContextFactory;
+
+/**
+ * GET/POST /entities/{type}/new - the human-facing twin of
+ * CreateEntityController (docs/12 section 4). Priority 10: without it,
+ * this route and EntityDetailPageController's /entities/{type}/{id} both
+ * match a "new" path segment (an {id} placeholder matches the literal
+ * string "new" just as well as a real id), and which one wins would
+ * depend on attribute-loading order rather than intent (docs/14).
+ *
+ * Like CreateEntityController itself, this does not pre-validate which
+ * fields the actor may set - DataAccess::create() is the real
+ * enforcement (FieldNotAllowedException, AssignmentNotAllowedException,
+ * TeamOutOfScopeException, AccessDeniedException all extend the same
+ * AccessException, caught here as one group and shown back on the form).
+ */
+#[AsController]
+final class EntityCreatePageController
+{
+    public function __construct(
+        private readonly DataAccessInterface $dataAccess,
+        private readonly EntityMetaProviderInterface $entities,
+        private readonly UserContextFactory $userContexts,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly Environment $twig,
+        private readonly EntityFormFields $formFields,
+        private readonly UrlGeneratorInterface $router,
+        private readonly CsrfTokenManagerInterface $csrfTokenManager,
+    ) {
+    }
+
+    #[Route(path: '/entities/{type}/new', name: 'xplaya_entity_new', methods: ['GET', 'POST'], priority: 10)]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    public function __invoke(string $type, Request $request): Response
+    {
+        if (!$this->entities->has($type)) {
+            throw new NotFoundHttpException(sprintf('Unknown entity "%s".', $type));
+        }
+
+        $meta = $this->entities->get($type);
+        $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
+
+        if ($request->isMethod('POST')) {
+            if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_entity_create', (string) $request->request->get('_csrf_token')))) {
+                throw new InvalidCsrfTokenException('Invalid CSRF token.');
+            }
+
+            $data = $this->payloadFromForm($request, $meta);
+
+            try {
+                $id = $this->dataAccess->create($type, $data, $actor);
+
+                return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
+            } catch (AccessException $e) {
+                return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
+                    'type' => $type,
+                    'fields' => $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor)),
+                    'error' => $e->getMessage(),
+                ]));
+            }
+        }
+
+        return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
+            'type' => $type,
+            'fields' => $this->formFields->build($meta, [], $this->assignableUsers($meta, $actor)),
+            'error' => null,
+        ]));
+    }
+
+    /** @return array<string, mixed> */
+    private function payloadFromForm(Request $request, EntityMeta $meta): array
+    {
+        $data = [];
+
+        foreach ($meta->layout->detailFields as $logicalName) {
+            $field = $meta->fieldByLogicalName($logicalName);
+            if ($field === null || $field->visibility !== FieldVisibility::Standard) {
+                continue;
+            }
+
+            if ($field->type === FieldType::Bool) {
+                // An unchecked checkbox submits nothing at all - absence
+                // means false here, there is no prior value to fall back to.
+                $data[$logicalName] = $request->request->has($logicalName);
+                continue;
+            }
+
+            if (!$request->request->has($logicalName)) {
+                continue;
+            }
+
+            $raw = (string) $request->request->get($logicalName);
+            $data[$logicalName] = match ($field->type) {
+                FieldType::Int => $raw === '' ? null : (int) $raw,
+                default => $raw === '' ? null : $raw,
+            };
+        }
+
+        return $data;
+    }
+
+    /** @return array<int, array{id: string, name: string}> */
+    private function assignableUsers(EntityMeta $meta, UserContext $actor): array
+    {
+        if ($meta->fieldByLogicalName('assignedUserId') === null || !$this->entities->has('User')) {
+            return [];
+        }
+
+        try {
+            $result = $this->dataAccess->list('User', new QueryCriteria(limit: 200, orderBy: ['name' => 'asc']), $actor);
+        } catch (AccessException) {
+            // This actor's role has no reach into User at all (e.g. Sales
+            // Representative, which has no role_permission row for it) -
+            // EntityFormFields falls back to a plain text input for
+            // assignedUserId when no options come back.
+            return [];
+        }
+
+        return array_map(
+            static fn (array $row): array => ['id' => (string) $row['id'], 'name' => (string) ($row['name'] ?? $row['id'])],
+            $result->rows,
+        );
+    }
+}

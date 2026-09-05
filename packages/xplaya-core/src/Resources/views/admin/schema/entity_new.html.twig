@@ -1,0 +1,50 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Nueva entidad · Esquema — xPlaya{% endblock %}
+
+{% block page_title %}Nueva entidad{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post" action="{{ path('xplaya_admin_schema_entity_new') }}">
+                <div class="mb-3">
+                    <label for="field-name" class="form-label">Nombre lógico</label>
+                    <input type="text" id="field-name" name="name" class="form-control" value="{{ values.name }}" placeholder="p. ej. Vendor" required>
+                    <small class="form-hint">Así se va a llamar la entidad en todo el sistema — API, permisos, formularios.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="field-table" class="form-label">Tabla física</label>
+                    <input type="text" id="field-table" name="table" class="form-control" value="{{ values.table }}" placeholder="p. ej. vendor" required>
+                    <small class="form-hint">Sin prefijo — el prefijo de esta instancia se agrega solo.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="ownScope" value="1" {% if values.ownScope %}checked{% endif %}>
+                        <span class="form-check-label">Alcance "own" (agrega assignedUserId)</span>
+                    </label>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="teamScope" value="1" {% if values.teamScope %}checked{% endif %}>
+                        <span class="form-check-label">Alcance "team"</span>
+                    </label>
+                </div>
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_create_entity') }}">
+
+                <div class="form-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Crear entidad</button>
+                    <a href="{{ path('xplaya_admin_schema_list') }}" class="btn btn-link">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

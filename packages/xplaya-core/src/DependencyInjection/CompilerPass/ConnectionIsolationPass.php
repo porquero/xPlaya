@@ -69,6 +69,14 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\SchemaGateway'
             => 'schema catalog reads/writes and DDL execution (docs/10 §7)',
 
+        // Reads/writes xplaya_entity_formula - the per-entity computed-field
+        // scripts (docs/19). Same bootstrapping cycle as SchemaGateway just
+        // above: CompositeEntityMetaProvider needs this to build EntityMeta,
+        // and EntityMeta is what DataAccess itself depends on to know what
+        // an entity looks like - it cannot go through DataAccess either.
+        'Xplaya\Core\Infrastructure\Persistence\EntityFormulaGateway'
+            => 'entity-level computed-field script catalog reads/writes (docs/19)',
+
         // Insert-only audit log for viewing/anonymizing personal data
         // (docs/08 §2). Its own table, never a business table, and it
         // cannot go through DataAccess either - the whole point of this

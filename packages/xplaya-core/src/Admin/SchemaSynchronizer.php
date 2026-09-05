@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Admin;
 
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
+use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
+use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\SchemaJob;
 
 /**
@@ -57,6 +61,10 @@ final class SchemaSynchronizer
         private readonly IdGeneratorInterface $ids,
         private readonly SchemaJobDispatcherInterface $dispatcher,
         private readonly SchemaLockInterface $lock,
+        private readonly EntityMetaProviderInterface $entities,
+        private readonly FormulaEvaluatorInterface $formulas,
+        private readonly EntityFormulaGatewayInterface $entityFormulas,
+        private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
 
@@ -72,19 +80,93 @@ final class SchemaSynchronizer
         bool $supportsOwnScope,
         bool $supportsTeamScope,
     ): void {
+        // Antes solo se chequeaba contra xplaya_entity_definition, lo que
+        // dejaba crear una entidad con el mismo nombre que una de
+        // EntityRegistry (Account, Contact, Task, User, Team, Role) sin
+        // aviso - CompositeEntityMetaProvider recién lo notaría al
+        // arrancar, con un \LogicException de "duplicado" sin contexto.
+        // Ahora se rechaza acá, con el mensaje correcto (docs/18).
+        if ($this->entities->has($name)) {
+            throw new \LogicException(sprintf(
+                '"%s" ya existe como entidad de código (EntityRegistry) - no se puede crear otra con ese '
+                . 'nombre. Si lo que buscás es agregarle campos, usá enableCustomization() en vez de createEntity().',
+                $name,
+            ));
+        }
+
         if ($this->schema->findEntityDefinitionByName($name) !== null) {
             throw new \LogicException(sprintf('An entity named "%s" already exists.', $name));
         }
 
         $id = $this->ids->generate();
 
-        $this->schema->insertEntityDefinition($id, $name, $tableName, $supportsOwnScope, $supportsTeamScope);
-        $this->schema->insertEntityTypeCatalogRow($name);
+        // DDL primero, metadata despues - mismo motivo que addField() mas
+        // abajo: un CREATE TABLE que falla (nombre de tabla invalido para
+        // el motor, disco lleno, lo que sea) no debe dejar una fila de
+        // entity_definition/entity_type huerfana bloqueando reintentos con
+        // el mismo nombre para siempre.
         $this->schema->createEntityTable($tableName, $supportsOwnScope);
 
         $this->verifySystemColumns($tableName, $supportsOwnScope);
 
+        $this->schema->insertEntityDefinition($id, $name, $tableName, $supportsOwnScope, $supportsTeamScope);
+        $this->schema->insertEntityTypeCatalogRow($name);
+
         $this->schema->markEntityReady($id);
+    }
+
+    /**
+     * Opens a CODE-defined entity (EntityRegistry - Account, Contact,
+     * Task, User, Team, Role) up to addField() (docs/18). Unlike
+     * createEntity(), the table already exists with its system columns
+     * already in place, so this never runs CREATE TABLE and never touches
+     * xplaya_entity_type (already seeded for these six names by
+     * database/schema.sql §1 - inserting again would violate its
+     * PRIMARY KEY(name)). It only anchors a row so addField() has an
+     * entity_definition_id to hang field_definition rows off of.
+     *
+     * The table name and scope flags are read from EntityMeta rather than
+     * accepted as parameters, on purpose - they are not a NEW fact an
+     * administrator is asserting, they are what EntityRegistry already
+     * says about this entity, and repeating them by hand here would be
+     * one more place they could drift out of sync with code.
+     */
+    public function enableCustomization(string $name): void
+    {
+        if (!$this->entities->has($name)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $name));
+        }
+
+        if ($this->schema->findEntityDefinitionByName($name) !== null) {
+            throw new \LogicException(sprintf('"%s" is already customizable (or already a managed entity).', $name));
+        }
+
+        $meta = $this->entities->get($name);
+        $id = $this->ids->generate();
+
+        $this->schema->insertEntityDefinition(
+            $id,
+            $name,
+            $this->naming->logical($meta->table),
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+        );
+        $this->schema->markEntityReady($id);
+    }
+
+    /**
+     * Toggles is_customizable without touching a single field_definition
+     * row (docs/18) - turning it off blocks FUTURE addField() calls, it
+     * never deprecates or removes fields already added. Works on either
+     * kind of managed entity: one createEntity() made from scratch, or one
+     * enableCustomization() opened up - both have a row to flip.
+     */
+    public function setCustomizable(string $name, bool $isCustomizable): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($name)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $name));
+
+        $this->schema->setEntityCustomizable($entity['id'], $isCustomizable);
     }
 
     /**
@@ -108,6 +190,30 @@ final class SchemaSynchronizer
             ));
         }
 
+        // TEXT/BLOB/GEOMETRY/JSON columns cannot carry a DEFAULT other than
+        // NULL in MySQL/MariaDB (error 1101) - this is a real, unconditional
+        // restriction of those column types, not a quirk of one server
+        // version. FieldType::Text maps to TEXT (SchemaGateway::sqlTypeFor()),
+        // so a non-null default for it can never reach addColumn()'s
+        // ALTER TABLE without failing. Checked before the generic NOT NULL
+        // rule below so a Text + NOT NULL combination gets one message that
+        // explains WHY it can never be satisfied, not the generic one.
+        if ($type === FieldType::Text && !$nullable) {
+            throw new \InvalidArgumentException(
+                'Un campo "Texto largo" no puede ser NOT NULL: MySQL/MariaDB no admite un DEFAULT '
+                . '(salvo NULL) en columnas TEXT, así que nunca podría cumplir el invariante '
+                . '"NOT NULL necesita un default explícito" de más abajo (docs/10 §2). Dejalo '
+                . 'anulable, o usá "Texto corto" si el campo tiene que ser obligatorio.',
+            );
+        }
+
+        if ($type === FieldType::Text && $defaultValue !== null) {
+            throw new \InvalidArgumentException(
+                'Un campo "Texto largo" no puede tener un valor por defecto: MySQL/MariaDB no '
+                . 'admite DEFAULT (salvo NULL) en columnas TEXT. Dejá el valor por defecto vacío.',
+            );
+        }
+
         if (!$nullable && $defaultValue === null) {
             throw new \InvalidArgumentException(
                 'A NOT NULL field needs an explicit default - MariaDB fills silence with implicit '
@@ -118,11 +224,53 @@ final class SchemaSynchronizer
         $entity = $this->schema->findEntityDefinitionByName($entityName)
             ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
 
+        if (!$entity['isCustomizable']) {
+            throw new \LogicException(sprintf(
+                '"%s" no acepta campos nuevos por ahora - la personalización está deshabilitada '
+                . '(docs/18). Un administrador puede volver a habilitarla desde /admin/schema.',
+                $entityName,
+            ));
+        }
+
         if ($this->schema->fieldExists($entity['id'], $logicalName)) {
             throw new \LogicException(sprintf('Field "%s" already exists on "%s".', $logicalName, $entityName));
         }
 
+        // Chequeo aparte de fieldExists(): ese busca por NOMBRE LOGICO en
+        // field_definition, este busca la COLUMNA FISICA directo contra
+        // information_schema (describeColumns(), la misma fuente que ya
+        // usa verifyColumn() despues del DDL) - las dos cosas pueden
+        // divergir. Dos campos lógicos distintos pueden apuntar por error
+        // a la misma columna física (este caso), o una columna física
+        // puede existir sin que field_definition la conozca (un resabio de
+        // antes de que addField() corriera el DDL primero). Sin este
+        // chequeo, el error de MySQL ("Duplicate column name") llegaba
+        // crudo hasta el usuario en vez de un mensaje que explique qué
+        // pasó.
+        if (isset($this->schema->describeColumns($entity['tableName'])[$columnName])) {
+            throw new \LogicException(sprintf(
+                'La columna física "%s" ya existe en la tabla de "%s" - probablemente de otro campo. '
+                . 'Elegí un nombre de columna distinto.',
+                $columnName,
+                $entityName,
+            ));
+        }
+
         $fieldId = $this->ids->generate();
+
+        // DDL primero, metadata despues - a proposito, en ese orden. Antes
+        // era al reves, y un ALTER TABLE que fallara (el error 1101 de mas
+        // arriba, o cualquier otro) dejaba una fila en field_definition sin
+        // columna fisica atras: is_ready se queda en 0, pero fieldExists()
+        // no distingue eso de un campo real, asi que bloqueaba cualquier
+        // reintento con el mismo nombre para siempre, sin forma de
+        // recuperarse salvo borrar la fila a mano. Corriendo addColumn()
+        // primero, una falla de DDL no deja ningun rastro en field_definition
+        // - todo o nada, el mismo criterio que ya usa RowMapper::toColumns()
+        // y applyComputedFields() (docs/19) para las escrituras de negocio.
+        $this->schema->addColumn($entity['tableName'], $columnName, $type, $nullable, $defaultValue);
+
+        $this->verifyColumn($entity['tableName'], $columnName, $nullable);
 
         $this->schema->insertFieldDefinition(
             $fieldId,
@@ -134,9 +282,6 @@ final class SchemaSynchronizer
             $defaultValue,
             $isPersonalData,
         );
-        $this->schema->addColumn($entity['tableName'], $columnName, $type, $nullable, $defaultValue);
-
-        $this->verifyColumn($entity['tableName'], $columnName, $nullable);
 
         $this->schema->markFieldReady($fieldId);
     }
@@ -236,6 +381,60 @@ final class SchemaSynchronizer
         $this->dispatcher->dispatchBackfillBatch($jobId);
 
         return $jobId;
+    }
+
+    /**
+     * Whether this entity has a row in xplaya_entity_definition - i.e.
+     * whether addField()/changeFieldType() can ever succeed on it. True
+     * for anything createEntity() made from scratch, and, since docs/18,
+     * also for a hand-written entity (Account, Contact, Task, User, Team,
+     * Role - EntityRegistry, docs/04) an administrator opened up with
+     * enableCustomization(). The Http layer uses this to explain the
+     * "No entity named ... exists" exception BEFORE a request hits it,
+     * instead of only after a full form submission.
+     */
+    public function isManaged(string $entityName): bool
+    {
+        return $this->schema->findEntityDefinitionByName($entityName) !== null;
+    }
+
+    /** null when not managed at all - distinct from false (docs/18). */
+    public function isCustomizable(string $entityName): ?bool
+    {
+        return $this->schema->findEntityDefinitionByName($entityName)['isCustomizable'] ?? null;
+    }
+
+    /**
+     * Sets, replaces or clears an entity's computed-field script(s), one
+     * event at a time or both together (docs/19). Unlike field-level
+     * schema changes, this works for ANY entity EntityMetaProviderInterface
+     * recognizes - code-defined or DB-defined, managed/customizable or
+     * not (xplaya_entity_formula is deliberately independent of
+     * xplaya_entity_definition, docs/19 §1) - because a computed-field
+     * script only ever touches fields that already exist, it never adds
+     * one.
+     *
+     * Each non-null script is validated in full (FormulaEvaluatorInterface::
+     * validate() - every "campo: expresión" line) BEFORE anything is
+     * persisted, so a typo or a bad field reference is caught the moment
+     * an administrator saves, not the first time a record triggers it.
+     */
+    public function setEntityFormulas(string $entityName, ?string $formulaOnCreate, ?string $formulaOnUpdate): void
+    {
+        if (!$this->entities->has($entityName)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+        }
+
+        $meta = $this->entities->get($entityName);
+
+        if ($formulaOnCreate !== null) {
+            $this->formulas->validate($formulaOnCreate, $meta);
+        }
+        if ($formulaOnUpdate !== null) {
+            $this->formulas->validate($formulaOnUpdate, $meta);
+        }
+
+        $this->entityFormulas->setFormulas($entityName, $formulaOnCreate, $formulaOnUpdate);
     }
 
     /**

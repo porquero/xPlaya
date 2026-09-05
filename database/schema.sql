@@ -58,6 +58,11 @@ CREATE TABLE xplaya_user (
     -- indexed point lookup instead of a scan over every active credential.
     api_token_selector VARCHAR(40) NULL,
     user_type     ENUM('regular','service') NOT NULL DEFAULT 'regular',
+    -- Eje aparte de user_type (docs/17): user_type distingue humano vs
+    -- credencial de servicio, esto distingue privilegio de administrador.
+    -- Nunca editable via el CRUD generico (FieldVisibility::Internal en
+    -- UserDefinition, igual que password_hash) - solo xplaya:user:set-admin.
+    is_admin      TINYINT(1)   NOT NULL DEFAULT 0,
     is_active     TINYINT(1)   NOT NULL DEFAULT 1,
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -298,6 +303,14 @@ CREATE TABLE xplaya_entity_definition (
     table_name            VARCHAR(64)  NOT NULL,
     supports_own_scope    TINYINT(1)   NOT NULL DEFAULT 0,
     supports_team_scope   TINYINT(1)   NOT NULL DEFAULT 0,
+    -- Casi siempre 1 (docs/18): para una entidad creada de una, es lo
+    -- mismo que ya implicaba is_ready. Cobra sentido para una fila de
+    -- EXTENSION - una entidad de EntityRegistry (Account, Contact, Task,
+    -- User, Team, Role) que un administrador habilitó explícitamente para
+    -- aceptar campos nuevos (SchemaSynchronizer::enableCustomization()) -
+    -- y que se puede revocar (setCustomizable(false)) sin borrar los
+    -- campos ya agregados.
+    is_customizable       TINYINT(1)   NOT NULL DEFAULT 1,
     is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
     created_at            DATETIME     NOT NULL,
     modified_at           DATETIME     NOT NULL,
@@ -341,6 +354,24 @@ CREATE TABLE xplaya_field_definition (
 -- applied|failed) - esta columna es storage, la maquina de estados vive
 -- en PHP, no en un CHECK de MySQL.
 -- ------------------------------------------------------------
+-- ------------------------------------------------------------
+-- Campos calculados (docs/19): un script por entidad por evento
+-- (creado/actualizado), independiente de xplaya_entity_definition a
+-- proposito - alcanza a CUALQUIER entidad que EntityMetaProviderInterface
+-- reconozca, de codigo o de base, gestionada (docs/17/18) o no. Cada linea
+-- no vacia del script es "campoLogico: expresion" - la expresion la evalua
+-- Access/Contract/FormulaEvaluatorInterface (Symfony ExpressionLanguage
+-- restringido, nunca PHP libre - ver docs/19 §1).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_entity_formula (
+    entity_name        VARCHAR(100) NOT NULL,
+    formula_on_create  TEXT         NULL,
+    formula_on_update  TEXT         NULL,
+    created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE xplaya_schema_job (
     id                       VARCHAR(24)  NOT NULL,
     entity_definition_id     VARCHAR(24)  NOT NULL,

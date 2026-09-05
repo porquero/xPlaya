@@ -1,0 +1,106 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ meta.name }} · Esquema — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_list') }}" class="text-secondary">Esquema</a> / {{ meta.name }}
+{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_entity_formula', { entity: meta.name }) }}" class="btn btn-outline-primary">
+        <i class="ti ti-function"></i>
+        Fórmulas
+        {% if meta.formulaOnCreate or meta.formulaOnUpdate %}<span class="badge bg-blue-lt ms-1">configuradas</span>{% endif %}
+    </a>
+    {% if managed %}
+        <a href="{{ path('xplaya_admin_schema_field_new', { entity: meta.name }) }}" class="btn btn-primary">
+            <i class="ti ti-plus"></i>
+            Agregar campo
+        </a>
+        <form method="post" action="{{ path('xplaya_admin_schema_toggle_customizable', { entity: meta.name }) }}" class="d-inline">
+            {% if not isCustomizable %}<input type="hidden" name="enable" value="1">{% endif %}
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_toggle_customizable') }}">
+            <button type="submit" class="btn {{ isCustomizable ? 'btn-outline-danger' : 'btn-outline-success' }}">
+                {{ isCustomizable ? 'Deshabilitar personalización' : 'Rehabilitar personalización' }}
+            </button>
+        </form>
+    {% else %}
+        <button type="button" class="btn btn-primary" disabled title="Habilitá la personalización primero">
+            <i class="ti ti-plus"></i>
+            Agregar campo
+        </button>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if not managed %}
+        <div class="alert alert-info" role="alert">
+            <strong>{{ meta.name }}</strong> está definida en código
+            (<code>EntityRegistry</code>, docs/04). Para agregarle campos
+            desde acá hay que habilitar la personalización primero
+            (docs/18) — no borra ni cambia nada de lo que ya existe, solo
+            abre la puerta a agregar campos nuevos.
+            <form method="post" action="{{ path('xplaya_admin_schema_enable_customization', { entity: meta.name }) }}" class="mt-2">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_enable_customization') }}">
+                <button type="submit" class="btn btn-primary btn-sm">Habilitar personalización</button>
+            </form>
+        </div>
+    {% elseif not isCustomizable %}
+        <div class="alert alert-warning" role="alert">
+            La personalización de <strong>{{ meta.name }}</strong> está deshabilitada — los campos ya
+            agregados siguen funcionando, pero no se pueden agregar campos nuevos hasta rehabilitarla
+            (botón arriba a la derecha).
+        </div>
+    {% endif %}
+
+    <div class="row mb-3">
+        <div class="col-auto"><span class="text-secondary">Tabla:</span> <code>{{ meta.table }}</code></div>
+        <div class="col-auto">
+            {% if meta.supportsOwnScope %}<span class="badge bg-blue-lt me-1">alcance own</span>{% endif %}
+            {% if meta.supportsTeamScope %}<span class="badge bg-azure-lt me-1">alcance team</span>{% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>Campo</th>
+                        <th>Columna</th>
+                        <th>Tipo</th>
+                        <th>Nulo</th>
+                        <th>Visibilidad</th>
+                        <th>Dato personal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for field in meta.fields %}
+                        <tr{% if field.visibility.value == 'deprecated' %} class="text-secondary"{% endif %}>
+                            <td>{{ field.logicalName }}</td>
+                            <td><code>{{ field.column }}</code></td>
+                            <td>{{ field.type.value }}</td>
+                            <td>{{ field.nullable ? 'sí' : 'no' }}</td>
+                            <td>
+                                {% if field.visibility.value == 'standard' %}
+                                    <span class="badge bg-green-lt">standard</span>
+                                {% elseif field.visibility.value == 'system' %}
+                                    <span class="badge bg-secondary-lt">system</span>
+                                {% elseif field.visibility.value == 'internal' %}
+                                    <span class="badge bg-red-lt">internal</span>
+                                {% else %}
+                                    <span class="badge bg-yellow-lt">deprecated</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ field.isPersonalData ? 'sí' : '' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

@@ -21,7 +21,7 @@ namespace Xplaya\Core\Access\Contract;
  */
 interface HumanUserGatewayInterface
 {
-    /** @return array{id: string, name: string, email: string, passwordHash: string}|null */
+    /** @return array{id: string, name: string, email: string, passwordHash: string, isAdmin: bool}|null */
     public function findActiveByEmail(string $email): ?array;
 
     /** Existence check only - ignores password_hash and is_active on purpose (see class docblock). */
@@ -31,4 +31,12 @@ interface HumanUserGatewayInterface
     public function findRoleIds(string $userId): array;
 
     public function updatePasswordHash(string $userId, string $passwordHash): void;
+
+    /**
+     * Grants or revokes admin privilege (docs/17) - the ONLY writer of
+     * is_admin. Deliberately its own method, never folded into a generic
+     * "update user" - the same reasoning updatePasswordHash() already
+     * follows for a sensitive, narrowly-scoped field.
+     */
+    public function setAdmin(string $userId, bool $isAdmin): void;
 }

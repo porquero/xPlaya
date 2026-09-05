@@ -5,6 +5,9 @@
 
 # Symfony
 /backend/var/
+# Tabler y cualquier otro paquete traido via `importmap:require` (docs/15) -
+# AssetMapper los descarga aca, no son codigo propio.
+/backend/assets/vendor/
 # Lo regenera FrameworkBundle en cada warmup: versionarlo solo produce ruido.
 /backend/config/reference.php
 /backend/.env.local
