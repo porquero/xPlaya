@@ -56,4 +56,45 @@ interface DataAccessInterface
         QueryCriteria $criteria,
         UserContext $actor,
     ): ResultCollection;
+
+    /**
+     * Narrow substring search over one entity's label field (its first
+     * Layout::listFields entry, by convention - docs/21) for relation
+     * pickers. Deliberately NOT the generic filter language docs/12 §6
+     * reserves for later - this does exactly one thing, a LIKE on a
+     * single column, under the exact same ACL as list()/find(). Degrades
+     * to an unfiltered list (never an error) when the entity declares no
+     * usable label field, or when this actor cannot read it - a picker is
+     * more useful showing something than refusing outright.
+     *
+     * $total here is simply count($rows) (capped at $limit) - a picker has
+     * no pagination, so the exact size of the full match set is not worth
+     * a second query, unlike list()'s $total.
+     *
+     * $excludeRelatedToType/$excludeRelatedToId (docs/25) are an optional
+     * pair: when both are given, rows already pointing at that specific
+     * record via a BelongsTo back to it are left out of the result - the
+     * "Seleccionar registros relacionados" picker (docs/21) passes its own
+     * type/id here so it never re-offers what its table already lists.
+     * Silently ignored (falls back to unfiltered) if $entityType has no
+     * such relation - a stale request degrades, it does not fail.
+     *
+     * $onlyUnassignedTo (docs/26, "Solo disponibles", on by default in that
+     * same picker): when true and $excludeRelatedToType is given, rows are
+     * required to have that BelongsTo column completely empty - stricter
+     * than $excludeRelatedToId, which only rules out rows pointing at ONE
+     * particular record. This is what stops a record already belonging to
+     * a different parent of the same relation from being re-offered (and
+     * silently re-parented) here. Takes priority over $excludeRelatedToId
+     * when both are given.
+     */
+    public function searchLabel(
+        string $entityType,
+        string $term,
+        UserContext $actor,
+        int $limit = 20,
+        ?string $excludeRelatedToType = null,
+        ?string $excludeRelatedToId = null,
+        bool $onlyUnassignedTo = false,
+    ): ResultCollection;
 }

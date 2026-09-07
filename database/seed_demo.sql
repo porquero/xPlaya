@@ -30,12 +30,16 @@ INSERT INTO xplaya_team (id, name, description) VALUES
 -- ------------------------------------------------------------
 -- ROLES
 -- ------------------------------------------------------------
-INSERT INTO xplaya_role (id, name, description, is_synthetic) VALUES
-    ('role-sales-rep',   'Sales Representative', 'Manages accounts and contacts within their team(s)', 0),
-    ('role-acct-mgr',    'Account Manager',      'Manages the ongoing commercial relationship, including credit terms', 0),
-    ('role-finance',     'Finance Analyst',      'Financial oversight across all accounts, read-only on business fields', 0),
-    ('role-admin',       'Administrator',        'Full access, all entities', 0),
-    ('role-integration', 'Integration Service',  'Synthetic role for service credentials (read-only, all)', 1);
+-- grants_full_entity_access (docs/22): only Administrator - a new
+-- entity created via the Entity Manager gets automatic create/read/edit/
+-- delete='all' for whichever role(s) carry this flag, so it is never left
+-- unusable the way "pqr" was before this existed.
+INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access) VALUES
+    ('role-sales-rep',   'Sales Representative', 'Manages accounts and contacts within their team(s)', 0, 0),
+    ('role-acct-mgr',    'Account Manager',      'Manages the ongoing commercial relationship, including credit terms', 0, 0),
+    ('role-finance',     'Finance Analyst',      'Financial oversight across all accounts, read-only on business fields', 0, 0),
+    ('role-admin',       'Administrator',        'Full access, all entities', 0, 1),
+    ('role-integration', 'Integration Service',  'Synthetic role for service credentials (read-only, all)', 1, 0);
 
 -- ------------------------------------------------------------
 -- ROLE PERMISSIONS - entity x action x access_level

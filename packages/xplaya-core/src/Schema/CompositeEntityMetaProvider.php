@@ -6,10 +6,13 @@ namespace Xplaya\Core\Schema;
 
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\Layout;
+use Xplaya\Core\Access\Meta\RelationDefinition;
+use Xplaya\Core\Access\Meta\RelationType;
 
 /**
  * Combines the two origins docs/10 §5 resolved the bootstrapping cycle
@@ -40,6 +43,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         private readonly EntityRegistry $codeDefinitions,
         private readonly DbEntityMetaProvider $dbDefinitions,
         private readonly EntityFormulaGatewayInterface $entityFormulas,
+        private readonly RelationGatewayInterface $relations,
     ) {
     }
 
@@ -90,6 +94,28 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             }
         }
 
+        // Relaciones administradas (docs/20): cada fila de
+        // xplaya_relation_definition aporta DOS RelationDefinition, una
+        // por lado - BelongsTo en la entidad "muchos" (la que tiene la
+        // columna FK), HasMany en la entidad "uno" - igual que ya conviven
+        // las 12 relaciones hardcodeadas de EntityRegistry. isset() de
+        // sobra: createRelation() ya validó que ambas entidades existían
+        // al crearse la relación, y hoy no hay forma de borrar una
+        // entidad, pero nunca está de más no asumirlo acá.
+        foreach ($this->relations->findAll() as $relation) {
+            if (isset($metaByName[$relation['manyEntity']])) {
+                $metaByName[$relation['manyEntity']] = $this->withRelations($metaByName[$relation['manyEntity']], [
+                    new RelationDefinition($relation['belongsToName'], RelationType::BelongsTo, $relation['oneEntity']),
+                ]);
+            }
+
+            if (isset($metaByName[$relation['oneEntity']])) {
+                $metaByName[$relation['oneEntity']] = $this->withRelations($metaByName[$relation['oneEntity']], [
+                    new RelationDefinition($relation['hasManyName'], RelationType::HasMany, $relation['manyEntity']),
+                ]);
+            }
+        }
+
         return $this->metaByName = $metaByName;
     }
 
@@ -113,6 +139,24 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 listFields: [...$meta->layout->listFields, ...$extraNames],
                 detailFields: [...$meta->layout->detailFields, ...$extraNames],
             ),
+        );
+    }
+
+    /**
+     * @param array<int, RelationDefinition> $extraRelations
+     */
+    private function withRelations(EntityMeta $meta, array $extraRelations): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            [...$meta->relations, ...$extraRelations],
+            $meta->layout,
+            $meta->formulaOnCreate,
+            $meta->formulaOnUpdate,
         );
     }
 

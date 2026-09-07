@@ -90,6 +90,24 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // ServiceCredentialGateway on purpose (see HumanUserGatewayInterface).
         'Xplaya\Core\Infrastructure\Persistence\HumanUserGateway'
             => 'human login lookup and password provisioning (docs/13)',
+
+        // Reads/writes xplaya_relation_definition - the administered
+        // entity-relation catalog (docs/20). Same bootstrapping cycle as
+        // SchemaGateway/EntityFormulaGateway above: CompositeEntityMetaProvider
+        // needs this to build EntityMeta::$relations, and EntityMeta is what
+        // DataAccess itself depends on - it cannot go through DataAccess either.
+        'Xplaya\Core\Infrastructure\Persistence\RelationGateway'
+            => 'entity-relation catalog reads/writes (docs/20)',
+
+        // Grants a Role automatic full access to a newly created entity
+        // (docs/22) - reads xplaya_role, writes xplaya_role_permission,
+        // both from SchemaSynchronizer::createEntity() itself, which
+        // cannot go through DataAccess for the same bootstrapping reason
+        // SchemaGateway/RelationGateway above cannot: the entity being
+        // granted access does not have a working ACL yet, that is the
+        // whole point of this gateway.
+        'Xplaya\Core\Infrastructure\Persistence\DefaultRolePermissionGateway'
+            => 'default role-permission grants on entity creation (docs/22)',
     ];
 
     /** Service ids that represent a database handle. */

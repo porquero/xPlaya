@@ -1,0 +1,96 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Nueva relación · {{ entity }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Nueva relación
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if otherEntities is empty %}
+        <div class="alert alert-warning" role="alert">
+            No hay otra entidad con la que relacionar <strong>{{ entity }}</strong> todavía.
+        </div>
+    {% else %}
+        <div class="card">
+            <div class="card-body">
+                <form method="post" action="{{ path('xplaya_admin_schema_relation_new', { entity: entity }) }}" data-entity="{{ entity|e('html_attr') }}">
+                    {# Diagrama de la relación (docs/24): entidad A > tipo < entidad B, en
+                       columnas, para que se lea de un vistazo qué se está declarando. El
+                       ícono central cambia con la selección (relation-diagram.js en app.js) -
+                       nada más se mueve, es puramente informativo. #}
+                    <div class="row g-2 align-items-center text-center mb-4 relation-diagram">
+                        <div class="col-12 col-md-5">
+                            <div class="label mb-1">Esta entidad</div>
+                            <div class="border rounded-3 p-3 fw-bold fs-4">{{ entity }}</div>
+                        </div>
+
+                        <div class="col-12 col-md-2">
+                            <div class="label mb-1">Tipo de relación</div>
+                            <div class="d-flex align-items-center justify-content-center gap-1 mb-1">
+                                <i class="ti ti-chevron-right text-muted"></i>
+                                <i class="ti ti-help-circle fs-2" id="relation-type-icon"></i>
+                                <i class="ti ti-chevron-left text-muted"></i>
+                            </div>
+                            <select id="relation-direction" name="direction" class="form-select" required>
+                                <option value="">—</option>
+                                <option value="manyToOne" {% if values.direction == 'manyToOne' %}selected{% endif %}>Muchos a uno</option>
+                                <option value="oneToMany" {% if values.direction == 'oneToMany' %}selected{% endif %}>Uno a muchos</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-5">
+                            <div class="label mb-1">Entidad relacionada</div>
+                            <select id="relation-otherEntity" name="otherEntity" class="form-select border rounded-3 fw-bold fs-4 text-center" required>
+                                <option value="">—</option>
+                                {% for name in otherEntities %}
+                                    <option value="{{ name }}" {% if name == values.otherEntity %}selected{% endif %}>{{ name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    {# Las dos etiquetas de abajo se recalculan en vivo (app.js) con el
+                       nombre real de la entidad a la que corresponde cada campo: belongsToName
+                       vive físicamente del lado "muchos" pero nombra a quién apunta (el lado
+                       "uno"); hasManyName vive del lado "uno" pero nombra la colección de
+                       registros del lado "muchos". Ese cruce es justo lo que se prestaba a
+                       confusión (ver docs/24 - corrección tras el caso Hijo/Padre). #}
+                    <div class="mb-3">
+                        <label for="relation-belongsToName" class="form-label">
+                            Nombre del campo en <strong id="relation-belongsToName-owner">—</strong>, apunta a <strong id="relation-belongsToName-target">—</strong>
+                        </label>
+                        <input type="text" id="relation-belongsToName" name="belongsToName" class="form-control" value="{{ values.belongsToName }}" placeholder="p. ej. papa" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="relation-hasManyName" class="form-label">
+                            Nombre de la colección en <strong id="relation-hasManyName-owner">—</strong>, agrupa los <strong id="relation-hasManyName-target">—</strong> relacionados
+                        </label>
+                        <input type="text" id="relation-hasManyName" name="hasManyName" class="form-control" value="{{ values.hasManyName }}" placeholder="p. ej. hijos" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="relation-fkColumn" class="form-label">Columna física (clave foránea)</label>
+                        <input type="text" id="relation-fkColumn" name="fkColumn" class="form-control" value="{{ values.fkColumn }}" placeholder="p. ej. papa_id" required>
+                    </div>
+
+                    <div class="alert alert-info" id="relation-preview" role="status">
+                        Completa el formulario para ver un resumen de la relación.
+                    </div>
+
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_add_relation') }}">
+
+                    <div class="form-footer d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Crear relación</button>
+                        <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-link">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

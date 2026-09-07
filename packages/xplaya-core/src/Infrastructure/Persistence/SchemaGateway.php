@@ -534,21 +534,34 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     }
 
     /**
-     * FieldType::Id and ::Enum have no mapping here on purpose -
-     * SchemaSynchronizer rejects both before addColumn() is ever called
-     * (docs/10 §7): Id is always the synthesized primary key, and Enum
-     * would need a value set this schema does not model yet.
+     * FieldType::Enum has no mapping here on purpose - it would need a
+     * value set this schema does not model yet, and SchemaSynchronizer
+     * rejects it before addColumn() is ever called (docs/10 §7).
+     *
+     * FieldType::Id DOES map here, to VARCHAR(24) - the exact shape every
+     * id column in this schema already has (createEntityTable() above:
+     * `id`, `created_by_id`, `modified_by_id`, `assigned_user_id`, all
+     * VARCHAR(24), matching IdGeneratorInterface's own id format). Until
+     * docs/20, addColumn() was simply never called with FieldType::Id -
+     * addField()'s public gate excludes it (still does, on purpose: an
+     * administrator adding an ordinary field never needs it) and nothing
+     * else called addColumn() at all. docs/20's createRelation() is the
+     * first caller that legitimately does: a relation's FK column is
+     * exactly this shape - a reference to another row's `id` - and
+     * SchemaSynchronizer::provisionField() reaches this directly with
+     * FieldType::Id for that one case.
      */
     private function sqlTypeFor(FieldType $type): string
     {
         return match ($type) {
+            FieldType::Id => 'VARCHAR(24)',
             FieldType::String => 'VARCHAR(255)',
             FieldType::Text => 'TEXT',
             FieldType::Int => 'INT',
             FieldType::Decimal => 'DECIMAL(14,2)',
             FieldType::Bool => 'TINYINT(1)',
             FieldType::DateTime => 'DATETIME',
-            FieldType::Id, FieldType::Enum => throw new \LogicException(sprintf(
+            FieldType::Enum => throw new \LogicException(sprintf(
                 'SchemaGateway cannot map FieldType::%s to a SQL column type in this phase (docs/10 §7).',
                 $type->name,
             )),

@@ -12,6 +12,10 @@
         Fórmulas
         {% if meta.formulaOnCreate or meta.formulaOnUpdate %}<span class="badge bg-blue-lt ms-1">configuradas</span>{% endif %}
     </a>
+    <a href="{{ path('xplaya_admin_schema_relation_new', { entity: meta.name }) }}" class="btn btn-outline-primary">
+        <i class="ti ti-arrows-right-left"></i>
+        Nueva relación
+    </a>
     {% if managed %}
         <a href="{{ path('xplaya_admin_schema_field_new', { entity: meta.name }) }}" class="btn btn-primary">
             <i class="ti ti-plus"></i>
@@ -64,6 +68,38 @@
             {% if meta.supportsTeamScope %}<span class="badge bg-azure-lt me-1">alcance team</span>{% endif %}
         </div>
     </div>
+
+    {% if meta.relations is not empty %}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Relaciones</h3></div>
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead>
+                        <tr>
+                            <th>Enlace</th>
+                            <th>Tipo</th>
+                            <th>Entidad relacionada</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for relation in meta.relations %}
+                            <tr>
+                                <td>{{ relation.name }}</td>
+                                <td>{{ relation.type.value }}</td>
+                                <td>
+                                    {% if relation.targetEntity != '*' %}
+                                        <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: relation.targetEntity }) }}">{{ relation.targetEntity }}</a>
+                                    {% else %}
+                                        <span class="text-secondary">cualquiera (polimórfica)</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
 
     <div class="card">
         <div class="table-responsive">

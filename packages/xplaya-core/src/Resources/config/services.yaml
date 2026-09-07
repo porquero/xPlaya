@@ -197,6 +197,24 @@ services:
     Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\EntityFormulaGateway
 
+    Xplaya\Core\Infrastructure\Persistence\RelationGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\RelationGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\RelationGateway
+
+    # Permisos por defecto en entidades nuevas (docs/22): a que rol(es)
+    # marcados con Role.grantsFullEntityAccess se les otorga acceso
+    # completo automatico cuando SchemaSynchronizer::createEntity() crea
+    # una entidad - separado de PermissionGatewayInterface (lectura, en
+    # tiempo de request) por el mismo motivo que RelationGateway esta
+    # separado de EntityGatewayInterface.
+    Xplaya\Core\Infrastructure\Persistence\DefaultRolePermissionGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\DefaultRolePermissionGateway
+
     # #[AsMessageHandler] ya lo etiqueta via autoconfigure - se declara
     # igual, explicito, porque es el unico consumidor de un mensaje de
     # Messenger que tiene el motor hoy.
@@ -249,6 +267,13 @@ services:
     Xplaya\Core\Http\Controller\EntityEditPageController: ~
     Xplaya\Core\Http\Controller\EntityDeletePageController: ~
 
+    # Picker/panel de registros relacionados (docs/21): buscador
+    # generico para el widget de seleccion y alta/baja de relaciones
+    # HasMany sin tabla de junction (docs/20).
+    Xplaya\Core\Http\Controller\EntityPickerSearchController: ~
+    Xplaya\Core\Http\Controller\EntityRelationAttachController: ~
+    Xplaya\Core\Http\Controller\EntityRelationDetachController: ~
+
     # Entity Manager real (docs/17) - administración de esquema, no de
     # registros: llama a Admin/SchemaSynchronizer, gateado por ROLE_ADMIN.
     Xplaya\Core\Http\Controller\SchemaOverviewPageController: ~
@@ -258,6 +283,7 @@ services:
     Xplaya\Core\Http\Controller\SchemaEnableCustomizationController: ~
     Xplaya\Core\Http\Controller\SchemaToggleCustomizableController: ~
     Xplaya\Core\Http\Controller\SchemaEntityFormulaPageController: ~  # docs/19
+    Xplaya\Core\Http\Controller\SchemaAddRelationPageController: ~  # docs/20
 
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
 

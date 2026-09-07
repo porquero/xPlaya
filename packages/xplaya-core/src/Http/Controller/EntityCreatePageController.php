@@ -23,6 +23,7 @@ use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Http\EntityFormFields;
@@ -82,7 +83,7 @@ final class EntityCreatePageController
             } catch (AccessException $e) {
                 return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
                     'type' => $type,
-                    'fields' => $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor)),
+                    'fields' => $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $data, $actor)),
                     'error' => $e->getMessage(),
                 ]));
             }
@@ -148,5 +149,53 @@ final class EntityCreatePageController
             static fn (array $row): array => ['id' => (string) $row['id'], 'name' => (string) ($row['name'] ?? $row['id'])],
             $result->rows,
         );
+    }
+
+    /**
+     * Pre-resolves, for every BelongsTo-backed FK field that already has a
+     * value (only reachable here on the error-redisplay branch - a brand
+     * new record has no current values yet), the target record's label
+     * (its own first listFields entry), so EntityFormFields never touches
+     * DataAccess itself (docs/21 - see EntityFormField's docblock). Skips
+     * a value silently, same as assignableUsers() above, when the actor
+     * cannot read the target record at all - the picker then just shows
+     * the raw id instead of a resolved label.
+     *
+     * @param array<string, mixed> $currentValues
+     * @return array<string, string>
+     */
+    private function relationLabels(EntityMeta $meta, array $currentValues, UserContext $actor): array
+    {
+        $labels = [];
+
+        foreach ($meta->relations as $relation) {
+            if ($relation->type !== RelationType::BelongsTo) {
+                continue;
+            }
+
+            $fkField = $relation->name . 'Id';
+            $value = $currentValues[$fkField] ?? null;
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            try {
+                $targetRow = $this->dataAccess->find($relation->targetEntity, (string) $value, $actor);
+            } catch (AccessException) {
+                continue;
+            }
+
+            if ($targetRow === null) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($relation->targetEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? null;
+            $labels[$fkField] = $labelField !== null && isset($targetRow[$labelField])
+                ? (string) $targetRow[$labelField]
+                : (string) $value;
+        }
+
+        return $labels;
     }
 }

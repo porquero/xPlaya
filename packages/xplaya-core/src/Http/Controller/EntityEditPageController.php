@@ -23,6 +23,7 @@ use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Http\EntityFormFields;
@@ -86,10 +87,12 @@ final class EntityEditPageController
 
                 return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
             } catch (AccessException $e) {
+                $mergedValues = [...$currentRow, ...$changes];
+
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                     'type' => $type,
                     'id' => $id,
-                    'fields' => $this->formFields->build($meta, [...$currentRow, ...$changes], $this->assignableUsers($meta, $actor)),
+                    'fields' => $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor)),
                     'error' => $e->getMessage(),
                 ]));
             }
@@ -98,7 +101,7 @@ final class EntityEditPageController
         return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
             'type' => $type,
             'id' => $id,
-            'fields' => $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor)),
+            'fields' => $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor)),
             'error' => null,
         ]));
     }
@@ -155,5 +158,49 @@ final class EntityEditPageController
             static fn (array $row): array => ['id' => (string) $row['id'], 'name' => (string) ($row['name'] ?? $row['id'])],
             $result->rows,
         );
+    }
+
+    /**
+     * Same as EntityCreatePageController::relationLabels() - kept as its
+     * own private copy rather than a shared service, matching how
+     * assignableUsers() above is already duplicated between the two
+     * controllers (docs/21).
+     *
+     * @param array<string, mixed> $currentValues
+     * @return array<string, string>
+     */
+    private function relationLabels(EntityMeta $meta, array $currentValues, UserContext $actor): array
+    {
+        $labels = [];
+
+        foreach ($meta->relations as $relation) {
+            if ($relation->type !== RelationType::BelongsTo) {
+                continue;
+            }
+
+            $fkField = $relation->name . 'Id';
+            $value = $currentValues[$fkField] ?? null;
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            try {
+                $targetRow = $this->dataAccess->find($relation->targetEntity, (string) $value, $actor);
+            } catch (AccessException) {
+                continue;
+            }
+
+            if ($targetRow === null) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($relation->targetEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? null;
+            $labels[$fkField] = $labelField !== null && isset($targetRow[$labelField])
+                ? (string) $targetRow[$labelField]
+                : (string) $value;
+        }
+
+        return $labels;
     }
 }

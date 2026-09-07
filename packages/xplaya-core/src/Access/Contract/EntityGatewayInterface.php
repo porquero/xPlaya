@@ -34,6 +34,17 @@ interface EntityGatewayInterface
     public function countRows(string $table, ?QueryFragment $scope, array $filters): int;
 
     /**
+     * Case-insensitive substring match (LIKE) on exactly one column -
+     * docs/21's relation pickers, deliberately not the generic filter
+     * language docs/12 §6 reserves for later. $term is escaped for LIKE's
+     * own wildcards (%, _) by the implementation before being embedded in
+     * a bound parameter; it is never concatenated into SQL.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function searchRows(string $table, ?QueryFragment $scope, string $column, string $term, int $limit): array;
+
+    /**
      * Rows of $table reachable from a record on the other side of a
      * dedicated junction table (Account -> Contacts via account_contact).
      *

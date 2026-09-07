@@ -8,6 +8,59 @@
                 <span class="form-check-label">{{ field.label }}</span>
             </label>
         </div>
+    {% elseif field.widget == 'relation' %}
+        {# Picker de registro único (docs/21): input oculto con el id real
+           + texto de solo lectura con la etiqueta resuelta por el
+           controlador (EntityFormField::$relationLabel) + botón que abre
+           el modal de búsqueda compartido (ver el JS en app.js). #}
+        <div class="mb-3">
+            <label class="form-label">{{ field.label }}</label>
+            <div class="input-group">
+                <input type="hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}">
+                <input type="text" class="form-control relation-display" id="field-{{ field.name }}-display" value="{{ field.relationLabel ?? field.value }}" readonly placeholder="Sin seleccionar">
+                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#picker-modal-{{ field.name }}">
+                    <i class="ti ti-search"></i>
+                    Buscar
+                </button>
+                {% if field.value %}
+                    <button type="button" class="btn btn-outline-secondary relation-clear" data-clear-for="field-{{ field.name }}" data-clear-display="field-{{ field.name }}-display">
+                        <i class="ti ti-x"></i>
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="modal modal-blur fade" id="picker-modal-{{ field.name }}" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Seleccionar {{ field.label }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ field.relationTarget }}" data-single-for="field-{{ field.name }}" data-single-display="field-{{ field.name }}-display" placeholder="Escribí para buscar...">
+                        <div class="list-group relation-picker-results"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
+                        {# docs/26 (corrección tras probarlo Cristian en vivo):
+                           cerrar el modal a mano con la API de Bootstrap
+                           (Modal.getOrCreateInstance().hide(), en app.js) en
+                           el mismo click que aplicaba la selección no
+                           cerraba de forma confiable - Bootstrap tira un
+                           warning de aria-hidden/foco y a veces se queda
+                           abierto. data-bs-dismiss="modal" usa el mismo
+                           mecanismo declarativo que ya usa "Cancelar" (el
+                           propio data-api de Bootstrap maneja el foco antes
+                           de ocultar) y sí cierra siempre - el listener
+                           propio de este botón (ver app.js) sigue aplicando
+                           la selección primero, porque corre en el mismo
+                           click antes de que el data-api de Bootstrap actúe. #}
+                        <button type="button" class="btn btn-primary relation-picker-confirm" data-bs-dismiss="modal" disabled>Seleccionar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
     {% else %}
         <div class="mb-3">
             <label for="field-{{ field.name }}" class="form-label">{{ field.label }}</label>

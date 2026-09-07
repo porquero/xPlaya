@@ -86,13 +86,14 @@ CREATE TABLE xplaya_team (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE xplaya_role (
-    id           VARCHAR(24)  NOT NULL,
-    name         VARCHAR(100) NOT NULL,
-    description  VARCHAR(500) NULL,
-    is_synthetic TINYINT(1)   NOT NULL DEFAULT 0, -- 1 = only assignable to user_type='service'
-    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted      TINYINT(1)   NOT NULL DEFAULT 0,
+    id                        VARCHAR(24)  NOT NULL,
+    name                      VARCHAR(100) NOT NULL,
+    description               VARCHAR(500) NULL,
+    is_synthetic              TINYINT(1)   NOT NULL DEFAULT 0, -- 1 = only assignable to user_type='service'
+    grants_full_entity_access TINYINT(1)   NOT NULL DEFAULT 0, -- 1 = SchemaSynchronizer::createEntity() grants this role create/read/edit/delete='all' on every new entity automatically (docs/22)
+    created_at                DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at               DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted                   TINYINT(1)   NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     UNIQUE KEY uq_role_name (name),
     KEY idx_role_deleted (deleted)
@@ -370,6 +371,33 @@ CREATE TABLE xplaya_entity_formula (
     created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_relation_definition (
+    id                  VARCHAR(24)  NOT NULL,
+    -- El lado "muchos" de la relacion (docs/20): la entidad que se lleva la
+    -- columna FK. En un Uno a Muchos "Account tiene muchos Contact",
+    -- many_entity = 'Contact', one_entity = 'Account'.
+    many_entity         VARCHAR(100) NOT NULL,
+    one_entity          VARCHAR(100) NOT NULL,
+    -- Nombre logico de la relacion vista desde many_entity (BelongsTo,
+    -- p. ej. 'account') - el campo FK que provisionField() agrega en
+    -- many_entity se llama '{belongs_to_name}Id', la misma convencion por
+    -- nombre que ya usa SymfonyFormulaEvaluator::resolveRelated() (docs/19).
+    belongs_to_name     VARCHAR(100) NOT NULL,
+    -- Nombre logico de la relacion vista desde one_entity (HasMany,
+    -- p. ej. 'contacts') - sin columna propia, solo metadata.
+    has_many_name       VARCHAR(100) NOT NULL,
+    -- Columna fisica agregada a la tabla de many_entity, explicita a
+    -- proposito (igual que field_definition.column_name) en vez de
+    -- derivada de belongs_to_name - TableNaming no hace esa conversion
+    -- (docs/20).
+    fk_column           VARCHAR(64)  NOT NULL,
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted             TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_relation_definition_pair (many_entity, one_entity)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE xplaya_schema_job (

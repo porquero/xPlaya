@@ -109,6 +109,13 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Cambio de tipo de un campo (docs/10 §8) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php::changeFieldType()`/`contractFieldTypeChange()` |
 | Administrar esquema por HTTP (crear entidad, agregar campo) | `packages/xplaya-core/src/Http/Controller/Schema*PageController.php` (docs/17, `#[IsGranted('ROLE_ADMIN')]`) |
 | Campos calculados (docs/19) | `packages/xplaya-core/src/Access/Contract/FormulaEvaluatorInterface.php`, implementado en `Infrastructure/Formula/SymfonyFormulaEvaluator.php` |
+| Relaciones administradas entre entidades (docs/20) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php::createRelation()`, servidas por `Schema/CompositeEntityMetaProvider.php` |
+| Picker/panel de registros relacionados (docs/21) | `packages/xplaya-core/src/Http/Controller/Entity{PickerSearch,RelationAttach,RelationDetach}Controller.php`, `Access/DataAccess.php::searchLabel()`/`relateViaForeignKey()` |
+| Permisos por defecto al crear una entidad (docs/22) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php::createEntity()`, `Access/Contract/DefaultRolePermissionGatewayInterface.php` |
+| Campos por defecto al crear una entidad (docs/23) | `packages/xplaya-core/src/Admin/SchemaSynchronizer.php::createEntity()` (llama a `provisionField()` para `name`/`detail`) |
+| Diagrama en "Nueva relación" (docs/24) | `packages/xplaya-core/src/Resources/views/admin/schema/relation_new.html.twig`, `backend/assets/app.js` |
+| Picker de "Seleccionar registros relacionados" excluye lo ya relacionado (docs/25) | `Access/DataAccess.php::searchLabel()`/`excludingAlreadyRelated()`, `Http/Controller/EntityPickerSearchController.php`, `entity/detail.html.twig`, `backend/assets/app.js` |
+| Confirmar/Cancelar en el picker single, "Solo disponibles" en el multi (docs/26) | `Access/DataAccess.php::searchLabel()`/`onlyUnassignedTo()`, `entity/_form_fields.html.twig`, `entity/detail.html.twig`, `backend/assets/app.js` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -242,6 +249,127 @@ cualquier entidad, gestionada o no por el Entity Manager), vía
 `CREATE TABLE xplaya_entity_formula` de docs/19 §2.1 en una base ya
 existente.
 
+También implementado (docs/20): **relaciones administradas entre
+entidades** — Entity Manager (docs/17) para relaciones, no solo campos:
+Uno a Muchos / Muchos a Uno únicamente (MySQL no distingue las dos, es la
+misma columna FK vista desde los dos lados — ver docs/20 §1), sin
+self-relations y una sola relación por par de entidades. Guardadas en
+`xplaya_relation_definition` (nueva, independiente de
+`entity_definition`/`field_definition`, mismo criterio que
+`xplaya_entity_formula`), servidas por `CompositeEntityMetaProvider::all()`
+junto con las 12 relaciones hardcodeadas de `EntityRegistry`.
+`SchemaSynchronizer::createRelation()` reusa el mismo cuerpo DDL-primero
+que `addField()` (extraído a `provisionField()`) para crear la columna FK
+con `FieldType::Id` — un tipo que `addField()` en su forma pública
+rechaza a propósito. El campo FK sigue la convención `{nombreRelación}Id`
+que `related()` (docs/19) ya esperaba, así que un script de fórmula lee a
+través de una relación creada acá sin ningún cambio al evaluador.
+Deliberadamente solo administración: no hay picker ni panel de registros
+relacionados en el CRUD (docs/14) todavía — ver docs/20 §5. Requiere el
+`CREATE TABLE xplaya_relation_definition` de docs/20 §2 en una base ya
+existente.
+
+También implementado (docs/21): **picker y panel de registros
+relacionados** — lo que docs/20 §5 dejó pendiente. Un `BelongsTo` se
+edita ahora con un campo de selección (`EntityFormFields`, widget
+`'relation'`) que abre un modal de búsqueda; un `HasMany` sin tabla de
+junction (lo único que produce `createRelation()`, docs/20 §4) muestra en
+el detalle una tabla con los registros ya relacionados, un botón para
+seleccionar más y "Quitar" por fila. La búsqueda del modal
+(`DataAccess::searchLabel()`, `GET /entities/{type}/picker`) es un `LIKE`
+angosto sobre `Layout::listFields[0]` — deliberadamente separado del
+lenguaje de filtro genérico que docs/12 §6 sigue reservando para después.
+`DataAccess::relate()` ahora sí resuelve `HasMany` con `viaTable = null`
+(`relateViaForeignKey()`), el hueco que docs/20 §5 dejó anotado. Vincular
+o quitar es editar el campo FK del registro destino
+(`EntityRelationAttachController`/`EntityRelationDetachController`), no
+un mecanismo nuevo — por eso `ManyToMany` (tabla de junction real) queda
+fuera de esta ronda, ver docs/21 §5.
+
+También implementado (docs/22): **permisos por defecto al crear una
+entidad**. Antes de esta ronda, una entidad nueva (Entity Manager,
+docs/17) nacía sin ninguna fila en `role_permission` — "sin establecer
+deniega" (docs/09) también aplica ahí, así que ni un usuario `isAdmin`
+podía usarla hasta insertar permisos a mano (le pasó a Cristian con la
+entidad "pqr"). `Role` tiene ahora un campo `grantsFullEntityAccess`
+(bandera explícita, no una convención de id/nombre ni un bypass de
+`isAdmin`) — `SchemaSynchronizer::createEntity()` le otorga
+create/read/edit/delete='all' a cada rol así marcado, para toda entidad
+nueva, vía `DefaultRolePermissionGatewayInterface` (separado de
+`PermissionGatewayInterface`, que es de solo lectura para
+`ScopeResolver`/`FieldSecurity`). `Role` ya era una entidad de CRUD
+genérico completa (docs/14); esta ronda solo le agrega el campo nuevo y
+un link en el menú, detrás de `ROLE_ADMIN`. Deliberadamente acotado: sin
+pantalla de administración de permisos (matriz por entidad/acción,
+excepciones de campo, alta de roles) y sin arreglo retroactivo para
+entidades que ya quedaron sin permisos — ver docs/22 §6.
+
+También implementado (docs/23): **campos por defecto al crear una
+entidad**. Antes de esta ronda, `createEntity()` provisionaba una tabla
+con solo columnas de sistema — sin ningún campo de negocio,
+`DbEntityMetaProvider::toMeta()` armaba un `Layout::listFields` vacío, y
+el listado de esa entidad no mostraba nada salvo el ícono de "Editar"
+(bug real reportado por Cristian). Ahora `createEntity()` provisiona
+`name` (`String`, anulable) y `detail` (`Text`, anulable) con la misma
+`provisionField()` que ya usan `addField()`/`createRelation()` (docs/20)
+— sin tocar `Layout` ni ninguna plantilla, porque `DbEntityMetaProvider`
+deriva el layout de los campos de negocio en `field_definition`
+dinámicamente. Efecto secundario a tener presente: como ese layout no
+distingue "para el listado" de "solo para el detalle", `detail` también
+aparece como columna en el listado, no solo en el detalle — ver docs/23
+para el porqué y una posible mejora futura. Solo hacia adelante, mismo
+criterio que docs/22: una entidad ya creada sin estos campos (como "pqr")
+no los recibe retroactivamente.
+
+También implementado (docs/24): **diagrama en "Nueva relación"** — la
+misma vista de docs/20, reestructurada para que se lea "entidad A > tipo
+de relación < entidad B" en tres columnas, con un ícono central
+(`ti-arrows-join`/`ti-arrows-split`, vía un bloque nuevo en `app.js`) que
+cambia según el tipo elegido. Puramente visual: ni
+`SchemaAddRelationPageController` ni `createRelation()` cambiaron. Se
+sacó el texto de ayuda (`form-hint`) que tenía el formulario — y tras un
+reporte real (relación Hijo/Padre con `belongsToName`/`hasManyName`
+cargados al revés, sin bug de motor de por medio: docs/20 se cumplió al
+pie de la letra dados esos inputs) se reemplazó ese hint por
+retroalimentación viva: las etiquetas de `belongsToName`/`hasManyName`
+ahora muestran el nombre real de la entidad a la que corresponde cada
+una, y debajo de `fkColumn` hay un resumen en lenguaje llano
+(`#relation-preview`) que se recalcula con cada tecla. La relación ya
+creada con nombres invertidos se corrige a mano (mismo patrón que "pqr",
+docs/22) — SQL en docs/24.
+
+También implementado (docs/25): el picker de **"Seleccionar registros
+relacionados"** (`attach-modal`, docs/21) ahora excluye del resultado los
+registros que ya apuntan al registro desde el que se abrió — antes
+`searchLabel()` no tenía forma de saberlo y el picker terminaba mostrando
+exactamente lo mismo que la tabla de arriba, con nada nuevo para elegir.
+`searchLabel()` suma dos parámetros opcionales (`excludeRelatedToType`/
+`Id`) que arman una condición extra sobre el mismo `QueryFragment` de scope
+(`{columna FK} IS NULL OR {columna FK} != :id`), resuelta con el mismo
+`fkColumnFor()` que ya usaba `relate()`; se degrada a una búsqueda sin
+filtrar, sin tirar error, si la relación no existe. El picker de selección
+única (BelongsTo) no manda estos parámetros — ahí no aplica.
+
+También implementado (docs/26, mismo hilo que docs/25): en el picker
+single (BelongsTo) el click en un resultado ya no aplica y cierra el modal
+al toque — sólo lo marca como pendiente (fila resaltada, botón
+"Relacionar" del nuevo `modal-footer` habilitado); "Cancelar" cierra sin
+aplicar nada. "Relacionar" cierra vía `data-bs-dismiss="modal"` (no a mano
+con `Modal.getOrCreateInstance().hide()` — eso no cerraba de forma
+confiable, encontrado por Cristian probándolo en vivo). En el picker multi
+se agregó el switch **"Solo disponibles"**, activado por defecto, que en
+vez de excluir sólo lo que ya apunta a ESTE registro (docs/25) excluye
+cualquier fila ya asignada a CUALQUIER otro registro de la misma relación
+(`DataAccess::searchLabel()` suma `onlyUnassignedTo`) — evita reasignar
+sin querer un registro que ya pertenece a otra entidad. En el picker
+single, lo que Cristian pedía como "Solo disponibles" resultó ser algo más
+simple: que la selección YA puesta en ese campo no vuelva a aparecer en la
+lista de resultados (confundía verla de nuevo al buscar otra opción) — un
+filtro puramente client-side en `renderResults()` (compara contra
+`document.getElementById(singleFor).value`), sin switch ni cambios de
+servidor, porque acá nunca hay un motivo legítimo para querer ver la
+selección actual entre los resultados de una búsqueda de otro valor.
+
 También implementado (docs/10 §7, alcance reducido — "solo el camino
 instantáneo"): **`SchemaSynchronizer`** crea una entidad (tabla vacía, solo
 columnas de sistema) y agrega un campo cuando la operación es instantánea
@@ -293,15 +421,25 @@ La estructura es la de docs/11 §2 — `Access/` (motor), `Schema/` (productor
 de metadatos), `Admin/` (`SchemaSynchronizer`, docs/10 §7) — más `Http/` y
 `Command/` de docs/12, y `deptrac.yaml` la verifica en cada build.
 
-**Falta**: gestión de usuarios (alta, roles, equipos) desde una UI —
-sigue siendo solo consola (`xplaya:user:set-password`,
-`xplaya:user:set-admin`). El CRUD humano de registros (docs/14) cubre
-Account/Contact/Task pero sin UI de relaciones, sin ocultar acciones que
-el rol no tiene permitidas, y sin el sistema de i18n de etiquetas de
-docs/04 §7 (sigue sin construirse). El Entity Manager real (docs/17)
-cubre crear entidad y agregar campo; falta editar/borrar una entidad o
-campo ya creado, catálogo de valores para `Enum`, y la UI de cambio de
-tipo de campo (docs/10 §8, sigue por consola).
+**Falta**: gestión de usuarios (alta, equipos) desde una UI — sigue
+siendo solo consola (`xplaya:user:set-password`, `xplaya:user:set-admin`).
+`Role` sí es administrable por frontend desde docs/22 (CRUD genérico +
+`grantsFullEntityAccess`), pero solo eso — no hay pantalla de permisos
+(matriz de entidad/acción/alcance por rol, excepciones de campo,
+permisos globales): eso sigue siendo SQL a mano sobre `role_permission`/
+`role_permission_field`/`role_permission_global` (docs/22 §6). El CRUD
+humano de registros (docs/14) cubre Account/Contact/Task con picker y
+panel de registros relacionados (docs/21) para `BelongsTo`/`HasMany` sin
+junction, pero no para `ManyToMany` (docs/21 §5 — necesita un escritor de
+junction genérico que no existe), sin ocultar acciones que el rol no
+tiene permitidas, y sin el sistema de i18n de etiquetas de docs/04 §7
+(sigue sin construirse). El
+Entity Manager real (docs/17, docs/20) cubre crear entidad, agregar campo
+y declarar una relación Uno a Muchos/Muchos a Uno; falta editar/borrar
+una entidad, campo o relación ya creados, catálogo de valores para
+`Enum`, relaciones Muchos a Muchos/Uno a Uno o con self-relations
+(docs/20 §5), y la UI de cambio de tipo de campo (docs/10 §8, sigue por
+consola).
 De `SchemaSynchronizer` (docs/10 §6, §8): concurrencia entre instancias
 distintas (el lock de docs/10 §8 es de una sola instancia contra sí misma),
 rollback más allá de que `failed` sea terminal, un destino `NOT NULL` en

@@ -7,6 +7,7 @@ namespace Xplaya\Core\Http;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\RelationType;
 
 /**
  * Turns an entity's detailFields into the list of inputs the create/edit
@@ -33,11 +34,13 @@ final class EntityFormFields
     /**
      * @param array<string, mixed> $currentValues Logical name => value, as returned by DataAccess::find(), or [] for a new record
      * @param array<int, array{id: string, name: string}> $assignableUsers Candidates for the assignedUserId select; empty falls back to a plain text input
+     * @param array<string, string> $relationLabels FK field logical name => pre-resolved display text for its current value (docs/21) - see EntityFormField's docblock
      * @return array<int, EntityFormField>
      */
-    public function build(EntityMeta $meta, array $currentValues, array $assignableUsers): array
+    public function build(EntityMeta $meta, array $currentValues, array $assignableUsers, array $relationLabels = []): array
     {
         $fields = [];
+        $belongsToTargetsByFkField = $this->belongsToTargetsByFkField($meta);
 
         foreach ($meta->layout->detailFields as $logicalName) {
             $field = $meta->fieldByLogicalName($logicalName);
@@ -62,6 +65,25 @@ final class EntityFormFields
                 continue;
             }
 
+            // A field named "{relation}Id" for a BelongsTo relation
+            // (docs/20 - admin-created, or one of EntityRegistry's own
+            // hardcoded ones, e.g. Contact.account) gets the search-modal
+            // picker instead of a raw id text box (docs/21). Checked
+            // before the generic FieldType::Id => 'text' fallback below,
+            // which stays exactly as-is for a plain FK-shaped field that
+            // is not actually tied to a declared relation.
+            if (isset($belongsToTargetsByFkField[$logicalName])) {
+                $fields[] = new EntityFormField(
+                    $logicalName,
+                    $label,
+                    'relation',
+                    $value,
+                    relationTarget: $belongsToTargetsByFkField[$logicalName],
+                    relationLabel: $relationLabels[$logicalName] ?? null,
+                );
+                continue;
+            }
+
             $widget = match ($field->type) {
                 FieldType::Text => 'textarea',
                 FieldType::Int => 'number',
@@ -82,6 +104,19 @@ final class EntityFormFields
         }
 
         return $fields;
+    }
+
+    /** @return array<string, string> FK field logical name ("{relation}Id") => target entity, for every BelongsTo relation on $meta. */
+    private function belongsToTargetsByFkField(EntityMeta $meta): array
+    {
+        $map = [];
+        foreach ($meta->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo) {
+                $map[$relation->name . 'Id'] = $relation->targetEntity;
+            }
+        }
+
+        return $map;
     }
 
     /** 'creditLimit' -> 'Credit limit'. No i18n dictionary yet (docs/04 §7 notes one is still pending) - this is a placeholder, not that system. */

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Xplaya\Core\Admin;
 
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
+use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
@@ -64,6 +66,8 @@ final class SchemaSynchronizer
         private readonly EntityMetaProviderInterface $entities,
         private readonly FormulaEvaluatorInterface $formulas,
         private readonly EntityFormulaGatewayInterface $entityFormulas,
+        private readonly RelationGatewayInterface $relations,
+        private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
         private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
@@ -112,7 +116,37 @@ final class SchemaSynchronizer
         $this->schema->insertEntityDefinition($id, $name, $tableName, $supportsOwnScope, $supportsTeamScope);
         $this->schema->insertEntityTypeCatalogRow($name);
 
+        // docs/23: sin esto, una entidad nueva nace con SOLO columnas de
+        // sistema (id/created_at/modified_at/.../deleted) - ninguna de
+        // ellas entra en Layout::listFields (DbEntityMetaProvider::toMeta()
+        // arma el listado a partir de los campos de NEGOCIO, ver esa
+        // clase), así que el listado quedaba sin nada que mostrar salvo la
+        // columna de acciones. `name`/`detail` son campos de negocio
+        // comunes a cualquier entidad - se provisionan igual que
+        // addField() los provisionaría a mano (misma provisionField(),
+        // DDL primero), así que ya aparecen en el listado y el detalle sin
+        // tocar Layout ni ninguna plantilla: DbEntityMetaProvider deriva
+        // el layout de field_definition automáticamente. Los dos quedan
+        // anulables: 'detail' (Text) no puede ser NOT NULL en absoluto
+        // (addField() mismo lo rechaza, MySQL no admite DEFAULT en TEXT), y
+        // 'name' anulable evita inventar un default arbitrario para un
+        // campo que es, por naturaleza, distinto en cada fila.
+        $this->provisionField($name, 'name', 'name', FieldType::String, nullable: true, defaultValue: null, isPersonalData: false);
+        $this->provisionField($name, 'detail', 'detail', FieldType::Text, nullable: true, defaultValue: null, isPersonalData: false);
+
         $this->schema->markEntityReady($id);
+
+        // docs/22: sin esto, la entidad recién creada nace sin ninguna
+        // fila en xplaya_role_permission - "sin establecer deniega"
+        // (docs/09) se aplica también acá, así que ni el rol marcado como
+        // administrador podría usarla hasta que alguien insertara permisos
+        // a mano (lo que pasó con "pqr"). Corre DESPUÉS de markEntityReady():
+        // si esto fallara, mejor una entidad ready pero sin accesos
+        // automáticos (arreglable desde Roles) que una entidad a medio
+        // crear por un error en un paso que ni siquiera toca su DDL.
+        foreach ($this->defaultRolePermissions->findRoleIdsGrantingFullAccessByDefault() as $roleId) {
+            $this->defaultRolePermissions->grantFullEntityAccess($roleId, $name);
+        }
     }
 
     /**
@@ -221,6 +255,38 @@ final class SchemaSynchronizer
             );
         }
 
+        $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData);
+    }
+
+    /**
+     * Shared DDL-first field provisioning: runs the ALTER TABLE, verifies
+     * it against information_schema, then writes field_definition - in
+     * that order, on purpose (docs/10 §2, see the comment this method was
+     * extracted from). addField() is the public, validated entry point
+     * for an administrator adding an ordinary field; createRelation()
+     * (docs/20) also calls this directly to provision a relation's FK
+     * column, which needs FieldType::Id - a type addField() itself
+     * refuses via UNSUPPORTED_FIELD_TYPES. That gate exists for
+     * admin-chosen field types on the public path, not for the FK
+     * columns this class generates internally for a relation.
+     *
+     * Every check addField() already runs before reaching this point
+     * (entity exists, is customizable, no logical/physical name
+     * collision) is assumed to already have happened - this method does
+     * no validation of its own beyond what SchemaGatewayInterface itself
+     * enforces via addColumn()/verifyColumn().
+     *
+     * @return string The new field's id.
+     */
+    private function provisionField(
+        string $entityName,
+        string $logicalName,
+        string $columnName,
+        FieldType $type,
+        bool $nullable,
+        ?string $defaultValue,
+        bool $isPersonalData,
+    ): string {
         $entity = $this->schema->findEntityDefinitionByName($entityName)
             ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
 
@@ -284,6 +350,112 @@ final class SchemaSynchronizer
         );
 
         $this->schema->markFieldReady($fieldId);
+
+        return $fieldId;
+    }
+
+    /**
+     * Declares a One-to-Many/Many-to-One relationship between two
+     * entities (docs/20) - the only relation shape this phase supports,
+     * naming it the way EspoCRM's Entity Manager does for the same
+     * concept (https://docs.espocrm.com/administration/entity-manager/#relationships).
+     * $manyEntity is the side that gets the FK column (e.g. 'Contact' in
+     * "Account tiene muchos Contact"); $oneEntity is the side referenced
+     * by it ('Account'). Deliberately administer-only for now: this
+     * creates the FK field and the metadata that lets related() (docs/19)
+     * and a future picker/panel UI resolve the relation, but builds no
+     * picker or panel of its own yet - and, per docs/20, refuses a
+     * self-relation and a second relation between the same pair of
+     * entities (in either direction).
+     *
+     * Reuses provisionField() directly - the exact DDL-first machinery
+     * addField() itself uses - with FieldType::Id, which addField()'s own
+     * public gate refuses (that type is normally reserved for the
+     * synthesized primary key). The FK field's logical name always
+     * follows "{belongsToRelationName}Id", the same string convention
+     * SymfonyFormulaEvaluator::resolveRelated() already relies on for
+     * code-defined BelongsTo relations (docs/19) - so related() works
+     * identically for a relation created here, with no change to the
+     * evaluator.
+     */
+    public function createRelation(
+        string $manyEntity,
+        string $oneEntity,
+        string $belongsToRelationName,
+        string $hasManyRelationName,
+        string $fkColumnName,
+    ): void {
+        if ($manyEntity === $oneEntity) {
+            throw new \InvalidArgumentException(
+                'Una entidad no puede relacionarse consigo misma en esta fase (docs/20) - las '
+                . 'self-relations quedan fuera de alcance.',
+            );
+        }
+
+        if (!$this->entities->has($manyEntity)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $manyEntity));
+        }
+
+        if (!$this->entities->has($oneEntity)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $oneEntity));
+        }
+
+        if (trim($belongsToRelationName) === '' || trim($hasManyRelationName) === '') {
+            throw new \InvalidArgumentException('Los dos nombres de relación son obligatorios.');
+        }
+
+        // Docs/20 "caso simple primero": una sola relación por par de
+        // entidades, sin importar la dirección - existsBetween() chequea
+        // las dos.
+        if ($this->relations->existsBetween($manyEntity, $oneEntity)) {
+            throw new \LogicException(sprintf(
+                'Ya existe una relación entre "%s" y "%s" - por ahora esta fase permite una sola '
+                . 'relación por par de entidades (docs/20).',
+                $manyEntity,
+                $oneEntity,
+            ));
+        }
+
+        $manyMeta = $this->entities->get($manyEntity);
+        $oneMeta = $this->entities->get($oneEntity);
+
+        if ($manyMeta->relation($belongsToRelationName) !== null || $manyMeta->fieldByLogicalName($belongsToRelationName) !== null) {
+            throw new \LogicException(sprintf(
+                '"%s" ya tiene un campo o relación llamado "%s".',
+                $manyEntity,
+                $belongsToRelationName,
+            ));
+        }
+
+        if ($oneMeta->relation($hasManyRelationName) !== null || $oneMeta->fieldByLogicalName($hasManyRelationName) !== null) {
+            throw new \LogicException(sprintf(
+                '"%s" ya tiene un campo o relación llamado "%s".',
+                $oneEntity,
+                $hasManyRelationName,
+            ));
+        }
+
+        // provisionField() hace su propio chequeo de colisión lógica/física
+        // (fieldExists() + describeColumns()) sobre "{belongsToRelationName}Id"
+        // y $fkColumnName - no hace falta repetirlo acá.
+        $this->provisionField(
+            $manyEntity,
+            $belongsToRelationName . 'Id',
+            $fkColumnName,
+            FieldType::Id,
+            nullable: true,
+            defaultValue: null,
+            isPersonalData: false,
+        );
+
+        $this->relations->insert(
+            $this->ids->generate(),
+            $manyEntity,
+            $oneEntity,
+            $belongsToRelationName,
+            $hasManyRelationName,
+            $fkColumnName,
+        );
     }
 
     /**

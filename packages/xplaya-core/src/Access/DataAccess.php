@@ -23,6 +23,7 @@ use Xplaya\Core\Access\Permission\Action;
 use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Permission\GlobalPermissionValue;
 use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\Query\QueryFragment;
 use Xplaya\Core\Access\Query\ResultCollection;
 use Xplaya\Core\Access\Query\ScopePredicate;
 use Xplaya\Core\Access\UserContext;
@@ -282,20 +283,36 @@ final class DataAccess implements DataAccessInterface
             $orderBy[$this->mapper->columnForReadableField($targetMeta, (string) $logicalName, $readable)] = $direction;
         }
 
-        [$rows, $total] = match ($relation->type) {
-            RelationType::ManyToMany, RelationType::HasMany => $this->relateViaJunction(
-                $sourceEntityType, $sourceId, $relation->viaTable, $targetMeta, $targetPredicate, $orderBy, $criteria,
-            ),
-            RelationType::PolymorphicChildren => $this->relateViaParentColumns(
-                $sourceEntityType, $sourceId, $targetMeta, $targetPredicate, $orderBy, $criteria,
-            ),
-            default => throw new \InvalidArgumentException(sprintf(
-                'Relation "%s" on "%s" is of type "%s", which relate() does not handle yet.',
-                $relationName,
-                $sourceEntityType,
-                $relation->type->value,
-            )),
-        };
+        // HasMany splits in two, unlike the match() below might suggest:
+        // ManyToMany and a junction-backed HasMany (viaTable set, e.g. a
+        // future dedicated junction) share relateViaJunction(); a HasMany
+        // with no junction table - what docs/20's createRelation() always
+        // produces - has no junction to join through at all, and is
+        // resolved by relateViaForeignKey() instead (a plain filter on the
+        // FK column that the reciprocal BelongsTo relation put on
+        // $targetMeta). Before docs/21, this second case was an
+        // unconditional throw - nothing ever called relate() on a
+        // docs/20 relation, because there was no picker/panel yet.
+        if ($relation->type === RelationType::HasMany && $relation->viaTable === null) {
+            [$rows, $total] = $this->relateViaForeignKey(
+                $sourceEntityType, $targetMeta, $sourceId, $targetPredicate, $orderBy, $criteria,
+            );
+        } else {
+            [$rows, $total] = match ($relation->type) {
+                RelationType::ManyToMany, RelationType::HasMany => $this->relateViaJunction(
+                    $sourceEntityType, $sourceId, $relation->viaTable, $targetMeta, $targetPredicate, $orderBy, $criteria,
+                ),
+                RelationType::PolymorphicChildren => $this->relateViaParentColumns(
+                    $sourceEntityType, $sourceId, $targetMeta, $targetPredicate, $orderBy, $criteria,
+                ),
+                default => throw new \InvalidArgumentException(sprintf(
+                    'Relation "%s" on "%s" is of type "%s", which relate() does not handle yet.',
+                    $relationName,
+                    $sourceEntityType,
+                    $relation->type->value,
+                )),
+            };
+        }
 
         return new ResultCollection(
             $this->maskRows($targetMeta, $rows, $actor, Action::Read),
@@ -340,6 +357,56 @@ final class DataAccess implements DataAccessInterface
         ];
     }
 
+    /**
+     * Resolves a docs/20 HasMany (no junction table) by filtering
+     * $targetMeta's own table on the FK column that its reciprocal
+     * BelongsTo relation put there - the mirror image of BelongsTo's own
+     * resolution, which is a plain column read (docs/19's related()).
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: int}
+     */
+    private function relateViaForeignKey(
+        string $sourceEntityType,
+        EntityMeta $targetMeta,
+        string $sourceId,
+        ScopePredicate $targetPredicate,
+        array $orderBy,
+        QueryCriteria $criteria,
+    ): array {
+        $filters = [$this->fkColumnFor($targetMeta, $sourceEntityType) => $sourceId];
+
+        return [
+            $this->gateway->fetchRows(
+                $targetMeta->table, $targetPredicate->where, $filters, $orderBy, $criteria->limit, $criteria->offset,
+            ),
+            $this->gateway->countRows($targetMeta->table, $targetPredicate->where, $filters),
+        ];
+    }
+
+    /**
+     * Finds, on $targetMeta, the physical FK column that points back at
+     * $sourceEntityType - the column docs/20's createRelation() created
+     * alongside the reciprocal BelongsTo RelationDefinition it always adds
+     * to the "many" side. Safe to assume there is at most one: docs/20
+     * refuses a second relation between the same pair of entities in
+     * either direction, so at most one BelongsTo on $targetMeta can ever
+     * target $sourceEntityType.
+     */
+    private function fkColumnFor(EntityMeta $targetMeta, string $sourceEntityType): string
+    {
+        foreach ($targetMeta->relations as $candidate) {
+            if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $sourceEntityType) {
+                return $targetMeta->columnFor($candidate->name . 'Id');
+            }
+        }
+
+        throw new \LogicException(sprintf(
+            '"%s" has no BelongsTo relation pointing back at "%s" - relate() cannot resolve the foreign key column.',
+            $targetMeta->name,
+            $sourceEntityType,
+        ));
+    }
+
     /** @return array{0: array<int, array<string, mixed>>, 1: int} */
     private function relateViaParentColumns(
         string $sourceEntityType,
@@ -360,6 +427,125 @@ final class DataAccess implements DataAccessInterface
             ),
             $this->gateway->countRows($targetMeta->table, $targetPredicate->where, $filters),
         ];
+    }
+
+    public function searchLabel(
+        string $entityType,
+        string $term,
+        UserContext $actor,
+        int $limit = 20,
+        ?string $excludeRelatedToType = null,
+        ?string $excludeRelatedToId = null,
+        bool $onlyUnassignedTo = false,
+    ): ResultCollection {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Read);
+
+        $scope = $predicate->where;
+        if ($excludeRelatedToType !== null) {
+            try {
+                // docs/26: cuando el picker pide "solo disponibles", la
+                // columna FK debe estar vacía del todo - más estricto que
+                // "no apunta a ESTE registro" (docs/25), porque también
+                // descarta lo que ya pertenece a OTRO registro de la misma
+                // relación (evita robarle un hijo a otro padre sin querer).
+                // Si no se pide, se mantiene el filtro original de docs/25.
+                $scope = $onlyUnassignedTo
+                    ? $this->onlyUnassignedTo($meta, $excludeRelatedToType, $scope)
+                    : ($excludeRelatedToId !== null
+                        ? $this->excludingAlreadyRelated($meta, $excludeRelatedToType, $excludeRelatedToId, $scope)
+                        : $scope);
+            } catch (\LogicException) {
+                // $entityType has no BelongsTo relation pointing back at
+                // $excludeRelatedToType - a stale or malformed request (the
+                // relation catalog changed since the page rendered, or a
+                // hand-crafted query string). Degrade to an unfiltered
+                // search rather than a 500, same spirit as the
+                // AccessException handling in EntityPickerSearchController.
+            }
+        }
+
+        $readable = $this->fieldSecurity->readableFields(
+            $predicate->fullAccess ? $this->rolesGrantingFullAccess($predicate) : $predicate->contributingRoleIds,
+            $entityType,
+        );
+
+        $labelField = $meta->layout->listFields[0] ?? null;
+        $term = trim($term);
+
+        $hasUsableLabel = $labelField !== null
+            && $meta->fieldByLogicalName($labelField) !== null
+            && in_array($labelField, $readable, true);
+
+        if (!$hasUsableLabel || $term === '') {
+            // Sin campo etiqueta legible por este actor, o sin término
+            // todavía (el picker recién abrió el modal) - se degrada a
+            // listar sin filtrar en vez de fallar: un picker vacío es peor
+            // que uno sin buscador.
+            $rows = $this->gateway->fetchRows($meta->table, $scope, [], [], $limit, 0);
+
+            return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), count($rows));
+        }
+
+        $column = $this->mapper->columnForReadableField($meta, $labelField, $readable);
+        $rows = $this->gateway->searchRows($meta->table, $scope, $column, $term, $limit);
+
+        return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), count($rows));
+    }
+
+    /**
+     * ANDs an extra "no está ya apuntando a este registro" sobre el scope de
+     * lectura - lo que usa el picker de "Seleccionar registros relacionados"
+     * (docs/21) para no volver a ofrecer lo que la tabla de arriba ya
+     * lista (docs/25: reporte real de Cristian - sin esto, el picker
+     * mostraba exactamente las mismas filas ya relacionadas, porque un
+     * searchLabel() genérico no tenía forma de saber que se lo llamaba en
+     * el contexto de una relación puntual).
+     *
+     * Mismo lookup que fkColumnFor() (usado por relate()) - columna física,
+     * no nombre lógico, porque esto alimenta directo un QueryFragment a
+     * nivel de gateway, no un payload que pase por RowMapper.
+     */
+    private function excludingAlreadyRelated(EntityMeta $meta, string $relatedType, string $relatedId, ?QueryFragment $existing): QueryFragment
+    {
+        $column = $meta->table . '.' . $this->fkColumnFor($meta, $relatedType);
+
+        return $this->combineScope(
+            $existing,
+            sprintf('(%s IS NULL OR %s != :pickerExcludeId)', $column, $column),
+            ['pickerExcludeId' => $relatedId],
+        );
+    }
+
+    /**
+     * ANDs "esta columna FK está vacía" sobre el scope de lectura (docs/26)
+     * - el botón "Solo disponibles", activado por defecto, del picker
+     * multi: a diferencia de excludingAlreadyRelated() (que sólo saca lo
+     * que ya apunta a ESTE registro), esto saca cualquier fila ya asignada
+     * a CUALQUIER registro de la relación, para no reasignar sin querer
+     * algo que ya pertenece a otra entidad. Mismo fkColumnFor() que el
+     * resto de este archivo.
+     */
+    private function onlyUnassignedTo(EntityMeta $meta, string $relatedType, ?QueryFragment $existing): QueryFragment
+    {
+        $column = $meta->table . '.' . $this->fkColumnFor($meta, $relatedType);
+
+        return $this->combineScope($existing, sprintf('%s IS NULL', $column));
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    private function combineScope(?QueryFragment $existing, string $sql, array $parameters = []): QueryFragment
+    {
+        if ($existing === null) {
+            return new QueryFragment($sql, $parameters);
+        }
+
+        return new QueryFragment(
+            sprintf('(%s) AND (%s)', $existing->sql, $sql),
+            $existing->parameters + $parameters,
+        );
     }
 
     private function junctionColumnFor(string $entityName): string

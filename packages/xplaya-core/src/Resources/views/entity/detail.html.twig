@@ -45,6 +45,75 @@
         </div>
     </div>
 
+    {# Panel de registros relacionados (docs/21) - uno por cada relación
+       HasMany sin tabla de junction (docs/20). ManyToMany queda fuera de
+       esta ronda, ver docs/21 §5. #}
+    {% for section in relatedSections %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <h3 class="card-title">{{ section.name }} ({{ section.total }})</h3>
+                <div class="card-actions">
+                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}">
+                        <i class="ti ti-link"></i>
+                        Seleccionar registros relacionados
+                    </button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <tbody>
+                        {% for related in section.rows %}
+                            <tr>
+                                <td>
+                                    <a href="{{ path('xplaya_entity_detail', { type: section.targetEntity, id: related.id }) }}">{{ related.label }}</a>
+                                </td>
+                                <td class="w-1">
+                                    <form method="post" action="{{ path('xplaya_entity_relation_detach', { type: type, id: id, relationName: section.name }) }}" onsubmit="return confirm('¿Quitar esta relación?');">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_detach') }}">
+                                        <input type="hidden" name="targetId" value="{{ related.id }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td class="text-muted">Sin registros relacionados todavía.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="modal modal-blur fade" id="attach-modal-{{ section.name }}" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <form method="post" action="{{ path('xplaya_entity_relation_attach', { type: type, id: id, relationName: section.name }) }}" class="modal-content relation-attach-form">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Seleccionar {{ section.name }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_attach') }}">
+                        {# docs/26: "Solo disponibles" activado por defecto -
+                           oculta lo que ya pertenece a OTRO registro de esta
+                           misma relación, para no reasignarlo sin querer. #}
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input relation-picker-only-unassigned" type="checkbox" role="switch" id="only-unassigned-{{ section.name }}" checked>
+                            <label class="form-check-label" for="only-unassigned-{{ section.name }}">Solo disponibles</label>
+                        </div>
+                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="Escribí para buscar...">
+                        <div class="mb-3 d-flex flex-wrap gap-2 relation-selected-chips" id="chips-{{ section.name }}"></div>
+                        <div class="list-group relation-picker-results"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Seleccionar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endfor %}
+
     <p class="mt-3">
         <a href="{{ path('xplaya_entity_list', { type: type }) }}"><i class="ti ti-arrow-left"></i> Volver a {{ type }}</a>
     </p>

@@ -13,6 +13,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -20,10 +25,16 @@ use Xplaya\Core\Security\UserContextFactory;
  * (docs/12 section 4). Same non-distinction DataAccess itself makes: a row
  * that does not exist and one that exists but is out of this actor's reach
  * both 404 here, revealing nothing about which case it was (docs/03).
+ *
+ * Since docs/21, also gathers the "related records" table for every
+ * HasMany relation with no junction table (docs/20's own kind) - the
+ * picker/panel docs/20 §5 left for later.
  */
 #[AsController]
 final class EntityDetailPageController
 {
+    private const RELATED_LIMIT = 50;
+
     public function __construct(
         private readonly DataAccessInterface $dataAccess,
         private readonly EntityMetaProviderInterface $entities,
@@ -54,6 +65,54 @@ final class EntityDetailPageController
             'id' => $id,
             'fields' => $meta->layout->detailFields,
             'row' => $row,
+            'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
         ]));
+    }
+
+    /**
+     * One entry per HasMany relation with no junction table - a docs/20
+     * relation, the only kind this round's attach/detach controllers know
+     * how to write to (ManyToMany stays out, see docs/21 §5). A relation
+     * this actor cannot read at all (no access to the target entity) is
+     * silently omitted rather than shown empty or erroring the whole page -
+     * same "reveal nothing extra" instinct as find()'s 404 above.
+     *
+     * @return array<int, array{name: string, targetEntity: string, rows: array<int, array{id: string, label: string}>, total: int}>
+     */
+    private function relatedSections(EntityMeta $meta, string $type, string $id, UserContext $actor): array
+    {
+        $sections = [];
+
+        foreach ($meta->relations as $relation) {
+            if ($relation->type !== RelationType::HasMany || $relation->viaTable !== null) {
+                continue;
+            }
+
+            try {
+                $result = $this->dataAccess->relate($type, $id, $relation->name, new QueryCriteria(limit: self::RELATED_LIMIT), $actor);
+            } catch (AccessException) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($relation->targetEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? null;
+
+            $rows = array_map(
+                static fn (array $targetRow): array => [
+                    'id' => (string) $targetRow['id'],
+                    'label' => $labelField !== null && isset($targetRow[$labelField]) ? (string) $targetRow[$labelField] : (string) $targetRow['id'],
+                ],
+                $result->rows,
+            );
+
+            $sections[] = [
+                'name' => $relation->name,
+                'targetEntity' => $relation->targetEntity,
+                'rows' => $rows,
+                'total' => $result->total,
+            ];
+        }
+
+        return $sections;
     }
 }

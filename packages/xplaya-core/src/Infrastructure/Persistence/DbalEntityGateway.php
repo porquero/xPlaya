@@ -110,6 +110,26 @@ final class DbalEntityGateway implements EntityGatewayInterface
         return (int) $qb->executeQuery()->fetchOne();
     }
 
+    public function searchRows(string $table, ?QueryFragment $scope, string $column, string $term, int $limit): array
+    {
+        $qb = $this->connection->createQueryBuilder()
+            ->select($table . '.*')
+            ->from($table)
+            ->where($table . '.deleted = 0')
+            ->andWhere(sprintf('%s.%s LIKE :searchTerm', $table, $column))
+            // Backslash is MySQL/MariaDB's default LIKE escape character -
+            // escaping the term's own %, _ and \ with it (addcslashes)
+            // means an explicit ESCAPE clause is not needed, and a term
+            // like "50%" or "a_b" matches literally instead of as a
+            // wildcard.
+            ->setParameter('searchTerm', '%' . addcslashes($term, '%_\\') . '%')
+            ->setMaxResults(max(1, $limit));
+
+        $this->applyScope($qb, $scope);
+
+        return $qb->executeQuery()->fetchAllAssociative();
+    }
+
     public function insert(string $table, array $columns): void
     {
         $this->connection->insert($table, $columns);

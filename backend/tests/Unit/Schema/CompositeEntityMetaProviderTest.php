@@ -6,6 +6,8 @@ namespace Xplaya\Tests\Unit\Schema;
 
 use PHPUnit\Framework\TestCase;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
+use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
+use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Schema\CompositeEntityMetaProvider;
 use Xplaya\Core\Schema\DbEntityMetaProvider;
@@ -39,6 +41,47 @@ final class CompositeEntityMetaProviderTest extends TestCase
         };
     }
 
+    /** Nunca configura fórmulas en estos tests - siempre vacío, docs/19. */
+    private function fakeFormulas(): EntityFormulaGatewayInterface
+    {
+        return new class implements EntityFormulaGatewayInterface {
+            public function findAll(): array
+            {
+                return [];
+            }
+
+            public function setFormulas(string $entityName, ?string $formulaOnCreate, ?string $formulaOnUpdate): void
+            {
+            }
+        };
+    }
+
+    /** Nunca declara relaciones en estos tests - siempre vacío, docs/20. */
+    private function fakeRelations(): RelationGatewayInterface
+    {
+        return new class implements RelationGatewayInterface {
+            public function findAll(): array
+            {
+                return [];
+            }
+
+            public function existsBetween(string $entityA, string $entityB): bool
+            {
+                return false;
+            }
+
+            public function insert(
+                string $id,
+                string $manyEntity,
+                string $oneEntity,
+                string $belongsToName,
+                string $hasManyName,
+                string $fkColumn,
+            ): void {
+            }
+        };
+    }
+
     public function test_code_and_database_entities_both_resolve_through_the_same_interface(): void
     {
         $composite = new CompositeEntityMetaProvider(
@@ -46,6 +89,8 @@ final class CompositeEntityMetaProviderTest extends TestCase
             new DbEntityMetaProvider($this->fakeGateway([
                 ['id' => 'ent-1', 'name' => 'Vendor', 'tableName' => 'vendor', 'supportsOwnScope' => false, 'supportsTeamScope' => false],
             ])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
         );
 
         self::assertTrue($composite->has('Account'));
@@ -60,6 +105,8 @@ final class CompositeEntityMetaProviderTest extends TestCase
             new DbEntityMetaProvider($this->fakeGateway([
                 ['id' => 'ent-1', 'name' => 'Account', 'tableName' => 'account_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false],
             ])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
         );
 
         $this->expectException(\LogicException::class);
@@ -72,6 +119,8 @@ final class CompositeEntityMetaProviderTest extends TestCase
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new AccountDefinition()]),
             new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
         );
 
         $this->expectException(UnknownEntityException::class);
@@ -83,6 +132,8 @@ final class CompositeEntityMetaProviderTest extends TestCase
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new AccountDefinition()]),
             new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
         );
 
         self::assertSame($composite->get('Account'), $composite->get('Account'));

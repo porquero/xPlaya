@@ -21,13 +21,17 @@
                         <th>Tabla</th>
                         <th>Alcance</th>
                         <th>Campos</th>
-                        <th></th>
+                        <th class="w-1"></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for name, meta in entities %}
                         <tr>
-                            <td><strong>{{ name }}</strong></td>
+                            <td>
+                                {#- El nombre lleva al detalle - mismo criterio que entity/list.html.twig
+                                   (docs/15 §3): la primera columna es el link, nunca un botón "Ver" aparte. #}
+                                <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: name }) }}"><strong>{{ name }}</strong></a>
+                            </td>
                             <td><code>{{ meta.table }}</code></td>
                             <td>
                                 {% if meta.supportsOwnScope %}<span class="badge bg-blue-lt me-1">own</span>{% endif %}
@@ -36,7 +40,10 @@
                             </td>
                             <td>{{ meta.fields|length }}</td>
                             <td class="text-end">
-                                <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: name }) }}" class="btn btn-outline-secondary btn-sm">Ver campos</a>
+                                {#- Acciones de fila - vacío por ahora, a propósito: "Ver campos" ya no
+                                   hace falta (el nombre lleva al detalle), y no hay ninguna acción de
+                                   una sola fila todavía (Fórmulas/personalización viven en el detalle,
+                                   no en el listado). Queda la columna para lo que se agregue después. #}
                             </td>
                         </tr>
                     {% else %}

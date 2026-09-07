@@ -81,7 +81,10 @@ final class SchemaSynchronizerTest extends KernelTestCase
             "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
         );
         self::assertEqualsCanonicalizing(
-            ['id', 'created_at', 'modified_at', 'created_by_id', 'modified_by_id', 'assigned_user_id', 'deleted'],
+            // 'name'/'detail' incluidos desde docs/23: createEntity() los
+            // provisiona por defecto en toda entidad nueva, para que el
+            // listado tenga algo que mostrar de entrada (ver ese doc).
+            ['id', 'created_at', 'modified_at', 'created_by_id', 'modified_by_id', 'assigned_user_id', 'deleted', 'name', 'detail'],
             $columns,
         );
 
@@ -91,6 +94,43 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame(1, (int) $catalog['is_custom']);
 
         self::assertTrue($this->entities->has('Vendor'));
+    }
+
+    /**
+     * docs/23: before this, a freshly created entity had zero business
+     * fields, so Layout::listFields (DbEntityMetaProvider::toMeta() builds
+     * it from field_definition) was empty and the list view showed
+     * nothing but the "Editar" action - the exact bug Cristian hit.
+     */
+    public function test_creating_an_entity_provisions_default_name_and_detail_fields(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+
+        $meta = $this->entities->get('Vendor');
+
+        $name = $meta->fieldByLogicalName('name');
+        self::assertNotNull($name);
+        self::assertSame(FieldType::String, $name->type);
+        self::assertTrue($name->nullable);
+
+        $detail = $meta->fieldByLogicalName('detail');
+        self::assertNotNull($detail);
+        self::assertSame(FieldType::Text, $detail->type);
+        self::assertTrue($detail->nullable);
+
+        // DbEntityMetaProvider deriva el layout de los campos de negocio
+        // sin que este test (ni createEntity()) toquen Layout para nada -
+        // ver el comentario en SchemaSynchronizer::createEntity().
+        self::assertContains('name', $meta->layout->listFields);
+        self::assertContains('name', $meta->layout->detailFields);
+        self::assertContains('detail', $meta->layout->detailFields);
+
+        $vendorId = $this->dataAccess->create('Vendor', ['name' => 'Proveedor Uno'], new UserContext('user-camila', ['role-admin'], [], UserType::Regular));
+        $result = $this->dataAccess->list('Vendor', new QueryCriteria(), new UserContext('user-camila', ['role-admin'], [], UserType::Regular));
+
+        self::assertSame(1, $result->total);
+        self::assertSame('Proveedor Uno', $result->rows[0]['name']);
+        self::assertNotSame('', $vendorId);
     }
 
     public function test_an_entity_without_own_scope_gets_no_assigned_user_id_column(): void
@@ -200,17 +240,13 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
-        // role-admin's grants in seed_demo.sql are a fixed list that
-        // predates Vendor - grant it here, exactly what an administrator
-        // would do next through role_permission (out of SchemaSynchronizer's
-        // scope, docs/10 §7).
-        foreach (['create', 'read', 'edit', 'delete'] as $action) {
-            $this->connection->executeStatement(
-                'INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level) VALUES (?, ?, ?, ?)',
-                ['role-admin', 'Vendor', $action, 'all'],
-            );
-        }
-
+        // No manual INSERT into xplaya_role_permission here anymore
+        // (docs/22): role-admin carries grants_full_entity_access=1 in
+        // seed_demo.sql, so createEntity() above already granted it
+        // create/read/edit/delete='all' on Vendor by itself - this is
+        // exactly the gap that used to make a freshly created entity
+        // ("pqr", in production) unusable until someone ran that INSERT
+        // by hand.
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
 
         $id = $this->dataAccess->create('Vendor', ['taxId' => '76.123.456-7'], $camila);
@@ -221,5 +257,122 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
         $result = $this->dataAccess->list('Vendor', new QueryCriteria(), $camila);
         self::assertSame(1, $result->total);
+    }
+
+    /**
+     * The mechanism behind the test above, isolated: createEntity() must
+     * write exactly one xplaya_role_permission row per action for every
+     * role flagged grants_full_entity_access (only role-admin in
+     * seed_demo.sql), all at access_level='all', and NOTHING for a role
+     * that is not flagged - Sales Representative does not suddenly gain
+     * access to an entity it was never granted (docs/22).
+     */
+    public function test_creating_an_entity_grants_full_access_only_to_flagged_roles(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+
+        $adminGrants = $this->connection->fetchAllAssociative(
+            'SELECT action, access_level FROM xplaya_role_permission WHERE role_id = ? AND entity_type = ? ORDER BY action',
+            ['role-admin', 'Vendor'],
+        );
+
+        self::assertSame(
+            [
+                ['action' => 'create', 'access_level' => 'all'],
+                ['action' => 'delete', 'access_level' => 'all'],
+                ['action' => 'edit', 'access_level' => 'all'],
+                ['action' => 'read', 'access_level' => 'all'],
+            ],
+            $adminGrants,
+        );
+
+        $salesRepGrants = $this->connection->fetchAllAssociative(
+            'SELECT action FROM xplaya_role_permission WHERE role_id = ? AND entity_type = ?',
+            ['role-sales-rep', 'Vendor'],
+        );
+
+        self::assertSame([], $salesRepGrants);
+    }
+
+    /**
+     * docs/25: reproduce el caso real que reportó Cristian - una relación
+     * HasMany sin junction (Hijo BelongsTo Padre via "papaId"/papa_id) - y
+     * confirmar que searchLabel() con excludeRelatedToType/Id (lo que llama
+     * el picker de "Seleccionar registros relacionados") deja afuera los
+     * Hijo que ya apuntan al Padre consultado, sin tocar los demás.
+     */
+    public function test_search_label_excludes_records_already_pointing_at_the_given_relation_source(): void
+    {
+        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        $padre1 = $this->dataAccess->create('Padre', ['name' => 'Padre Uno'], $camila);
+        $padre2 = $this->dataAccess->create('Padre', ['name' => 'Padre Dos'], $camila);
+
+        $hijoRelacionado1 = $this->dataAccess->create('Hijo', ['name' => 'Hijo Relacionado 1', 'papaId' => $padre1], $camila);
+        $hijoRelacionado2 = $this->dataAccess->create('Hijo', ['name' => 'Hijo Relacionado 2', 'papaId' => $padre1], $camila);
+        $hijoDeOtroPadre = $this->dataAccess->create('Hijo', ['name' => 'Hijo De Otro Padre', 'papaId' => $padre2], $camila);
+        $hijoSinPadre = $this->dataAccess->create('Hijo', ['name' => 'Hijo Sin Padre'], $camila);
+
+        $result = $this->dataAccess->searchLabel('Hijo', '', $camila, 20, 'Padre', $padre1);
+        $ids = array_map(static fn (array $row): string => $row['id'], $result->rows);
+
+        self::assertNotContains($hijoRelacionado1, $ids, 'ya apunta a padre1 - no debe reofrecerse en el picker');
+        self::assertNotContains($hijoRelacionado2, $ids, 'ya apunta a padre1 - no debe reofrecerse en el picker');
+        self::assertContains($hijoDeOtroPadre, $ids, 'apunta a otro padre - sigue siendo una opción válida');
+        self::assertContains($hijoSinPadre, $ids, 'sin padre asignado - sigue siendo una opción válida');
+    }
+
+    /**
+     * Una relación inexistente entre las dos entidades (docs/25) no debe
+     * tumbar la búsqueda - se degrada a un resultado sin filtrar, igual que
+     * ya hace sin campo etiqueta legible o sin término todavía.
+     */
+    public function test_search_label_degrades_gracefully_when_the_exclude_relation_does_not_exist(): void
+    {
+        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Otro', 'otro', supportsOwnScope: false, supportsTeamScope: false);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $hijoId = $this->dataAccess->create('Hijo', ['name' => 'Hijo Cualquiera'], $camila);
+
+        // 'Hijo' no tiene ninguna relación BelongsTo hacia 'Otro' - una
+        // petición mal armada o desactualizada no debe tirar un 500, tiene
+        // que comportarse como una búsqueda normal sin filtrar.
+        $result = $this->dataAccess->searchLabel('Hijo', '', $camila, 20, 'Otro', 'cualquier-id');
+
+        self::assertContains($hijoId, array_map(static fn (array $row): string => $row['id'], $result->rows));
+    }
+
+    /**
+     * docs/26: el switch "Solo disponibles" (onlyUnassignedTo) es más
+     * estricto que la exclusión de docs/25 - no sólo saca lo que ya
+     * pertenece al Padre consultado, sino cualquier Hijo ya asignado a
+     * OTRO Padre, para no reasignarlo sin querer desde el picker.
+     */
+    public function test_search_label_only_unassigned_excludes_records_already_pointing_at_any_source(): void
+    {
+        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        $padre1 = $this->dataAccess->create('Padre', ['name' => 'Padre Uno'], $camila);
+        $padre2 = $this->dataAccess->create('Padre', ['name' => 'Padre Dos'], $camila);
+
+        $hijoDePadre1 = $this->dataAccess->create('Hijo', ['name' => 'Hijo De Padre Uno', 'papaId' => $padre1], $camila);
+        $hijoDePadre2 = $this->dataAccess->create('Hijo', ['name' => 'Hijo De Padre Dos', 'papaId' => $padre2], $camila);
+        $hijoSinPadre = $this->dataAccess->create('Hijo', ['name' => 'Hijo Sin Padre'], $camila);
+
+        $result = $this->dataAccess->searchLabel('Hijo', '', $camila, 20, 'Padre', $padre1, onlyUnassignedTo: true);
+        $ids = array_map(static fn (array $row): string => $row['id'], $result->rows);
+
+        self::assertNotContains($hijoDePadre1, $ids, 'ya es de Padre Uno');
+        self::assertNotContains($hijoDePadre2, $ids, 'ya pertenece a Padre Dos - "Solo disponibles" también debe excluirlo');
+        self::assertContains($hijoSinPadre, $ids, 'sin padre asignado - es la única opción válida');
     }
 }

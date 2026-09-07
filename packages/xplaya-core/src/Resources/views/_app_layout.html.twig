@@ -45,6 +45,22 @@
                                 <span class="nav-link-title">Tareas</span>
                             </a>
                         </li>
+                        {# Role ya es una entidad de CRUD genérico completa
+                           (RoleDefinition, docs/14) - sin link propio hasta ahora
+                           porque nada la necesitaba desde el frontend. docs/22 le
+                           agrega el campo grantsFullEntityAccess, que hay que poder
+                           tocar sin escribir la URL a mano - detrás de ROLE_ADMIN
+                           porque tocar quién tiene acceso completo automático es un
+                           acto administrativo, igual que el resto de esta sección. #}
+                        {% if is_granted('ROLE_ADMIN') %}
+                            <li class="nav-item {% if type is defined and type == 'Role' %}active{% endif %}">
+                                <a class="nav-link" href="{{ path('xplaya_entity_list', { type: 'Role' }) }}">
+                                    <span class="nav-link-icon"><i class="ti ti-shield-lock"></i></span>
+                                    <span class="nav-link-title">Roles</span>
+                                </a>
+                            </li>
+                        {% endif %}
+
                         {# Entity Manager real (docs/17) - solo administradores, eje aparte
                            del motor de permisos por fila/campo (User.isAdmin, no un Rol). #}
                         {% if is_granted('ROLE_ADMIN') %}
