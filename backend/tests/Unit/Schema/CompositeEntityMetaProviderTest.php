@@ -22,11 +22,13 @@ use Xplaya\Core\Schema\EntityRegistry;
  */
 final class CompositeEntityMetaProviderTest extends TestCase
 {
-    private function fakeGateway(array $entities): EntityDefinitionGatewayInterface
+    private function fakeGateway(array $entities, array $fieldsByEntityId = []): EntityDefinitionGatewayInterface
     {
-        return new class($entities) implements EntityDefinitionGatewayInterface {
-            public function __construct(private readonly array $entities)
-            {
+        return new class($entities, $fieldsByEntityId) implements EntityDefinitionGatewayInterface {
+            public function __construct(
+                private readonly array $entities,
+                private readonly array $fieldsByEntityId,
+            ) {
             }
 
             public function findReadyEntities(): array
@@ -36,7 +38,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
 
             public function findReadyFields(string $entityDefinitionId): array
             {
-                return [];
+                return $this->fieldsByEntityId[$entityDefinitionId] ?? [];
             }
         };
     }
@@ -98,20 +100,41 @@ final class CompositeEntityMetaProviderTest extends TestCase
         self::assertSame(['Account', 'Vendor'], array_keys($composite->all()));
     }
 
-    public function test_a_database_entity_reusing_a_code_entity_name_fails_loudly(): void
+    /**
+     * docs/18: un administrador puede abrir una entidad de codigo a
+     * personalizacion (SchemaSynchronizer::enableCustomization()), lo que
+     * le da una fila en entity_definition CON EL MISMO NOMBRE que ya usa
+     * EntityRegistry - a proposito, no por accidente (createEntity() sigue
+     * rechazando ese nombre para una entidad NUEVA, ver el docblock de
+     * CompositeEntityMetaProvider). all() ya no lo trata como un choque
+     * genuino - fusiona los campos extra de la fila de base de datos sobre
+     * el EntityMeta de codigo en vez de tirar. Este test reemplaza a uno
+     * viejo que esperaba \LogicException aca: ese comportamiento quedo
+     * obsoleto el dia que docs/18 agrego el merge, y el test nunca se
+     * actualizo para reflejarlo.
+     */
+    public function test_a_database_entity_reusing_a_code_entity_name_merges_extra_fields(): void
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new AccountDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([
-                ['id' => 'ent-1', 'name' => 'Account', 'tableName' => 'account_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false],
-            ])),
+            new DbEntityMetaProvider($this->fakeGateway(
+                [['id' => 'ent-1', 'name' => 'Account', 'tableName' => 'account_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
+                ['ent-1' => [
+                    ['logicalName' => 'taxId', 'column' => 'tax_id', 'type' => 'string', 'nullable' => true, 'isPersonalData' => false],
+                ]],
+            )),
             $this->fakeFormulas(),
             $this->fakeRelations(),
         );
 
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessageMatches('/Duplicate entity definition for "Account"/');
-        $composite->all();
+        $account = $composite->get('Account');
+
+        self::assertNotNull($account->fieldByLogicalName('name'), 'los campos de codigo no se pierden en el merge');
+
+        $taxId = $account->fieldByLogicalName('taxId');
+        self::assertNotNull($taxId, 'el campo agregado por enableCustomization() se fusiona sobre el EntityMeta de codigo');
+        self::assertContains('taxId', $account->layout->listFields);
+        self::assertContains('taxId', $account->layout->detailFields);
     }
 
     public function test_an_entity_in_neither_source_is_unknown(): void

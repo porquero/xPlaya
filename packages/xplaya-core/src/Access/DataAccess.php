@@ -17,6 +17,7 @@ use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Permission\Action;
@@ -58,6 +59,16 @@ use Xplaya\Core\Access\UserContext;
 final class DataAccess implements DataAccessInterface
 {
     private const TEAMS_KEY = 'teams';
+
+    /**
+     * Campos por defecto para el cuadro de busqueda de
+     * EntityListPageController - fijos por ahora, iguales para cualquier
+     * entidad (docs/12 §6 sigue reservando el lenguaje de filtros generico,
+     * configurable por entidad, para mas adelante). buildSearchColumns() de
+     * mas abajo descarta en silencio el que la entidad no tenga, o que este
+     * actor no pueda leer.
+     */
+    private const DEFAULT_SEARCH_FIELDS = ['name', 'description', 'firstName', 'lastName'];
 
     public function __construct(
         private readonly EntityGatewayInterface $gateway,
@@ -109,6 +120,8 @@ final class DataAccess implements DataAccessInterface
             $orderBy[$this->mapper->columnForReadableField($meta, (string) $logicalName, $readableForFilters)] = $direction;
         }
 
+        $searchColumns = $this->buildSearchColumns($meta, $criteria->search, $readableForFilters);
+
         $rows = $this->gateway->fetchRows(
             $meta->table,
             $predicate->where,
@@ -116,11 +129,51 @@ final class DataAccess implements DataAccessInterface
             $orderBy,
             $criteria->limit,
             $criteria->offset,
+            $searchColumns,
+            $criteria->search,
         );
 
-        $total = $this->gateway->countRows($meta->table, $predicate->where, $filters);
+        $total = $this->gateway->countRows($meta->table, $predicate->where, $filters, $searchColumns, $criteria->search);
 
         return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), $total);
+    }
+
+    /**
+     * Traduce DEFAULT_SEARCH_FIELDS a columnas fisicas para $meta,
+     * descartando en silencio la que no exista o que este actor no pueda
+     * leer - a diferencia de columnForReadableField() (usado arriba para
+     * $filters/$orderBy, que SI tira si el llamador pidio explicitamente un
+     * campo invalido), aca 'name'/'description' son un default aplicado a
+     * CUALQUIER entidad, asi que faltar uno de los dos no es un error de
+     * nadie - mismo espiritu que searchLabel() con una relacion inexistente
+     * (docs/25). Devuelve [] sin tocar la base cuando no hay termino de
+     * busqueda - fetchRows()/countRows() ya tratan una lista vacia como
+     * "sin busqueda".
+     *
+     * @param array<int, string> $readableForFilters
+     * @return array<int, string>
+     */
+    private function buildSearchColumns(EntityMeta $meta, ?string $search, array $readableForFilters): array
+    {
+        if ($search === null || trim($search) === '') {
+            return [];
+        }
+
+        $columns = [];
+        foreach (self::DEFAULT_SEARCH_FIELDS as $logicalName) {
+            $field = $meta->fieldByLogicalName($logicalName);
+            if ($field === null || $field->visibility === FieldVisibility::Internal || $field->visibility === FieldVisibility::Deprecated) {
+                continue;
+            }
+
+            if ($field->visibility === FieldVisibility::Standard && !in_array($logicalName, $readableForFilters, true)) {
+                continue;
+            }
+
+            $columns[] = $field->column;
+        }
+
+        return $columns;
     }
 
     public function create(string $entityType, array $data, UserContext $actor): string

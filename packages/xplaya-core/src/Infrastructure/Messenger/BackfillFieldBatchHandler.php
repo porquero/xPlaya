@@ -6,6 +6,7 @@ namespace Xplaya\Core\Infrastructure\Messenger;
 
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
@@ -32,6 +33,11 @@ final class BackfillFieldBatchHandler
     public function __construct(
         private readonly SchemaGatewayInterface $gateway,
         private readonly MessageBusInterface $bus,
+        // docs/10 bug fix: markFieldReady() de mas abajo cambia lo que
+        // EntityMeta trae para esta entidad - Infrastructure solo puede
+        // importar Access (deptrac.yaml), asi que esta es la interfaz, no
+        // el compuesto concreto (ver el invalidate() de esa interfaz).
+        private readonly EntityMetaProviderInterface $entities,
     ) {
     }
 
@@ -79,6 +85,7 @@ final class BackfillFieldBatchHandler
 
             if ($result['done']) {
                 $this->gateway->markFieldReady($job->newFieldDefinitionId);
+                $this->entities->invalidate();
                 $this->gateway->markSchemaJobApplied($job->id);
 
                 return;

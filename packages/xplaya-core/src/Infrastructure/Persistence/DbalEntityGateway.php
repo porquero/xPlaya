@@ -44,7 +44,7 @@ final class DbalEntityGateway implements EntityGatewayInterface
         return $row === false ? null : $row;
     }
 
-    public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset): array
+    public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset, array $searchColumns = [], ?string $searchTerm = null): array
     {
         $qb = $this->connection->createQueryBuilder()
             ->select($table . '.*')
@@ -55,12 +55,13 @@ final class DbalEntityGateway implements EntityGatewayInterface
 
         $this->applyScope($qb, $scope);
         $this->applyFilters($qb, $table, $filters);
+        $this->applySearch($qb, $table, $searchColumns, $searchTerm);
         $this->applyOrder($qb, $table, $orderBy);
 
         return $qb->executeQuery()->fetchAllAssociative();
     }
 
-    public function countRows(string $table, ?QueryFragment $scope, array $filters): int
+    public function countRows(string $table, ?QueryFragment $scope, array $filters, array $searchColumns = [], ?string $searchTerm = null): int
     {
         $qb = $this->connection->createQueryBuilder()
             ->select('COUNT(*)')
@@ -69,6 +70,7 @@ final class DbalEntityGateway implements EntityGatewayInterface
 
         $this->applyScope($qb, $scope);
         $this->applyFilters($qb, $table, $filters);
+        $this->applySearch($qb, $table, $searchColumns, $searchTerm);
 
         return (int) $qb->executeQuery()->fetchOne();
     }
@@ -258,6 +260,30 @@ final class DbalEntityGateway implements EntityGatewayInterface
             $qb->andWhere(sprintf('%s.%s = :%s', $table, $column, $placeholder))
                 ->setParameter($placeholder, $value);
         }
+    }
+
+    /**
+     * OR-LIKEa $searchColumns entre si, unido con AND a todo lo demas - el
+     * cuadro de busqueda de DataAccess::list(), mismo escapado de LIKE que
+     * searchRows() (addcslashes para %, _ y la barra invertida, su propio
+     * caracter de escape). No-op sin termino o sin columnas - nunca termina
+     * siendo "coincide con todo".
+     *
+     * @param array<int, string> $searchColumns
+     */
+    private function applySearch(\Doctrine\DBAL\Query\QueryBuilder $qb, string $table, array $searchColumns, ?string $searchTerm): void
+    {
+        if ($searchTerm === null || trim($searchTerm) === '' || $searchColumns === []) {
+            return;
+        }
+
+        $conditions = [];
+        foreach ($searchColumns as $column) {
+            $conditions[] = sprintf('%s.%s LIKE :searchTerm', $table, $column);
+        }
+
+        $qb->andWhere('(' . implode(' OR ', $conditions) . ')')
+            ->setParameter('searchTerm', '%' . addcslashes($searchTerm, '%_\\') . '%');
     }
 
     private function applyOrder(\Doctrine\DBAL\Query\QueryBuilder $qb, string $table, array $orderBy): void

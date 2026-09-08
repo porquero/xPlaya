@@ -119,6 +119,29 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         return $this->metaByName = $metaByName;
     }
 
+    /**
+     * Docs/10 bug fix: SchemaSynchronizer (y el handler asincrono de un
+     * cambio de tipo de campo) llaman a esto justo despues de cualquier
+     * escritura que pueda cambiar lo que all() arma - crear una entidad,
+     * agregar un campo, declarar una relacion, fijar una formula, aplicar
+     * un backfill. Antes de que este metodo existiera, nada invalidaba
+     * nunca: un has()/get() llamado ANTES de la escritura - el guard de
+     * SchemaSynchronizer::createEntity(), a proposito, evaluado contra el
+     * nombre que todavia no existe - dejaba memoizada esa foto vieja para
+     * el resto del request, y todo lo que viniera despues seguia viendo la
+     * entidad recien creada como inexistente aunque la fila ya estuviera en
+     * la base. $dbDefinitions tiene su propia memoizacion independiente
+     * (mismo motivo, ver esa clase) - hay que invalidar las dos, no solo la
+     * de aca; $codeDefinitions se invalida tambien por uniformidad, aunque
+     * nunca tenga nada real que descartar (ver su propio invalidate()).
+     */
+    public function invalidate(): void
+    {
+        $this->metaByName = null;
+        $this->codeDefinitions->invalidate();
+        $this->dbDefinitions->invalidate();
+    }
+
     private function withExtraFields(EntityMeta $meta, string $name): EntityMeta
     {
         $extraFields = $this->dbDefinitions->findExtraFieldsFor($name);

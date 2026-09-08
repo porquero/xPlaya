@@ -66,6 +66,20 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
     }
 
     /**
+     * Docs/10 bug fix: sin esto, SchemaSynchronizer podia crear una entidad
+     * o agregarle un campo y que esta clase siguiera devolviendo, para el
+     * resto del mismo request/test, la foto de ANTES de esa escritura -
+     * cualquier has()/get() posterior fallaba como "desconocida" aunque la
+     * fila ya estuviera en la base. CompositeEntityMetaProvider::invalidate()
+     * llama a esto ademas de limpiar su propia cache - las dos memoizan por
+     * separado, invalidar una sola no alcanza.
+     */
+    public function invalidate(): void
+    {
+        $this->metaByName = null;
+    }
+
+    /**
      * The business fields a customization row (SchemaSynchronizer::
      * enableCustomization(), docs/18) added on top of a CODE-defined
      * entity - never called for a genuinely DB-defined entity, which gets

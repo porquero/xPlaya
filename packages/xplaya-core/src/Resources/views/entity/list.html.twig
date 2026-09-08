@@ -12,11 +12,43 @@
 {% endblock %}
 
 {% block content %}
+    {#- Cuadro de busqueda: por ahora busca por los campos por defecto
+       (name, description) que la entidad tenga - ver
+       DataAccess::DEFAULT_SEARCH_FIELDS. GET liso, sin JS: 'q' viaja en la
+       querystring como cualquier otro parametro de esta pantalla. #}
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <form method="get" action="{{ path('xplaya_entity_list', { type: type }) }}" class="row g-2 align-items-center">
+                <div class="col flex-fill">
+                    <input type="search" name="q" value="{{ search }}" class="form-control" placeholder="Buscar…" aria-label="Buscar">
+                </div>
+                <input type="hidden" name="limit" value="{{ limit }}">
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-outline-secondary">
+                        <i class="ti ti-search"></i>
+                        Buscar
+                    </button>
+                </div>
+                {% if search %}
+                    <div class="col-auto">
+                        <a href="{{ path('xplaya_entity_list', { type: type, limit: limit }) }}" class="btn btn-link">Limpiar</a>
+                    </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
     {% if rows is empty %}
         <div class="card">
             <div class="empty">
                 <p class="empty-title">No hay registros para mostrar</p>
-                <p class="empty-subtitle text-muted">O ninguno alcanza a tu rol.</p>
+                <p class="empty-subtitle text-muted">
+                    {%- if search %}
+                        Ninguno coincide con “{{ search }}”.
+                    {%- else %}
+                        O ninguno alcanza a tu rol.
+                    {%- endif %}
+                </p>
             </div>
         </div>
     {% else %}
@@ -74,12 +106,12 @@
                 <p class="m-0 text-muted">{{ offset + 1 }}–{{ offset + rows|length }} de {{ total }}</p>
                 <ul class="pagination m-0 ms-auto">
                     <li class="page-item {% if offset <= 0 %}disabled{% endif %}">
-                        <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: max(0, offset - limit) }) }}">
+                        <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: max(0, offset - limit), q: search }) }}">
                             <i class="ti ti-chevron-left"></i> Anterior
                         </a>
                     </li>
                     <li class="page-item {% if offset + limit >= total %}disabled{% endif %}">
-                        <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: offset + limit }) }}">
+                        <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: offset + limit, q: search }) }}">
                             Siguiente <i class="ti ti-chevron-right"></i>
                         </a>
                     </li>

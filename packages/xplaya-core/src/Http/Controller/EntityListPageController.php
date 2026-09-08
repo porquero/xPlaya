@@ -57,7 +57,14 @@ final class EntityListPageController
         $limit = min(self::MAX_LIMIT, max(1, $request->query->getInt('limit', self::DEFAULT_LIMIT)));
         $offset = max(0, $request->query->getInt('offset', 0));
 
-        $result = $this->dataAccess->list($type, new QueryCriteria(limit: $limit, offset: $offset), $actor);
+        // Cuadro de busqueda (debajo del page-title en list.html.twig): 'q'
+        // ausente o en blanco es "sin busqueda", nunca "buscar la cadena
+        // vacia" - trim() para que un espacio suelto tampoco cuente como
+        // termino real.
+        $search = trim((string) $request->query->get('q', ''));
+        $search = $search === '' ? null : $search;
+
+        $result = $this->dataAccess->list($type, new QueryCriteria(limit: $limit, offset: $offset, search: $search), $actor);
 
         return new Response($this->twig->render('@XplayaCore/entity/list.html.twig', [
             'type' => $type,
@@ -66,6 +73,7 @@ final class EntityListPageController
             'total' => $result->total,
             'limit' => $limit,
             'offset' => $offset,
+            'search' => $search,
         ]));
     }
 }

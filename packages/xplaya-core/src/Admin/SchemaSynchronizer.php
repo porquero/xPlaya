@@ -86,22 +86,31 @@ final class SchemaSynchronizer
         bool $supportsOwnScope,
         bool $supportsTeamScope,
     ): void {
-        // Antes solo se chequeaba contra xplaya_entity_definition, lo que
-        // dejaba crear una entidad con el mismo nombre que una de
-        // EntityRegistry (Account, Contact, Task, User, Team, Role) sin
-        // aviso - CompositeEntityMetaProvider recién lo notaría al
-        // arrancar, con un \LogicException de "duplicado" sin contexto.
-        // Ahora se rechaza acá, con el mensaje correcto (docs/18).
+        // docs/10 bug fix: el chequeo contra entity_definition (la fuente de
+        // verdad siempre fresca, nunca cacheada) va PRIMERO. Antes de que
+        // invalidate() existiera esto no importaba - entities->has() de mas
+        // abajo evaluaba una cache que jamas se actualizaba sola, asi que un
+        // $name que YA era una entidad de base de datos (creada por una
+        // llamada anterior a este mismo createEntity(), por ejemplo) igual
+        // devolvia has()=false y caia en el chequeo de abajo con el mensaje
+        // correcto. Invalidando la cache al final de este metodo (ver el
+        // final), has() vuelve a ser fiable - pero entonces, si el chequeo de
+        // EntityRegistry fuera primero, dispararia el mensaje ("ya existe
+        // como entidad de código") para un nombre que en realidad es una
+        // entidad de BASE DE DATOS - enganoso. En este orden, el caso mas
+        // comun (duplicado contra la base) sale primero con el mensaje
+        // correcto, y solo si no es eso se pregunta si el nombre choca con
+        // EntityRegistry.
+        if ($this->schema->findEntityDefinitionByName($name) !== null) {
+            throw new \LogicException(sprintf('An entity named "%s" already exists.', $name));
+        }
+
         if ($this->entities->has($name)) {
             throw new \LogicException(sprintf(
                 '"%s" ya existe como entidad de código (EntityRegistry) - no se puede crear otra con ese '
                 . 'nombre. Si lo que buscás es agregarle campos, usá enableCustomization() en vez de createEntity().',
                 $name,
             ));
-        }
-
-        if ($this->schema->findEntityDefinitionByName($name) !== null) {
-            throw new \LogicException(sprintf('An entity named "%s" already exists.', $name));
         }
 
         $id = $this->ids->generate();
@@ -157,6 +166,14 @@ final class SchemaSynchronizer
         // del nivel superior del menu (un administrador la puede mover a
         // un grupo o esconder despues desde /admin/menu).
         $this->menu->appendEntityItem($name);
+
+        // docs/10 bug fix: sin esto, el has() de mas arriba (evaluado ANTES
+        // de que la entidad existiera, a proposito) dejaba memoizada esa
+        // foto vieja para el resto del request/test - cualquier has()/get()
+        // posterior sobre $name seguia viendo la entidad como inexistente
+        // aunque la fila ya estuviera en la base (ver
+        // CompositeEntityMetaProvider::invalidate()).
+        $this->entities->invalidate();
     }
 
     /**
@@ -361,6 +378,12 @@ final class SchemaSynchronizer
 
         $this->schema->markFieldReady($fieldId);
 
+        // docs/10 bug fix: un campo nuevo (via addField() o el FK que
+        // createRelation() provisiona) cambia lo que EntityMeta trae para
+        // $entityName - sin invalidar, un get()/has() posterior en el mismo
+        // request/test seguia viendo la version de ANTES de este campo.
+        $this->entities->invalidate();
+
         return $fieldId;
     }
 
@@ -466,6 +489,13 @@ final class SchemaSynchronizer
             $hasManyRelationName,
             $fkColumnName,
         );
+
+        // docs/10 bug fix: provisionField() de mas arriba ya invalido por el
+        // campo FK, pero la relacion en si (lo que agrega esta llamada) es
+        // otra pieza de lo que all() arma - invalidar de nuevo aca es barato
+        // (invalidate() es idempotente) y hace que la garantia no dependa
+        // del orden interno de este metodo.
+        $this->entities->invalidate();
     }
 
     /**
@@ -617,6 +647,12 @@ final class SchemaSynchronizer
         }
 
         $this->entityFormulas->setFormulas($entityName, $formulaOnCreate, $formulaOnUpdate);
+
+        // docs/10 bug fix: formulaOnCreate/formulaOnUpdate viajan dentro de
+        // EntityMeta (CompositeEntityMetaProvider::withFormulas()) - sin
+        // invalidar, un get() posterior en el mismo request/test seguia sin
+        // ver la formula recien guardada.
+        $this->entities->invalidate();
     }
 
     /**
@@ -651,6 +687,12 @@ final class SchemaSynchronizer
         }
 
         $this->schema->markFieldDeprecated($job->oldFieldDefinitionId);
+
+        // docs/10 bug fix: "deprecated" es parte de la visibilidad que
+        // EntityMeta expone (deprecatedFields()/layout) - sin invalidar, un
+        // get() posterior en el mismo request/test seguia mostrando el campo
+        // viejo como si nada.
+        $this->entities->invalidate();
     }
 
     private function verifySystemColumns(string $tableName, bool $supportsOwnScope): void

@@ -72,4 +72,18 @@ final class EntityRegistry implements EntityMetaProviderInterface
 
         return $this->metaByName = $metaByName;
     }
+
+    /**
+     * Parte del contrato (EntityMetaProviderInterface::invalidate(), docs/10
+     * bug fix) pero sin nada real que hacer aca: los EntityDefinition
+     * inyectados son servicios de codigo, no filas de una tabla - no hay
+     * escritura en este proceso que pueda dejarlos desactualizados. Se
+     * limpia igual, por las dudas y por uniformidad con las otras dos
+     * implementaciones (DbEntityMetaProvider, CompositeEntityMetaProvider),
+     * nunca porque haga falta.
+     */
+    public function invalidate(): void
+    {
+        $this->metaByName = null;
+    }
 }

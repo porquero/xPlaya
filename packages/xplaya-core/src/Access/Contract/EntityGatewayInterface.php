@@ -26,12 +26,19 @@ interface EntityGatewayInterface
     /**
      * @param array<string, mixed> $filters Column => value, simple equality
      * @param array<string, string> $orderBy Column => 'asc'|'desc'
+     * @param array<int, string> $searchColumns Columnas OR-LIKEadas entre si
+     *        cuando $searchTerm viene con algo - un no-op (como un $filters
+     *        vacio) cuando $searchTerm es null o vacio, o cuando esta lista
+     *        misma esta vacia.
      * @return array<int, array<string, mixed>>
      */
-    public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset): array;
+    public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset, array $searchColumns = [], ?string $searchTerm = null): array;
 
-    /** @param array<string, mixed> $filters */
-    public function countRows(string $table, ?QueryFragment $scope, array $filters): int;
+    /**
+     * @param array<string, mixed> $filters
+     * @param array<int, string> $searchColumns
+     */
+    public function countRows(string $table, ?QueryFragment $scope, array $filters, array $searchColumns = [], ?string $searchTerm = null): int;
 
     /**
      * Case-insensitive substring match (LIKE) on exactly one column -

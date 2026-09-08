@@ -277,11 +277,15 @@ final class SchemaSynchronizerTest extends KernelTestCase
         );
 
         self::assertSame(
+            // ORDER BY sobre una columna ENUM ordena por la posicion
+            // declarada en el ENUM (database/schema.sql:
+            // ENUM('create','read','edit','delete')), no alfabeticamente -
+            // comportamiento de MySQL/MariaDB, no un capricho de este test.
             [
                 ['action' => 'create', 'access_level' => 'all'],
-                ['action' => 'delete', 'access_level' => 'all'],
-                ['action' => 'edit', 'access_level' => 'all'],
                 ['action' => 'read', 'access_level' => 'all'],
+                ['action' => 'edit', 'access_level' => 'all'],
+                ['action' => 'delete', 'access_level' => 'all'],
             ],
             $adminGrants,
         );
