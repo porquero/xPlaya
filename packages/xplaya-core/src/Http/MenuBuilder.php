@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Http;
+
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Xplaya\Core\Access\Contract\MenuGatewayInterface;
+use Xplaya\Core\Http\Menu\MenuNode;
+
+/**
+ * Arma el arbol que _app_layout.html.twig termina pintando (docs/28), a
+ * partir de MenuGatewayInterface::findTree(). Vive en Http (no en Access)
+ * porque resuelve tres cosas que son de esta capa: la etiqueta via
+ * Http\Labels, la URL via el Router, y "esta seccion esta activa segun la
+ * request actual" - las tres cosas que _app_layout.html.twig calculaba a
+ * mano, item por item, antes de esta ronda (docs/14 a docs/27).
+ *
+ * $security es el primer chequeo de ROLE_ADMIN de todo el motor que pasa
+ * por PHP en vez de #[IsGranted] en un controlador - antes cada link
+ * "solo admin" del sidebar era un {% if is_granted('ROLE_ADMIN') %} propio
+ * en la plantilla; ahora es dato (MenuRow::requiresAdmin) y esto es lo que
+ * lo hace cumplir, fila por fila, al armar el arbol.
+ */
+final class MenuBuilder
+{
+    public function __construct(
+        private readonly MenuGatewayInterface $gateway,
+        private readonly Labels $labels,
+        private readonly UrlGeneratorInterface $router,
+        private readonly RequestStack $requestStack,
+        private readonly AuthorizationCheckerInterface $authChecker,
+    ) {
+    }
+
+    /** @return list<MenuNode> */
+    public function build(): array
+    {
+        return $this->toNodes($this->gateway->findTree(includeHidden: false));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<MenuNode>
+     */
+    private function toNodes(array $rows): array
+    {
+        $nodes = [];
+        foreach ($rows as $row) {
+            if ($row['requiresAdmin'] && !$this->authChecker->isGranted('ROLE_ADMIN')) {
+                continue;
+            }
+
+            if ($row['kind'] === 'group') {
+                $children = $this->toNodes($row['children']);
+                if ($children === []) {
+                    // Todo lo de adentro quedo oculto, o requiere un
+                    // ROLE_ADMIN que este usuario no tiene - un grupo
+                    // vacio no se muestra, un desplegable sin nada adentro
+                    // no tiene sentido.
+                    continue;
+                }
+
+                $nodes[] = new MenuNode(
+                    'group',
+                    $this->labels->resolve($row['labelKey'], $row['labelDefault']),
+                    $row['icon'],
+                    null,
+                    $this->anyActive($children),
+                    $children,
+                );
+                continue;
+            }
+
+            $nodes[] = new MenuNode(
+                $row['kind'],
+                $row['kind'] === 'entity'
+                    ? $this->labels->entityPlural($row['entityType'], $row['labelDefault'])
+                    : $this->labels->resolve($row['labelKey'], $row['labelDefault']),
+                $row['icon'],
+                $this->hrefFor($row),
+                $this->isActive($row),
+            );
+        }
+
+        return $nodes;
+    }
+
+    /** @param array<string, mixed> $row */
+    private function hrefFor(array $row): string
+    {
+        return $row['kind'] === 'entity'
+            ? $this->router->generate('xplaya_entity_list', ['type' => $row['entityType']])
+            : $this->router->generate((string) $row['routeName']);
+    }
+
+    /** @param array<string, mixed> $row */
+    private function isActive(array $row): bool
+    {
+        $request = $this->requestStack->getCurrentRequest();
+        if ($request === null) {
+            return false;
+        }
+
+        if ($row['kind'] === 'entity') {
+            return $request->attributes->get('type') === $row['entityType'];
+        }
+
+        $currentRoute = (string) $request->attributes->get('_route', '');
+        $prefix = (string) ($row['activeRoutePrefix'] ?? $row['routeName']);
+
+        return $currentRoute !== '' && $prefix !== '' && str_starts_with($currentRoute, $prefix);
+    }
+
+    /** @param list<MenuNode> $children */
+    private function anyActive(array $children): bool
+    {
+        foreach ($children as $child) {
+            if ($child->active) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

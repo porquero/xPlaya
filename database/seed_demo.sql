@@ -280,3 +280,29 @@ INSERT INTO xplaya_label (id, label_key, locale, label) VALUES
     ('lbl-rol-pl-en', 'Role.plural',    'en_US', 'Roles'),
     ('lbl-lab-pl-es', 'Label.plural',   'es_ES', 'Etiquetas'),
     ('lbl-lab-pl-en', 'Label.plural',   'en_US', 'Labels');
+
+-- ------------------------------------------------------------
+-- MENU DE NAVEGACION (docs/28)
+--
+-- Migra 1:1 la lista que _app_layout.html.twig tenia escrita a mano hasta
+-- ahora: Inicio, Account/Contact/Task de nivel superior, y el grupo
+-- "Administración" con Entidades/Roles/Etiquetas adentro (docs/17-27). Nada
+-- cambia visualmente para quien ya usaba la app - de aca en mas se edita
+-- desde /admin/menu en vez de editando esta plantilla.
+--
+-- Ids cortos a proposito (VARCHAR(24), ver el header de este archivo y el
+-- de xplaya_label mas arriba: la vez pasada un id largo trunco y tumbo la
+-- suite entera en reloadFixtures()).
+-- ------------------------------------------------------------
+INSERT INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
+VALUES
+    ('menu-inicio',         NULL,          'route',  NULL,       'xplaya_dashboard',          NULL,                   'Dashboard.nav',   'Inicio',          'home',          0, 1, 0),
+    ('menu-account',        NULL,          'entity', 'Account',  NULL,                        NULL,                   'Account.plural',  'Cuentas',         'building',      0, 1, 1),
+    ('menu-contact',        NULL,          'entity', 'Contact',  NULL,                        NULL,                   'Contact.plural',  'Contactos',       'address-book',  0, 1, 2),
+    ('menu-task',           NULL,          'entity', 'Task',     NULL,                        NULL,                   'Task.plural',     'Tareas',          'checkbox',      0, 1, 3),
+    ('menu-admin',          NULL,          'group',  NULL,       NULL,                        NULL,                   'Admin.nav',       'Administración',  'settings',      1, 1, 4),
+    ('menu-admin-entities', 'menu-admin',  'route',  NULL,       'xplaya_admin_schema_list',  'xplaya_admin_schema',  'Admin.entities',  'Entidades',       'list-details',  1, 1, 0),
+    ('menu-admin-roles',    'menu-admin',  'entity', 'Role',     NULL,                        NULL,                   'Role.plural',     'Roles',           'shield-lock',   1, 1, 1),
+    ('menu-admin-labels',   'menu-admin',  'entity', 'Label',    NULL,                        NULL,                   'Label.plural',    'Etiquetas',       'tags',          1, 1, 2),
+    ('menu-admin-menu',     'menu-admin',  'route',  NULL,       'xplaya_admin_menu_list',    NULL,                   'Admin.menu',      'Menú',            'menu-2',        1, 1, 3);

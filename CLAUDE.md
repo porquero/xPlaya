@@ -117,6 +117,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Picker de "Seleccionar registros relacionados" excluye lo ya relacionado (docs/25) | `Access/DataAccess.php::searchLabel()`/`excludingAlreadyRelated()`, `Http/Controller/EntityPickerSearchController.php`, `entity/detail.html.twig`, `backend/assets/app.js` |
 | Confirmar/Cancelar en el picker single, "Solo disponibles" en el multi (docs/26) | `Access/DataAccess.php::searchLabel()`/`onlyUnassignedTo()`, `entity/_form_fields.html.twig`, `entity/detail.html.twig`, `backend/assets/app.js` |
 | Etiquetas administrables e idioma real (docs/27) | `Schema/Definition/LabelDefinition.php`, `Access/LabelResolver.php`, `Infrastructure/Persistence/PdoLabelGateway.php`, `Http/Labels.php`, `Http/LocaleContext.php`, `Http/Twig/LabelExtension.php` |
+| Menú de navegación administrable (docs/28) | `Access/Contract/MenuGatewayInterface.php`, `Infrastructure/Persistence/PdoMenuGateway.php`, `Http/MenuBuilder.php`, `Http/Menu/MenuNode.php`, `Http/Twig/MenuExtension.php`, `Http/Controller/MenuAdmin*Controller.php` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -403,6 +404,33 @@ Account mostraba el fallback humanizado puro para cada campo aun con la
 instancia en español. Las pantallas de administración de esquema quedan
 sin tocar por ahora (ver "Falta" más abajo).
 
+También implementado (docs/28): **menú de navegación administrable** —
+`xplaya_menu_item` reemplaza la lista fija que `_app_layout.html.twig`
+venía acumulando a mano desde docs/14, con dos niveles nada más (un
+`kind='group'` sin `parent_id`, e items `'entity'`/`'route'` de nivel
+superior o dentro de UN grupo puntual — no hay grupos anidados).
+`Access\Contract\MenuGatewayInterface` + `Infrastructure\Persistence\
+PdoMenuGateway` (PDO liso, memoizado por request, mismo patrón que
+`PdoLabelGateway`) leen/escriben el árbol; `Http\MenuBuilder` lo resuelve
+(etiqueta vía `Http\Labels`, URL vía el Router, "activo" vía la request
+actual) y esconde un grupo entero si TODOS sus hijos quedaron ocultos o
+detrás de un `ROLE_ADMIN` que el usuario no tiene — la única lógica nueva
+de esta ronda, el resto es la misma que la plantilla calculaba a mano
+hasta docs/27. `GET /admin/menu` (gateado por `ROLE_ADMIN`, mismo eje que
+`/admin/schema/entities` — no el motor de permisos por fila/campo) lista
+todo con un interruptor mostrar/ocultar por fila y arrastrar-y-soltar
+(SortableJS vía `importmap:require`, sin Node) para reordenar — una
+instancia de Sortable por lista (nivel superior, y una por cada grupo,
+nunca compartiendo `group` de SortableJS) para que un grupo se mueva
+entero pero sus hijos nunca se puedan sacar de él arrastrando, que es
+literalmente "respetar que sean parte de un grupo". `POST
+/admin/menu/reorder` (JSON) nunca confía en que el cliente mandó
+exactamente el conjunto de ids que ese padre ya tenía. Como efecto
+colateral bienvenido: `SchemaSynchronizer::createEntity()` ahora también
+llama a `MenuGatewayInterface::appendEntityItem()` (mismo espíritu que
+docs/22/23) — antes de esto, una entidad creada por el Entity Manager no
+aparecía en ningún lado de la navegación.
+
 También implementado (docs/10 §7, alcance reducido — "solo el camino
 instantáneo"): **`SchemaSynchronizer`** crea una entidad (tabla vacía, solo
 columnas de sistema) y agrega un campo cuando la operación es instantánea
@@ -470,6 +498,12 @@ desde docs/27 (`xplaya_label`, administrable por el mismo CRUD genérico,
 con idioma real vía `Http/LocaleContext`), pero solo se conectó en las
 pantallas de negocio — las de administración de esquema (`admin/schema/
 *.html.twig`) todavía muestran nombres técnicos sin pasar por `label()`.
+El menú de navegación es administrable desde docs/28 (mostrar/ocultar,
+reordenar arrastrando dentro de su grupo), pero crear/borrar un grupo,
+mover un item entre grupos, y editar el ícono/etiqueta/`requires_admin`
+de un item siguen siendo `INSERT`/`UPDATE` a mano sobre
+`xplaya_menu_item` — la pantalla `/admin/menu` solo cubre lo que se pidió
+en esa ronda.
 El
 Entity Manager real (docs/17, docs/20) cubre crear entidad, agregar campo
 y declarar una relación Uno a Muchos/Muchos a Uno; falta editar/borrar

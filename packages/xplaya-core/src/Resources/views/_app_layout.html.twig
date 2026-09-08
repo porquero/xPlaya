@@ -4,9 +4,10 @@
    patrón "auth" de Tabler) porque no hay nada que navegar antes de
    loguearse.
 
-   El menú de la izquierda lista Account/Contact/Task a mano, igual que ya
-   hacía dashboard/index.html.twig antes de esta ronda (docs/14 §6: no hay
-   todavía una forma de listar "qué entidades existen" desde la UI). #}
+   El menú de la izquierda sale de Http\MenuBuilder (docs/28), que arma el
+   árbol a partir de xplaya_menu_item - administrable desde /admin/menu
+   (mostrar/ocultar, reordenar) en vez de editado a mano acá como hasta
+   docs/27. #}
 {% extends '@XplayaCore/base.html.twig' %}
 
 {% block body %}
@@ -20,57 +21,36 @@
                     <a href="{{ path('xplaya_dashboard') }}">xPlaya</a>
                 </h1>
                 <div class="collapse navbar-collapse" id="sidebar-menu">
+                    {# El menu ya no vive escrito a mano aca (docs/14 a docs/27 lo fueron
+                       llenando item por item) - Http\MenuBuilder arma el arbol desde
+                       xplaya_menu_item (docs/28), administrable en /admin/menu, y esto
+                       solo itera lo que main_menu() devuelve. Dos niveles nada mas: un
+                       grupo (dropdown, restyleado por Tabler como acordeon anclado en el
+                       sidebar - ver el comentario que tenia esta sección antes de docs/28
+                       en el historial de git) y sus items de adentro. #}
                     <ul class="navbar-nav pt-lg-3">
-                        <li class="nav-item {% if app.request.attributes.get('_route') == 'xplaya_dashboard' %}active{% endif %}">
-                            <a class="nav-link" href="{{ path('xplaya_dashboard') }}">
-                                <span class="nav-link-icon"><i class="ti ti-home"></i></span>
-                                <span class="nav-link-title">Inicio</span>
-                            </a>
-                        </li>
-                        <li class="nav-item {% if type is defined and type == 'Account' %}active{% endif %}">
-                            <a class="nav-link" href="{{ path('xplaya_entity_list', { type: 'Account' }) }}">
-                                <span class="nav-link-icon"><i class="ti ti-building"></i></span>
-                                <span class="nav-link-title">{{ label('Account.plural', 'Cuentas') }}</span>
-                            </a>
-                        </li>
-                        <li class="nav-item {% if type is defined and type == 'Contact' %}active{% endif %}">
-                            <a class="nav-link" href="{{ path('xplaya_entity_list', { type: 'Contact' }) }}">
-                                <span class="nav-link-icon"><i class="ti ti-address-book"></i></span>
-                                <span class="nav-link-title">{{ label('Contact.plural', 'Contactos') }}</span>
-                            </a>
-                        </li>
-                        <li class="nav-item {% if type is defined and type == 'Task' %}active{% endif %}">
-                            <a class="nav-link" href="{{ path('xplaya_entity_list', { type: 'Task' }) }}">
-                                <span class="nav-link-icon"><i class="ti ti-checkbox"></i></span>
-                                <span class="nav-link-title">{{ label('Task.plural', 'Tareas') }}</span>
-                            </a>
-                        </li>
-                        {# Role ya es una entidad de CRUD genérico completa
-                           (RoleDefinition, docs/14) - sin link propio hasta ahora
-                           porque nada la necesitaba desde el frontend. docs/22 le
-                           agrega el campo grantsFullEntityAccess, que hay que poder
-                           tocar sin escribir la URL a mano - detrás de ROLE_ADMIN
-                           porque tocar quién tiene acceso completo automático es un
-                           acto administrativo, igual que el resto de esta sección. #}
-                        {% if is_granted('ROLE_ADMIN') %}
-                            <li class="nav-item {% if type is defined and type == 'Role' %}active{% endif %}">
-                                <a class="nav-link" href="{{ path('xplaya_entity_list', { type: 'Role' }) }}">
-                                    <span class="nav-link-icon"><i class="ti ti-shield-lock"></i></span>
-                                    <span class="nav-link-title">{{ label('Role.plural', 'Roles') }}</span>
-                                </a>
-                            </li>
-                        {% endif %}
-
-                        {# Entity Manager real (docs/17) - solo administradores, eje aparte
-                           del motor de permisos por fila/campo (User.isAdmin, no un Rol). #}
-                        {% if is_granted('ROLE_ADMIN') %}
-                            <li class="nav-item {% if app.request.attributes.get('_route') starts with 'xplaya_admin_schema' %}active{% endif %}">
-                                <a class="nav-link" href="{{ path('xplaya_admin_schema_list') }}">
-                                    <span class="nav-link-icon"><i class="ti ti-settings"></i></span>
-                                    <span class="nav-link-title">{{ label('Admin.nav', 'Administración') }}</span>
-                                </a>
-                            </li>
-                        {% endif %}
+                        {% for item in main_menu() %}
+                            {% if item.kind == 'group' %}
+                                <li class="nav-item dropdown {% if item.active %}active{% endif %}">
+                                    <a class="nav-link dropdown-toggle" href="#navbar-{{ loop.index }}" data-bs-toggle="dropdown" role="button" aria-expanded="{{ item.active ? 'true' : 'false' }}">
+                                        <span class="nav-link-icon"><i class="ti ti-{{ item.icon }}"></i></span>
+                                        <span class="nav-link-title">{{ item.label }}</span>
+                                    </a>
+                                    <div class="dropdown-menu {% if item.active %}show{% endif %}">
+                                        {% for child in item.children %}
+                                            <a class="dropdown-item {% if child.active %}active{% endif %}" href="{{ child.href }}">{{ child.label }}</a>
+                                        {% endfor %}
+                                    </div>
+                                </li>
+                            {% else %}
+                                <li class="nav-item {% if item.active %}active{% endif %}">
+                                    <a class="nav-link" href="{{ item.href }}">
+                                        <span class="nav-link-icon"><i class="ti ti-{{ item.icon }}"></i></span>
+                                        <span class="nav-link-title">{{ item.label }}</span>
+                                    </a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
                     </ul>
                 </div>
             </div>

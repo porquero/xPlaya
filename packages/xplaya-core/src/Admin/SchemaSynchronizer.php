@@ -9,6 +9,7 @@ use Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
+use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
@@ -68,6 +69,7 @@ final class SchemaSynchronizer
         private readonly EntityFormulaGatewayInterface $entityFormulas,
         private readonly RelationGatewayInterface $relations,
         private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
+        private readonly MenuGatewayInterface $menu,
         private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
@@ -147,6 +149,14 @@ final class SchemaSynchronizer
         foreach ($this->defaultRolePermissions->findRoleIdsGrantingFullAccessByDefault() as $roleId) {
             $this->defaultRolePermissions->grantFullEntityAccess($roleId, $name);
         }
+
+        // docs/28: sin esto, una entidad creada por el Entity Manager no
+        // aparece en ningun lado de la navegacion - hay que conocer la URL
+        // a mano para llegar a ella. Mismo espiritu que los dos pasos de
+        // arriba (docs/22, docs/23): nace usable de una, visible, al final
+        // del nivel superior del menu (un administrador la puede mover a
+        // un grupo o esconder despues desde /admin/menu).
+        $this->menu->appendEntityItem($name);
     }
 
     /**

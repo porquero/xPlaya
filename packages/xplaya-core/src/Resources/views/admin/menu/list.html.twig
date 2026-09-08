@@ -1,0 +1,77 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Administración · Menú — xPlaya{% endblock %}
+
+{% block page_title %}Menú{% endblock %}
+
+{% macro visible_toggle(item) %}
+    {# Un form de una sola fila (misma idea que el toggle de
+       "personalizable" en admin/schema/entity_detail.html.twig, docs/18)
+       que se manda solo al tocar el switch - sin fetch, sin JS propio,
+       consistente con el resto de esta pantalla de administracion. #}
+    <form method="post" action="{{ path('xplaya_admin_menu_toggle_visible', { id: item.id }) }}" class="mb-0">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_toggle_visible') }}">
+        <label class="form-check form-switch mb-0" title="{{ item.visible ? 'Ocultar del menú' : 'Mostrar en el menú' }}">
+            <input class="form-check-input" type="checkbox" name="visible" onchange="this.form.submit()" {% if item.visible %}checked{% endif %}>
+        </label>
+    </form>
+{% endmacro %}
+
+{% block content %}
+    <div class="card mb-3">
+        <div class="card-body">
+            <p class="text-secondary mb-0">
+                Arrastrá desde <i class="ti ti-grip-vertical"></i> para reordenar. Un grupo (como "Administración") se
+                mueve entero entre el resto de nivel superior; sus items de adentro solo se reordenan entre sí - no se
+                pueden sacar de su grupo arrastrando. El interruptor de la derecha oculta o muestra cada item del menú
+                de navegación, sin borrar nada.
+            </p>
+        </div>
+    </div>
+
+    <div class="card">
+        <ul class="list-group list-group-flush" data-menu-sortable data-parent-id="">
+            {% for item in items %}
+                <li class="list-group-item {% if not item.visible %}bg-secondary-lt{% endif %}" data-id="{{ item.id }}">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="ti ti-grip-vertical menu-drag-handle text-secondary" style="cursor: grab;"></i>
+                        <i class="ti ti-{{ item.icon }}"></i>
+                        <strong class="flex-fill">{{ label(item.labelKey, item.labelDefault) }}</strong>
+                        {% if item.kind == 'group' %}
+                            <span class="badge bg-secondary-lt">grupo</span>
+                        {% else %}
+                            <span class="text-secondary small font-monospace">{{ item.kind == 'entity' ? item.entityType : item.routeName }}</span>
+                        {% endif %}
+                        {% if item.requiresAdmin %}<span class="badge bg-orange-lt">ROLE_ADMIN</span>{% endif %}
+                        {{ _self.visible_toggle(item) }}
+                    </div>
+                    {% if item.kind == 'group' %}
+                        <ul class="list-group list-group-flush ps-5 mt-2" data-menu-sortable data-parent-id="{{ item.id }}">
+                            {% for child in item.children %}
+                                <li class="list-group-item {% if not child.visible %}bg-secondary-lt{% endif %}" data-id="{{ child.id }}">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="ti ti-grip-vertical menu-drag-handle text-secondary" style="cursor: grab;"></i>
+                                        <strong class="flex-fill">{{ label(child.labelKey, child.labelDefault) }}</strong>
+                                        <span class="text-secondary small font-monospace">{{ child.kind == 'entity' ? child.entityType : child.routeName }}</span>
+                                        {% if child.requiresAdmin %}<span class="badge bg-orange-lt">ROLE_ADMIN</span>{% endif %}
+                                        {{ _self.visible_toggle(child) }}
+                                    </div>
+                                </li>
+                            {% else %}
+                                <li class="list-group-item text-secondary">Sin items en este grupo.</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </li>
+            {% else %}
+                <li class="list-group-item">
+                    <div class="empty">
+                        <p class="empty-title">Sin items de menú</p>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <input type="hidden" id="menu-admin-csrf" value="{{ csrf_token('xplaya_admin_menu_reorder') }}">
+{% endblock %}

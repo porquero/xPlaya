@@ -93,3 +93,9 @@ services:
         alias: Xplaya\Core\Http\Labels
         public: true
 
+    # Menu de navegacion (docs/28): el test de integracion necesita el
+    # gateway directamente, igual que LabelGatewayInterface arriba.
+    Xplaya\Core\Access\Contract\MenuGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoMenuGateway
+        public: true
+

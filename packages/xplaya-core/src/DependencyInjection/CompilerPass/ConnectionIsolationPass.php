@@ -116,6 +116,15 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // access rules.
         'Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway'
             => 'label/i18n catalogue reads (docs/27)',
+
+        // Reads/writes xplaya_menu_item - the navigation menu (docs/28),
+        // resolved on every request for any actor to build the sidebar,
+        // and written to by SchemaSynchronizer::createEntity() itself
+        // (same bootstrapping shape as DefaultRolePermissionGateway
+        // above: a brand-new entity's menu item cannot go through
+        // DataAccess, that entity has no working ACL yet).
+        'Xplaya\Core\Infrastructure\Persistence\PdoMenuGateway'
+            => 'navigation menu reads/writes (docs/28)',
     ];
 
     /** Service ids that represent a database handle. */

@@ -505,3 +505,69 @@ CREATE TABLE xplaya_label (
     UNIQUE KEY uq_label_key_locale (label_key, locale),
     KEY idx_label_deleted (deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- 9. MENU DE NAVEGACION (docs/28)
+-- Que aparece en el sidebar, en que orden, agrupado como que, visible u
+-- oculto - antes era una lista fija a mano en _app_layout.html.twig
+-- (docs/14 a docs/27 la fueron llenando item por item); ahora vive en esta
+-- tabla y se administra desde /admin/menu (Http\MenuBuilder arma el arbol
+-- que la plantilla termina pintando, ver ese docblock).
+--
+-- Dos niveles nada mas, a proposito: un item kind='group' nunca lleva
+-- parent_id (no hay grupos dentro de grupos - "Administración" es el unico
+-- que existe hoy), y un item 'entity'/'route' vive en el nivel superior
+-- (parent_id NULL) o dentro de UN grupo puntual. arrastrar-y-soltar en la
+-- pantalla de admin nunca mueve un item de un grupo a otro, solo reordena
+-- dentro de la misma lista (MenuGatewayInterface::reorder() reflleja eso:
+-- siempre un solo parent_id a la vez).
+--
+-- kind determina que otras columnas importan:
+--   'group'  - label_key/label_default/icon nada mas. Sin entity_type,
+--              route_name ni active_route_prefix.
+--   'entity' - entity_type obligatorio (el nombre que
+--              EntityMetaProviderInterface reconoce). label_key/label_default
+--              son el fallback si Http\Labels no tiene una traduccion
+--              sembrada para "{entity_type}.plural" - mismo patron que ya
+--              usaba _app_layout.html.twig a mano (docs/27).
+--   'route'  - route_name obligatorio (un nombre de ruta de Symfony que ya
+--              existe, sin parametros dinamicos - "Inicio" y "Entidades"
+--              son los dos unicos casos hoy). active_route_prefix es
+--              opcional: si la ruta activa tiene subrutas propias (como
+--              xplaya_admin_schema_entity_detail bajo "Entidades"), se
+--              guarda el prefijo comun para que el resaltado de "activo"
+--              las reconozca a todas: si se deja NULL, se compara contra
+--              route_name a secas.
+--
+-- requires_admin repite is_granted('ROLE_ADMIN') en dato en vez de en
+-- codigo: administrar el menu no puede, a su vez, exigir el mismo Symfony
+-- que este item gatea (seria circular), asi que Http\MenuBuilder lo
+-- chequea a mano por fila al armar el arbol.
+--
+-- SchemaSynchronizer::createEntity() llama a
+-- MenuGatewayInterface::appendEntityItem() al final (docs/28, mismo
+-- espiritu que docs/22 con permisos y docs/23 con name/detail): una
+-- entidad nueva nace con un item de menu visible, de nivel superior, en
+-- vez de quedar invisible hasta que alguien la agregue a mano.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_menu_item (
+    id                   VARCHAR(24)  NOT NULL,
+    parent_id            VARCHAR(24)  NULL,
+    kind                 ENUM('group', 'entity', 'route') NOT NULL,
+    entity_type          VARCHAR(100) NULL,
+    route_name           VARCHAR(100) NULL,
+    active_route_prefix  VARCHAR(100) NULL,
+    label_key            VARCHAR(150) NOT NULL,
+    label_default        VARCHAR(100) NOT NULL,
+    icon                 VARCHAR(60)  NOT NULL,
+    requires_admin       TINYINT(1)   NOT NULL DEFAULT 0,
+    visible              TINYINT(1)   NOT NULL DEFAULT 1,
+    sort_order           INT          NOT NULL DEFAULT 0,
+    created_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted              TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_menu_item_parent (parent_id, sort_order),
+    KEY idx_menu_item_deleted (deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+

@@ -13,6 +13,13 @@ import './styles/app.css';
 
 import '@tabler/core/dist/js/tabler.min.js';
 
+// Arrastrar y soltar del menu de navegacion (docs/28,
+// admin/menu/list.html.twig) - trae su propio paquete via
+// `bin/console importmap:require sortablejs` (jsDelivr, sin Node/npm,
+// mismo mecanismo que Tabler - ver docs/15 §2), auto-hospedado desde
+// assets/vendor/ igual que el resto.
+import Sortable from 'sortablejs';
+
 // Toggle de tema claro/oscuro (docs/16). El valor inicial ya lo aplica el
 // script inline de base.html.twig (antes de que cargue este módulo, para
 // evitar flash); esto sólo atiende el click y persiste el cambio.
@@ -401,4 +408,53 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     update();
+});
+
+// Arrastrar y soltar del menu de navegacion (docs/28): una instancia de
+// Sortable por cada [data-menu-sortable] - la de nivel superior y una por
+// cada grupo. Nunca comparten "group" de SortableJS a proposito: eso es lo
+// que impide soltar un item adentro de la lista equivocada (ver el
+// docblock de MenuGatewayInterface::reorder() - un grupo se reordena
+// entero entre el resto de nivel superior, pero sus items de adentro solo
+// se reordenan entre si). handle: '.menu-drag-handle' evita que arrastrar
+// la fila de un grupo confunda a SortableJS con su propia lista anidada de
+// hijos - cada fila tiene su propio icono de agarre, nunca comparten uno.
+document.addEventListener('DOMContentLoaded', function () {
+    var lists = document.querySelectorAll('[data-menu-sortable]');
+    if (lists.length === 0) {
+        return;
+    }
+
+    var csrfInput = document.getElementById('menu-admin-csrf');
+    var csrfToken = csrfInput ? csrfInput.value : '';
+
+    lists.forEach(function (list) {
+        new Sortable(list, {
+            handle: '.menu-drag-handle',
+            animation: 150,
+            onEnd: function () {
+                var parentId = list.getAttribute('data-parent-id') || null;
+                var orderedIds = Array.prototype.map.call(
+                    list.querySelectorAll(':scope > li[data-id]'),
+                    function (li) { return li.getAttribute('data-id'); }
+                );
+
+                fetch('/admin/menu/reorder', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ parentId: parentId, orderedIds: orderedIds, _csrf_token: csrfToken }),
+                }).then(function (response) {
+                    if (!response.ok) {
+                        // El DOM ya cambio de orden (SortableJS lo hace
+                        // antes de este callback) pero el servidor lo
+                        // rechazo - recargar es mas simple y confiable que
+                        // deshacer el drag a mano.
+                        window.location.reload();
+                    }
+                }).catch(function () {
+                    window.location.reload();
+                });
+            },
+        });
+    });
 });

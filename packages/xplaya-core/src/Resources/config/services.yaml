@@ -74,6 +74,15 @@ services:
     Xplaya\Core\Access\Contract\LabelResolverInterface:
         alias: Xplaya\Core\Access\LabelResolver
 
+    # Menu de navegacion administrable (docs/28) - mismo patron que
+    # PdoLabelGateway arriba: tabla chica, de forma fija, PDO liso.
+    Xplaya\Core\Infrastructure\Persistence\PdoMenuGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+
+    Xplaya\Core\Access\Contract\MenuGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoMenuGateway
+
     # La otra mitad del SQL: las entidades de negocio. Junto al gateway de
     # permisos, son los dos unicos servicios con acceso a la conexion.
     Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway:
@@ -284,6 +293,11 @@ services:
 
     Xplaya\Core\Http\Twig\LabelExtension: ~
 
+    # Arma el arbol del sidebar a partir de xplaya_menu_item (docs/28).
+    Xplaya\Core\Http\MenuBuilder: ~
+
+    Xplaya\Core\Http\Twig\MenuExtension: ~
+
     Xplaya\Core\Http\EntityFormFields: ~
 
     Xplaya\Core\Http\Controller\EntityListPageController: ~
@@ -309,6 +323,13 @@ services:
     Xplaya\Core\Http\Controller\SchemaToggleCustomizableController: ~
     Xplaya\Core\Http\Controller\SchemaEntityFormulaPageController: ~  # docs/19
     Xplaya\Core\Http\Controller\SchemaAddRelationPageController: ~  # docs/20
+
+    # Administracion del menu de navegacion (docs/28): mostrar/ocultar y
+    # reordenar arrastrando, gateado por ROLE_ADMIN igual que el resto de
+    # Admin: [Access, Schema] arriba.
+    Xplaya\Core\Http\Controller\MenuAdminListController: ~
+    Xplaya\Core\Http\Controller\MenuAdminToggleVisibleController: ~
+    Xplaya\Core\Http\Controller\MenuAdminReorderController: ~
 
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
 
