@@ -24,3 +24,19 @@ system grows).
 
 No resolution logic exists yet (there is no UI in this phase to resolve
 labels for). This directory is the data half of that future mechanism.
+
+## Superseded by docs/27
+
+The "future mechanism" above is now built, and it is NOT this directory:
+docs/27 replaced file-based i18n with `xplaya_label`, a plain table
+administrable from the browser through the same generic CRUD screens as
+any other entity (Schema\Definition\LabelDefinition) - see
+Access\LabelResolver and Http\Labels. A label editable only by editing a
+JSON file and redeploying never satisfied the actual requirement (admin
+should be able to fix a label from the UI, live), so the file-per-locale
+approach documented above was abandoned before it was ever wired to
+anything. `Account.json` in this directory was migrated into
+`database/seed_demo.sql`'s `xplaya_label` rows verbatim, both locales.
+These JSON files are kept only as a historical record of the docs/04 era
+design and are read by nothing - safe to delete whenever this stops being
+useful as a reference.

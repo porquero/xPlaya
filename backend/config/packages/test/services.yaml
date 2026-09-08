@@ -76,3 +76,20 @@ services:
     Xplaya\Core\Access\Contract\DataPrivacyInterface:
         alias: Xplaya\Core\Access\DataPrivacy
         public: true
+
+    # Etiquetas/i18n (docs/27): el test de integracion necesita el gateway y
+    # el resolver directamente, igual que PermissionGatewayInterface arriba.
+    Xplaya\Core\Access\Contract\LabelGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway
+        public: true
+
+    Xplaya\Core\Access\Contract\LabelResolverInterface:
+        alias: Xplaya\Core\Access\LabelResolver
+        public: true
+
+    # Labels es clase concreta, no interfaz - mismo motivo de alias con id
+    # propio que test.xplaya.entity_registry mas arriba.
+    test.xplaya.labels:
+        alias: Xplaya\Core\Http\Labels
+        public: true
+

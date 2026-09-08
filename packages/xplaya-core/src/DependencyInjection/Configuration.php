@@ -24,6 +24,11 @@ final class Configuration implements ConfigurationInterface
                     ->defaultValue('es_ES')
                     ->info('Locale used to resolve entity/field labels when the request carries none.')
                 ->end()
+                ->arrayNode('available_locales')
+                    ->info('Locales the language switcher offers (docs/27) - a label with any other locale value is simply never reachable from the UI selector, though it can still be read directly via LabelResolverInterface.')
+                    ->scalarPrototype()->end()
+                    ->defaultValue(['es_ES', 'en_US'])
+                ->end()
                 ->scalarNode('table_prefix')
                     ->defaultValue('xplaya_')
                     ->info(

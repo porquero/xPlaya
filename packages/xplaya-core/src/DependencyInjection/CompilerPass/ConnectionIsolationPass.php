@@ -108,6 +108,14 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // whole point of this gateway.
         'Xplaya\Core\Infrastructure\Persistence\DefaultRolePermissionGateway'
             => 'default role-permission grants on entity creation (docs/22)',
+
+        // Reads xplaya_label - resolved on every request, for any actor,
+        // regardless of whether they can read the Label entity itself
+        // through the ACL (docs/27) - same bootstrapping shape as
+        // PdoPermissionGateway above, just for display text instead of
+        // access rules.
+        'Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway'
+            => 'label/i18n catalogue reads (docs/27)',
     ];
 
     /** Service ids that represent a database handle. */

@@ -31,6 +31,11 @@ use Xplaya\Core\Access\Meta\RelationType;
  */
 final class EntityFormFields
 {
+    public function __construct(
+        private readonly Labels $labels,
+    ) {
+    }
+
     /**
      * @param array<string, mixed> $currentValues Logical name => value, as returned by DataAccess::find(), or [] for a new record
      * @param array<int, array{id: string, name: string}> $assignableUsers Candidates for the assignedUserId select; empty falls back to a plain text input
@@ -50,7 +55,7 @@ final class EntityFormFields
             }
 
             $value = $currentValues[$logicalName] ?? null;
-            $label = $this->humanize($logicalName);
+            $label = $this->labels->field($meta->name, $logicalName);
 
             // assignedUserId gets the same special treatment here as in
             // DataAccess (own-scope inheritance, assertMayAssign): it is
@@ -117,13 +122,5 @@ final class EntityFormFields
         }
 
         return $map;
-    }
-
-    /** 'creditLimit' -> 'Credit limit'. No i18n dictionary yet (docs/04 §7 notes one is still pending) - this is a placeholder, not that system. */
-    private function humanize(string $logicalName): string
-    {
-        $withSpaces = (string) preg_replace('/(?<!^)[A-Z]/', ' $0', $logicalName);
-
-        return ucfirst(strtolower($withSpaces));
     }
 }

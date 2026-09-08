@@ -41,7 +41,7 @@ CREATE TABLE xplaya_entity_type (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO xplaya_entity_type (name, is_custom) VALUES
-    ('User', 0), ('Team', 0), ('Role', 0),
+    ('User', 0), ('Team', 0), ('Role', 0), ('Label', 0),
     ('Account', 0), ('Contact', 0), ('Task', 0);
 
 -- ------------------------------------------------------------
@@ -471,4 +471,37 @@ CREATE TABLE xplaya_data_privacy_log (
     PRIMARY KEY (id),
     KEY idx_data_privacy_log_entity (entity_type, entity_id),
     KEY idx_data_privacy_log_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- 8. LABELS / i18n (docs/27)
+-- Etiquetas administrables desde el CRUD generico (Schema\Definition\
+-- LabelDefinition, igual patron que xplaya_role): que texto mostrar para
+-- una entidad, un campo o una relacion, por idioma. Reemplaza el
+-- mecanismo placeholder de docs/04 §7 (Resources/i18n/{locale}/*.json,
+-- que nunca tuvo logica de resolucion) por uno real y editable desde el
+-- navegador, sin deploy - ver Access/LabelResolver y Http/Labels.
+--
+-- label_key sigue la convencion de Http\Labels: el nombre de entidad a
+-- secas ('Account') para el singular, '{Entity}.plural' para el plural, y
+-- '{Entity}.{field}' para un campo o relacion puntual
+-- ('Account.creditLimit'). No hay columna de "rubro/contexto" separada a
+-- proposito: cada instancia de xPlaya ya es de un solo cliente (docs/00),
+-- asi que el contenido de esta tabla EN esa instancia ya es su
+-- vocabulario - dos clientes con rubros distintos son, sencillamente, dos
+-- instalaciones con dos xplaya_label distintas. Lo unico que sí necesita
+-- ser una dimension real de la fila es `locale`, para el selector de
+-- idioma (Http\LocaleContext).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_label (
+    id          VARCHAR(24)  NOT NULL,
+    label_key   VARCHAR(150) NOT NULL,
+    locale      VARCHAR(10)  NOT NULL,
+    label       VARCHAR(500) NOT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted     TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_label_key_locale (label_key, locale),
+    KEY idx_label_deleted (deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

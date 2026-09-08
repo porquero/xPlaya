@@ -18,6 +18,7 @@ services:
     Xplaya\Core\Schema\Definition\AccountDefinition: ~
     Xplaya\Core\Schema\Definition\ContactDefinition: ~
     Xplaya\Core\Schema\Definition\TaskDefinition: ~
+    Xplaya\Core\Schema\Definition\LabelDefinition: ~
 
     # La convencion de nombres fisicos. Un solo servicio, inyectado en
     # todo lo que nombra una tabla, para que el prefijo no pueda quedar
@@ -59,6 +60,19 @@ services:
 
     Xplaya\Core\Access\Contract\PermissionGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway
+
+    # Etiquetas administrables (docs/27) - mismo patron que PdoPermissionGateway
+    # arriba: tabla chica, de forma fija, PDO liso.
+    Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+
+    Xplaya\Core\Access\Contract\LabelGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway
+
+    Xplaya\Core\Access\LabelResolver: ~
+    Xplaya\Core\Access\Contract\LabelResolverInterface:
+        alias: Xplaya\Core\Access\LabelResolver
 
     # La otra mitad del SQL: las entidades de negocio. Junto al gateway de
     # permisos, son los dos unicos servicios con acceso a la conexion.
@@ -254,11 +268,22 @@ services:
     # API JSON de docs/12.
     Xplaya\Core\Http\Controller\LoginController: ~
     Xplaya\Core\Http\Controller\DashboardController: ~
+    Xplaya\Core\Http\Controller\LocaleSwitchController: ~
 
     # Entity manager generico (docs/14): la vista humana de
     # list()/find()/create()/update()/delete(), como Twig en vez de
     # JSON. EntityFormFields es el unico servicio nuevo sin controlador
     # propio - lo comparten los controladores de alta y edicion.
+    # Idioma activo de sesion y resolucion de etiquetas (docs/27).
+    Xplaya\Core\Http\LocaleContext:
+        arguments:
+            $defaultLocale: '%xplaya_core.default_locale%'
+            $availableLocales: '%xplaya_core.available_locales%'
+
+    Xplaya\Core\Http\Labels: ~
+
+    Xplaya\Core\Http\Twig\LabelExtension: ~
+
     Xplaya\Core\Http\EntityFormFields: ~
 
     Xplaya\Core\Http\Controller\EntityListPageController: ~

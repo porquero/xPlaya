@@ -14,7 +14,7 @@ use Xplaya\Core\Security\XplayaVoter;
 /**
  * Checks the Symfony wiring itself, which the other tests deliberately do
  * not touch: that the kernel boots, that the engine's services resolve
- * through their interfaces, and that the six entity definitions arrive via
+ * through their interfaces, and that the seven entity definitions arrive via
  * the tagged iterator rather than a hardcoded list.
  *
  * Booting at all is itself an assertion: ConnectionIsolationPass runs during
@@ -48,9 +48,9 @@ final class ContainerWiringTest extends KernelTestCase
         $registry = self::getContainer()->get('test.xplaya.entity_registry');
 
         self::assertSame(
-            ['User', 'Team', 'Role', 'Account', 'Contact', 'Task'],
+            ['User', 'Team', 'Role', 'Account', 'Contact', 'Task', 'Label'],
             array_keys($registry->all()),
-            'The six fixed entities should be collected from tagged services.',
+            'The seven fixed entities (docs/27 adds Label) should be collected from tagged services.',
         );
     }
 }

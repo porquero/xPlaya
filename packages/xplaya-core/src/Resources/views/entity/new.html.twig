@@ -1,8 +1,8 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Nuevo {{ type }} — xPlaya{% endblock %}
+{% block title %}Nuevo {{ label(type, type) }} — xPlaya{% endblock %}
 
-{% block page_title %}Nuevo {{ type }}{% endblock %}
+{% block page_title %}Nuevo {{ label(type, type) }}{% endblock %}
 
 {% block content %}
     {% if error %}

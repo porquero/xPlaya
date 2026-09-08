@@ -65,7 +65,7 @@ INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level) 
 -- Administrator: all CRUD on everything, including the identity entities
 INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
 SELECT 'role-admin', e.entity_type, a.action, 'all'
-FROM (SELECT 'User' AS entity_type UNION SELECT 'Team' UNION SELECT 'Role'
+FROM (SELECT 'User' AS entity_type UNION SELECT 'Team' UNION SELECT 'Role' UNION SELECT 'Label'
       UNION SELECT 'Account' UNION SELECT 'Contact' UNION SELECT 'Task') e
 JOIN (SELECT 'create' AS action UNION SELECT 'read' UNION SELECT 'edit' UNION SELECT 'delete') a ON 1=1;
 
@@ -229,3 +229,54 @@ VALUES ('task-credit-review', 'Review credit line', 'not_started',
 
 INSERT INTO xplaya_entity_team (entity_type, entity_id, team_id) VALUES
     ('Task', 'task-credit-review', 'team-finance');
+
+-- ------------------------------------------------------------
+-- LABELS (docs/27) - migra el contenido de Resources/i18n/{es_ES,en_US}/
+-- Account.json (el "worked example" de docs/04 §7, nunca antes leido por
+-- ningun mecanismo de resolucion) a xplaya_label, la fuente real y
+-- administrable desde el navegador que lo reemplaza. Antes de esto, el
+-- formulario de Account mostraba el fallback humanize() para cada campo
+-- ('Credit limit', literal, aun con la instancia en español) - estas filas
+-- son lo que hace que se vea 'Línea de crédito' en su lugar.
+-- ------------------------------------------------------------
+-- IDs cortos a proposito (VARCHAR(24) como cualquier id de este archivo,
+-- ver el header del archivo): 'label-account-description-es' se paso de
+-- largo y truncaba en la primera carga de fixtures - lo mismo le pasaba a
+-- creditLimit/assignedUserId/createdAt/modifiedAt. Esquema: 'lbl-{entidad
+-- de 3 letras}[-{campo abreviado}]-{locale de 2 letras}'.
+INSERT INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('lbl-acc-es',      'Account',                'es_ES', 'Cuenta'),
+    ('lbl-acc-pl-es',   'Account.plural',         'es_ES', 'Cuentas'),
+    ('lbl-acc-nm-es',   'Account.name',           'es_ES', 'Nombre de la cuenta'),
+    ('lbl-acc-ind-es',  'Account.industry',       'es_ES', 'Industria'),
+    ('lbl-acc-web-es',  'Account.website',        'es_ES', 'Sitio web'),
+    ('lbl-acc-cl-es',   'Account.creditLimit',    'es_ES', 'Línea de crédito'),
+    ('lbl-acc-desc-es', 'Account.description',    'es_ES', 'Descripción'),
+    ('lbl-acc-au-es',   'Account.assignedUserId', 'es_ES', 'Usuario asignado'),
+    ('lbl-acc-ca-es',   'Account.createdAt',      'es_ES', 'Creado el'),
+    ('lbl-acc-ma-es',   'Account.modifiedAt',     'es_ES', 'Modificado el'),
+
+    ('lbl-acc-en',      'Account',                'en_US', 'Account'),
+    ('lbl-acc-pl-en',   'Account.plural',         'en_US', 'Accounts'),
+    ('lbl-acc-nm-en',   'Account.name',           'en_US', 'Account Name'),
+    ('lbl-acc-ind-en',  'Account.industry',       'en_US', 'Industry'),
+    ('lbl-acc-web-en',  'Account.website',        'en_US', 'Website'),
+    ('lbl-acc-cl-en',   'Account.creditLimit',    'en_US', 'Credit Limit'),
+    ('lbl-acc-desc-en', 'Account.description',    'en_US', 'Description'),
+    ('lbl-acc-au-en',   'Account.assignedUserId', 'en_US', 'Assigned User'),
+    ('lbl-acc-ca-en',   'Account.createdAt',      'en_US', 'Created At'),
+    ('lbl-acc-ma-en',   'Account.modifiedAt',     'en_US', 'Modified At'),
+
+    -- Nav/plurales del resto de las entidades fijas - en es_ES coinciden
+    -- con el texto que ya estaba escrito a mano en _app_layout.html.twig
+    -- (asi que no cambia nada visible en español todavia), pero sin estas
+    -- filas el selector de idioma no tendria nada que mostrar en ingles
+    -- para el resto del menu.
+    ('lbl-con-pl-es', 'Contact.plural', 'es_ES', 'Contactos'),
+    ('lbl-con-pl-en', 'Contact.plural', 'en_US', 'Contacts'),
+    ('lbl-tsk-pl-es', 'Task.plural',    'es_ES', 'Tareas'),
+    ('lbl-tsk-pl-en', 'Task.plural',    'en_US', 'Tasks'),
+    ('lbl-rol-pl-es', 'Role.plural',    'es_ES', 'Roles'),
+    ('lbl-rol-pl-en', 'Role.plural',    'en_US', 'Roles'),
+    ('lbl-lab-pl-es', 'Label.plural',   'es_ES', 'Etiquetas'),
+    ('lbl-lab-pl-en', 'Label.plural',   'en_US', 'Labels');

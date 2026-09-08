@@ -1,8 +1,8 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}{{ type }} — xPlaya{% endblock %}
+{% block title %}{{ label(type ~ '.plural', type) }} — xPlaya{% endblock %}
 
-{% block page_title %}{{ type }}{% endblock %}
+{% block page_title %}{{ label(type ~ '.plural', type) }}{% endblock %}
 
 {% block page_actions %}
     <a href="{{ path('xplaya_entity_new', { type: type }) }}" class="btn btn-primary">
@@ -26,7 +26,7 @@
                     <thead>
                         <tr>
                             {% for column in columns %}
-                                <th>{{ column }}</th>
+                                <th>{{ label(type ~ '.' ~ column) }}</th>
                             {% endfor %}
                             <th class="w-1"></th>
                         </tr>

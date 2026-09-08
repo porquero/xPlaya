@@ -17,6 +17,7 @@ final class XplayaCoreExtension extends Extension
     {
         $config = $this->processConfiguration(new Configuration(), $configs);
         $container->setParameter('xplaya_core.default_locale', $config['default_locale']);
+        $container->setParameter('xplaya_core.available_locales', $config['available_locales']);
         $container->setParameter('xplaya_core.table_prefix', $config['table_prefix']);
 
         (new YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config')))

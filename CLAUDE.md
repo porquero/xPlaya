@@ -116,6 +116,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Diagrama en "Nueva relación" (docs/24) | `packages/xplaya-core/src/Resources/views/admin/schema/relation_new.html.twig`, `backend/assets/app.js` |
 | Picker de "Seleccionar registros relacionados" excluye lo ya relacionado (docs/25) | `Access/DataAccess.php::searchLabel()`/`excludingAlreadyRelated()`, `Http/Controller/EntityPickerSearchController.php`, `entity/detail.html.twig`, `backend/assets/app.js` |
 | Confirmar/Cancelar en el picker single, "Solo disponibles" en el multi (docs/26) | `Access/DataAccess.php::searchLabel()`/`onlyUnassignedTo()`, `entity/_form_fields.html.twig`, `entity/detail.html.twig`, `backend/assets/app.js` |
+| Etiquetas administrables e idioma real (docs/27) | `Schema/Definition/LabelDefinition.php`, `Access/LabelResolver.php`, `Infrastructure/Persistence/PdoLabelGateway.php`, `Http/Labels.php`, `Http/LocaleContext.php`, `Http/Twig/LabelExtension.php` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -370,6 +371,38 @@ filtro puramente client-side en `renderResults()` (compara contra
 servidor, porque acá nunca hay un motivo legítimo para querer ver la
 selección actual entre los resultados de una búsqueda de otro valor.
 
+También implementado (docs/27): etiquetas administrables desde el
+navegador e idioma real, en vez del placeholder de docs/04 §7 (JSON por
+locale, nunca leído por nada). `xplaya_label` es una entidad más,
+definida en código igual que `Role` (`Schema/Definition/
+LabelDefinition.php`) — CRUD gratis, sin pantalla propia. Se evaluaron
+`symfony/translation` liso (resuelve idioma pero seguiría siendo "editar
+un archivo y redesplegar") y `lexik/translation-bundle` (da la pantalla
+de administración pero pide Doctrine ORM, que el proyecto no usa en
+ningún lado) antes de construir esto. La resolución NO pasa por
+`Symfony\Contracts\Translation\TranslatorInterface` a propósito: ese
+componente cachea el catálogo compilado a un archivo por locale,
+invalidado por mtimes de archivos — una fuente en base de datos no tiene
+archivo que rastrear, así que una etiqueta editada desde el navegador
+podría no reflejarse sin un `cache:clear` manual, justo lo que este
+pedido quería evitar (mismo motivo por el que `SchemaGateway` no cachea
+el catálogo de esquema, docs/10 §7). En su lugar, `Access\LabelResolver`
+es una interfaz propia, con la misma cadena de fallback que cualquier
+i18n (locale pedido → locale default de la instancia → texto humanizado
+como último recurso), resuelta por `Infrastructure\Persistence\
+PdoLabelGateway` (PDO liso, memoizado por request, mismo patrón que
+`PdoPermissionGateway`). `Http\Labels` + la primera `Twig\Extension`
+del motor (`Http\Twig\LabelExtension`) exponen `label()` a cualquier
+plantilla; `Http\LocaleContext` guarda el idioma activo en sesión,
+resuelto por un `GET /locale/{locale}` nuevo, mismo espíritu que el
+toggle de tema claro/oscuro pero del lado del servidor. Se migró el
+contenido de `Resources/i18n/{es_ES,en_US}/Account.json` (el "worked
+example" de docs/04, nunca antes conectado a nada) a filas reales de
+`xplaya_label` en `seed_demo.sql` — antes de esto el formulario de
+Account mostraba el fallback humanizado puro para cada campo aun con la
+instancia en español. Las pantallas de administración de esquema quedan
+sin tocar por ahora (ver "Falta" más abajo).
+
 También implementado (docs/10 §7, alcance reducido — "solo el camino
 instantáneo"): **`SchemaSynchronizer`** crea una entidad (tabla vacía, solo
 columnas de sistema) y agrega un campo cuando la operación es instantánea
@@ -431,9 +464,13 @@ permisos globales): eso sigue siendo SQL a mano sobre `role_permission`/
 humano de registros (docs/14) cubre Account/Contact/Task con picker y
 panel de registros relacionados (docs/21) para `BelongsTo`/`HasMany` sin
 junction, pero no para `ManyToMany` (docs/21 §5 — necesita un escritor de
-junction genérico que no existe), sin ocultar acciones que el rol no
-tiene permitidas, y sin el sistema de i18n de etiquetas de docs/04 §7
-(sigue sin construirse). El
+junction genérico que no existe), y sin ocultar acciones que el rol no
+tiene permitidas. El sistema de etiquetas de docs/04 §7 sí está construido
+desde docs/27 (`xplaya_label`, administrable por el mismo CRUD genérico,
+con idioma real vía `Http/LocaleContext`), pero solo se conectó en las
+pantallas de negocio — las de administración de esquema (`admin/schema/
+*.html.twig`) todavía muestran nombres técnicos sin pasar por `label()`.
+El
 Entity Manager real (docs/17, docs/20) cubre crear entidad, agregar campo
 y declarar una relación Uno a Muchos/Muchos a Uno; falta editar/borrar
 una entidad, campo o relación ya creados, catálogo de valores para
