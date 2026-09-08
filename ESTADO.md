@@ -1,0 +1,75 @@
+# Estado del proyecto — checklist ejecutivo
+
+Vista rápida de qué está hecho y qué falta, para decidir con qué seguir.
+El detalle técnico de cada fila vive en `CLAUDE.md` § Estado actual y en
+`docs/NN-*.md`; este archivo no lo repite, solo lo resume en tabla. Se
+actualiza en cada sesión — si algo de acá no coincide con `CLAUDE.md`,
+`CLAUDE.md` manda.
+
+## Último trabajo (esta sesión)
+
+| Ítem | Estado |
+|---|---|
+| 3 bugs de invalidación de caché de metadata (docs/10) | ✅ Hecho — commit `5c28482` |
+| Cuadro de búsqueda en vistas de lista (docs/12 §6) | ✅ Hecho — commit `5c28482` |
+| Toolbar de página en 3 filas: sesión / búsqueda / acciones (docs/29) | 🟡 Aplicado, **sin commitear** — falta que confirmes en el navegador |
+| Fix: botón "Buscar" se caía a otra línea (`.input-group`) | 🟡 Aplicado, **sin commitear** — falta que confirmes en el navegador |
+
+## Hecho (commiteado y verificado), más reciente primero
+
+| Doc | Qué es | Estado |
+|---|---|---|
+| docs/28 | Menú de navegación administrable (mostrar/ocultar, reordenar arrastrando) | ✅ Verificado por vos en la app |
+| docs/27 | Etiquetas administrables desde el navegador + idioma real | ✅ phpunit + deptrac |
+| docs/26 | Picker: confirmar/cancelar (single) + "Solo disponibles" (multi) | ✅ Verificado por vos en vivo |
+| docs/25 | Picker de relacionados excluye lo ya relacionado | ✅ Hecho |
+| docs/24 | Diagrama visual (A > relación < B) en "Nueva relación" | ✅ Hecho, corrigió un bug real de labels invertidos |
+| docs/23 | Campos por defecto (`name`, `detail`) al crear entidad | ✅ Hecho, corrigió listado vacío |
+| docs/22 | Permisos por defecto al crear entidad (`grantsFullEntityAccess`) | ✅ Hecho, corrigió entidad "pqr" sin acceso |
+| docs/21 | Picker + panel de registros relacionados (BelongsTo / HasMany) | ✅ Hecho |
+| docs/20 | Relaciones administradas 1:N / N:1 | ✅ Hecho |
+| docs/19 | Campos calculados (`ExpressionLanguage`, no PHP libre) | ✅ Hecho |
+| docs/18 | `isCustomizable` — agregar campos a entidades de código | ✅ Hecho |
+| docs/17 | Entity Manager real (crear entidad/campo por HTTP) | ✅ Hecho |
+| docs/16 | Toggle de tema claro/oscuro | ✅ Hecho |
+| docs/15 | Plantilla visual Tabler | ✅ Hecho |
+| docs/14 | CRUD humano genérico (Account, Contact, Task) | ✅ Hecho |
+| docs/13 | UI Twig + autenticación humana (login/logout) | ✅ Hecho |
+| docs/12 | Autenticación de servicio + API HTTP genérica | ✅ Hecho |
+| docs/10 §8 | Cambio de tipo de campo (*expand and contract*, Messenger/Lock/Workflow) | ✅ Hecho — Messenger/Lock/Workflow no se pudieron instalar en el sandbox original, ver docs/06 |
+| docs/10 §7 | `SchemaSynchronizer`: crear entidad + agregar campo (camino instantáneo) | ✅ Hecho |
+| docs/08 §2, 09 | Ver/anonimizar datos personales (Ley 21.719) | ✅ Hecho — falta exponerlo operativamente (ver Pendiente) |
+| docs/00–07 | Esquema de base de datos, capa de acceso, motor de permisos, migración a Symfony | ✅ Hecho y verificado contra MariaDB real |
+
+## Pendiente (backlog, agrupado por área)
+
+| Área | Qué falta | Referencia |
+|---|---|---|
+| Usuarios | Alta y gestión de equipos desde UI (hoy solo consola: `xplaya:user:set-password`/`set-admin`) | — |
+| Permisos | Pantalla de administración: matriz entidad/acción/alcance por rol, excepciones de campo, permisos globales | docs/22 §6 |
+| Permisos | Ocultar en el CRUD las acciones que el rol no tiene permitidas (hoy se entera recién al enviar) | docs/14 §6 |
+| Relaciones | Escritor de junction genérico para `ManyToMany` | docs/21 §5 |
+| Relaciones | `Uno a Uno` y self-relations | docs/20 §5 |
+| Entity Manager | Editar/borrar una entidad, campo o relación ya creados | docs/17, docs/20 |
+| Entity Manager | Catálogo de valores para campos `Enum` | docs/14 §6 |
+| Entity Manager | UI para cambio de tipo de campo (hoy solo por consola) | docs/10 §8 |
+| Etiquetas / i18n | Conectar `label()` en las pantallas de administración de esquema (hoy muestran nombres técnicos) | docs/27 |
+| Menú | Crear/borrar grupos, mover items entre grupos, editar ícono/etiqueta/`requires_admin` (hoy SQL a mano) | docs/28 |
+| SchemaSynchronizer | Concurrencia entre instancias distintas (el lock actual es de una instancia contra sí misma) | docs/10 §6, §8 |
+| SchemaSynchronizer | Rollback más allá de que `failed` sea terminal | docs/10 §8 |
+| SchemaSynchronizer | Destino `NOT NULL` en cambio de tipo de campo | docs/10 §8 |
+| SchemaSynchronizer | Conversión texto libre ↔ `Int`/`Decimal`/`DateTime` | docs/10 §8 |
+| Permisos globales | 6 sin implementar: `user`, `export`, `massUpdate`, `groupEmailAccount`, `followerManagement`, `message` | docs/09 |
+| Datos personales | Exponer `DataPrivacy` operativamente (consola o API — hoy solo PHP directo) | docs/08 §2 |
+| Deuda técnica | `ApiTokenCodecTest`: `@dataProvider` por docblock (deprecado en PHPUnit 11) → atributo `#[DataProvider]` | 1 línea, ofrecido y sin confirmar |
+| Infra | Checklist de subida de LTS de Symfony, cuando toque (política de todas las instancias juntas) | docs/06 |
+
+## Cómo usar esto
+
+- ¿Por dónde seguir? Mirá "Pendiente" y elegí un área — cada fila es
+  independiente, ninguna bloquea a otra salvo que se indique lo contrario.
+- ¿Algo se ve raro o incompleto? El detalle completo (decisiones,
+  contrapuntos, qué se evaluó y se descartó) está en el `docs/NN-*.md` de
+  la columna Referencia — este archivo es solo el resumen ejecutivo.
+- Este archivo lo mantiene al día quien te asista en cada sesión; si una
+  fila queda vieja, avisá para corregirla.

@@ -11,33 +11,43 @@
     </a>
 {% endblock %}
 
-{% block content %}
+{% block toolbar_search %}
     {#- Cuadro de busqueda: por ahora busca por los campos por defecto
-       (name, description) que la entidad tenga - ver
+       (name, description, firstName, lastName) que la entidad tenga - ver
        DataAccess::DEFAULT_SEARCH_FIELDS. GET liso, sin JS: 'q' viaja en la
-       querystring como cualquier otro parametro de esta pantalla. #}
-    <div class="card mb-3">
+       querystring como cualquier otro parametro de esta pantalla. Bloque
+       propio (docs/29) para que _app_layout.html.twig lo renderice en su
+       propia fila, arriba del boton "Nuevo" (page_actions mas abajo). #}
+    <div class="card">
         <div class="card-body py-2">
-            <form method="get" action="{{ path('xplaya_entity_list', { type: type }) }}" class="row g-2 align-items-center">
-                <div class="col flex-fill">
+            {#- .input-group (no un .row a mano) es el mismo patron que ya usa
+               entity/_form_fields.html.twig para su picker: input oculto +
+               .form-control + boton(es) .btn, todos hijos directos de
+               .input-group. Con el .row/.col-auto de antes, el boton "Buscar"
+               se caia a una linea aparte apenas el campo de texto no tenia
+               lugar para su ancho minimo - .input-group esta hecho
+               especificamente para que eso no pase nunca (nunca hace wrap). #}
+            <form method="get" action="{{ path('xplaya_entity_list', { type: type }) }}">
+                <div class="input-group">
+                    <input type="hidden" name="limit" value="{{ limit }}">
                     <input type="search" name="q" value="{{ search }}" class="form-control" placeholder="Buscar…" aria-label="Buscar">
-                </div>
-                <input type="hidden" name="limit" value="{{ limit }}">
-                <div class="col-auto">
                     <button type="submit" class="btn btn-outline-secondary">
                         <i class="ti ti-search"></i>
                         Buscar
                     </button>
+                    {% if search %}
+                        <a href="{{ path('xplaya_entity_list', { type: type, limit: limit }) }}" class="btn btn-outline-secondary">
+                            <i class="ti ti-x"></i>
+                            Limpiar
+                        </a>
+                    {% endif %}
                 </div>
-                {% if search %}
-                    <div class="col-auto">
-                        <a href="{{ path('xplaya_entity_list', { type: type, limit: limit }) }}" class="btn btn-link">Limpiar</a>
-                    </div>
-                {% endif %}
             </form>
         </div>
     </div>
+{% endblock %}
 
+{% block content %}
     {% if rows is empty %}
         <div class="card">
             <div class="empty">

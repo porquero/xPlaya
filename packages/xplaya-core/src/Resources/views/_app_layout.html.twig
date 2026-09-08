@@ -64,8 +64,15 @@
                             <h2 class="page-title">{% block page_title %}{% endblock %}</h2>
                         </div>
                         <div class="col-auto ms-auto d-print-none">
+                            {#- Controles de sesion/app - nunca botones de una
+                               entidad particular (esos viven en la fila de
+                               "toolbar" de mas abajo, docs/29). Tema, idioma y
+                               cerrar sesion quedan siempre en el mismo lugar en
+                               toda pantalla: Jakob's Law ("los usuarios prefieren
+                               que tu app funcione como las que ya conocen") pide
+                               justamente que esta franja no se mueva ni cambie de
+                               una pantalla a la otra. #}
                             <div class="btn-list">
-                                {% block page_actions %}{% endblock %}
                                 <button type="button" class="btn btn-outline-secondary" id="theme-toggle" title="Cambiar tema" aria-label="Cambiar entre tema claro y oscuro">
                                     <i class="ti ti-moon theme-icon-to-dark"></i>
                                     <i class="ti ti-sun theme-icon-to-light"></i>
@@ -108,6 +115,30 @@
                             </div>
                         {% endfor %}
                     {% endfor %}
+
+                    {#- Toolbar de pagina (docs/29): dos filas propias, en su
+                       propio grupo separadas de la franja de sesion de arriba a
+                       proposito - Ley de Proximidad ("los objetos cercanos entre
+                       si se perciben como un grupo"): estos controles no tienen
+                       nada que ver conceptualmente con tema/idioma/logout, actuan
+                       sobre LA ENTIDAD de esta pantalla. Buscar primero, botones
+                       de la entidad despues - el orden en que hacen falta: filtrar
+                       la lista antes de decidir que boton tocar. Cada fila se
+                       omite por completo (sin dejar un div vacio) cuando la
+                       plantilla hija no define ese bloque - la mayoria de las
+                       pantallas (formularios, dashboard) no tienen ni busqueda ni
+                       acciones de entidad. #}
+                    {% set toolbarSearch %}{% block toolbar_search %}{% endblock %}{% endset %}
+                    {% if toolbarSearch|trim is not empty %}
+                        <div class="mb-3">{{ toolbarSearch }}</div>
+                    {% endif %}
+
+                    {% set toolbarActions %}{% block page_actions %}{% endblock %}{% endset %}
+                    {% if toolbarActions|trim is not empty %}
+                        <div class="mb-3 d-flex justify-content-end d-print-none">
+                            <div class="btn-list">{{ toolbarActions }}</div>
+                        </div>
+                    {% endif %}
 
                     {% block content %}{% endblock %}
                 </div>

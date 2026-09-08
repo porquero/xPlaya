@@ -118,6 +118,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Confirmar/Cancelar en el picker single, "Solo disponibles" en el multi (docs/26) | `Access/DataAccess.php::searchLabel()`/`onlyUnassignedTo()`, `entity/_form_fields.html.twig`, `entity/detail.html.twig`, `backend/assets/app.js` |
 | Etiquetas administrables e idioma real (docs/27) | `Schema/Definition/LabelDefinition.php`, `Access/LabelResolver.php`, `Infrastructure/Persistence/PdoLabelGateway.php`, `Http/Labels.php`, `Http/LocaleContext.php`, `Http/Twig/LabelExtension.php` |
 | Menú de navegación administrable (docs/28) | `Access/Contract/MenuGatewayInterface.php`, `Infrastructure/Persistence/PdoMenuGateway.php`, `Http/MenuBuilder.php`, `Http/Menu/MenuNode.php`, `Http/Twig/MenuExtension.php`, `Http/Controller/MenuAdmin*Controller.php` |
+| Toolbar de página: sesión / búsqueda / acciones de entidad en filas separadas (docs/29) | `Resources/views/_app_layout.html.twig` (bloques `toolbar_search`, `page_actions`), `Resources/views/entity/list.html.twig` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -403,6 +404,19 @@ example" de docs/04, nunca antes conectado a nada) a filas reales de
 Account mostraba el fallback humanizado puro para cada campo aun con la
 instancia en español. Las pantallas de administración de esquema quedan
 sin tocar por ahora (ver "Falta" más abajo).
+
+También implementado (docs/29): **toolbar de página en tres filas fijas** —
+sesión (título + tema + idioma + cerrar sesión) arriba, cuadro de
+búsqueda de listas en medio, botones de la entidad ("Nuevo",
+"Editar"/"Eliminar", etc.) abajo — pedido explícito de Cristian sobre
+`_app_layout.html.twig`, donde los cuatro tipos de control convivían en
+el mismo `.btn-list`. Resuelto aplicando Laws of UX (Ley de Proximidad,
+Jakob's Law, Hick's/Miller's Law, Fitts's Law) y Atomic Design en vez de
+mover posiciones a ojo — detalle completo, con fuentes, en docs/29.
+`page_actions` (bloque ya existente en 4 plantillas) solo cambió de
+UBICACIÓN; el cuadro de búsqueda de `entity/list.html.twig` pasó a su
+propio bloque `toolbar_search`. Cada fila se omite sin dejar hueco en
+las 8 de 12 plantillas que no tienen ni búsqueda ni acciones.
 
 También implementado (docs/28): **menú de navegación administrable** —
 `xplaya_menu_item` reemplaza la lista fija que `_app_layout.html.twig`
