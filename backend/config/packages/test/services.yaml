@@ -52,7 +52,7 @@ services:
         alias: Xplaya\Core\Security\ServiceCredential\ApiTokenHandler
         public: true
 
-    # Fase 2 del registro de metadatos (docs/10 §7): el mismo tipo de alias
+    # Fase 2 del registro de metadatos: el mismo tipo de alias
     # que EntityRegistry ya tenia arriba, ahora para el compuesto que lo
     # reemplaza como implementacion de EntityMetaProviderInterface.
     Xplaya\Core\Access\Contract\EntityMetaProviderInterface:
@@ -63,7 +63,7 @@ services:
         alias: Xplaya\Core\Admin\SchemaSynchronizer
         public: true
 
-    # Fase 2 (docs/10 §8): el test de cambio de tipo de campo necesita
+    # Fase 2: el test de cambio de tipo de campo necesita
     # tomar el lock manualmente para probar que la seccion critica de
     # SchemaSynchronizer respeta un Symfony\Component\Lock real - no hay
     # otro consumidor legitimo de LockFactory fuera de SymfonyLockAdapter.
@@ -71,13 +71,13 @@ services:
         alias: Symfony\Component\Lock\LockFactory
         public: true
 
-    # Datos personales (docs/08 §2): el test de integracion necesita pedir
+    # Datos personales: el test de integracion necesita pedir
     # la fachada directamente, igual que DataAccessInterface arriba.
     Xplaya\Core\Access\Contract\DataPrivacyInterface:
         alias: Xplaya\Core\Access\DataPrivacy
         public: true
 
-    # Etiquetas/i18n (docs/27): el test de integracion necesita el gateway y
+    # Etiquetas/i18n: el test de integracion necesita el gateway y
     # el resolver directamente, igual que PermissionGatewayInterface arriba.
     Xplaya\Core\Access\Contract\LabelGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway
@@ -93,9 +93,23 @@ services:
         alias: Xplaya\Core\Http\Labels
         public: true
 
-    # Menu de navegacion (docs/28): el test de integracion necesita el
+    # Menu de navegacion: el test de integracion necesita el
     # gateway directamente, igual que LabelGatewayInterface arriba.
     Xplaya\Core\Access\Contract\MenuGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoMenuGateway
+        public: true
+
+    # Permisos (B002): el test de integracion necesita la clase de
+    # negocio directamente, igual que test.xplaya.schema_synchronizer arriba
+    # - PermissionAdministrator es clase concreta, no interfaz.
+    test.xplaya.permission_administrator:
+        alias: Xplaya\Core\Admin\PermissionAdministrator
+        public: true
+
+    # Administracion del menu (B010): mismo motivo que
+    # test.xplaya.permission_administrator arriba - MenuAdministrator es
+    # clase concreta, no interfaz.
+    test.xplaya.menu_administrator:
+        alias: Xplaya\Core\Admin\MenuAdministrator
         public: true
 

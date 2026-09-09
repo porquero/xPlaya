@@ -18,13 +18,13 @@ use Xplaya\Core\Security\UserContextFactory;
 
 /**
  * GET /entities/{type}/picker?q=... - the JSON search this actor's own
- * relation pickers call (docs/21): a modal to choose one record for a
+ * relation pickers call: a modal to choose one record for a
  * BelongsTo field, or several for a HasMany table. One endpoint for both,
  * since a "pick a record of {type}" search is the same operation either
  * way - what differs is only what the client does with the id afterwards.
  *
  * Thin wrapper over DataAccess::searchLabel() - same ACL as every other
- * read here (docs/03), nothing new. {id, label} pairs only: the label
+ * read here, nothing new. {id, label} pairs only: the label
  * field is resolved server-side (Layout::listFields[0], same convention
  * searchLabel() itself uses) so the client never has to know an entity's
  * shape.
@@ -60,7 +60,7 @@ final class EntityPickerSearchController
         $labelField = $meta->layout->listFields[0] ?? null;
         $term = (string) $request->query->get('q', '');
 
-        // docs/25: el modal de "Seleccionar registros relacionados" pasa su
+        // El modal de "Seleccionar registros relacionados" pasa su
         // propio tipo/id (la entidad desde la que se abrió) para que la
         // búsqueda no vuelva a ofrecer lo que la tabla de arriba ya lista.
         // Ausentes en el picker de selección única (BelongsTo) - ahí no
@@ -68,7 +68,7 @@ final class EntityPickerSearchController
         $excludeType = $request->query->get('excludeRelatedToType');
         $excludeId = $request->query->get('excludeRelatedToId');
 
-        // docs/26: el switch "Solo disponibles" del mismo modal, activado
+        // El switch "Solo disponibles" del mismo modal, activado
         // por defecto - más estricto que lo de arriba, deja afuera CUALQUIER
         // fila ya asignada a otro registro de la misma relación, no solo la
         // que apunta a este.

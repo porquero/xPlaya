@@ -17,7 +17,7 @@ use Xplaya\Core\Access\Permission\UserType;
 /**
  * DataAccess end to end, through the real container and a real database.
  * These same scenarios were run against MariaDB while the class was being
- * written (docs/05) - this is that verification made repeatable here.
+ * written - this is that verification made repeatable here.
  *
  * The database is reloaded from database/schema.sql + seed_demo.sql before
  * each test: these tests write, and a test that only passes on a pristine
@@ -83,7 +83,7 @@ final class DataAccessTest extends KernelTestCase
         self::assertNotNull($forMatias);
 
         // Absent, not null: "you may not see this" and "this is empty" are
-        // different facts (docs/03).
+        // different facts.
         self::assertArrayNotHasKey('creditLimit', $forMatias);
         self::assertSame('Constructora Andes Sur SpA', $forMatias['name']);
         self::assertArrayHasKey('createdAt', $forMatias, 'system fields are always returned');
@@ -176,7 +176,7 @@ final class DataAccessTest extends KernelTestCase
     public function test_relinking_a_team_updates_the_tombstone_instead_of_inserting(): void
     {
         // The unique key does not include `deleted`, so a blind INSERT on a
-        // previously unlinked pair would collide (docs/02).
+        // previously unlinked pair would collide.
         $id = $this->dataAccess->create('Account', ['name' => 'Relink'], $this->rocio);
         $this->dataAccess->update('Account', $id, ['teams' => ['team-actmgmt']], $this->rocio);
         $this->dataAccess->update('Account', $id, ['teams' => ['team-sales', 'team-actmgmt']], $this->rocio);
@@ -263,7 +263,7 @@ final class DataAccessTest extends KernelTestCase
         // THE RULE: a role granted an action on an entity reaches that
         // entity's fields. Nobody has to enumerate them - which is what
         // makes a field added later immediately usable by the roles that
-        // already had the entity (docs/08).
+        // already had the entity.
         $this->connection->executeStatement(
             "INSERT INTO xplaya_role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
         );
@@ -327,6 +327,65 @@ final class DataAccessTest extends KernelTestCase
             $this->dataAccess->find('Account', 'acct-andes-sur', $withASilentRole)['creditLimit'],
             'the silent role grants it back by inheritance',
         );
+    }
+
+    public function test_editable_field_names_excludes_a_field_this_role_may_not_edit(): void
+    {
+        // seed_demo.sql already denies role-sales-rep both can_read and
+        // can_edit on Account.creditLimit - reused here rather than
+        // inserting a fresh exception.
+        $editable = $this->dataAccess->editableFieldNames('Account', 'acct-andes-sur', $this->matias);
+
+        self::assertContains('name', $editable, 'inherited from the team-scoped entity permission');
+        self::assertNotContains('creditLimit', $editable);
+    }
+
+    public function test_editable_field_names_is_empty_when_the_actor_cannot_edit_at_all(): void
+    {
+        // Finance Analyst has read-all but no edit permission on Account
+        // (test_read_all_does_not_imply_edit above).
+        self::assertSame([], $this->dataAccess->editableFieldNames('Account', 'acct-andes-sur', $this->ignacio));
+    }
+
+    public function test_editable_field_names_is_empty_for_a_row_that_does_not_exist(): void
+    {
+        self::assertSame([], $this->dataAccess->editableFieldNames('Account', 'no-such-id', $this->camila));
+    }
+
+    public function test_editable_field_names_reflects_an_explicit_field_exception(): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_role (id, name, is_synthetic) VALUES ('role-heredado', 'Solo permiso de entidad', 0)",
+        );
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
+             VALUES ('role-heredado', 'Account', 'edit', 'all')",
+        );
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_role_permission_field (role_id, entity_type, field, can_read, can_edit)
+             VALUES ('role-heredado', 'Account', 'industry', 1, 0)",
+        );
+
+        $actor = new UserContext('user-heredado', ['role-heredado'], [], UserType::Regular);
+        $editable = $this->dataAccess->editableFieldNames('Account', 'acct-andes-sur', $actor);
+
+        self::assertContains('name', $editable, 'no exception declared, inherited');
+        self::assertNotContains('industry', $editable, 'explicit can_edit=0 exception');
+    }
+
+    public function test_creatable_field_names_excludes_a_field_this_role_may_not_edit(): void
+    {
+        $creatable = $this->dataAccess->creatableFieldNames('Account', $this->matias);
+
+        self::assertContains('name', $creatable);
+        self::assertNotContains('creditLimit', $creatable, 'same can_edit=0 exception applies to create too');
+    }
+
+    public function test_creatable_field_names_is_empty_with_no_create_access(): void
+    {
+        // Finance Analyst has no permission on Contact at all
+        // (test_no_permission_at_all_refuses_before_touching_the_database above).
+        self::assertSame([], $this->dataAccess->creatableFieldNames('Contact', $this->ignacio));
     }
 
     public function test_personal_data_marking_is_independent_from_permissions(): void

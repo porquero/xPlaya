@@ -13,7 +13,7 @@ use Twig\Environment;
 use Xplaya\Core\Security\Human\XplayaUser;
 
 /**
- * The welcome page behind login (docs/13) - deliberately empty of business
+ * The welcome page behind login - deliberately empty of business
  * data. Reads the display name directly off the concrete XplayaUser rather
  * than through DataAccess, on purpose: this stays inside the "just login"
  * scope; the first real screen that goes through UserContext -> DataAccess

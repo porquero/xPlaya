@@ -13,14 +13,14 @@ use Xplaya\Core\Access\Meta\SchemaJobStatus;
 
 /**
  * Processes one batch of a field type-change backfill and, if rows remain,
- * dispatches the next one itself (docs/10 §8) - this is the
+ * dispatches the next one itself - this is the
  * self-requeuing loop, not a single job holding a connection open for as
  * long as the table takes. Runs synchronously today (no transport is
  * configured, see backend/config/packages/messenger.yaml) - moving this
  * to a real async transport later is a one-line config change, not a
  * code change, because the handler already only knows about one batch.
  *
- * A batch failure is terminal for the job (docs/10 §6): this handler
+ * A batch failure is terminal for the job: this handler
  * deliberately does not rethrow, because letting the exception escape
  * would hand it to Messenger's own retry policy, and "failed requires an
  * administrator" is the whole point of that decision.
@@ -33,7 +33,7 @@ final class BackfillFieldBatchHandler
     public function __construct(
         private readonly SchemaGatewayInterface $gateway,
         private readonly MessageBusInterface $bus,
-        // docs/10 bug fix: markFieldReady() de mas abajo cambia lo que
+        // markFieldReady() de mas abajo cambia lo que
         // EntityMeta trae para esta entidad - Infrastructure solo puede
         // importar Access (deptrac.yaml), asi que esta es la interfaz, no
         // el compuesto concreto (ver el invalidate() de esa interfaz).

@@ -9,8 +9,8 @@ use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Meta\TableNaming;
 
 /**
- * Plain PDO, like ServiceCredentialGateway and for the same reason
- * (docs/05): small, fixed-shape queries. This is the ONLY place that reads
+ * Plain PDO, like ServiceCredentialGateway and for the same reason:
+ * small, fixed-shape queries. This is the ONLY place that reads
  * or writes the human half (user_type = 'regular') of xplaya_user's login
  * fields - ServiceCredentialGateway keeps the machine half.
  */

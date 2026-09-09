@@ -9,7 +9,7 @@ use Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface;
 use Xplaya\Core\Access\Meta\TableNaming;
 
 /**
- * Plain PDO over xplaya_role and xplaya_role_permission (docs/22), same
+ * Plain PDO over xplaya_role and xplaya_role_permission, same
  * reasoning as RelationGateway/EntityFormulaGateway/SchemaGateway: fixed,
  * simply-keyed queries over the schema/permission catalog, no need for
  * Doctrine DBAL.

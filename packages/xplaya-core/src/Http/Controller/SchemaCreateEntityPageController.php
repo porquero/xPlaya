@@ -19,13 +19,13 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * GET/POST /admin/schema/entities/new - el equivalente web de
- * xplaya:schema:create-entity (docs/10 §7), llamando al MISMO
+ * xplaya:schema:create-entity, llamando al MISMO
  * SchemaSynchronizer::createEntity() que el comando de consola, sin
  * duplicar ninguna validación: si el nombre ya existe, o si el
  * CREATE TABLE no verifica contra information_schema, el mensaje que se
  * muestra es exactamente el que SchemaSynchronizer lanza.
  *
- * Priority 10, mismo motivo que EntityCreatePageController (docs/14): sin
+ * Priority 10, mismo motivo que EntityCreatePageController: sin
  * ella, esta ruta compite con /admin/schema/entities/{entity} por el
  * segmento "new".
  */

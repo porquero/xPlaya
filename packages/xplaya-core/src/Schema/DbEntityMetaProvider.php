@@ -17,17 +17,17 @@ use Xplaya\Core\Access\Meta\TableNaming;
 /**
  * The Phase 2 half of EntityMetaProviderInterface promised in EntityRegistry's
  * own docblock: this one builds EntityMeta from `entity_definition` /
- * `field_definition` rows instead of hand-written PHP classes (docs/10 §7).
+ * `field_definition` rows instead of hand-written PHP classes.
  *
  * It does NOT extend EntityDefinition - that class's toMeta() is `final`
- * and shaped for a hand-written subclass's ergonomics (docs/04 §1). Instead
+ * and shaped for a hand-written subclass's ergonomics. Instead
  * this constructs EntityMeta/FieldDefinition/Layout directly, synthesizing
  * the same system fields every *Definition class declares by hand - see
  * AccountDefinition for the reference shape this mirrors field-for-field.
  *
  * Only entities and fields with is_ready = true are ever visible here -
  * the same gate SchemaSynchronizer flips only after verifying against
- * information_schema (docs/10 §1/§4).
+ * information_schema.
  */
 final class DbEntityMetaProvider implements EntityMetaProviderInterface
 {
@@ -66,7 +66,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
     }
 
     /**
-     * Docs/10 bug fix: sin esto, SchemaSynchronizer podia crear una entidad
+     * Bug fix: sin esto, SchemaSynchronizer podia crear una entidad
      * o agregarle un campo y que esta clase siguiera devolviendo, para el
      * resto del mismo request/test, la foto de ANTES de esa escritura -
      * cualquier has()/get() posterior fallaba como "desconocida" aunque la
@@ -81,13 +81,13 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
 
     /**
      * The business fields a customization row (SchemaSynchronizer::
-     * enableCustomization(), docs/18) added on top of a CODE-defined
+     * enableCustomization()) added on top of a CODE-defined
      * entity - never called for a genuinely DB-defined entity, which gets
      * its fields through all()/toMeta() like everything else.
      * CompositeEntityMetaProvider is the only caller: when a name exists
      * in BOTH EntityRegistry and here, that can only mean an admin opened
-     * it up for customization (createEntity() refuses the name otherwise,
-     * docs/18) - it merges these onto the code EntityMeta instead of
+     * it up for customization (createEntity() refuses the name otherwise)
+     * - it merges these onto the code EntityMeta instead of
      * synthesizing a second, redundant set of system fields for it.
      *
      * @return array<int, FieldDefinition>

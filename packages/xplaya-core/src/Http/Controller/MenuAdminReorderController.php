@@ -15,7 +15,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 
 /**
- * POST /admin/menu/reorder (docs/28) - lo que dispara el JS de
+ * POST /admin/menu/reorder - lo que dispara el JS de
  * admin/menu/list.html.twig al soltar un item arrastrado (assets/app.js,
  * SortableJS). JSON en vez de form+redirect porque es la unica accion de
  * esta ronda que necesita responder sin recargar la pagina (arrastrar y

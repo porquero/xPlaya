@@ -81,6 +81,15 @@ Con los datos de `seed_demo.sql`, ningún rol queda en esa situación sobre
 `Account` (las únicas excepciones declaradas son `can_read=0` de plano),
 así que no se ve en la demo.
 
+> **Actualización (docs/33):** esta sección describe el comportamiento original de esta ronda.
+> Con la pantalla de administración de permisos (docs/32), un rol puede quedar en la situación de
+> "puede leer pero no editar" con un click, y el reenvío automático del navegador convertía eso en
+> un bug real: cualquier guardado del registro fallaba entero, tocara o no ese campo. Desde docs/33,
+> `EntityFormFields` deja de ser optimista — consulta `DataAccess::editableFieldNames()`/
+> `creatableFieldNames()` y muestra ese campo de solo lectura (sin `name`, nunca viaja en el POST) en
+> vez de como input. El resto de esta sección (por qué el motor sigue siendo la única autoridad real,
+> el resto de los widgets) sigue vigente.
+
 Campos `System`/`Internal`/`Deprecated` nunca entran al formulario —
 `id`, `createdAt`, `passwordHash` y compañía se filtran igual que en
 `RowMapper::isSecurable()`.

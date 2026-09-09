@@ -16,8 +16,8 @@ use Xplaya\Core\Schema\EntityDefinition;
  * User does not support own/team scope in Phase 1 (a regular user cannot
  * be assigned to a business team via entity_team semantics, and "own"
  * would mean "a user's own user record", which is not a scope this phase
- * models) - only 'no'/'all' access levels are meaningful for it. See
- * docs/00's note on this simplification, carried over from v1.
+ * models) - only 'no'/'all' access levels are meaningful for it. This
+ * simplification carried over from v1.
  */
 final class UserDefinition extends EntityDefinition
 {
@@ -40,7 +40,7 @@ final class UserDefinition extends EntityDefinition
             // Never leaves the access layer through the generic CRUD path - see FieldVisibility::Internal.
             new FieldDefinition('passwordHash', 'password_hash', FieldType::String, FieldVisibility::Internal),
             new FieldDefinition('userType', 'user_type', FieldType::Enum, FieldVisibility::Standard, nullable: false),
-            // Privilegio de administrador (docs/17) - eje aparte de userType
+            // Privilegio de administrador - eje aparte de userType
             // (humano vs credencial de servicio). Internal, igual que
             // passwordHash: nunca sale por el CRUD generico pase lo que pase
             // con los permisos de Rol sobre User. Solo lo toca

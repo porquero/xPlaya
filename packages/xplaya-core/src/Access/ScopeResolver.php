@@ -15,17 +15,17 @@ use Xplaya\Core\Access\Permission\AccessLevel;
 use Xplaya\Core\Access\Permission\Action;
 
 /**
- * First real implementation of the algorithm described in docs/03 §2.3 -
- * union of predicates, never a ranking of access levels. See docs/00 for
- * why "keep the highest access level" silently drops 'own' records the
- * actor would otherwise see when they also hold a 'team' role that does
- * not happen to cover that particular record.
+ * First real implementation of the algorithm: a union of predicates,
+ * never a ranking of access levels. Ranking by "keep the highest access
+ * level" would silently drop 'own' records the actor would otherwise see
+ * when they also hold a 'team' role that does not happen to cover that
+ * particular record.
  *
  * Rows this class receives from a caller (rolesWithAccessToRow's $row
  * argument) are RAW database rows, keyed by physical column name
  * (assigned_user_id, id, ...) - the camelCase/snake_case translation
  * happens once, at the DataAccess boundary, after ACL and field security
- * have both already been applied. See docs/04.
+ * have both already been applied.
  */
 final class ScopeResolver implements ScopeResolverInterface
 {
@@ -161,7 +161,7 @@ final class ScopeResolver implements ScopeResolverInterface
                     break;
                 case AccessLevel::Own:
                     // A role granting 'own' on an entity that has no assigned_user_id
-                    // (User/Team/Role in this phase) contributes nothing - see docs/00.
+                    // (User/Team/Role in this phase) contributes nothing.
                     if ($supportsOwnScope) {
                         $own[] = $roleId;
                     }

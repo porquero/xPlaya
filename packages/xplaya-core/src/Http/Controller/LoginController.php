@@ -11,7 +11,7 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 use Twig\Environment;
 
 /**
- * login_path and check_path are the SAME route on purpose (docs/13), but
+ * login_path and check_path are the SAME route on purpose, but
  * the route itself must accept both GET and POST - restricting it to GET
  * makes the router itself throw MethodNotAllowedHttpException on POST,
  * before the `main` firewall's form_login authenticator ever runs

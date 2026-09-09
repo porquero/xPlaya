@@ -8,11 +8,11 @@ use Xplaya\Core\Access\Contract\FieldSecurityInterface;
 
 /**
  * How a field relates to the per-role field security mechanism
- * (role_permission_field / FieldSecurityInterface) - see docs/04.
+ * (role_permission_field / FieldSecurityInterface).
  *
  * - Standard: an ordinary business field, governed by role_permission_field.
  *   A role granted the entity reaches it; the administrator narrows it with
- *   an explicit exception. See docs/08.
+ *   an explicit exception.
  * - Deprecated: a field that WAS standard and has been retired. Its column
  *   and its data are still there - it is simply no longer returned, no
  *   longer writable, and no longer offered anywhere. This is what makes
@@ -20,7 +20,6 @@ use Xplaya\Core\Access\Contract\FieldSecurityInterface;
  *   is created alongside, backfilled, references are repointed, and the old
  *   one is deprecated rather than dropped, until the administrator confirms
  *   the retirement. Expand and contract, with the contraction deliberate.
- *   See docs/10.
  * - System: audit/bookkeeping fields (id, createdAt, modifiedAt,
  *   createdById, modifiedById, deleted) that DataAccess always returns and
  *   that no role can independently hide - matching EspoCRM, where these are

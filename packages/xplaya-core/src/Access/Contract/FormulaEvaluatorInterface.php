@@ -7,8 +7,8 @@ namespace Xplaya\Core\Access\Contract;
 use Xplaya\Core\Access\Meta\EntityMeta;
 
 /**
- * The seam into a real expression-language engine for computed fields
- * (docs/19) - Infrastructure/Formula/SymfonyFormulaEvaluator wraps
+ * The seam into a real expression-language engine for computed fields -
+ * Infrastructure/Formula/SymfonyFormulaEvaluator wraps
  * Symfony's ExpressionLanguage. Lives in Access/Contract for the same
  * reason SchemaLockInterface/SchemaJobDispatcherInterface do (regla 13,
  * CLAUDE.md): DataAccess and Admin\SchemaSynchronizer evaluate a script
@@ -23,7 +23,7 @@ use Xplaya\Core\Access\Meta\EntityMeta;
  * the ones before it. This is deliberately closer to EspoCRM's Formula (one
  * script per entity per hook) than to "one cell per field" - a field-by-
  * field UI is not maintainable once an entity has more than a couple of
- * computed fields (docs/19, Cristian's own correction to the first cut of
+ * computed fields (Cristian's own correction to the first cut of
  * this feature).
  *
  * The security model does not live in a text file of "allowed function
@@ -57,7 +57,7 @@ interface FormulaEvaluatorInterface
      * Parses every line of $script without evaluating it against real
      * data, so an administrator learns about a malformed line, a syntax
      * error, or a reference to a field that does not exist on $meta the
-     * moment they save it (docs/19) - not the first time a record happens
+     * moment they save it - not the first time a record happens
      * to trigger it.
      *
      * @throws \Xplaya\Core\Access\Exception\FormulaException

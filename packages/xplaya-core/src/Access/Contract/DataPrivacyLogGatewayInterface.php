@@ -7,7 +7,7 @@ namespace Xplaya\Core\Access\Contract;
 use Xplaya\Core\Access\Permission\DataPrivacyAction;
 
 /**
- * The audit trail behind viewing/anonymizing personal data (docs/08 §2):
+ * The audit trail behind viewing/anonymizing personal data:
  * who did what, on which record, to which fields, and when. Insert-only by
  * design - there is no update()/delete() here, because an audit log that
  * can be edited is not an audit log.

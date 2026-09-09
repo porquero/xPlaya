@@ -1,9 +1,9 @@
 framework:
     secret: '%env(APP_SECRET)%'
-    # Requerido para que csrf_token() exista en Twig (docs/13 §11) -
+    # Requerido para que csrf_token() exista en Twig -
     # symfony/security-csrf instalado no alcanza, hay que prenderlo aca.
     csrf_protection: true
-    # El firewall `main` es con sesion (docs/13) - sin este bloque el
+    # El firewall `main` es con sesion - sin este bloque el
     # soporte de sesion no queda garantizado (esta app nunca tuvo el
     # recipe estandar de Symfony, que lo trae por defecto).
     session:
@@ -11,7 +11,7 @@ framework:
         cookie_samesite: lax
     php_errors:
         log: true
-    # Fase 2 de SchemaSynchronizer (docs/10 §8): sin "routing:" declarado,
+    # Fase 2 de SchemaSynchronizer: sin "routing:" declarado,
     # el transporte por defecto de Messenger es sincrono - el bus invoca
     # el handler en el mismo proceso, sin worker que arrancar ni
     # supervisar. Pasar a una cola real despues es cambiar esto, no el

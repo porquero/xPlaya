@@ -7,7 +7,7 @@ namespace Xplaya\Core\Http;
 use Xplaya\Core\Access\Contract\LabelResolverInterface;
 
 /**
- * Punto unico de resolucion de etiquetas para la capa Http (docs/27):
+ * Punto unico de resolucion de etiquetas para la capa Http:
  * controladores/EntityFormFields y Twig\LabelExtension pasan por aca en
  * vez de hablarle directo a LabelResolverInterface, para no repetir en
  * cada llamador "que locale, que default" (LocaleContext + humanize()).
@@ -36,7 +36,7 @@ final class Labels
         return $this->resolve($entityType . '.plural', $default ?? ($entityType . 's'));
     }
 
-    /** Campo O relacion de $entityType - ambos comparten el mismo namespace de claves, ver docs/27. */
+    /** Campo O relacion de $entityType - ambos comparten el mismo namespace de claves. */
     public function field(string $entityType, string $logicalName): string
     {
         return $this->resolve($entityType . '.' . $logicalName, self::humanize($logicalName));
@@ -64,7 +64,7 @@ final class Labels
         );
     }
 
-    /** 'creditLimit' -> 'Credit limit'. Mismo algoritmo que el placeholder que reemplaza (Http\EntityFormFields::humanize(), docs/04 §7). */
+    /** 'creditLimit' -> 'Credit limit'. Mismo algoritmo que el placeholder que reemplaza (Http\EntityFormFields::humanize()). */
     public static function humanize(string $logicalName): string
     {
         $withSpaces = (string) preg_replace('/(?<!^)[A-Z]/', ' $0', $logicalName);

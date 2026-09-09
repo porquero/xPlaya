@@ -22,11 +22,11 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * GET/POST /admin/schema/entities/{entity}/fields/new - el equivalente web
- * de xplaya:schema:add-field (docs/10 §7), sobre el mismo
+ * de xplaya:schema:add-field, sobre el mismo
  * SchemaSynchronizer::addField() que el comando de consola. La lista de
  * tipos ofrecidos es el mismo filtro que ya hace AddFieldCommand
  * (FieldType::Id siempre sintetizado, FieldType::Enum sin catálogo de
- * valores todavía - docs/10 §7) para no ofrecer en el formulario algo que
+ * valores todavía) para no ofrecer en el formulario algo que
  * el propio SchemaSynchronizer va a rechazar de todas formas.
  */
 #[AsController]
@@ -62,9 +62,9 @@ final class SchemaAddFieldPageController
         }
 
         // Falla antes, y con un mensaje claro, en vez de dejar que se entere
-        // recién al enviar el formulario entero. null = nunca se habilitó
-        // (docs/17 §5); false = se habilitó y después se deshabilitó
-        // (docs/18, SchemaSynchronizer::setCustomizable()) - dos mensajes
+        // recién al enviar el formulario entero. null = nunca se habilitó;
+        // false = se habilitó y después se deshabilitó
+        // (SchemaSynchronizer::setCustomizable()) - dos mensajes
         // distintos porque la salida ("habilitala" vs. "rehabilitala") es
         // distinta.
         $customizable = $this->synchronizer->isCustomizable($entity);

@@ -14,12 +14,12 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * There is no UI, so this is how an administrator sees whether a field
- * type change (docs/10 §8) is still backfilling, finished, or failed -
+ * type change is still backfilling, finished, or failed -
  * and, on failure, the exact error that xplaya_schema_job recorded.
  */
 #[AsCommand(
     name: 'xplaya:schema:job-status',
-    description: 'Shows the status of a schema job (docs/10 §8)',
+    description: 'Shows the status of a schema job',
 )]
 final class SchemaJobStatusCommand extends Command
 {

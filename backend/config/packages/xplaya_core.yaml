@@ -5,5 +5,5 @@ xplaya_core:
     # Se decide al instalar y NO se cambia después: cambiarlo no renombra
     # nada, deja al motor consultando tablas que no existen. Si se cambia,
     # database/schema.sql hay que regenerarlo con el mismo valor.
-    # Cadena vacía = sin prefijo, como Espo. Ver docs/11 §5.
+    # Cadena vacía = sin prefijo, como Espo.
     table_prefix: 'xplaya_'

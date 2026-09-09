@@ -24,16 +24,16 @@ use Xplaya\Core\Security\UserContextFactory;
 
 /**
  * POST /entities/{type}/{id}/relations/{relationName}/detach - the
- * "Quitar" button per row of a HasMany relation's table (docs/21), the
+ * "Quitar" button per row of a HasMany relation's table, the
  * natural complement of EntityRelationAttachController: nulls the FK
  * field a single target record's own edit form would otherwise show as
  * empty. The FK column is always nullable (Admin\SchemaSynchronizer::
- * createRelation() -> provisionField() always creates it that way,
- * docs/20 §3) so this can never fail on a NOT NULL constraint.
+ * createRelation() -> provisionField() always creates it that way)
+ * so this can never fail on a NOT NULL constraint.
  *
  * Only ever operates on the target record's own FK field through the
  * normal DataAccess::update() path - same field-security and row-scope
- * enforcement as editing that record by hand (docs/03). $id (the source
+ * enforcement as editing that record by hand. $id (the source
  * record) is read-checked first for the same reason
  * EntityRelationAttachController does.
  */

@@ -11,7 +11,7 @@ use Xplaya\Core\Access\LabelResolver;
 /**
  * PHP puro, sin base: LabelResolver solo compone LabelGatewayInterface,
  * asi que un fake alcanza para probar la cadena de fallback completa
- * (docs/27) - locale pedido -> locale default de la instancia -> texto
+ * - locale pedido -> locale default de la instancia -> texto
  * por defecto del llamador.
  */
 final class LabelResolverTest extends TestCase

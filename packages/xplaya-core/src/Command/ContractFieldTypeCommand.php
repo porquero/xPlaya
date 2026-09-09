@@ -13,8 +13,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
- * The deliberate, separate "contract" step of a field type change
- * (docs/10 §4, docs/10 §8): retires the old field once its replacement's
+ * The deliberate, separate "contract" step of a field type change:
+ * retires the old field once its replacement's
  * backfill has reached "applied". Never automatic - an administrator has
  * to run this on purpose, after checking the new field looks right.
  */

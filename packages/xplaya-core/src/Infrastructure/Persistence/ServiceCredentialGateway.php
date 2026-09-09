@@ -9,7 +9,7 @@ use Xplaya\Core\Access\Contract\ServiceCredentialGatewayInterface;
 use Xplaya\Core\Access\Meta\TableNaming;
 
 /**
- * Plain PDO, like PdoPermissionGateway and for the same reason (docs/05):
+ * Plain PDO, like PdoPermissionGateway and for the same reason:
  * every query here is small and fixed-shape, a query builder buys nothing.
  * This is the ONLY place that reads or writes api_token_selector and the
  * service-credential half of xplaya_user - see ServiceCredentialGatewayInterface

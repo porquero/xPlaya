@@ -16,14 +16,14 @@ use Xplaya\Core\Schema\Definition\UserDefinition;
 use Xplaya\Core\Schema\EntityRegistry;
 
 /**
- * Cubre el corte camelCase/logico <-> snake_case/columna (docs/04) y la
+ * Cubre el corte camelCase/logico <-> snake_case/columna y la
  * estructura Clase/Modelo/Layout sobre la que viaja. PHP puro, sin
  * contenedor y sin base: el registro recibe un array aca y un
- * tagged_iterator en produccion (docs/07 §3.1).
+ * tagged_iterator en produccion.
  *
  * Ojo con lo que este archivo NO hace: nunca toca una EntityDefinition
  * despues de construirla. Todo pasa por el EntityMeta que devuelve el
- * registro, que es exactamente lo unico que ve el motor (docs/04 §1). Si
+ * registro, que es exactamente lo unico que ve el motor. Si
  * manana el origen de las definiciones fuera la tabla entity_definition,
  * este test seguiria valiendo sin cambiar una linea.
  */

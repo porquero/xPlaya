@@ -13,7 +13,7 @@ use Xplaya\Core\Access\Permission\Action;
  * Exposes the permission engine through Symfony's own security contract, so
  * that #[IsGranted], denyAccessUnlessGranted() and is_granted() in Twig all
  * answer from OUR role matrix. The engine stops being bespoke and becomes
- * something the rest of the ecosystem can talk to (docs/07 §4).
+ * something the rest of the ecosystem can talk to.
  *
  * Note what this voter does NOT do: decide which rows a listing may return.
  * A voter sees one subject at a time, so using it to filter a list means

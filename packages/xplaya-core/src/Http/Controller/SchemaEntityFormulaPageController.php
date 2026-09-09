@@ -22,7 +22,7 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * GET/POST /admin/schema/entities/{entity}/formula - la pantalla "Fórmulas"
- * del detalle de entidad (docs/19), sobre
+ * del detalle de entidad, sobre
  * SchemaSynchronizer::setEntityFormulas(). Es UNA pantalla por entidad, no
  * una por campo: cada evento es un solo textarea de ancho completo con un
  * script de líneas "campo: expresión" - la corrección de Cristian al primer
@@ -30,7 +30,7 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * medida que una entidad crece.
  *
  * Funciona para cualquier entidad que EntityMetaProviderInterface reconozca
- * - de código o de base, gestionada (docs/17/18) o no - porque
+ * - de código o de base, gestionada o no - porque
  * xplaya_entity_formula es independiente de xplaya_entity_definition.
  */
 #[AsController]

@@ -6,7 +6,7 @@ namespace Xplaya\Core\Access\Exception;
 
 /**
  * The actor lacks the `dataPrivacy` global permission for this entity type
- * (docs/08 §2). Separate from AccessDeniedException on purpose: this is not
+ * Separate from AccessDeniedException on purpose: this is not
  * a row/field-scope denial, it is the role-level gate that view/anonymize
  * personal-data operations require before either even looks at a row.
  */

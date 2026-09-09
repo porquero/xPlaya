@@ -1,13 +1,12 @@
-{# Shell de Tabler para toda pantalla detras del login (docs/15): sidebar
+{# Shell de Tabler para toda pantalla detras del login: sidebar
    vertical + topbar + área de contenido. `login.html.twig` NO extiende
    esto - tiene su propio layout de página centrada (`page page-center`,
    patrón "auth" de Tabler) porque no hay nada que navegar antes de
    loguearse.
 
-   El menú de la izquierda sale de Http\MenuBuilder (docs/28), que arma el
+   El menú de la izquierda sale de Http\MenuBuilder, que arma el
    árbol a partir de xplaya_menu_item - administrable desde /admin/menu
-   (mostrar/ocultar, reordenar) en vez de editado a mano acá como hasta
-   docs/27. #}
+   (mostrar/ocultar, reordenar) en vez de editado a mano acá como antes. #}
 {% extends '@XplayaCore/base.html.twig' %}
 
 {% block body %}
@@ -21,12 +20,12 @@
                     <a href="{{ path('xplaya_dashboard') }}">xPlaya</a>
                 </h1>
                 <div class="collapse navbar-collapse" id="sidebar-menu">
-                    {# El menu ya no vive escrito a mano aca (docs/14 a docs/27 lo fueron
+                    {# El menu ya no vive escrito a mano aca (antes se fue
                        llenando item por item) - Http\MenuBuilder arma el arbol desde
-                       xplaya_menu_item (docs/28), administrable en /admin/menu, y esto
+                       xplaya_menu_item, administrable en /admin/menu, y esto
                        solo itera lo que main_menu() devuelve. Dos niveles nada mas: un
                        grupo (dropdown, restyleado por Tabler como acordeon anclado en el
-                       sidebar - ver el comentario que tenia esta sección antes de docs/28
+                       sidebar - ver el comentario que tenia esta sección antes de este cambio
                        en el historial de git) y sus items de adentro. #}
                     <ul class="navbar-nav pt-lg-3">
                         {% for item in main_menu() %}
@@ -38,13 +37,16 @@
                                     </a>
                                     <div class="dropdown-menu {% if item.active %}show{% endif %}">
                                         {% for child in item.children %}
-                                            <a class="dropdown-item {% if child.active %}active{% endif %}" href="{{ child.href }}">{{ child.label }}</a>
+                                            <a class="dropdown-item {% if child.active %}active{% endif %}" href="{{ child.href }}" {% if child.kind == 'link' and child.href starts with 'http' %}target="_blank" rel="noopener"{% endif %}>{{ child.label }}</a>
                                         {% endfor %}
                                     </div>
                                 </li>
                             {% else %}
                                 <li class="nav-item {% if item.active %}active{% endif %}">
-                                    <a class="nav-link" href="{{ item.href }}">
+                                    {# Un item 'link' externo (http(s)://) abre en pestaña
+                                       nueva - uno interno (empieza con "/") navega igual que
+                                       cualquier otro item del menú. #}
+                                    <a class="nav-link" href="{{ item.href }}" {% if item.kind == 'link' and item.href starts with 'http' %}target="_blank" rel="noopener"{% endif %}>
                                         <span class="nav-link-icon"><i class="ti ti-{{ item.icon }}"></i></span>
                                         <span class="nav-link-title">{{ item.label }}</span>
                                     </a>
@@ -66,7 +68,7 @@
                         <div class="col-auto ms-auto d-print-none">
                             {#- Controles de sesion/app - nunca botones de una
                                entidad particular (esos viven en la fila de
-                               "toolbar" de mas abajo, docs/29). Tema, idioma y
+                               "toolbar" de mas abajo). Tema, idioma y
                                cerrar sesion quedan siempre en el mismo lugar en
                                toda pantalla: Jakob's Law ("los usuarios prefieren
                                que tu app funcione como las que ya conocen") pide
@@ -77,7 +79,7 @@
                                     <i class="ti ti-moon theme-icon-to-dark"></i>
                                     <i class="ti ti-sun theme-icon-to-light"></i>
                                 </button>
-                                {# Selector de idioma (docs/27): un locale por link, sin JS -
+                                {# Selector de idioma: un locale por link, sin JS -
                                    LocaleSwitchController guarda la eleccion en sesion y vuelve
                                    a la pagina de origen, igual de simple que el toggle de tema
                                    de arriba pero resuelto en el servidor porque las etiquetas
@@ -116,7 +118,7 @@
                         {% endfor %}
                     {% endfor %}
 
-                    {#- Toolbar de pagina (docs/29): dos filas propias, en su
+                    {#- Toolbar de pagina: dos filas propias, en su
                        propio grupo separadas de la franja de sesion de arriba a
                        proposito - Ley de Proximidad ("los objetos cercanos entre
                        si se perciben como un grupo"): estos controles no tienen

@@ -11,8 +11,8 @@ use Xplaya\Core\DependencyInjection\CompilerPass\ConnectionIsolationPass;
 
 /**
  * The base engine, shipped as its own Composer package so that "core is
- * untouchable" is a packaging fact rather than a team convention - see
- * docs/07 §2. A client instance requires this package and never edits it.
+ * untouchable" is a packaging fact rather than a team convention. A client
+ * instance requires this package and never edits it.
  */
 final class XplayaCoreBundle extends Bundle
 {

@@ -17,8 +17,8 @@ use Xplaya\Core\Security\UserContextFactory;
  * GET /api/entities/{type}/{id}. find() returning null and the entity type
  * not existing are both a 404 - deliberately not distinguished from one
  * another, on the same logic DataAccess itself already applies to a row
- * that does not exist vs. one that is simply out of the actor's reach
- * (docs/12 section 4): a 404 here reveals nothing about which case it was.
+ * that does not exist vs. one that is simply out of the actor's reach:
+ * a 404 here reveals nothing about which case it was.
  */
 #[AsController]
 final class FindEntityController

@@ -14,7 +14,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Security\UserContextFactory;
 
-/** DELETE /api/entities/{type}/{id} - soft delete, per docs/03/CLAUDE.md rule 9: never a real DELETE. */
+/** DELETE /api/entities/{type}/{id} - soft delete, per CLAUDE.md rule 9: never a real DELETE. */
 #[AsController]
 final class DeleteEntityController
 {

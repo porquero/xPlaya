@@ -10,7 +10,7 @@ use Xplaya\Core\Access\Meta\SchemaJobStatus;
  * The subject a Symfony\Component\Workflow\StateMachine transitions
  * (Infrastructure/SchemaJobStateMachine) - plain PHP, no Symfony import,
  * so it can be built and read from Admin/SchemaSynchronizer too. Mirrors
- * one row of xplaya_schema_job (docs/10 §8).
+ * one row of xplaya_schema_job.
  *
  * getStatus()/setStatus() are named this way on purpose: they are exactly
  * what Symfony\Component\Workflow\MarkingStore\MethodMarkingStore calls

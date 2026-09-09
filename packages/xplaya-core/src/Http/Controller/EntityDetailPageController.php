@@ -21,14 +21,14 @@ use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
- * GET /entities/{type}/{id} - the human-facing twin of FindEntityController
- * (docs/12 section 4). Same non-distinction DataAccess itself makes: a row
+ * GET /entities/{type}/{id} - the human-facing twin of FindEntityController.
+ * Same non-distinction DataAccess itself makes: a row
  * that does not exist and one that exists but is out of this actor's reach
- * both 404 here, revealing nothing about which case it was (docs/03).
+ * both 404 here, revealing nothing about which case it was.
  *
- * Since docs/21, also gathers the "related records" table for every
- * HasMany relation with no junction table (docs/20's own kind) - the
- * picker/panel docs/20 §5 left for later.
+ * Also gathers the "related records" table for every
+ * HasMany relation with no junction table - a relation kind whose own
+ * picker/panel is left for later.
  */
 #[AsController]
 final class EntityDetailPageController
@@ -70,9 +70,9 @@ final class EntityDetailPageController
     }
 
     /**
-     * One entry per HasMany relation with no junction table - a docs/20
-     * relation, the only kind this round's attach/detach controllers know
-     * how to write to (ManyToMany stays out, see docs/21 §5). A relation
+     * One entry per HasMany relation with no junction table - the only
+     * kind this round's attach/detach controllers know
+     * how to write to (ManyToMany stays out). A relation
      * this actor cannot read at all (no access to the target entity) is
      * silently omitted rather than shown empty or erroring the whole page -
      * same "reveal nothing extra" instinct as find()'s 404 above.
@@ -91,6 +91,17 @@ final class EntityDetailPageController
             try {
                 $result = $this->dataAccess->relate($type, $id, $relation->name, new QueryCriteria(limit: self::RELATED_LIMIT), $actor);
             } catch (AccessException) {
+                // Incluye UnknownEntityException (subclase de AccessException) -
+                // el lado destino de esta relación fue borrado
+                // (SchemaSynchronizer::deleteEntity()) sin cascada a propósito.
+                continue;
+            } catch (\InvalidArgumentException) {
+                // EntityMeta::columnFor() sobre el campo FK que la relación
+                // necesita - lo tira cuando ese campo fue borrado directamente
+                // (SchemaSynchronizer::deleteField()) sin borrar la
+                // relación en sí, la misma decisión "sin cascada". Omitir la
+                // sección en vez de romper toda la página, mismo criterio que
+                // el caso de arriba.
                 continue;
             }
 

@@ -14,12 +14,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 
 /**
- * Grants or revokes User.isAdmin (docs/17) - the ONLY door, same reasoning
+ * Grants or revokes User.isAdmin - the ONLY door, same reasoning
  * as xplaya:user:set-password: isAdmin is FieldVisibility::Internal, so it
- * never appears in the generic entity CRUD (docs/14) regardless of who
+ * never appears in the generic entity CRUD regardless of who
  * holds "edit" on User - a deliberate axis apart from the row/field
  * permission engine, gating only the schema-administration screens
- * (#[IsGranted('ROLE_ADMIN')]) that docs/10 §7 left console-only.
+ * (#[IsGranted('ROLE_ADMIN')]) that stays console-only for now.
  */
 #[AsCommand(
     name: 'xplaya:user:set-admin',

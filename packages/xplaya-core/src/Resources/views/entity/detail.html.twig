@@ -45,9 +45,9 @@
         </div>
     </div>
 
-    {# Panel de registros relacionados (docs/21) - uno por cada relación
-       HasMany sin tabla de junction (docs/20). ManyToMany queda fuera de
-       esta ronda, ver docs/21 §5. #}
+    {# Panel de registros relacionados - uno por cada relación
+       HasMany sin tabla de junction. ManyToMany queda fuera de
+       esta ronda. #}
     {% for section in relatedSections %}
         <div class="card mt-3">
             <div class="card-header">
@@ -94,7 +94,7 @@
                     </div>
                     <div class="modal-body">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_attach') }}">
-                        {# docs/26: "Solo disponibles" activado por defecto -
+                        {# "Solo disponibles" activado por defecto -
                            oculta lo que ya pertenece a OTRO registro de esta
                            misma relación, para no reasignarlo sin querer. #}
                         <div class="form-check form-switch mb-3">

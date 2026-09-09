@@ -11,19 +11,24 @@ use Xplaya\Core\Access\Meta\RelationType;
 
 /**
  * Turns an entity's detailFields into the list of inputs the create/edit
- * templates render (docs/14).
+ * templates render.
  *
- * Deliberately optimistic about who may edit what: it does not ask
- * FieldSecurity whether the actor can actually EDIT each field - the write
- * path (DataAccess::create()/update(), via RowMapper::toColumns()) is the
- * real enforcement and rejects the whole submission with
- * FieldNotAllowedException if a field turns out not to be editable for this
- * actor. This is not a security gap: nothing rendered here is more than
- * what detailFields (and, for an edit, DataAccess::find()'s own masking)
- * already exposed - it only means a field this actor can read but not edit
- * shows an input that will be refused on submit, same as EspoCRM's own
- * generic UI. See docs/12's CreateEntityController docblock for the same
- * "the write path validates, the read side does not pre-guess" choice.
+ * Used to be deliberately optimistic about who may edit what (leaving
+ * FieldSecurity entirely to the write path) - that was walked back
+ * after a real report: an editable-looking input for a field the actor
+ * cannot edit gets submitted whether or not its value changed, and
+ * DataAccess::update()'s FieldNotAllowedException then refuses the WHOLE
+ * save, not just that field. $editableFields (from
+ * DataAccess::editableFieldNames()/creatableFieldNames(), computed by the
+ * controller - this class still does no I/O) now decides
+ * EntityFormField::$editable per field, so the template can render a
+ * read-only field as a non-submitting display instead of a live input.
+ *
+ * A field this actor cannot even READ is skipped entirely on an edit form
+ * - DataAccess::find() already left it out of $currentValues, detected
+ * here via array_key_exists() - but only when $recordExists is true: a
+ * blank create form legitimately has no $currentValues yet for ANY field,
+ * readable or not, so that check would hide everything if applied there.
  *
  * System/Internal/Deprecated fields are always skipped: RowMapper's
  * isSecurable() only ever treats Standard fields as editable, so id,
@@ -39,11 +44,19 @@ final class EntityFormFields
     /**
      * @param array<string, mixed> $currentValues Logical name => value, as returned by DataAccess::find(), or [] for a new record
      * @param array<int, array{id: string, name: string}> $assignableUsers Candidates for the assignedUserId select; empty falls back to a plain text input
-     * @param array<string, string> $relationLabels FK field logical name => pre-resolved display text for its current value (docs/21) - see EntityFormField's docblock
+     * @param array<string, string> $relationLabels FK field logical name => pre-resolved display text for its current value - see EntityFormField's docblock
+     * @param array<int, string> $editableFields From DataAccess::editableFieldNames()/creatableFieldNames() - a field not in here renders read-only
+     * @param bool $recordExists false for the blank create form, where an absent $currentValues key means "nothing typed yet", not "cannot read"
      * @return array<int, EntityFormField>
      */
-    public function build(EntityMeta $meta, array $currentValues, array $assignableUsers, array $relationLabels = []): array
-    {
+    public function build(
+        EntityMeta $meta,
+        array $currentValues,
+        array $assignableUsers,
+        array $relationLabels = [],
+        array $editableFields = [],
+        bool $recordExists = false,
+    ): array {
         $fields = [];
         $belongsToTargetsByFkField = $this->belongsToTargetsByFkField($meta);
 
@@ -51,6 +64,24 @@ final class EntityFormFields
             $field = $meta->fieldByLogicalName($logicalName);
 
             if ($field === null || $field->visibility !== FieldVisibility::Standard) {
+                continue;
+            }
+
+            if ($recordExists && !array_key_exists($logicalName, $currentValues)) {
+                // Unreadable for this actor on this row
+                // - not merely absent, since toPayload() always includes
+                // a readable field's key even when its value is null.
+                continue;
+            }
+
+            $editable = in_array($logicalName, $editableFields, true);
+
+            // A field this actor cannot EDIT has nothing useful to show on
+            // a brand new record - it will always be empty, so it is
+            // skipped entirely rather than rendered read-only. On an
+            // existing record it still carries a real value worth
+            // displaying, just not changing.
+            if (!$editable && !$recordExists) {
                 continue;
             }
 
@@ -66,14 +97,14 @@ final class EntityFormFields
                     static fn (array $user): array => ['value' => $user['id'], 'label' => $user['name']],
                     $assignableUsers,
                 );
-                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options);
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable);
                 continue;
             }
 
             // A field named "{relation}Id" for a BelongsTo relation
-            // (docs/20 - admin-created, or one of EntityRegistry's own
+            // (admin-created, or one of EntityRegistry's own
             // hardcoded ones, e.g. Contact.account) gets the search-modal
-            // picker instead of a raw id text box (docs/21). Checked
+            // picker instead of a raw id text box. Checked
             // before the generic FieldType::Id => 'text' fallback below,
             // which stays exactly as-is for a plain FK-shaped field that
             // is not actually tied to a declared relation.
@@ -85,6 +116,7 @@ final class EntityFormFields
                     $value,
                     relationTarget: $belongsToTargetsByFkField[$logicalName],
                     relationLabel: $relationLabels[$logicalName] ?? null,
+                    editable: $editable,
                 );
                 continue;
             }
@@ -105,7 +137,7 @@ final class EntityFormFields
                 FieldType::Enum, FieldType::String, FieldType::Id => 'text',
             };
 
-            $fields[] = new EntityFormField($logicalName, $label, $widget, $value);
+            $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable);
         }
 
         return $fields;

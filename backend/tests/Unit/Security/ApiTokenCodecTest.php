@@ -9,7 +9,7 @@ use Xplaya\Core\Security\ServiceCredential\ApiTokenCodec;
 
 /**
  * Pure PHP, no container and no database - same reasoning as
- * EntityRegistryTest (docs/07 §3.1). This is the half of docs/12's auth
+ * EntityRegistryTest. This is the half of the service-credential auth
  * design that has nothing to do with Symfony at all: token arithmetic.
  */
 final class ApiTokenCodecTest extends TestCase

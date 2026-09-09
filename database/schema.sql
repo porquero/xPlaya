@@ -5,12 +5,11 @@
 --
 -- NO FOREIGN KEYS ANYWHERE, on purpose. This mirrors EspoCRM's own
 -- approach (confirmed against a real production dump of Cristian's
--- EspoCRM `account` table plus EspoCRM's public source and docs -
--- see docs/00-decisions-and-tradeoffs.md for the sources). Referential
--- integrity is enforced exclusively by the data access layer
+-- EspoCRM `account` table plus EspoCRM's public source and docs).
+-- Referential integrity is enforced exclusively by the data access layer
 -- (backend/core/Access), never by the database. This is what lets the
 -- future Entity Manager add/drop entities and fields without ever
--- hitting a constraint violation - see docs/00 for the trade-off this
+-- hitting a constraint violation - the trade-off this
 -- accepts (integrity depends entirely on nothing writing outside the
 -- access layer, ever).
 --
@@ -18,7 +17,7 @@
 -- (matching EspoCRM's own id shape), never AUTO_INCREMENT - keeps ids
 -- portable across per-tenant instances without collision. Junction
 -- tables use a plain surrogate AUTO_INCREMENT id instead, exactly like
--- EspoCRM's own junction tables (see docs/02).
+-- EspoCRM's own junction tables.
 --
 -- Validated against a real MariaDB 10.11.14 instance, including a
 -- negative test that the CHECK constraint below rejects a violation.
@@ -31,7 +30,7 @@ SET NAMES utf8mb4;
 -- role_permission / role_permission_field reference a real catalog
 -- instead of a closed ENUM - Phase 2's Entity Manager only needs to
 -- INSERT a row here for a new custom entity, never migrate the
--- permission tables. See docs/00.
+-- permission tables.
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_entity_type (
     name       VARCHAR(100) NOT NULL,
@@ -51,14 +50,14 @@ CREATE TABLE xplaya_user (
     id            VARCHAR(24)  NOT NULL,
     name          VARCHAR(150) NOT NULL,
     email         VARCHAR(190) NOT NULL,
-    password_hash VARCHAR(255) NULL,       -- see docs/12 - service-credential verifier hash today, future human password hash
-    -- Lookup half of the selector+verifier split (docs/12 section 2) - NULL
+    password_hash VARCHAR(255) NULL,       -- service-credential verifier hash today, future human password hash
+    -- Lookup half of the selector+verifier split - NULL
     -- for every regular user, populated only for user_type='service'. A
     -- unique index on this is what makes resolving a bearer token an
     -- indexed point lookup instead of a scan over every active credential.
     api_token_selector VARCHAR(40) NULL,
     user_type     ENUM('regular','service') NOT NULL DEFAULT 'regular',
-    -- Eje aparte de user_type (docs/17): user_type distingue humano vs
+    -- Eje aparte de user_type: user_type distingue humano vs
     -- credencial de servicio, esto distingue privilegio de administrador.
     -- Nunca editable via el CRUD generico (FieldVisibility::Internal en
     -- UserDefinition, igual que password_hash) - solo xplaya:user:set-admin.
@@ -90,7 +89,7 @@ CREATE TABLE xplaya_role (
     name                      VARCHAR(100) NOT NULL,
     description               VARCHAR(500) NULL,
     is_synthetic              TINYINT(1)   NOT NULL DEFAULT 0, -- 1 = only assignable to user_type='service'
-    grants_full_entity_access TINYINT(1)   NOT NULL DEFAULT 0, -- 1 = SchemaSynchronizer::createEntity() grants this role create/read/edit/delete='all' on every new entity automatically (docs/22)
+    grants_full_entity_access TINYINT(1)   NOT NULL DEFAULT 0, -- 1 = SchemaSynchronizer::createEntity() grants this role create/read/edit/delete='all' on every new entity automatically
     created_at                DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at               DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted                   TINYINT(1)   NOT NULL DEFAULT 0,
@@ -111,10 +110,10 @@ CREATE TABLE xplaya_user_role (
     KEY idx_user_role_role (role_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- Note on the unique key vs. soft delete: matches EspoCRM's own junction
--- tables exactly (see docs/02) - `deleted` is NOT part of the unique key,
+-- tables exactly - `deleted` is NOT part of the unique key,
 -- so re-linking a user and role that were previously unlinked must be an
 -- UPDATE (deleted=0 on the existing row), never a blind INSERT. This is
--- an access-layer responsibility, not a database one - see docs/03.
+-- an access-layer responsibility, not a database one.
 
 CREATE TABLE xplaya_user_team (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -137,9 +136,8 @@ CREATE TABLE xplaya_user_team (
 -- team assignment, not a dedicated `account_team`/`contact_team`/
 -- `task_team` per entity. Adopted here for the same reason EspoCRM
 -- has it: a custom entity added later by the Entity Manager gets
--- team-based access control for free, with zero schema change -
--- see docs/00 for why this supersedes the per-entity link tables of
--- the first draft of this schema.
+-- team-based access control for free, with zero schema change,
+-- superseding the per-entity link tables of the first draft of this schema.
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_entity_team (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -180,7 +178,7 @@ CREATE TABLE xplaya_role_permission (
 -- be inserting rows, not migrating a table - the same reasoning as
 -- entity_type. An ABSENT row means "not set" and grants nothing: unlike a
 -- field, which inherits from its entity, a role-level permission has no
--- enclosing scope to fall back to. See docs/09.
+-- enclosing scope to fall back to.
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_role_permission_global (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -199,7 +197,7 @@ CREATE TABLE xplaya_role_permission_field (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     role_id     VARCHAR(24) NOT NULL,
     entity_type VARCHAR(100) NOT NULL,
-    field       VARCHAR(100) NOT NULL, -- validated against the static field registry in code (see docs/03), not a DB table
+    field       VARCHAR(100) NOT NULL, -- validated against the static field registry in code, not a DB table
     can_read    TINYINT(1) NOT NULL DEFAULT 0, -- default-deny: undeclared means not visible
     can_edit    TINYINT(1) NOT NULL DEFAULT 0,
     created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -223,7 +221,7 @@ CREATE TABLE xplaya_role_permission_field (
 -- 5. BUSINESS ENTITIES
 -- Illustrative domain: a B2B client-management CRM with three
 -- departments (Sales, Account Management, Finance) - see
--- database/seed_demo.sql and docs/00 for why this domain and not
+-- database/seed_demo.sql for why this domain and not
 -- the previous one.
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_account (
@@ -292,11 +290,11 @@ CREATE TABLE xplaya_task (
 
 -- ------------------------------------------------------------
 -- ------------------------------------------------------------
--- 7. SCHEMA CATALOG (docs/10 §7) - "camino instantaneo" only: entity and
+-- 7. SCHEMA CATALOG - "camino instantaneo" only: entity and
 -- field definitions written and read exclusively by Admin\SchemaSynchronizer
 -- (create entity, add an instant field). No queue, no type changes yet.
 -- Not exposed by the generic API or governed by role_permission in this
--- phase - see docs/10 §7 for why.
+-- phase.
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_entity_definition (
     id                    VARCHAR(24)  NOT NULL,
@@ -304,7 +302,7 @@ CREATE TABLE xplaya_entity_definition (
     table_name            VARCHAR(64)  NOT NULL,
     supports_own_scope    TINYINT(1)   NOT NULL DEFAULT 0,
     supports_team_scope   TINYINT(1)   NOT NULL DEFAULT 0,
-    -- Casi siempre 1 (docs/18): para una entidad creada de una, es lo
+    -- Casi siempre 1: para una entidad creada de una, es lo
     -- mismo que ya implicaba is_ready. Cobra sentido para una fila de
     -- EXTENSION - una entidad de EntityRegistry (Account, Contact, Task,
     -- User, Team, Role) que un administrador habilitó explícitamente para
@@ -331,7 +329,7 @@ CREATE TABLE xplaya_field_definition (
     default_value         VARCHAR(255) NULL,
     is_personal_data      TINYINT(1)   NOT NULL DEFAULT 0,
     is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
-    -- Fase 2 (docs/10 §8): true una vez que change-field-type contrajo el
+    -- Fase 2: true una vez que change-field-type contrajo el
     -- campo viejo tras el backfill. FieldVisibility::Deprecated ya excluia
     -- este caso del Layout desde antes de que existiera una fila que lo
     -- produjera - ver DbEntityMetaProvider::toMeta().
@@ -345,7 +343,7 @@ CREATE TABLE xplaya_field_definition (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
--- Fase 2 de SchemaSynchronizer (docs/10 §8): cambio de tipo de un campo
+-- Fase 2 de SchemaSynchronizer: cambio de tipo de un campo
 -- vía expand-and-contract. Una fila por cada llamada a changeFieldType() -
 -- el rastro que BackfillFieldBatchHandler retoma en cada lote y que
 -- jobStatus()/xplaya:schema:job-status leen para mostrar progreso.
@@ -356,13 +354,13 @@ CREATE TABLE xplaya_field_definition (
 -- en PHP, no en un CHECK de MySQL.
 -- ------------------------------------------------------------
 -- ------------------------------------------------------------
--- Campos calculados (docs/19): un script por entidad por evento
+-- Campos calculados: un script por entidad por evento
 -- (creado/actualizado), independiente de xplaya_entity_definition a
 -- proposito - alcanza a CUALQUIER entidad que EntityMetaProviderInterface
--- reconozca, de codigo o de base, gestionada (docs/17/18) o no. Cada linea
+-- reconozca, de codigo o de base, gestionada o no. Cada linea
 -- no vacia del script es "campoLogico: expresion" - la expresion la evalua
 -- Access/Contract/FormulaEvaluatorInterface (Symfony ExpressionLanguage
--- restringido, nunca PHP libre - ver docs/19 §1).
+-- restringido, nunca PHP libre).
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_entity_formula (
     entity_name        VARCHAR(100) NOT NULL,
@@ -375,7 +373,7 @@ CREATE TABLE xplaya_entity_formula (
 
 CREATE TABLE xplaya_relation_definition (
     id                  VARCHAR(24)  NOT NULL,
-    -- El lado "muchos" de la relacion (docs/20): la entidad que se lleva la
+    -- El lado "muchos" de la relacion: la entidad que se lleva la
     -- columna FK. En un Uno a Muchos "Account tiene muchos Contact",
     -- many_entity = 'Contact', one_entity = 'Account'.
     many_entity         VARCHAR(100) NOT NULL,
@@ -383,15 +381,14 @@ CREATE TABLE xplaya_relation_definition (
     -- Nombre logico de la relacion vista desde many_entity (BelongsTo,
     -- p. ej. 'account') - el campo FK que provisionField() agrega en
     -- many_entity se llama '{belongs_to_name}Id', la misma convencion por
-    -- nombre que ya usa SymfonyFormulaEvaluator::resolveRelated() (docs/19).
+    -- nombre que ya usa SymfonyFormulaEvaluator::resolveRelated().
     belongs_to_name     VARCHAR(100) NOT NULL,
     -- Nombre logico de la relacion vista desde one_entity (HasMany,
     -- p. ej. 'contacts') - sin columna propia, solo metadata.
     has_many_name       VARCHAR(100) NOT NULL,
     -- Columna fisica agregada a la tabla de many_entity, explicita a
     -- proposito (igual que field_definition.column_name) en vez de
-    -- derivada de belongs_to_name - TableNaming no hace esa conversion
-    -- (docs/20).
+    -- derivada de belongs_to_name - TableNaming no hace esa conversion.
     fk_column           VARCHAR(64)  NOT NULL,
     created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -417,7 +414,7 @@ CREATE TABLE xplaya_schema_job (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
--- Symfony Lock (docs/10 §8): almacen de Symfony\Component\Lock\Store\PdoStore
+-- Symfony Lock: almacen de Symfony\Component\Lock\Store\PdoStore
 -- sobre la misma conexion PDO del motor (xplaya.pdo), para serializar
 -- operaciones concurrentes de SchemaSynchronizer. Nombres de columna y de
 -- tabla son los que PdoStore espera - ver services.yaml, donde db_table
@@ -451,7 +448,7 @@ CREATE TABLE xplaya_account_contact (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
--- 7. DATA PRIVACY AUDIT LOG (docs/08 §2)
+-- 7. DATA PRIVACY AUDIT LOG
 -- Who viewed or anonymized personal data on which record, and when.
 -- Deliberately insert-only: no `deleted` column, unlike every other table
 -- in this schema - an audit trail that can be edited or soft-deleted is
@@ -474,11 +471,11 @@ CREATE TABLE xplaya_data_privacy_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
--- 8. LABELS / i18n (docs/27)
+-- 8. LABELS / i18n
 -- Etiquetas administrables desde el CRUD generico (Schema\Definition\
 -- LabelDefinition, igual patron que xplaya_role): que texto mostrar para
 -- una entidad, un campo o una relacion, por idioma. Reemplaza el
--- mecanismo placeholder de docs/04 §7 (Resources/i18n/{locale}/*.json,
+-- mecanismo placeholder anterior (Resources/i18n/{locale}/*.json,
 -- que nunca tuvo logica de resolucion) por uno real y editable desde el
 -- navegador, sin deploy - ver Access/LabelResolver y Http/Labels.
 --
@@ -486,7 +483,7 @@ CREATE TABLE xplaya_data_privacy_log (
 -- secas ('Account') para el singular, '{Entity}.plural' para el plural, y
 -- '{Entity}.{field}' para un campo o relacion puntual
 -- ('Account.creditLimit'). No hay columna de "rubro/contexto" separada a
--- proposito: cada instancia de xPlaya ya es de un solo cliente (docs/00),
+-- proposito: cada instancia de xPlaya ya es de un solo cliente,
 -- asi que el contenido de esta tabla EN esa instancia ya es su
 -- vocabulario - dos clientes con rubros distintos son, sencillamente, dos
 -- instalaciones con dos xplaya_label distintas. Lo unico que sí necesita
@@ -507,10 +504,10 @@ CREATE TABLE xplaya_label (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
--- 9. MENU DE NAVEGACION (docs/28)
+-- 9. MENU DE NAVEGACION
 -- Que aparece en el sidebar, en que orden, agrupado como que, visible u
 -- oculto - antes era una lista fija a mano en _app_layout.html.twig
--- (docs/14 a docs/27 la fueron llenando item por item); ahora vive en esta
+-- (se fue llenando item por item con el tiempo); ahora vive en esta
 -- tabla y se administra desde /admin/menu (Http\MenuBuilder arma el arbol
 -- que la plantilla termina pintando, ver ese docblock).
 --
@@ -529,7 +526,7 @@ CREATE TABLE xplaya_label (
 --              EntityMetaProviderInterface reconoce). label_key/label_default
 --              son el fallback si Http\Labels no tiene una traduccion
 --              sembrada para "{entity_type}.plural" - mismo patron que ya
---              usaba _app_layout.html.twig a mano (docs/27).
+--              usaba _app_layout.html.twig a mano.
 --   'route'  - route_name obligatorio (un nombre de ruta de Symfony que ya
 --              existe, sin parametros dinamicos - "Inicio" y "Entidades"
 --              son los dos unicos casos hoy). active_route_prefix es
@@ -538,6 +535,11 @@ CREATE TABLE xplaya_label (
 --              guarda el prefijo comun para que el resaltado de "activo"
 --              las reconozca a todas: si se deja NULL, se compara contra
 --              route_name a secas.
+--   'link'   - url obligatoria: una URL cualquiera, interna
+--              (empieza con "/") o externa ("http(s)://..."), que no
+--              corresponde a ninguna entidad ni ruta de Symfony. Sin
+--              entity_type, route_name ni active_route_prefix - nunca se
+--              marca "activo" (Http\MenuBuilder::isActive()).
 --
 -- requires_admin repite is_granted('ROLE_ADMIN') en dato en vez de en
 -- codigo: administrar el menu no puede, a su vez, exigir el mismo Symfony
@@ -545,18 +547,19 @@ CREATE TABLE xplaya_label (
 -- chequea a mano por fila al armar el arbol.
 --
 -- SchemaSynchronizer::createEntity() llama a
--- MenuGatewayInterface::appendEntityItem() al final (docs/28, mismo
--- espiritu que docs/22 con permisos y docs/23 con name/detail): una
+-- MenuGatewayInterface::appendEntityItem() al final (mismo
+-- espiritu que el alta automatica de permisos y de name/detail): una
 -- entidad nueva nace con un item de menu visible, de nivel superior, en
 -- vez de quedar invisible hasta que alguien la agregue a mano.
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_menu_item (
     id                   VARCHAR(24)  NOT NULL,
     parent_id            VARCHAR(24)  NULL,
-    kind                 ENUM('group', 'entity', 'route') NOT NULL,
+    kind                 ENUM('group', 'entity', 'route', 'link') NOT NULL,
     entity_type          VARCHAR(100) NULL,
     route_name           VARCHAR(100) NULL,
     active_route_prefix  VARCHAR(100) NULL,
+    url                  VARCHAR(500) NULL,
     label_key            VARCHAR(150) NOT NULL,
     label_default        VARCHAR(100) NOT NULL,
     icon                 VARCHAR(60)  NOT NULL,

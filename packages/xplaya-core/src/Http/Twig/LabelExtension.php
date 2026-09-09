@@ -10,7 +10,7 @@ use Xplaya\Core\Http\Labels;
 use Xplaya\Core\Http\LocaleContext;
 
 /**
- * Expone Http\Labels a las plantillas (docs/27): `{{ label('Account') }}`,
+ * Expone Http\Labels a las plantillas: `{{ label('Account') }}`,
  * `{{ label('Account.plural', 'Cuentas') }}`, `{{ label('Account.' ~
  * field) }}`. Primer Twig\Extension del motor.
  *

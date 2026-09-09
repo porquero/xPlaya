@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http;
 
 /**
- * One input to render on an entity's create/edit form (docs/14).
+ * One input to render on an entity's create/edit form.
  *
  * Pure view model - no ACL decision lives here. It exists so Twig only
  * ever iterates a flat list of "field, widget, value" and never has to
@@ -16,11 +16,18 @@ final class EntityFormField
     /**
      * @param 'text'|'textarea'|'number'|'decimal'|'checkbox'|'datetime'|'select'|'relation' $widget
      * @param array<int, array{value: string, label: string}> $options Only for 'select'
-     * @param ?string $relationTarget 'relation' only: the entity type the picker modal searches (docs/21)
+     * @param ?string $relationTarget 'relation' only: the entity type the picker modal searches
      * @param ?string $relationLabel 'relation' only: display text for $value, pre-resolved by the
      *        controller via DataAccess::find() - EntityFormFields itself does no I/O (see its own
      *        docblock), so this arrives already looked up. Null when $value is empty, or when this
      *        actor cannot read the target record - the raw id is shown as a fallback in that case.
+     * @param bool $editable Whether this actor may WRITE this field right now
+     *        (DataAccess::editableFieldNames()/creatableFieldNames()). false renders as a
+     *        non-submitting read-only display instead of an input - unlike the read/write split
+     *        above, this one IS enforced here rather than left optimistic, because leaving it
+     *        optimistic would reintroduce exactly this bug: an editable-looking input for a field the
+     *        actor cannot edit gets submitted whether or not its value changed, and update() then
+     *        refuses the WHOLE save.
      */
     public function __construct(
         public readonly string $name,
@@ -30,6 +37,7 @@ final class EntityFormField
         public readonly array $options = [],
         public readonly ?string $relationTarget = null,
         public readonly ?string $relationLabel = null,
+        public readonly bool $editable = true,
     ) {
     }
 }

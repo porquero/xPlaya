@@ -9,7 +9,7 @@ namespace Xplaya\Core\Access\Exception;
  * validate() rejected it when an administrator saved it (bad syntax, a
  * reference to a field that does not exist), or evaluate() failed while
  * DataAccess::create()/update() was applying it to a real record
- * (docs/19). Either way the whole write is aborted before anything
+ * Either way the whole write is aborted before anything
  * reaches the database - a broken formula must be loud, never silently
  * skipped or left null.
  *

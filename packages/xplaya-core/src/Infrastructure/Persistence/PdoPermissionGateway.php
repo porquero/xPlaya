@@ -11,7 +11,7 @@ use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 /**
  * Plain PDO implementation - the permission engine's own tables are read
  * with fixed, simply-keyed queries, so there is no need to bring in
- * Doctrine DBAL here even before it is installed (see docs/05). This class
+ * Doctrine DBAL here even before it is installed. This class
  * is the only place in `core/` that talks SQL for the permission engine.
  */
 final class PdoPermissionGateway implements PermissionGatewayInterface

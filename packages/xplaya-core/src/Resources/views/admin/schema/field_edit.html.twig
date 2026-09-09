@@ -1,0 +1,70 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Editar {{ field }} · {{ entity }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Editar campo
+{% endblock %}
+
+{% block content %}
+    {% if deprecated|default(false) %}
+        <div class="alert alert-warning" role="alert">
+            <strong>{{ field }}</strong> está deprecated (cambio de tipo) — su columna y sus
+            datos siguen ahí, pero ya no se puede editar. Si necesitás cambiar algo, es sobre el campo
+            nuevo que lo reemplazó.
+        </div>
+    {% elseif error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {# Regla 11 de CLAUDE.md: nombre lógico y tipo son inmutables para
+       siempre, ni para el administrador — se muestran de solo lectura, nunca
+       en un <input> editable. Lo único que este formulario puede tocar es
+       valor por defecto, dato personal, y relajar NOT NULL a anulable
+       (nunca al revés — ver SchemaSynchronizer::editField()). #}
+    <div class="card"{% if deprecated|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-auto"><span class="text-secondary">Nombre lógico:</span> <code>{{ field }}</code></div>
+                <div class="col-auto"><span class="text-secondary">Columna:</span> <code>{{ current.columnName }}</code></div>
+                <div class="col-auto"><span class="text-secondary">Tipo:</span> <code>{{ current.type }}</code></div>
+            </div>
+
+            <form method="post" action="{{ path('xplaya_admin_schema_field_edit', { entity: entity, field: field }) }}">
+                <div class="mb-3">
+                    <label for="field-default" class="form-label">Valor por defecto</label>
+                    <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}">
+                    {% if current.nullable %}
+                        <small class="form-hint">Este campo es anulable — un valor por defecto es opcional.</small>
+                    {% else %}
+                        <small class="form-hint">Obligatorio: este campo es NOT NULL — no puede quedar sin valor por defecto.</small>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="personalData" value="1" {% if values.personalData %}checked{% endif %}>
+                        <span class="form-check-label">Dato personal</span>
+                    </label>
+                </div>
+
+                {% if not current.nullable %}
+                    <div class="mb-3">
+                        <label class="form-check">
+                            <input type="checkbox" class="form-check-input" name="relaxNullable" value="1" {% if values.relaxNullable %}checked{% endif %}>
+                            <span class="form-check-label">Permitir valores nulos</span>
+                        </label>
+                        <small class="form-hint">Un solo sentido: de obligatorio a opcional. Una vez anulable, no se puede volver a NOT NULL desde acá.</small>
+                    </div>
+                {% endif %}
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_edit') }}">
+
+                <div class="form-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-link">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

@@ -11,7 +11,7 @@ services:
             - '../../DependencyInjection/'
             - '../../Resources/'
 
-# Cómo se extiende, sin tocar el núcleo (docs/07 §3):
+# Cómo se extiende, sin tocar el núcleo:
 #
 #   1. Entidad nueva: crea App\Custom\Entity\ContractDefinition extends
 #      EntityDefinition. La autoconfiguración la etiqueta y EntityRegistry

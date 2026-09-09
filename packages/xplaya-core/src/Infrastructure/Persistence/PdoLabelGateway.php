@@ -10,10 +10,10 @@ use Xplaya\Core\Access\Meta\TableNaming;
 
 /**
  * Plain PDO implementation, same rationale as PdoPermissionGateway: a
- * small, fixed-shape table with no need for Doctrine DBAL (docs/05).
+ * small, fixed-shape table with no need for Doctrine DBAL.
  *
  * Per-request memoisation by locale: findAll() is called once per label
- * resolved (docs/27's Http\Labels calls it once per field/entity/relation
+ * resolved (Http\Labels calls it once per field/entity/relation
  * name rendered on a page), so without this a single page would run one
  * query per label instead of one per locale actually used. Scoped to one
  * instance, which lives for one request - same lifetime guarantee as

@@ -15,7 +15,7 @@ use Xplaya\Core\Schema\DbEntityMetaProvider;
  * Same reasoning as EntityRegistryTest: PHP puro, sin base de datos. The
  * fake gateway below stands in for SchemaGateway's read half - a real
  * schema.sql-backed exercise of the same contract lives in
- * SchemaSynchronizerTest (docs/10 §7).
+ * SchemaSynchronizerTest.
  */
 final class DbEntityMetaProviderTest extends TestCase
 {

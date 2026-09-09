@@ -1,0 +1,63 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Permisos · Administración — xPlaya{% endblock %}
+
+{% block page_title %}Permisos{% endblock %}
+
+{% block page_actions %}
+    {#- Alta/edición del rol en sí (nombre, descripción,
+       grantsFullEntityAccess) sigue siendo el CRUD genérico de /entities/Role
+       - esta pantalla no lo duplica. #}
+    <a href="{{ path('xplaya_entity_new', { type: 'Role' }) }}" class="btn btn-primary">
+        <i class="ti ti-plus"></i>
+        Nuevo rol
+    </a>
+{% endblock %}
+
+{% block content %}
+    <div class="alert alert-info" role="alert">
+        Elegí un rol para administrar su matriz de permisos (entidad x acción x alcance), sus
+        excepciones de campo y sus permisos globales. Un rol sin roles no accede a nada, y
+        un permiso "sin establecer" nunca concede nada por sí mismo.
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>Rol</th>
+                        <th>Descripción</th>
+                        <th></th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for role in roles %}
+                        <tr>
+                            <td>
+                                <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}"><strong>{{ role.name }}</strong></a>
+                            </td>
+                            <td>{{ role.description ?: '—' }}</td>
+                            <td>
+                                {% if role.grantsFullEntityAccess %}<span class="badge bg-green-lt me-1">acceso completo automático</span>{% endif %}
+                                {% if role.isSynthetic %}<span class="badge bg-secondary-lt">rol de servicio</span>{% endif %}
+                            </td>
+                            <td class="text-end">
+                                <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="btn btn-outline-secondary btn-sm">Administrar permisos</a>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty">
+                                    <p class="empty-title">Sin roles</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

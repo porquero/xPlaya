@@ -30,10 +30,10 @@ final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterf
     /**
      * @param array<int, string> $roleIds xPlaya role ids from user_role, not Symfony roles.
      * @param array<int, string> $teamIds xPlaya team ids from user_team.
-     * @param bool $isAdmin User.isAdmin (docs/17) - Internal field, never settable through the
+     * @param bool $isAdmin User.isAdmin - Internal field, never settable through the
      *     generic CRUD path. Surfaced here only as Symfony's ROLE_ADMIN (see getRoles()), which is
      *     what gates the schema-administration controllers via #[IsGranted('ROLE_ADMIN')] - a
-     *     separate axis from the row/field permission engine, exactly like docs/10 §7 left it.
+     *     separate axis from the row/field permission engine, kept intentionally distinct.
      */
     public function __construct(
         private readonly string $userId,

@@ -14,7 +14,7 @@ use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
- * Starts a field type change: expand-and-contract, docs/10 §8. Creates the
+ * Starts a field type change: expand-and-contract. Creates the
  * new field and kicks off the backfill; the command returns a job id, not
  * a finished result - check it with xplaya:schema:job-status, and once it
  * reads "applied", run xplaya:schema:contract-field-type. Today the

@@ -19,7 +19,7 @@
         <div class="card">
             <div class="card-body">
                 <form method="post" action="{{ path('xplaya_admin_schema_relation_new', { entity: entity }) }}" data-entity="{{ entity|e('html_attr') }}">
-                    {# Diagrama de la relación (docs/24): entidad A > tipo < entidad B, en
+                    {# Diagrama de la relación: entidad A > tipo < entidad B, en
                        columnas, para que se lea de un vistazo qué se está declarando. El
                        ícono central cambia con la selección (relation-diagram.js en app.js) -
                        nada más se mueve, es puramente informativo. #}
@@ -59,7 +59,7 @@
                        vive físicamente del lado "muchos" pero nombra a quién apunta (el lado
                        "uno"); hasManyName vive del lado "uno" pero nombra la colección de
                        registros del lado "muchos". Ese cruce es justo lo que se prestaba a
-                       confusión (ver docs/24 - corrección tras el caso Hijo/Padre). #}
+                       confusión (corrección tras el caso Hijo/Padre). #}
                     <div class="mb-3">
                         <label for="relation-belongsToName" class="form-label">
                             Nombre del campo en <strong id="relation-belongsToName-owner">—</strong>, apunta a <strong id="relation-belongsToName-target">—</strong>

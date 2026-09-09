@@ -30,8 +30,8 @@ use Xplaya\Core\Access\Query\ScopePredicate;
 use Xplaya\Core\Access\UserContext;
 
 /**
- * The single entry point to every read and write of the business entities
- * (docs/03). Nothing else in the system holds a database handle - that is
+ * The single entry point to every read and write of the business entities.
+ * Nothing else in the system holds a database handle - that is
  * enforced at container compile time by ConnectionIsolationPass, not by
  * convention.
  *
@@ -46,13 +46,13 @@ use Xplaya\Core\Access\UserContext;
  *
  * Step 4 is the one that looks like a detail and is not: computing the mask
  * from the actor's full role list instead leaks a field across records, and
- * there is a test that proves the difference (docs/00 §2, docs/05).
+ * there is a test that proves the difference.
  *
  * The `teams` pseudo-field: assigning a record to teams is accepted in the
  * create/update payload under the key "teams". It is governed by the scope
  * rule rather than by role_permission_field - an actor whose access level
- * for the action is not 'all' may only assign teams they belong to (docs/03
- * §2.5). Making it a real securable field would mean inventing a
+ * for the action is not 'all' may only assign teams they belong to. Making
+ * it a real securable field would mean inventing a
  * FieldDefinition with no column behind it, which would corrupt the field
  * model for no gain: the subset rule is the binding constraint either way.
  */
@@ -63,8 +63,8 @@ final class DataAccess implements DataAccessInterface
     /**
      * Campos por defecto para el cuadro de busqueda de
      * EntityListPageController - fijos por ahora, iguales para cualquier
-     * entidad (docs/12 §6 sigue reservando el lenguaje de filtros generico,
-     * configurable por entidad, para mas adelante). buildSearchColumns() de
+     * entidad (el lenguaje de filtros generico, configurable por entidad,
+     * queda reservado para mas adelante). buildSearchColumns() de
      * mas abajo descarta en silencio el que la entidad no tenga, o que este
      * actor no pueda leer.
      */
@@ -146,7 +146,7 @@ final class DataAccess implements DataAccessInterface
      * campo invalido), aca 'name'/'description' son un default aplicado a
      * CUALQUIER entidad, asi que faltar uno de los dos no es un error de
      * nadie - mismo espiritu que searchLabel() con una relacion inexistente
-     * (docs/25). Devuelve [] sin tocar la base cuando no hay termino de
+     * Devuelve [] sin tocar la base cuando no hay termino de
      * busqueda - fetchRows()/countRows() ya tratan una lista vacia como
      * "sin busqueda".
      *
@@ -212,7 +212,7 @@ final class DataAccess implements DataAccessInterface
 
         $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: true);
 
-        // Campos calculados (docs/19): corre DESPUES de que id/audit/
+        // Campos calculados: corre DESPUES de que id/audit/
         // assignedUserId ya estan en $columns, para que una formula de
         // creado pueda referenciarlos - y ANTES de transactional(), para
         // que una formula rota aborte la escritura entera sin tocar la
@@ -257,7 +257,7 @@ final class DataAccess implements DataAccessInterface
 
         $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: false);
 
-        // Campos calculados (docs/19): el record que ve la formula es la
+        // Campos calculados: el record que ve la formula es la
         // fila existente con este update ya aplicado encima, no solo los
         // campos que cambiaron - para que una formula pueda depender de
         // un campo que esta llamada no toco. Solo $columns (los cambios,
@@ -271,6 +271,49 @@ final class DataAccess implements DataAccessInterface
                 $this->gateway->replaceTeams($entityType, $id, $teams);
             }
         });
+    }
+
+    /**
+     * Deliberately duplicates update()'s own row+role resolution above
+     * rather than extracting a shared private method between the two -
+     * update() throws on "no access" and needs the fetched $row for the
+     * write itself, this only ever needs to know whether to return []; two
+     * short, independently-readable computations beat one with an extra
+     * throw-or-return branch threaded through it.
+     */
+    public function editableFieldNames(string $entityType, string $id, UserContext $actor): array
+    {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->scopeResolver->resolve($actor, $entityType, Action::Edit);
+        if ($predicate->noAccess) {
+            return [];
+        }
+
+        $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
+        if ($row === null) {
+            return [];
+        }
+
+        $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Edit, $row);
+        if ($rolesWithAccess === []) {
+            return [];
+        }
+
+        return $this->fieldSecurity->editableFields($rolesWithAccess, $entityType);
+    }
+
+    public function creatableFieldNames(string $entityType, UserContext $actor): array
+    {
+        $predicate = $this->scopeResolver->resolve($actor, $entityType, Action::Create);
+        if ($predicate->noAccess) {
+            return [];
+        }
+
+        $rolesForCreate = $predicate->fullAccess
+            ? $this->rolesGrantingFullAccess($predicate)
+            : $predicate->contributingRoleIds;
+
+        return $this->fieldSecurity->editableFields($rolesForCreate, $entityType);
     }
 
     public function delete(string $entityType, string $id, UserContext $actor): void
@@ -339,13 +382,13 @@ final class DataAccess implements DataAccessInterface
         // HasMany splits in two, unlike the match() below might suggest:
         // ManyToMany and a junction-backed HasMany (viaTable set, e.g. a
         // future dedicated junction) share relateViaJunction(); a HasMany
-        // with no junction table - what docs/20's createRelation() always
+        // with no junction table - what createRelation() always
         // produces - has no junction to join through at all, and is
         // resolved by relateViaForeignKey() instead (a plain filter on the
         // FK column that the reciprocal BelongsTo relation put on
-        // $targetMeta). Before docs/21, this second case was an
-        // unconditional throw - nothing ever called relate() on a
-        // docs/20 relation, because there was no picker/panel yet.
+        // $targetMeta). Previously, this second case was an
+        // unconditional throw - nothing ever called relate() on this kind
+        // of relation, because there was no picker/panel yet.
         if ($relation->type === RelationType::HasMany && $relation->viaTable === null) {
             [$rows, $total] = $this->relateViaForeignKey(
                 $sourceEntityType, $targetMeta, $sourceId, $targetPredicate, $orderBy, $criteria,
@@ -392,7 +435,7 @@ final class DataAccess implements DataAccessInterface
         // table (account_contact) does not.
         // Comparacion contra el nombre FISICO: EntityMeta ya trae la tabla
         // puente prefijada, asi que compararla con el literal logico
-        // daria falso en cualquier instalacion con prefijo (docs/11 §5).
+        // daria falso en cualquier instalacion con prefijo.
         $isGeneric = $junctionTable === $this->naming->physical('entity_team');
         $sourceColumn = $isGeneric ? 'entity_id' : $this->junctionColumnFor($sourceEntityType);
         $targetColumn = $isGeneric ? 'team_id' : $this->junctionColumnFor($targetMeta->name);
@@ -411,10 +454,10 @@ final class DataAccess implements DataAccessInterface
     }
 
     /**
-     * Resolves a docs/20 HasMany (no junction table) by filtering
+     * Resolves a HasMany (no junction table) by filtering
      * $targetMeta's own table on the FK column that its reciprocal
      * BelongsTo relation put there - the mirror image of BelongsTo's own
-     * resolution, which is a plain column read (docs/19's related()).
+     * resolution, which is a plain column read (related()).
      *
      * @return array{0: array<int, array<string, mixed>>, 1: int}
      */
@@ -438,9 +481,9 @@ final class DataAccess implements DataAccessInterface
 
     /**
      * Finds, on $targetMeta, the physical FK column that points back at
-     * $sourceEntityType - the column docs/20's createRelation() created
+     * $sourceEntityType - the column createRelation() created
      * alongside the reciprocal BelongsTo RelationDefinition it always adds
-     * to the "many" side. Safe to assume there is at most one: docs/20
+     * to the "many" side. Safe to assume there is at most one: the schema
      * refuses a second relation between the same pair of entities in
      * either direction, so at most one BelongsTo on $targetMeta can ever
      * target $sourceEntityType.
@@ -497,12 +540,12 @@ final class DataAccess implements DataAccessInterface
         $scope = $predicate->where;
         if ($excludeRelatedToType !== null) {
             try {
-                // docs/26: cuando el picker pide "solo disponibles", la
+                // Cuando el picker pide "solo disponibles", la
                 // columna FK debe estar vacía del todo - más estricto que
-                // "no apunta a ESTE registro" (docs/25), porque también
+                // "no apunta a ESTE registro", porque también
                 // descarta lo que ya pertenece a OTRO registro de la misma
                 // relación (evita robarle un hijo a otro padre sin querer).
-                // Si no se pide, se mantiene el filtro original de docs/25.
+                // Si no se pide, se mantiene el filtro original.
                 $scope = $onlyUnassignedTo
                     ? $this->onlyUnassignedTo($meta, $excludeRelatedToType, $scope)
                     : ($excludeRelatedToId !== null
@@ -549,8 +592,8 @@ final class DataAccess implements DataAccessInterface
     /**
      * ANDs an extra "no está ya apuntando a este registro" sobre el scope de
      * lectura - lo que usa el picker de "Seleccionar registros relacionados"
-     * (docs/21) para no volver a ofrecer lo que la tabla de arriba ya
-     * lista (docs/25: reporte real de Cristian - sin esto, el picker
+     * para no volver a ofrecer lo que la tabla de arriba ya
+     * lista (reporte real de Cristian - sin esto, el picker
      * mostraba exactamente las mismas filas ya relacionadas, porque un
      * searchLabel() genérico no tenía forma de saber que se lo llamaba en
      * el contexto de una relación puntual).
@@ -571,8 +614,8 @@ final class DataAccess implements DataAccessInterface
     }
 
     /**
-     * ANDs "esta columna FK está vacía" sobre el scope de lectura (docs/26)
-     * - el botón "Solo disponibles", activado por defecto, del picker
+     * ANDs "esta columna FK está vacía" sobre el scope de lectura - el
+     * botón "Solo disponibles", activado por defecto, del picker
      * multi: a diferencia de excludingAlreadyRelated() (que sólo saca lo
      * que ya apunta a ESTE registro), esto saca cualquier fila ya asignada
      * a CUALQUIER registro de la relación, para no reasignar sin querer
@@ -612,7 +655,7 @@ final class DataAccess implements DataAccessInterface
 
     /**
      * Two different questions govern assignedUserId, and both have to be
-     * answered (docs/09):
+     * answered:
      *
      *   - MAY the actor touch the field at all? That is field security, and
      *     RowMapper::toColumns() already resolved it.
@@ -766,7 +809,7 @@ final class DataAccess implements DataAccessInterface
         // action's access level says WHICH values are within reach. Without
         // 'all', a record can only be handed to teams the actor belongs to -
         // otherwise they could push it out of their own sight, or into
-        // someone else's (docs/03 §2.5).
+        // someone else's.
         if (!$predicate->fullAccess) {
             foreach ($requested as $teamId) {
                 if (!in_array($teamId, $actor->teamIds, true)) {
@@ -791,7 +834,7 @@ final class DataAccess implements DataAccessInterface
 
     /**
      * Runs the entity's whole computed-field script for this event
-     * (EntityMeta::$formulaOnCreate/$formulaOnUpdate, docs/19) - one
+     * (EntityMeta::$formulaOnCreate/$formulaOnUpdate) - one
      * script sets as many fields as it wants, not one expression per
      * field (Cristian's own correction to the first cut of this feature:
      * a form per field does not stay maintainable as an entity grows).

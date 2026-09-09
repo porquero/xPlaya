@@ -1,12 +1,11 @@
-# Autenticación de servicio (docs/12, firewall `api`) y humana (docs/13,
-# firewall `main`) conviven sin fricción, exactamente como docs/12 §5
-# anticipaba: cada una con su propio mecanismo, sin tocar la otra.
+# Autenticación de servicio (firewall `api`) y humana (firewall `main`)
+# conviven sin fricción: cada una con su propio mecanismo, sin tocar la otra.
 security:
     password_hashers:
         Xplaya\Core\Security\Human\XplayaUser: 'auto'
 
     providers:
-        # id: en vez de un provider "entity" - no hay ORM (docs/00), así
+        # id: en vez de un provider "entity" - no hay ORM, así
         # que el provider habla PDO puro vía HumanUserGatewayInterface,
         # igual que el resto del motor.
         xplaya_human_users:
@@ -16,14 +15,14 @@ security:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
-        # Credenciales de servicio (docs/12). Stateless: cada request se
+        # Credenciales de servicio. Stateless: cada request se
         # autentica de nuevo con el bearer token que trae, no hay sesion.
         api:
             pattern: ^/api/
             stateless: true
             access_token:
                 token_handler: Xplaya\Core\Security\ServiceCredential\ApiTokenHandler
-        # Personas (docs/13). Sesión + formulario, lo opuesto del firewall
+        # Personas. Sesión + formulario, lo opuesto del firewall
         # de arriba a propósito - son dos mecanismos de autenticación
         # distintos sobre el mismo motor de permisos, nunca uno que
         # aprenda del otro.

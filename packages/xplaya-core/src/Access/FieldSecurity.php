@@ -10,15 +10,15 @@ use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\ScopeResolverInterface;
 
 /**
- * Plain read/edit boolean per role and field, matching EspoCRM (docs/03
- * §2.4). $rolesWithAccessToThisRow MUST already be the row-scoped result of
+ * Plain read/edit boolean per role and field, matching EspoCRM.
+ * $rolesWithAccessToThisRow MUST already be the row-scoped result of
  * ScopeResolverInterface::rolesWithAccessToRow() - this class has no way to
  * detect a caller passing the actor's full, unfiltered role list instead,
- * so that discipline lives entirely in DataAccess (docs/00's documented
- * leak risk).
+ * so that discipline lives entirely in DataAccess (a documented leak risk
+ * otherwise).
  *
  * FIELDS ARE INHERITED FROM THE ENTITY PERMISSION; role_permission_field
- * states the EXCEPTIONS (docs/08).
+ * states the EXCEPTIONS.
  *
  * A role that was granted an action on an entity thereby reaches that
  * entity's fields for that action. The administrator narrows specific

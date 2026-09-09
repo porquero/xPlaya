@@ -15,22 +15,22 @@ use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 
 /**
- * Combines the two origins docs/10 §5 resolved the bootstrapping cycle
+ * Combines the two origins that resolved the bootstrapping cycle
  * with: EntityRegistry (code - User, Team, Role, Account, Contact, Task,
  * and always the system entities) and DbEntityMetaProvider
  * (entity_definition rows - business entities created via
  * Admin\SchemaSynchronizer). This is now what EntityMetaProviderInterface
  * resolves to; the engine (ScopeResolver, FieldSecurity, DataAccess) still
  * only ever sees the interface, so neither origin - nor this merge - is
- * something it can notice (docs/04 §1).
+ * something it can notice.
  *
  * A name claimed by BOTH sources used to be an unconditional LogicException
  * (still the reflex for a real accident: two sources should never silently
- * pick a winner). docs/18 adds one deliberate exception: an administrator
+ * pick a winner). There is one deliberate exception: an administrator
  * can open a code-defined entity up for customization
  * (Admin\SchemaSynchronizer::enableCustomization()), which gives it a row
  * here too - on purpose, not by accident. createEntity() itself refuses to
- * create a new entity under a name EntityRegistry already claims (docs/18),
+ * create a new entity under a name EntityRegistry already claims,
  * so by the time all() runs, a collision can ONLY mean that deliberate case
  * - it merges the extra fields onto the code EntityMeta instead of throwing.
  */
@@ -68,7 +68,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
 
         foreach ($this->dbDefinitions->all() as $name => $meta) {
             if (isset($metaByName[$name])) {
-                // docs/18: a customization row, never a genuine accident -
+                // A customization row, never a genuine accident -
                 // createEntity() already refuses this name (see class
                 // docblock). $meta itself (a full, independently-synthesized
                 // EntityMeta) is discarded here on purpose - only the extra
@@ -82,11 +82,11 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $metaByName[$name] = $meta;
         }
 
-        // Campos calculados (docs/19): un solo SELECT para TODAS las
+        // Campos calculados: un solo SELECT para TODAS las
         // entidades, nunca uno por entidad - xplaya_entity_formula es
         // independiente de xplaya_entity_definition, así que esto aplica
         // por igual a una entidad de código nunca personalizada, una
-        // personalizada (docs/18), y una creada desde cero.
+        // personalizada, y una creada desde cero.
         $formulasByName = $this->entityFormulas->findAll();
         foreach ($formulasByName as $name => $formulas) {
             if (isset($metaByName[$name])) {
@@ -94,7 +94,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             }
         }
 
-        // Relaciones administradas (docs/20): cada fila de
+        // Relaciones administradas: cada fila de
         // xplaya_relation_definition aporta DOS RelationDefinition, una
         // por lado - BelongsTo en la entidad "muchos" (la que tiene la
         // columna FK), HasMany en la entidad "uno" - igual que ya conviven
@@ -120,7 +120,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
     }
 
     /**
-     * Docs/10 bug fix: SchemaSynchronizer (y el handler asincrono de un
+     * Bug fix: SchemaSynchronizer (y el handler asincrono de un
      * cambio de tipo de campo) llaman a esto justo despues de cualquier
      * escritura que pueda cambiar lo que all() arma - crear una entidad,
      * agregar un campo, declarar una relacion, fijar una formula, aplicar

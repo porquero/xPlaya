@@ -9,7 +9,7 @@ use Xplaya\Core\Access\Meta\EntityMeta;
 
 /**
  * How the engine asks for an entity's metadata, without learning anything
- * about where metadata comes from (docs/04 §1).
+ * about where metadata comes from.
  *
  * Phase 1 implements it over hand-written PHP definitions; Phase 2 will
  * implement it over `entity_definition` / `field_definition` rows, or over
@@ -28,7 +28,7 @@ interface EntityMetaProviderInterface
     public function all(): array;
 
     /**
-     * Descarta cualquier memoizacion interna de all() (docs/10 bug fix): un
+     * Descarta cualquier memoizacion interna de all(): un
      * implementador que cachea su resultado - los tres de hoy lo hacen, ver
      * sus propios docblocks - tiene que reconstruirlo la proxima vez que se
      * lo pidan. Existe en ESTA interfaz, angosta a proposito para

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access\Contract;
 
 /**
- * Read-only access to `entity_definition` / `field_definition` (docs/10
- * §7) for whoever turns them into EntityMeta - Schema\DbEntityMetaProvider,
+ * Read-only access to `entity_definition` / `field_definition`
+ * for whoever turns them into EntityMeta - Schema\DbEntityMetaProvider,
  * and nothing else. Lives in Access/Contract for the same reason
  * PermissionGatewayInterface does: Security and Infrastructure cannot
  * depend on each other under deptrac.yaml, so a contract either side needs

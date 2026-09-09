@@ -9,7 +9,7 @@ use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Meta\TableNaming;
 
 /**
- * Plain PDO over xplaya_relation_definition (docs/20), same reasoning as
+ * Plain PDO over xplaya_relation_definition, same reasoning as
  * EntityFormulaGateway/SchemaGateway: fixed, simply-keyed queries over the
  * schema catalog's own tables, no need for Doctrine DBAL.
  */
@@ -89,5 +89,49 @@ final class RelationGateway implements RelationGatewayInterface
             'hasManyName' => $hasManyName,
             'fkColumn' => $fkColumn,
         ]);
+    }
+
+    public function findBetween(string $entityA, string $entityB): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column
+             FROM {$this->naming->physical('relation_definition')}
+             WHERE deleted = 0
+               AND (
+                   (many_entity = :m1 AND one_entity = :o1)
+                   OR (many_entity = :m2 AND one_entity = :o2)
+               )
+             LIMIT 1"
+        );
+        $stmt->execute([
+            'm1' => $entityA,
+            'o1' => $entityB,
+            'm2' => $entityB,
+            'o2' => $entityA,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($row === false) {
+            return null;
+        }
+
+        return [
+            'id' => $row['id'],
+            'manyEntity' => $row['many_entity'],
+            'oneEntity' => $row['one_entity'],
+            'belongsToName' => $row['belongs_to_name'],
+            'hasManyName' => $row['has_many_name'],
+            'fkColumn' => $row['fk_column'],
+        ];
+    }
+
+    public function delete(string $id): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('relation_definition')}
+             SET deleted = 1, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id]);
     }
 }

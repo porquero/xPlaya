@@ -13,7 +13,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Http\LocaleContext;
 
 /**
- * Cambia el idioma activo de la sesion (docs/27) y vuelve a la pagina de
+ * Cambia el idioma activo de la sesion y vuelve a la pagina de
  * origen - mismo espiritu que el toggle de tema claro/oscuro
  * (backend/assets/app.js), pero del lado del servidor porque las
  * etiquetas se resuelven al renderizar Twig, no en el navegador. Un

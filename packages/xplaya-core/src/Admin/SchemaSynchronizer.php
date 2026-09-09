@@ -18,30 +18,31 @@ use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\SchemaJob;
+use Xplaya\Core\Schema\EntityRegistry;
 
 /**
  * The one authorized path from "an administrator wants this" to "the table
- * matches" - docs/10 §1. Covers: creating an entity, adding a field when
- * the operation is instant (docs/10 §7), and changing a field's type via
- * expand-and-contract (docs/10 §8). Type-change is the only operation that
+ * matches". Covers: creating an entity, adding a field when
+ * the operation is instant, and changing a field's type via
+ * expand-and-contract. Type-change is the only operation that
  * touches the lock and the async machinery - the other two stay fully
  * synchronous, exactly as before.
  *
  * Lives in the Admin layer reserved in deptrac.yaml since before this
  * class existed - the one layer of the core allowed to depend on both
  * Access and Schema, because it is the part that will not travel in a
- * trimmed-down xplaya/access package (docs/11 §4). It never imports a
+ * trimmed-down xplaya/access package. It never imports a
  * Symfony class (CLAUDE.md regla 13) - SchemaJobDispatcherInterface and
  * SchemaLockInterface are the seams into Messenger and Lock.
  */
 final class SchemaSynchronizer
 {
-    /** FieldType::Id is always the synthesized primary key; FieldType::Enum has no value-set storage in this schema yet (docs/10 §7). */
+    /** FieldType::Id is always the synthesized primary key; FieldType::Enum has no value-set storage in this schema yet. */
     private const UNSUPPORTED_FIELD_TYPES = [FieldType::Id, FieldType::Enum];
 
     /**
      * Only conversions where MySQL's CAST() is deterministic and does not
-     * silently lose or reject data are allowed (docs/10 §8) - notably,
+     * silently lose or reject data are allowed - notably,
      * nothing converts *into* Int, Decimal, or DateTime from text, because
      * that is exactly where a real row's data can turn out not to be
      * convertible and the backfill would fail mid-way for a reason no one
@@ -70,15 +71,16 @@ final class SchemaSynchronizer
         private readonly RelationGatewayInterface $relations,
         private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
         private readonly MenuGatewayInterface $menu,
+        private readonly EntityRegistry $codeEntities,
         private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
 
     /**
      * Provisions an empty table with system columns only, gated by
-     * is_ready until information_schema confirms it exists (docs/10 §4
-     * "Crear entidad"). Also seeds `entity_type` - the exact use that
-     * catalog table was built for (database/schema.sql §1).
+     * is_ready until information_schema confirms it exists. Also seeds
+     * `entity_type` - the exact use that catalog table was built for
+     * (database/schema.sql §1).
      */
     public function createEntity(
         string $name,
@@ -86,7 +88,7 @@ final class SchemaSynchronizer
         bool $supportsOwnScope,
         bool $supportsTeamScope,
     ): void {
-        // docs/10 bug fix: el chequeo contra entity_definition (la fuente de
+        // Bug fix: el chequeo contra entity_definition (la fuente de
         // verdad siempre fresca, nunca cacheada) va PRIMERO. Antes de que
         // invalidate() existiera esto no importaba - entities->has() de mas
         // abajo evaluaba una cache que jamas se actualizaba sola, asi que un
@@ -127,7 +129,7 @@ final class SchemaSynchronizer
         $this->schema->insertEntityDefinition($id, $name, $tableName, $supportsOwnScope, $supportsTeamScope);
         $this->schema->insertEntityTypeCatalogRow($name);
 
-        // docs/23: sin esto, una entidad nueva nace con SOLO columnas de
+        // Sin esto, una entidad nueva nace con SOLO columnas de
         // sistema (id/created_at/modified_at/.../deleted) - ninguna de
         // ellas entra en Layout::listFields (DbEntityMetaProvider::toMeta()
         // arma el listado a partir de los campos de NEGOCIO, ver esa
@@ -147,9 +149,9 @@ final class SchemaSynchronizer
 
         $this->schema->markEntityReady($id);
 
-        // docs/22: sin esto, la entidad recién creada nace sin ninguna
+        // Sin esto, la entidad recién creada nace sin ninguna
         // fila en xplaya_role_permission - "sin establecer deniega"
-        // (docs/09) se aplica también acá, así que ni el rol marcado como
+        // se aplica también acá, así que ni el rol marcado como
         // administrador podría usarla hasta que alguien insertara permisos
         // a mano (lo que pasó con "pqr"). Corre DESPUÉS de markEntityReady():
         // si esto fallara, mejor una entidad ready pero sin accesos
@@ -159,15 +161,15 @@ final class SchemaSynchronizer
             $this->defaultRolePermissions->grantFullEntityAccess($roleId, $name);
         }
 
-        // docs/28: sin esto, una entidad creada por el Entity Manager no
+        // Sin esto, una entidad creada por el Entity Manager no
         // aparece en ningun lado de la navegacion - hay que conocer la URL
         // a mano para llegar a ella. Mismo espiritu que los dos pasos de
-        // arriba (docs/22, docs/23): nace usable de una, visible, al final
+        // arriba: nace usable de una, visible, al final
         // del nivel superior del menu (un administrador la puede mover a
         // un grupo o esconder despues desde /admin/menu).
         $this->menu->appendEntityItem($name);
 
-        // docs/10 bug fix: sin esto, el has() de mas arriba (evaluado ANTES
+        // Bug fix: sin esto, el has() de mas arriba (evaluado ANTES
         // de que la entidad existiera, a proposito) dejaba memoizada esa
         // foto vieja para el resto del request/test - cualquier has()/get()
         // posterior sobre $name seguia viendo la entidad como inexistente
@@ -178,7 +180,7 @@ final class SchemaSynchronizer
 
     /**
      * Opens a CODE-defined entity (EntityRegistry - Account, Contact,
-     * Task, User, Team, Role) up to addField() (docs/18). Unlike
+     * Task, User, Team, Role) up to addField(). Unlike
      * createEntity(), the table already exists with its system columns
      * already in place, so this never runs CREATE TABLE and never touches
      * xplaya_entity_type (already seeded for these six names by
@@ -217,7 +219,7 @@ final class SchemaSynchronizer
 
     /**
      * Toggles is_customizable without touching a single field_definition
-     * row (docs/18) - turning it off blocks FUTURE addField() calls, it
+     * row - turning it off blocks FUTURE addField() calls, it
      * never deprecates or removes fields already added. Works on either
      * kind of managed entity: one createEntity() made from scratch, or one
      * enableCustomization() opened up - both have a row to flip.
@@ -231,7 +233,7 @@ final class SchemaSynchronizer
     }
 
     /**
-     * Adds a field, only when it classifies as instant (docs/10 §2):
+     * Adds a field, only when it classifies as instant:
      * nullable, or NOT NULL with an explicit default. Anything else is
      * rejected outright - there is no queue in this phase to send it to.
      */
@@ -246,7 +248,7 @@ final class SchemaSynchronizer
     ): void {
         if (in_array($type, self::UNSUPPORTED_FIELD_TYPES, true)) {
             throw new \InvalidArgumentException(sprintf(
-                'FieldType::%s is not supported by this phase of SchemaSynchronizer (docs/10 §7).',
+                'FieldType::%s is not supported by this phase of SchemaSynchronizer.',
                 $type->name,
             ));
         }
@@ -263,7 +265,7 @@ final class SchemaSynchronizer
             throw new \InvalidArgumentException(
                 'Un campo "Texto largo" no puede ser NOT NULL: MySQL/MariaDB no admite un DEFAULT '
                 . '(salvo NULL) en columnas TEXT, así que nunca podría cumplir el invariante '
-                . '"NOT NULL necesita un default explícito" de más abajo (docs/10 §2). Dejalo '
+                . '"NOT NULL necesita un default explícito" de más abajo. Dejalo '
                 . 'anulable, o usá "Texto corto" si el campo tiene que ser obligatorio.',
             );
         }
@@ -278,7 +280,7 @@ final class SchemaSynchronizer
         if (!$nullable && $defaultValue === null) {
             throw new \InvalidArgumentException(
                 'A NOT NULL field needs an explicit default - MariaDB fills silence with implicit '
-                . 'values (empty string, zero) instead of stopping you (docs/10 §2 "Una corrección a la premisa").',
+                . 'values (empty string, zero) instead of stopping you.',
             );
         }
 
@@ -288,10 +290,10 @@ final class SchemaSynchronizer
     /**
      * Shared DDL-first field provisioning: runs the ALTER TABLE, verifies
      * it against information_schema, then writes field_definition - in
-     * that order, on purpose (docs/10 §2, see the comment this method was
+     * that order, on purpose (see the comment this method was
      * extracted from). addField() is the public, validated entry point
      * for an administrator adding an ordinary field; createRelation()
-     * (docs/20) also calls this directly to provision a relation's FK
+     * also calls this directly to provision a relation's FK
      * column, which needs FieldType::Id - a type addField() itself
      * refuses via UNSUPPORTED_FIELD_TYPES. That gate exists for
      * admin-chosen field types on the public path, not for the FK
@@ -319,8 +321,8 @@ final class SchemaSynchronizer
 
         if (!$entity['isCustomizable']) {
             throw new \LogicException(sprintf(
-                '"%s" no acepta campos nuevos por ahora - la personalización está deshabilitada '
-                . '(docs/18). Un administrador puede volver a habilitarla desde /admin/schema.',
+                '"%s" no acepta campos nuevos por ahora - la personalización está deshabilitada. '
+                . 'Un administrador puede volver a habilitarla desde /admin/schema.',
                 $entityName,
             ));
         }
@@ -360,7 +362,7 @@ final class SchemaSynchronizer
         // recuperarse salvo borrar la fila a mano. Corriendo addColumn()
         // primero, una falla de DDL no deja ningun rastro en field_definition
         // - todo o nada, el mismo criterio que ya usa RowMapper::toColumns()
-        // y applyComputedFields() (docs/19) para las escrituras de negocio.
+        // y applyComputedFields() para las escrituras de negocio.
         $this->schema->addColumn($entity['tableName'], $columnName, $type, $nullable, $defaultValue);
 
         $this->verifyColumn($entity['tableName'], $columnName, $nullable);
@@ -378,7 +380,7 @@ final class SchemaSynchronizer
 
         $this->schema->markFieldReady($fieldId);
 
-        // docs/10 bug fix: un campo nuevo (via addField() o el FK que
+        // Bug fix: un campo nuevo (via addField() o el FK que
         // createRelation() provisiona) cambia lo que EntityMeta trae para
         // $entityName - sin invalidar, un get()/has() posterior en el mismo
         // request/test seguia viendo la version de ANTES de este campo.
@@ -389,15 +391,15 @@ final class SchemaSynchronizer
 
     /**
      * Declares a One-to-Many/Many-to-One relationship between two
-     * entities (docs/20) - the only relation shape this phase supports,
+     * entities - the only relation shape this phase supports,
      * naming it the way EspoCRM's Entity Manager does for the same
      * concept (https://docs.espocrm.com/administration/entity-manager/#relationships).
      * $manyEntity is the side that gets the FK column (e.g. 'Contact' in
      * "Account tiene muchos Contact"); $oneEntity is the side referenced
      * by it ('Account'). Deliberately administer-only for now: this
-     * creates the FK field and the metadata that lets related() (docs/19)
+     * creates the FK field and the metadata that lets related()
      * and a future picker/panel UI resolve the relation, but builds no
-     * picker or panel of its own yet - and, per docs/20, refuses a
+     * picker or panel of its own yet - and refuses a
      * self-relation and a second relation between the same pair of
      * entities (in either direction).
      *
@@ -407,7 +409,7 @@ final class SchemaSynchronizer
      * synthesized primary key). The FK field's logical name always
      * follows "{belongsToRelationName}Id", the same string convention
      * SymfonyFormulaEvaluator::resolveRelated() already relies on for
-     * code-defined BelongsTo relations (docs/19) - so related() works
+     * code-defined BelongsTo relations - so related() works
      * identically for a relation created here, with no change to the
      * evaluator.
      */
@@ -420,7 +422,7 @@ final class SchemaSynchronizer
     ): void {
         if ($manyEntity === $oneEntity) {
             throw new \InvalidArgumentException(
-                'Una entidad no puede relacionarse consigo misma en esta fase (docs/20) - las '
+                'Una entidad no puede relacionarse consigo misma en esta fase - las '
                 . 'self-relations quedan fuera de alcance.',
             );
         }
@@ -437,13 +439,13 @@ final class SchemaSynchronizer
             throw new \InvalidArgumentException('Los dos nombres de relación son obligatorios.');
         }
 
-        // Docs/20 "caso simple primero": una sola relación por par de
+        // "Caso simple primero": una sola relación por par de
         // entidades, sin importar la dirección - existsBetween() chequea
         // las dos.
         if ($this->relations->existsBetween($manyEntity, $oneEntity)) {
             throw new \LogicException(sprintf(
                 'Ya existe una relación entre "%s" y "%s" - por ahora esta fase permite una sola '
-                . 'relación por par de entidades (docs/20).',
+                . 'relación por par de entidades.',
                 $manyEntity,
                 $oneEntity,
             ));
@@ -490,7 +492,7 @@ final class SchemaSynchronizer
             $fkColumnName,
         );
 
-        // docs/10 bug fix: provisionField() de mas arriba ya invalido por el
+        // Bug fix: provisionField() de mas arriba ya invalido por el
         // campo FK, pero la relacion en si (lo que agrega esta llamada) es
         // otra pieza de lo que all() arma - invalidar de nuevo aca es barato
         // (invalidate() es idempotente) y hace que la garantia no dependa
@@ -501,12 +503,12 @@ final class SchemaSynchronizer
     /**
      * "Expand": creates the new field alongside the old one (instant - it
      * is a plain nullable ADD COLUMN) and kicks off the backfill as an
-     * async job (docs/10 §8). Returns the job id; the caller polls it
+     * async job. Returns the job id; the caller polls it
      * (there is no UI) and, once it reaches `applied`, calls
      * contractFieldTypeChange() - a separate, deliberate step, never
-     * automatic (docs/10 §4 "la contracción la confirma el administrador").
+     * automatic - la contracción siempre la confirma un administrador.
      *
-     * The whole call is wrapped in a real Symfony Lock (docs/10 §6): two
+     * The whole call is wrapped in a real Symfony Lock: two
      * administrators on the same instance cannot both be mid-way through a
      * schema change at once. If the lock is already held, this throws
      * immediately rather than waiting - the caller is expected to retry,
@@ -521,7 +523,7 @@ final class SchemaSynchronizer
     ): string {
         if (!$this->lock->acquire(self::LOCK_RESOURCE, self::LOCK_TTL_SECONDS)) {
             throw new \RuntimeException(
-                'Another schema operation is already in progress on this instance (docs/10 §6) - retry shortly.',
+                'Another schema operation is already in progress on this instance - retry shortly.',
             );
         }
 
@@ -557,7 +559,7 @@ final class SchemaSynchronizer
         $allowedTargets = self::SUPPORTED_TYPE_TRANSITIONS[$oldType->name] ?? [];
         if (!in_array($newType, $allowedTargets, true)) {
             throw new \InvalidArgumentException(sprintf(
-                'FieldType::%s -> FieldType::%s is not a supported conversion in this phase (docs/10 §8). '
+                'FieldType::%s -> FieldType::%s is not a supported conversion in this phase. '
                 . 'Only conversions where CAST() cannot fail or lose data ambiguously are allowed.',
                 $oldType->name,
                 $newType->name,
@@ -569,7 +571,7 @@ final class SchemaSynchronizer
         }
 
         // The new field is always nullable while it is being backfilled -
-        // a NOT NULL result is future work (docs/10 §8), same restraint
+        // a NOT NULL result is future work, same restraint
         // addField() already takes with unsupported field types.
         $newFieldId = $this->ids->generate();
         $this->schema->insertFieldDefinition(
@@ -596,11 +598,27 @@ final class SchemaSynchronizer
     }
 
     /**
+     * The subset of FieldType a field of type $from is allowed to become
+     * via changeFieldType() (B008) - exposes
+     * SUPPORTED_TYPE_TRANSITIONS so the web form can only ever offer a
+     * target type doChangeFieldType() will actually accept, instead of
+     * failing after a full form submission. Empty for a type with no
+     * supported conversion yet (String, Text, Enum, Id) - the UI treats
+     * that the same way it treats a deprecated field: shown, no form.
+     *
+     * @return list<FieldType>
+     */
+    public function allowedTypeTransitions(FieldType $from): array
+    {
+        return self::SUPPORTED_TYPE_TRANSITIONS[$from->name] ?? [];
+    }
+
+    /**
      * Whether this entity has a row in xplaya_entity_definition - i.e.
      * whether addField()/changeFieldType() can ever succeed on it. True
-     * for anything createEntity() made from scratch, and, since docs/18,
-     * also for a hand-written entity (Account, Contact, Task, User, Team,
-     * Role - EntityRegistry, docs/04) an administrator opened up with
+     * for anything createEntity() made from scratch, and also for a
+     * hand-written entity (Account, Contact, Task, User, Team,
+     * Role - EntityRegistry) an administrator opened up with
      * enableCustomization(). The Http layer uses this to explain the
      * "No entity named ... exists" exception BEFORE a request hits it,
      * instead of only after a full form submission.
@@ -610,19 +628,235 @@ final class SchemaSynchronizer
         return $this->schema->findEntityDefinitionByName($entityName) !== null;
     }
 
-    /** null when not managed at all - distinct from false (docs/18). */
+    /** null when not managed at all - distinct from false. */
     public function isCustomizable(string $entityName): ?bool
     {
         return $this->schema->findEntityDefinitionByName($entityName)['isCustomizable'] ?? null;
     }
 
     /**
+     * Whether $name is defined in code (EntityRegistry - Account, Contact,
+     * Task, User, Team, Role, or anything a client bundle tags) - if so,
+     * deleteEntity() always refuses it, whether or not it was ever opened
+     * for customization. Exposed so the UI can hide the "Borrar entidad"
+     * button instead of only failing after a click.
+     */
+    public function isCodeDefined(string $name): bool
+    {
+        return $this->codeEntities->has($name);
+    }
+
+    /**
+     * Soft-deletes an entity (CLAUDE.md regla 9, nunca DROP
+     * TABLE). Nunca sobre una entidad de EntityRegistry (Account, Contact,
+     * Task, User, Team, Role, ni ninguna de un bundle cliente) - existe en
+     * código, "borrarla" de la base no la haría desaparecer y sí dejaría
+     * setCustomizable()/addField() en un estado inconsistente. Solo una
+     * entidad creada de una con createEntity() puede pasar por acá.
+     *
+     * Deliberadamente sin cascada (decisión de Cristian): una
+     * relación que todavía apunte a esta entidad NO se toca - queda
+     * huérfana a propósito. EntityMetaProviderInterface deja de conocer
+     * esta entidad de una (has()/get() la tratan como inexistente,
+     * exactamente igual que si nunca hubiera existido - todo lo que ya
+     * dependía de eso, como el 404 de EntityDetailPageController, sigue
+     * funcionando sin cambiar una línea), así que cualquier ruta directa a
+     * ella (/entities/{nombre}/..., el ítem de menú que
+     * MenuGatewayInterface::appendEntityItem() le agregó)
+     * devuelve 404 desde ahora. Un registro de OTRA entidad que la
+     * referenciaba por una relación BelongsTo sigue mostrando el id crudo
+     * en vez del valor resuelto - EntityCreatePageController/
+     * EntityEditPageController::relationLabels() y
+     * EntityDetailPageController::relatedSections() ya degradan así, sin
+     * cambiar una línea, porque UnknownEntityException extiende
+     * AccessException.
+     */
+    public function deleteEntity(string $name): void
+    {
+        if ($this->codeEntities->has($name)) {
+            throw new \LogicException(sprintf(
+                '"%s" está definida en código (EntityRegistry) - no se puede borrar. '
+                . 'Como mucho, deshabilitá su personalización con setCustomizable(false).',
+                $name,
+            ));
+        }
+
+        $entity = $this->schema->findEntityDefinitionByName($name)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $name));
+
+        $this->schema->deleteEntityDefinition($entity['id']);
+
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Soft-deletes a field (regla 9) - el nombre lógico y el tipo
+     * son inmutables (regla 11), pero el campo entero se puede quitar. La
+     * columna física y sus datos quedan intactos; el campo simplemente
+     * deja de existir para EntityMeta (las mismas consultas que ya filtran
+     * `deleted = 0`, igual que markFieldDeprecated() pero un paso más
+     * allá - un campo deprecated sigue apareciendo en /admin/schema, uno
+     * borrado no).
+     *
+     * Funciona igual sobre la columna FK que createRelation() provisionó
+     * para una relación todavía activa - sin bloquear ni tocar la fila de
+     * xplaya_relation_definition (decisión de Cristian):
+     * EntityDetailPageController::relatedSections() ya atrapa el
+     * InvalidArgumentException que eso produce (EntityMeta::columnFor() de
+     * un campo que ya no existe) y omite la sección en vez de romper la
+     * página.
+     */
+    public function deleteField(string $entityName, string $logicalName): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $field = $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+
+        $this->schema->deleteFieldDefinition($field['id']);
+
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Changes the three things a field may still change after creation -
+     * default value, isPersonalData, and relaxing NOT NULL to
+     * nullable. Regla 11 (nombre lógico y tipo inmutables) is why this is
+     * everything: renaming or retyping needs changeFieldType()'s
+     * expand-and-contract, never a plain UPDATE.
+     *
+     * $relaxToNullable is one-directional on purpose: going from nullable
+     * back to NOT NULL could leave existing NULL rows violating the
+     * constraint the moment the ALTER runs, exactly the class of problem
+     * addField() already refuses to improvise around - this
+     * method has no parameter that could even ask for that direction. A
+     * field already nullable ignores $relaxToNullable silently (already
+     * achieved, not an error) - the form that calls this never even shows
+     * the checkbox once a field is nullable, so this only matters for a
+     * caller outside the UI.
+     *
+     * modifyColumn() only runs when nullable or the default value actually
+     * change - an ALTER TABLE ... MODIFY COLUMN is not the free operation
+     * addColumn()'s ALGORITHM=INSTANT is, so a no-op edit (only
+     * isPersonalData changing, say) never touches the table at all.
+     */
+    public function editField(
+        string $entityName,
+        string $logicalName,
+        ?string $newDefaultValue,
+        bool $isPersonalData,
+        bool $relaxToNullable,
+    ): void {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $field = $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+
+        if ($field['deprecated']) {
+            throw new \LogicException(sprintf(
+                'Field "%s" on "%s" is deprecated - it cannot be edited.',
+                $logicalName,
+                $entityName,
+            ));
+        }
+
+        $type = FieldType::from($field['type']);
+
+        if ($type === FieldType::Text && $newDefaultValue !== null) {
+            throw new \InvalidArgumentException(
+                'Un campo "Texto largo" no puede tener un valor por defecto: MySQL/MariaDB no '
+                . 'admite DEFAULT (salvo NULL) en columnas TEXT.',
+            );
+        }
+
+        $nullable = $field['nullable'] || $relaxToNullable;
+
+        if (!$nullable && $newDefaultValue === null) {
+            throw new \InvalidArgumentException(
+                'A NOT NULL field needs an explicit default - MariaDB fills silence with implicit '
+                . 'values (empty string, zero) instead of stopping you.',
+            );
+        }
+
+        if ($nullable !== $field['nullable'] || $newDefaultValue !== $field['defaultValue']) {
+            $this->schema->modifyColumn($entity['tableName'], $field['columnName'], $type, $nullable, $newDefaultValue);
+        }
+
+        $this->schema->updateFieldDefinition($field['id'], $newDefaultValue, $isPersonalData, $nullable);
+
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Read-only lookup for the edit-field form - the only place
+     * a field's raw default_value needs to reach outside this class,
+     * since EntityMeta/FieldDefinition never carries it (nothing in the
+     * engine reads it back - see FieldDefinition's docblock).
+     *
+     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string}
+     */
+    public function findFieldForEdit(string $entityName, string $logicalName): array
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        return $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+    }
+
+    /**
+     * Logical names of the fields this entity has via field_definition -
+     * the ones editField()/deleteField() can act on, as opposed to a
+     * field hardcoded in a *Definition class
+     * or a system column (id, timestamps), neither of which ever has a
+     * field_definition row. Empty for an entity with no row in
+     * entity_definition at all (never customized). The UI uses this to
+     * decide, per field, whether to show "Editar"/"Borrar" at all.
+     *
+     * @return array<int, string>
+     */
+    public function managedFieldNames(string $entityName): array
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName);
+
+        return $entity === null ? [] : $this->schema->fieldLogicalNames($entity['id']);
+    }
+
+    /**
+     * Soft-deletes the relation between two entities (regla 9) -
+     * $entityA/$entityB en cualquier orden, igual que existsBetween(): al
+     * administrador no le importa cuál es el lado "muchos" para pedir el
+     * borrado, solo relaciona las dos páginas de detalle desde las que
+     * pudo haber llegado (la de many_entity o la de one_entity).
+     *
+     * Deliberadamente NO borra ni deprecia el campo FK que createRelation()
+     * provisionó (decisión de Cristian): después de esto, ese
+     * campo sigue existiendo como un campo `Id` normal en many_entity,
+     * visible y editable como cualquier otro.
+     */
+    public function deleteRelation(string $entityA, string $entityB): void
+    {
+        $relation = $this->relations->findBetween($entityA, $entityB)
+            ?? throw new \LogicException(sprintf(
+                'No existe una relación entre "%s" y "%s".',
+                $entityA,
+                $entityB,
+            ));
+
+        $this->relations->delete($relation['id']);
+
+        $this->entities->invalidate();
+    }
+
+    /**
      * Sets, replaces or clears an entity's computed-field script(s), one
-     * event at a time or both together (docs/19). Unlike field-level
+     * event at a time or both together. Unlike field-level
      * schema changes, this works for ANY entity EntityMetaProviderInterface
      * recognizes - code-defined or DB-defined, managed/customizable or
      * not (xplaya_entity_formula is deliberately independent of
-     * xplaya_entity_definition, docs/19 §1) - because a computed-field
+     * xplaya_entity_definition) - because a computed-field
      * script only ever touches fields that already exist, it never adds
      * one.
      *
@@ -648,7 +882,7 @@ final class SchemaSynchronizer
 
         $this->entityFormulas->setFormulas($entityName, $formulaOnCreate, $formulaOnUpdate);
 
-        // docs/10 bug fix: formulaOnCreate/formulaOnUpdate viajan dentro de
+        // Bug fix: formulaOnCreate/formulaOnUpdate viajan dentro de
         // EntityMeta (CompositeEntityMetaProvider::withFormulas()) - sin
         // invalidar, un get() posterior en el mismo request/test seguia sin
         // ver la formula recien guardada.
@@ -668,9 +902,9 @@ final class SchemaSynchronizer
 
     /**
      * "Contract": the old field is retired - its column and data stay,
-     * it simply stops being served (FieldVisibility::Deprecated, docs/04
-     * §3). Deliberately a second call, never triggered automatically when
-     * the backfill finishes (docs/10 §4).
+     * it simply stops being served (FieldVisibility::Deprecated).
+     * Deliberately a second call, never triggered automatically when
+     * the backfill finishes.
      */
     public function contractFieldTypeChange(string $jobId): void
     {
@@ -680,7 +914,7 @@ final class SchemaSynchronizer
         if ($job->status() !== SchemaJobStatus::Applied) {
             throw new \LogicException(sprintf(
                 'Schema job "%s" is "%s", not "applied" - the backfill has to finish before the old '
-                . 'field can be retired (docs/10 §4).',
+                . 'field can be retired.',
                 $jobId,
                 $job->getStatus(),
             ));
@@ -688,7 +922,7 @@ final class SchemaSynchronizer
 
         $this->schema->markFieldDeprecated($job->oldFieldDefinitionId);
 
-        // docs/10 bug fix: "deprecated" es parte de la visibilidad que
+        // Bug fix: "deprecated" es parte de la visibilidad que
         // EntityMeta expone (deprecatedFields()/layout) - sin invalidar, un
         // get() posterior en el mismo request/test seguia mostrando el campo
         // viejo como si nada.
@@ -708,7 +942,7 @@ final class SchemaSynchronizer
             if (!isset($columns[$column])) {
                 throw new \RuntimeException(sprintf(
                     'CREATE TABLE for "%s" did not produce the expected column "%s", verified against '
-                    . 'information_schema (docs/10 §1) - the definition stays not-ready.',
+                    . 'information_schema - the definition stays not-ready.',
                     $tableName,
                     $column,
                 ));
@@ -723,7 +957,7 @@ final class SchemaSynchronizer
         if (!isset($columns[$columnName])) {
             throw new \RuntimeException(sprintf(
                 'ADD COLUMN "%s" on "%s" did not take effect, verified against information_schema '
-                . '(docs/10 §1) - the field stays not-ready.',
+                . '- the field stays not-ready.',
                 $columnName,
                 $tableName,
             ));

@@ -11,7 +11,7 @@ use Xplaya\Core\Access\Query\QueryFragment;
 
 /**
  * Doctrine DBAL as a parameterized query builder - never the ORM, never
- * lazy-loaded associations (docs/03 §3). Together with PdoPermissionGateway
+ * lazy-loaded associations. Together with PdoPermissionGateway
  * this is the entire SQL surface of the engine, and the only place that is
  * allowed to hold the connection (ConnectionIsolationPass).
  *
@@ -173,7 +173,7 @@ final class DbalEntityGateway implements EntityGatewayInterface
         // Link what is wanted. UPDATE rather than INSERT when a row already
         // exists for the pair, even a soft-deleted one: the unique key does
         // not include `deleted`, so a blind insert would collide with the
-        // tombstone of a previous unlink (docs/02).
+        // tombstone of a previous unlink.
         foreach ($teamIds as $teamId) {
             $exists = (int) $this->connection->createQueryBuilder()
                 ->select('COUNT(*)')

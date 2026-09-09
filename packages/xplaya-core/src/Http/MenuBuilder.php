@@ -11,18 +11,21 @@ use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 use Xplaya\Core\Http\Menu\MenuNode;
 
 /**
- * Arma el arbol que _app_layout.html.twig termina pintando (docs/28), a
+ * Arma el arbol que _app_layout.html.twig termina pintando, a
  * partir de MenuGatewayInterface::findTree(). Vive en Http (no en Access)
  * porque resuelve tres cosas que son de esta capa: la etiqueta via
  * Http\Labels, la URL via el Router, y "esta seccion esta activa segun la
  * request actual" - las tres cosas que _app_layout.html.twig calculaba a
- * mano, item por item, antes de esta ronda (docs/14 a docs/27).
+ * mano, item por item, antes de esta ronda.
  *
  * $security es el primer chequeo de ROLE_ADMIN de todo el motor que pasa
  * por PHP en vez de #[IsGranted] en un controlador - antes cada link
  * "solo admin" del sidebar era un {% if is_granted('ROLE_ADMIN') %} propio
  * en la plantilla; ahora es dato (MenuRow::requiresAdmin) y esto es lo que
  * lo hace cumplir, fila por fila, al armar el arbol.
+ *
+ * Un cuarto kind ('link') convive con 'entity'/'route':
+ * ver hrefFor()/isActive() para donde se resuelve distinto.
  */
 final class MenuBuilder
 {
@@ -88,17 +91,37 @@ final class MenuBuilder
         return $nodes;
     }
 
-    /** @param array<string, mixed> $row */
+    /**
+     * 'link' es el unico kind cuyo href no lo arma el Router -
+     * $row['url'] ya es la URL final (interna, empezando con "/", o
+     * externa) tal cual la guardo MenuAdministrator::createLink()/
+     * updateItem(), sin resolver contra ninguna ruta de Symfony.
+     *
+     * @param array<string, mixed> $row
+     */
     private function hrefFor(array $row): string
     {
-        return $row['kind'] === 'entity'
-            ? $this->router->generate('xplaya_entity_list', ['type' => $row['entityType']])
-            : $this->router->generate((string) $row['routeName']);
+        return match ($row['kind']) {
+            'entity' => $this->router->generate('xplaya_entity_list', ['type' => $row['entityType']]),
+            'link' => (string) $row['url'],
+            default => $this->router->generate((string) $row['routeName']),
+        };
     }
 
-    /** @param array<string, mixed> $row */
+    /**
+     * Un 'link' nunca queda marcado "activo": puede apuntar a
+     * cualquier URL externa, y aunque sea interna no hay ninguna ruta de
+     * Symfony asociada contra la cual comparar `_route` - a diferencia de
+     * 'route', que sí tiene ese ancla (activeRoutePrefix/routeName).
+     *
+     * @param array<string, mixed> $row
+     */
     private function isActive(array $row): bool
     {
+        if ($row['kind'] === 'link') {
+            return false;
+        }
+
         $request = $this->requestStack->getCurrentRequest();
         if ($request === null) {
             return false;

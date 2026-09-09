@@ -11,7 +11,7 @@ use Xplaya\Core\Access\Contract\LabelResolverInterface;
 use Xplaya\Core\Http\Labels;
 
 /**
- * Etiquetas/i18n (docs/27) end to end, a traves del contenedor real y una
+ * Etiquetas/i18n end to end, a traves del contenedor real y una
  * base real: PdoLabelGateway lee xplaya_label (poblada por seed_demo.sql a
  * partir del ex Resources/i18n/{locale}/Account.json), LabelResolver arma
  * la cadena de fallback, y Http\Labels es lo que EntityFormFields y
@@ -99,7 +99,7 @@ final class LabelResolutionTest extends KernelTestCase
 
     public function test_labels_field_falls_back_to_humanize_when_nothing_was_ever_translated(): void
     {
-        // Contact.industry no existe en el catalogo sembrado (docs/27 solo
+        // Contact.industry no existe en el catalogo sembrado (solo se
         // migro Account) - debe degradar al mismo placeholder de siempre,
         // nunca a una clave tecnica en blanco.
         self::assertSame('Industry', $this->labels->field('Contact', 'industry'));

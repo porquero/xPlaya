@@ -9,7 +9,7 @@ use Xplaya\Core\Access\Exception\DataPrivacyNotAllowedException;
 use Xplaya\Core\Access\UserContext;
 
 /**
- * View and erase personal data (docs/08 §2). Deliberately outside
+ * View and erase personal data. Deliberately outside
  * DataAccess: these two operations do not compose with row/field ACL the
  * same way ordinary reads/writes do (see DataPrivacy's own docblock), so
  * giving them their own facade keeps that asymmetry from leaking into the
@@ -33,7 +33,7 @@ interface DataPrivacyInterface
 
     /**
      * Anonymizes a record's personal-data fields in place (the record
-     * itself is kept - docs/08 §2 decision: anonymization, not deletion,
+     * itself is kept - the decision here is anonymization, not deletion,
      * per Ley 21.719). Requires the `dataPrivacy` global permission AND,
      * per field, ordinary field-edit permission: a field the actor cannot
      * edit is skipped, not anonymized, and this does not fail the whole

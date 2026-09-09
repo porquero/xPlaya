@@ -18,9 +18,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 
 /**
- * POST /admin/menu/{id}/toggle-visible (docs/28) - el interruptor
+ * POST /admin/menu/{id}/toggle-visible - el interruptor
  * mostrar/ocultar de una fila puntual, mismo patron POST+CSRF+redirect que
- * SchemaToggleCustomizableController (docs/18). Nunca borra el item, solo
+ * SchemaToggleCustomizableController. Nunca borra el item, solo
  * lo saca (o lo vuelve a meter) del sidebar - MenuGatewayInterface::
  * findTree(includeHidden: true) lo sigue trayendo para esta misma pantalla.
  */

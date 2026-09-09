@@ -9,7 +9,7 @@ use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Meta\TableNaming;
 
 /**
- * Plain PDO over xplaya_entity_formula (docs/19), same reasoning as
+ * Plain PDO over xplaya_entity_formula, same reasoning as
  * SchemaGateway/PdoPermissionGateway: fixed, simply-keyed queries over the
  * schema catalog's own tables, no need for Doctrine DBAL.
  */
@@ -43,7 +43,7 @@ final class EntityFormulaGateway implements EntityFormulaGatewayInterface
     {
         // Upsert: la primera vez que se configura una entidad no hay fila
         // que actualizar - a diferencia de entity_definition/field_definition,
-        // acá no existe un paso previo de "crear" (docs/19 §1, la tabla es
+        // acá no existe un paso previo de "crear" (la tabla es
         // independiente de is_customizable/is_ready a propósito).
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('entity_formula')}

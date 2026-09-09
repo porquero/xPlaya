@@ -13,7 +13,7 @@ use Xplaya\Core\Access\Contract\LabelResolverInterface;
  * Infrastructure, for the same reason ScopeResolver does: it only composes
  * another Access\Contract interface, so it has nothing to gain from - and
  * deptrac would refuse - sitting in a layer Access is not allowed to
- * import (docs/11 §3).
+ * import.
  */
 final class LabelResolver implements LabelResolverInterface
 {

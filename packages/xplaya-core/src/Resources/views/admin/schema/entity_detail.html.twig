@@ -7,6 +7,15 @@
 {% endblock %}
 
 {% block page_actions %}
+    {#- No todas las entidades estan visibles en el menu (MenuBuilder
+       arma el menu a partir de configuracion aparte, no de EntityMetaProviderInterface),
+       asi que un administrador que esta viendo el esquema de una entidad necesita
+       una forma directa de llegar a sus registros reales. Va primero porque es
+       la accion mas frecuente al entrar a esta pagina: "quiero ver los datos". #}
+    <a href="{{ path('xplaya_entity_list', { type: meta.name }) }}" class="btn btn-outline-secondary">
+        <i class="ti ti-table"></i>
+        Ver registros
+    </a>
     <a href="{{ path('xplaya_admin_schema_entity_formula', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-function"></i>
         Fórmulas
@@ -34,6 +43,18 @@
             Agregar campo
         </button>
     {% endif %}
+    {% if deletable|default(false) %}
+        {# Solo para una entidad creada de una con createEntity() -
+           el controlador ya rechaza esto para una de EntityRegistry, esto
+           es solo para no ofrecer un botón que siempre va a fallar. #}
+        <form method="post" action="{{ path('xplaya_admin_schema_entity_delete', { entity: meta.name }) }}" onsubmit="return confirm('¿Borrar la entidad \'' + {{ meta.name|json_encode }} + '\'? La tabla y los datos NO se borran (borrado lógico) - pero relaciones que todavía la usen quedan huérfanas.');" class="d-inline">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_delete') }}">
+            <button type="submit" class="btn btn-outline-danger">
+                <i class="ti ti-trash"></i>
+                Borrar entidad
+            </button>
+        </form>
+    {% endif %}
 {% endblock %}
 
 {% block content %}
@@ -44,9 +65,9 @@
     {% if not managed %}
         <div class="alert alert-info" role="alert">
             <strong>{{ meta.name }}</strong> está definida en código
-            (<code>EntityRegistry</code>, docs/04). Para agregarle campos
+            (<code>EntityRegistry</code>). Para agregarle campos
             desde acá hay que habilitar la personalización primero
-            (docs/18) — no borra ni cambia nada de lo que ya existe, solo
+            — no borra ni cambia nada de lo que ya existe, solo
             abre la puerta a agregar campos nuevos.
             <form method="post" action="{{ path('xplaya_admin_schema_enable_customization', { entity: meta.name }) }}" class="mt-2">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_enable_customization') }}">
@@ -79,6 +100,7 @@
                             <th>Enlace</th>
                             <th>Tipo</th>
                             <th>Entidad relacionada</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -92,6 +114,15 @@
                                     {% else %}
                                         <span class="text-secondary">cualquiera (polimórfica)</span>
                                     {% endif %}
+                                </td>
+                                <td class="w-1">
+                                    {# El campo FK que esta relación provisionó NO se
+                                       toca al borrarla - queda como campo normal en la entidad
+                                       "muchos", se borra por separado desde la tabla de Campos. #}
+                                    <form method="post" action="{{ path('xplaya_admin_schema_relation_delete', { entity: meta.name, relation: relation.name }) }}" onsubmit="return confirm('¿Borrar esta relación? El campo que creó no se borra.');" class="d-inline">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_relation_delete') }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                    </form>
                                 </td>
                             </tr>
                         {% endfor %}
@@ -112,6 +143,7 @@
                         <th>Nulo</th>
                         <th>Visibilidad</th>
                         <th>Dato personal</th>
+                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -133,6 +165,26 @@
                                 {% endif %}
                             </td>
                             <td>{{ field.isPersonalData ? 'sí' : '' }}</td>
+                            <td class="w-1 text-nowrap">
+                                {# Solo un campo con fila en field_definition se puede
+                                   editar/borrar - un campo de sistema (id, timestamps) o
+                                   hardcodeado en una *Definition de código nunca la tiene. #}
+                                {% if field.logicalName in managedFieldNames %}
+                                    {% if field.visibility.value != 'deprecated' %}
+                                        <a href="{{ path('xplaya_admin_schema_field_edit', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
+                                        {% if field.logicalName in typeChangeableFieldNames %}
+                                            {# B008: regla 11 - el tipo es inmutable por UPDATE directo;
+                                               esto es la puerta al expand-and-contract, nunca una
+                                               edición del campo actual. #}
+                                            <a href="{{ path('xplaya_admin_schema_field_type_change', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">Cambiar tipo</a>
+                                        {% endif %}
+                                    {% endif %}
+                                    <form method="post" action="{{ path('xplaya_admin_schema_field_delete', { entity: meta.name, field: field.logicalName }) }}" onsubmit="return confirm('¿Borrar el campo \'' + {{ field.logicalName|json_encode }} + '\'? La columna y sus datos NO se borran (borrado lógico).');" class="d-inline">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_delete') }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                    </form>
+                                {% endif %}
+                            </td>
                         </tr>
                     {% endfor %}
                 </tbody>

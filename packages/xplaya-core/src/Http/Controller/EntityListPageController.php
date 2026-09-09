@@ -18,11 +18,11 @@ use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
- * GET /entities/{type} - the human-facing twin of ListEntitiesController
- * (docs/12 section 4), rendered as an HTML table instead of JSON. Same
+ * GET /entities/{type} - the human-facing twin of ListEntitiesController,
+ * rendered as an HTML table instead of JSON. Same
  * entity-agnostic shape: one controller, every registered entity, {type}
  * checked against EntityMetaProviderInterface before DataAccess is ever
- * touched (docs/14).
+ * touched.
  *
  * Rows that this actor cannot reach are already gone by the time they get
  * here - DataAccess::list() drops them, it never returns a row with fields

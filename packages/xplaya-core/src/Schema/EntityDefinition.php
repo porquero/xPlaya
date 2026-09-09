@@ -15,7 +15,7 @@ use Xplaya\Core\Access\Meta\TableNaming;
  * hand-written PHP class per fixed entity, holding what EspoCRM spreads
  * across entityDefs, clientDefs, scopes, recordDefs and a layouts file per
  * view. Cristian's own words: "el manejo de entidades usa muchos archivos...
- * pienso que debiera ser más dinámico, manejable desde su clase" (docs/04).
+ * pienso que debiera ser más dinámico, manejable desde su clase".
  *
  * Note what this class is NOT: it is not what the engine talks to. Its only
  * job towards the rest of the system is toMeta(), which produces the
@@ -23,7 +23,7 @@ use Xplaya\Core\Access\Meta\TableNaming;
  * consume. Phase 2's Entity Manager will build those same EntityMeta
  * objects from `entity_definition` / `field_definition` rows without
  * subclassing anything here, and the engine will not notice - which is the
- * whole point of the split (docs/04 §1).
+ * whole point of the split.
  *
  * The 4th quarter of the Clase/Modelo/Layout/i18n proposal, i18n, stays
  * outside as JSON per locale: translated text is data a translator edits,
@@ -38,7 +38,7 @@ abstract class EntityDefinition
      * Nombre LOGICO de la tabla, sin prefijo: 'account'. El fisico lo
      * arma TableNaming en toMeta(), y es el unico que ve el motor.
      * Una definicion no sabe -ni debe saber- con que prefijo se
-     * instalo la instancia (docs/11 §5).
+     * instalo la instancia.
      */
     abstract public function table(): string;
 

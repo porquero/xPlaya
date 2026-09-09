@@ -16,13 +16,13 @@ use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
- * GET /api/entities/{type} - one controller, every registered entity
- * (docs/12 section 4). {type} is resolved against EntityMetaProviderInterface
+ * GET /api/entities/{type} - one controller, every registered entity.
+ * {type} is resolved against EntityMetaProviderInterface
  * before anything else runs, so an unknown entity 404s before DataAccess is
  * ever touched.
  *
- * Filters and sort are deliberately NOT implemented here - docs/12 section 6
- * flags a generic querystring filter language as its own non-trivial design,
+ * Filters and sort are deliberately NOT implemented here - a generic
+ * querystring filter language is its own non-trivial design,
  * not something to improvise inline. limit/offset are simple enough to be
  * safe to wire now; QueryCriteria already has both.
  */

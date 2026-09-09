@@ -16,7 +16,7 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * SchemaSynchronizer end to end, through the real container and a real
- * database (docs/10 §7): CREATE TABLE and ALTER TABLE really run, and are
+ * database: CREATE TABLE and ALTER TABLE really run, and are
  * verified back against information_schema exactly like the class itself
  * does - a test that only checked the entity_definition/field_definition
  * rows would miss a DDL statement that silently failed.
@@ -81,9 +81,9 @@ final class SchemaSynchronizerTest extends KernelTestCase
             "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
         );
         self::assertEqualsCanonicalizing(
-            // 'name'/'detail' incluidos desde docs/23: createEntity() los
+            // 'name'/'detail' incluidos porque createEntity() los
             // provisiona por defecto en toda entidad nueva, para que el
-            // listado tenga algo que mostrar de entrada (ver ese doc).
+            // listado tenga algo que mostrar de entrada.
             ['id', 'created_at', 'modified_at', 'created_by_id', 'modified_by_id', 'assigned_user_id', 'deleted', 'name', 'detail'],
             $columns,
         );
@@ -97,7 +97,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
-     * docs/23: before this, a freshly created entity had zero business
+     * Before this, a freshly created entity had zero business
      * fields, so Layout::listFields (DbEntityMetaProvider::toMeta() builds
      * it from field_definition) was empty and the list view showed
      * nothing but the "Editar" action - the exact bug Cristian hit.
@@ -196,7 +196,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
             "INSERT INTO xplaya_vendor (id, created_at, modified_at, deleted) VALUES ('vend-1', NOW(), NOW(), 0)",
         );
         $active = $this->connection->fetchOne('SELECT active FROM xplaya_vendor WHERE id = ?', ['vend-1']);
-        self::assertSame(1, (int) $active, 'MariaDB fills the explicit default on the row inserted above (docs/10 §2)');
+        self::assertSame(1, (int) $active, 'MariaDB fills the explicit default on the row inserted above');
     }
 
     public function test_id_and_enum_field_types_are_rejected(): void
@@ -229,7 +229,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
-     * The point of the whole chain (docs/10 §7): once created, a DB-defined
+     * The point of the whole chain: once created, a DB-defined
      * entity is not a special case anywhere else - DataAccess reads and
      * writes it through the same permission engine as Account or Task,
      * because both now arrive through the same EntityMetaProviderInterface
@@ -240,8 +240,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
-        // No manual INSERT into xplaya_role_permission here anymore
-        // (docs/22): role-admin carries grants_full_entity_access=1 in
+        // No manual INSERT into xplaya_role_permission here anymore:
+        // role-admin carries grants_full_entity_access=1 in
         // seed_demo.sql, so createEntity() above already granted it
         // create/read/edit/delete='all' on Vendor by itself - this is
         // exactly the gap that used to make a freshly created entity
@@ -265,7 +265,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      * role flagged grants_full_entity_access (only role-admin in
      * seed_demo.sql), all at access_level='all', and NOTHING for a role
      * that is not flagged - Sales Representative does not suddenly gain
-     * access to an entity it was never granted (docs/22).
+     * access to an entity it was never granted.
      */
     public function test_creating_an_entity_grants_full_access_only_to_flagged_roles(): void
     {
@@ -299,7 +299,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
-     * docs/25: reproduce el caso real que reportó Cristian - una relación
+     * Reproduce el caso real que reportó Cristian - una relación
      * HasMany sin junction (Hijo BelongsTo Padre via "papaId"/papa_id) - y
      * confirmar que searchLabel() con excludeRelatedToType/Id (lo que llama
      * el picker de "Seleccionar registros relacionados") deja afuera los
@@ -331,7 +331,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
-     * Una relación inexistente entre las dos entidades (docs/25) no debe
+     * Una relación inexistente entre las dos entidades no debe
      * tumbar la búsqueda - se degrada a un resultado sin filtrar, igual que
      * ya hace sin campo etiqueta legible o sin término todavía.
      */
@@ -352,8 +352,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
-     * docs/26: el switch "Solo disponibles" (onlyUnassignedTo) es más
-     * estricto que la exclusión de docs/25 - no sólo saca lo que ya
+     * El switch "Solo disponibles" (onlyUnassignedTo) es más
+     * estricto que la exclusión anterior - no sólo saca lo que ya
      * pertenece al Padre consultado, sino cualquier Hijo ya asignado a
      * OTRO Padre, para no reasignarlo sin querer desde el picker.
      */
@@ -378,5 +378,190 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertNotContains($hijoDePadre1, $ids, 'ya es de Padre Uno');
         self::assertNotContains($hijoDePadre2, $ids, 'ya pertenece a Padre Dos - "Solo disponibles" también debe excluirlo');
         self::assertContains($hijoSinPadre, $ids, 'sin padre asignado - es la única opción válida');
+    }
+
+    // ------------------------------------------------------------------
+    // Editar/borrar una entidad, campo o relación ya creados
+    // ------------------------------------------------------------------
+
+    public function test_deleting_an_entity_hides_it_but_keeps_the_table_and_its_data(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $vendorId = $this->dataAccess->create('Vendor', ['name' => 'Acme'], $camila);
+
+        $this->synchronizer->deleteEntity('Vendor');
+
+        self::assertFalse($this->entities->has('Vendor'), 'CLAUDE.md regla 9: deleted = 1 la saca de EntityMeta, nunca DROP TABLE');
+
+        $definition = $this->connection->fetchAssociative('SELECT deleted FROM xplaya_entity_definition WHERE name = ?', ['Vendor']);
+        self::assertSame(1, (int) $definition['deleted']);
+
+        $tables = $this->connection->fetchFirstColumn("SHOW TABLES LIKE 'xplaya_vendor'");
+        self::assertNotEmpty($tables, 'la tabla física sigue existiendo - borrado lógico, nunca DROP TABLE');
+
+        $row = $this->connection->fetchAssociative('SELECT name FROM xplaya_vendor WHERE id = ?', [$vendorId]);
+        self::assertNotFalse($row, 'los datos ya creados siguen intactos');
+        self::assertSame('Acme', $row['name']);
+    }
+
+    public function test_deleting_a_code_defined_entity_is_rejected(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->deleteEntity('Account');
+    }
+
+    public function test_deleting_an_unknown_entity_is_rejected(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->deleteEntity('NotAnEntity');
+    }
+
+    public function test_deleting_a_field_hides_it_but_keeps_the_column_and_its_data(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $vendorId = $this->dataAccess->create('Vendor', ['name' => 'Acme', 'taxId' => '123'], $camila);
+
+        $this->synchronizer->deleteField('Vendor', 'taxId');
+
+        self::assertNull($this->entities->get('Vendor')->fieldByLogicalName('taxId'), 'el campo deja de existir para EntityMeta');
+
+        $columns = $this->connection->fetchFirstColumn(
+            "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
+        );
+        self::assertContains('tax_id', $columns, 'la columna física sigue existiendo - borrado lógico, nunca DROP COLUMN');
+
+        $value = $this->connection->fetchOne('SELECT tax_id FROM xplaya_vendor WHERE id = ?', [$vendorId]);
+        self::assertSame('123', $value, 'el dato ya escrito sigue intacto');
+    }
+
+    public function test_deleting_an_unknown_field_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->deleteField('Vendor', 'notAField');
+    }
+
+    /**
+     * Decisión explícita de Cristian: borrar el campo FK de una
+     * relación ACTIVA no bloquea ni se cascadea. La relación sigue viva en
+     * xplaya_relation_definition y en meta.relations - solo el campo
+     * desaparece de meta.fields.
+     */
+    public function test_deleting_a_relations_fk_field_does_not_touch_the_relation(): void
+    {
+        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
+
+        $this->synchronizer->deleteField('Hijo', 'papaId');
+
+        self::assertNull($this->entities->get('Hijo')->fieldByLogicalName('papaId'), 'el campo FK ya no está en meta.fields');
+        self::assertNotNull($this->entities->get('Hijo')->relation('papa'), 'la relación sigue viva - sin cascada');
+
+        $relation = $this->connection->fetchAssociative('SELECT deleted FROM xplaya_relation_definition WHERE many_entity = ?', ['Hijo']);
+        self::assertSame(0, (int) $relation['deleted']);
+    }
+
+    public function test_deleting_a_relation_leaves_its_fk_field_untouched(): void
+    {
+        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
+
+        // El pedido puede llegar en cualquier orden de par - deleteRelation()
+        // se resuelve igual que existsBetween()/findBetween().
+        $this->synchronizer->deleteRelation('Padre', 'Hijo');
+
+        self::assertNull($this->entities->get('Hijo')->relation('papa'), 'la relación ya no existe en meta.relations');
+        self::assertNull($this->entities->get('Padre')->relation('hijos'), 'tampoco del lado "uno"');
+
+        self::assertNotNull(
+            $this->entities->get('Hijo')->fieldByLogicalName('papaId'),
+            'decisión de Cristian: el campo FK queda como campo normal, no se borra',
+        );
+
+        $relation = $this->connection->fetchAssociative('SELECT deleted FROM xplaya_relation_definition WHERE many_entity = ?', ['Hijo']);
+        self::assertSame(1, (int) $relation['deleted']);
+    }
+
+    public function test_deleting_an_unknown_relation_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->deleteRelation('Padre', 'Hijo');
+    }
+
+    public function test_editing_a_field_updates_default_value_and_personal_data(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false, defaultValue: '1');
+
+        $this->synchronizer->editField('Vendor', 'active', newDefaultValue: '0', isPersonalData: true, relaxToNullable: false);
+
+        $column = $this->connection->fetchAssociative(
+            "SELECT COLUMN_DEFAULT FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor' AND column_name = 'active'",
+        );
+        self::assertSame('0', $column['COLUMN_DEFAULT']);
+
+        $field = $this->connection->fetchAssociative('SELECT default_value, is_personal_data FROM xplaya_field_definition WHERE column_name = ?', ['active']);
+        self::assertSame('0', $field['default_value']);
+        self::assertSame(1, (int) $field['is_personal_data']);
+
+        // regla 11: nombre lógico y tipo no se tocaron.
+        $field = $this->entities->get('Vendor')->fieldByLogicalName('active');
+        self::assertSame('active', $field->logicalName);
+        self::assertSame(FieldType::Bool, $field->type);
+    }
+
+    public function test_editing_a_field_can_relax_not_null_to_nullable_but_never_back(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false, defaultValue: '1');
+
+        $this->synchronizer->editField('Vendor', 'active', newDefaultValue: '1', isPersonalData: false, relaxToNullable: true);
+
+        $column = $this->connection->fetchAssociative(
+            "SELECT IS_NULLABLE FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor' AND column_name = 'active'",
+        );
+        self::assertSame('YES', $column['IS_NULLABLE']);
+        self::assertTrue($this->entities->get('Vendor')->fieldByLogicalName('active')->nullable);
+
+        // editField() no tiene forma de pedir el sentido contrario - llamar
+        // de nuevo con relaxToNullable: false no hace nada (ya se logró),
+        // nunca vuelve a NOT NULL.
+        $this->synchronizer->editField('Vendor', 'active', newDefaultValue: '1', isPersonalData: false, relaxToNullable: false);
+        self::assertTrue($this->entities->get('Vendor')->fieldByLogicalName('active')->nullable, 'sigue anulable - no hay vuelta atrás');
+    }
+
+    public function test_editing_a_text_field_rejects_a_non_null_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'notes', 'notes', FieldType::Text, nullable: true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->editField('Vendor', 'notes', newDefaultValue: 'algo', isPersonalData: false, relaxToNullable: false);
+    }
+
+    public function test_editing_a_deprecated_field_is_rejected(): void
+    {
+        // Igual que FieldTypeChangeTest: el transporte de Messenger en test
+        // es sincrónico, así que changeFieldType() ya deja el job en
+        // "applied" antes de volver - sin filas que backfillear, no hace
+        // falta ninguna manipulación de xplaya_schema_job.
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'oldStatus', 'old_status', FieldType::Int, nullable: true);
+        $jobId = $this->synchronizer->changeFieldType('Vendor', 'oldStatus', 'status', 'status', FieldType::Text);
+        $this->synchronizer->contractFieldTypeChange($jobId);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->editField('Vendor', 'oldStatus', newDefaultValue: null, isPersonalData: false, relaxToNullable: false);
     }
 }

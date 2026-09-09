@@ -12,7 +12,7 @@ use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 
 /**
- * Resolves the `main` firewall's form login into an XplayaUser (docs/13).
+ * Resolves the `main` firewall's form login into an XplayaUser.
  * Deliberately reuses PermissionGatewayInterface::findUserTeamIds() rather
  * than adding a second team-lookup query of its own: that method already
  * is the engine's one source for "teams a USER belongs to" (as opposed to

@@ -25,21 +25,21 @@ use Xplaya\Core\Security\UserContextFactory;
 /**
  * POST /entities/{type}/{id}/relations/{relationName}/attach - the
  * "Seleccionar registros relacionados" button on a HasMany relation's
- * table (docs/21, closing the gap docs/20 §5 left open). Only HasMany
- * relations with no junction table apply - what docs/20's createRelation()
+ * table, closing a gap that was previously left open. Only HasMany
+ * relations with no junction table apply - what createRelation()
  * always produces - since "attaching" here is really just editing the
  * target record's own FK field, exactly what an admin filling that field
  * by hand on the target's own edit form would do. ManyToMany (a real
- * junction table) is explicitly NOT handled by this controller - see
- * docs/21 §5 for why that stays out of this round.
+ * junction table) is explicitly NOT handled by this controller in this
+ * round.
  *
  * Each selected id is a separate DataAccess::update() call, under this
  * actor's own edit permission on the TARGET entity - attaching a record
  * you cannot edit fails for that one id and leaves the others alone,
  * reported back as a flash message rather than aborting the whole batch
- * (docs/03 already treats create/update per-record; there is no
- * transaction spanning multiple different records anywhere else in this
- * engine either).
+ * (create/update is already treated per-record everywhere else; there is
+ * no transaction spanning multiple different records anywhere else in
+ * this engine either).
  */
 #[AsController]
 final class EntityRelationAttachController
@@ -76,8 +76,8 @@ final class EntityRelationAttachController
         }
 
         // Reading the source record is required before writing anything
-        // through it - same reasoning as DataAccess::relate() itself
-        // (docs/03): otherwise this endpoint becomes a way to confirm a
+        // through it - same reasoning as DataAccess::relate() itself:
+        // otherwise this endpoint becomes a way to confirm a
         // record exists and probe what relation names it declares.
         if ($this->dataAccess->find($type, $id, $actor) === null) {
             $request->getSession()->getFlashBag()->add('error', sprintf('%s#%s no encontrado.', $type, $id));

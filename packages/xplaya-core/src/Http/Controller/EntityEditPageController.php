@@ -31,7 +31,7 @@ use Xplaya\Core\Security\UserContextFactory;
 
 /**
  * GET/POST /entities/{type}/{id}/edit - the human-facing twin of
- * UpdateEntityController (docs/12 section 4). No path collision with
+ * UpdateEntityController. No path collision with
  * EntityDetailPageController here (unlike the /new route): "edit" is a
  * third path segment, so it never matches /entities/{type}/{id} at all
  * regardless of route registration order.
@@ -39,10 +39,25 @@ use Xplaya\Core\Security\UserContextFactory;
  * The GET form is seeded from DataAccess::find(), which already applies
  * this actor's row-scoped field mask - a field they cannot read never
  * makes it into the form at all, the same as it never makes it into the
- * JSON payload. A field they CAN read but not edit does still show an
- * input; DataAccess::update() rejects it on submit (FieldNotAllowedException,
- * caught below like every other AccessException) - see EntityFormFields'
- * docblock for why that trade-off is deliberate.
+ * JSON payload. A field they CAN read but not EDIT no
+ * longer shows a live input either - DataAccess::editableFieldNames()
+ * (same row-scoped roles update() itself resolves) tells the form to
+ * render it read-only instead, so it never gets submitted and never has
+ * the chance to trip FieldNotAllowedException on save.
+ *
+ * This same change also fixed the report that motivated it: onlyActualChanges()
+ * diffs the submission against the current row so that resubmitting a
+ * value unchanged - which used to happen on EVERY save, because the
+ * browser always sends every enabled field - is dropped before it ever
+ * reaches DataAccess::update(), instead of being (incorrectly) treated as
+ * an edit attempt. If NOTHING actually changed, update() is not called at
+ * all and the form re-renders with a notice instead of a silent no-op
+ * redirect - the visible confirmation that nothing needed saving is
+ * deliberate, not a lesser version of a real save. Server-side
+ * enforcement is untouched: DataAccess::update() still rejects a change
+ * to a field this actor cannot edit exactly as before (AccessException,
+ * caught below) - the form change only stops the accidental case where
+ * the value never actually moved.
  */
 #[AsController]
 final class EntityEditPageController
@@ -75,12 +90,25 @@ final class EntityEditPageController
             throw new NotFoundHttpException(sprintf('%s#%s not found.', $type, $id));
         }
 
+        $editableFields = $this->dataAccess->editableFieldNames($type, $id, $actor);
+
         if ($request->isMethod('POST')) {
             if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_entity_edit', (string) $request->request->get('_csrf_token')))) {
                 throw new InvalidCsrfTokenException('Invalid CSRF token.');
             }
 
-            $changes = $this->payloadFromForm($request, $meta);
+            $submitted = $this->payloadFromForm($request, $meta);
+            $changes = $this->onlyActualChanges($submitted, $currentRow);
+
+            if ($changes === []) {
+                return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
+                    'type' => $type,
+                    'id' => $id,
+                    'fields' => $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true),
+                    'error' => null,
+                    'notice' => 'No realizaste ninguna modificación.',
+                ]));
+            }
 
             try {
                 $this->dataAccess->update($type, $id, $changes, $actor);
@@ -92,8 +120,9 @@ final class EntityEditPageController
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                     'type' => $type,
                     'id' => $id,
-                    'fields' => $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor)),
+                    'fields' => $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true),
                     'error' => $e->getMessage(),
+                    'notice' => null,
                 ]));
             }
         }
@@ -101,9 +130,36 @@ final class EntityEditPageController
         return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
             'type' => $type,
             'id' => $id,
-            'fields' => $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor)),
+            'fields' => $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true),
             'error' => null,
+            'notice' => null,
         ]));
+    }
+
+    /**
+     * Keeps only the submitted entries whose value actually differs from
+     * $currentRow - a field the browser sent unchanged (which is
+     * every enabled field, every time, regardless of what the user
+     * touched) must not reach DataAccess::update() as if it were an edit.
+     * A key absent from $currentRow (this actor cannot even read it, or it
+     * is genuinely new) counts as changed rather than being silently
+     * dropped - conservative by design, since update() is the real judge
+     * of whether writing it is actually allowed.
+     *
+     * @param array<string, mixed> $submitted
+     * @param array<string, mixed> $currentRow
+     * @return array<string, mixed>
+     */
+    private function onlyActualChanges(array $submitted, array $currentRow): array
+    {
+        $changes = [];
+        foreach ($submitted as $logicalName => $value) {
+            if (!array_key_exists($logicalName, $currentRow) || $currentRow[$logicalName] !== $value) {
+                $changes[$logicalName] = $value;
+            }
+        }
+
+        return $changes;
     }
 
     /** @return array<string, mixed> */
@@ -164,7 +220,7 @@ final class EntityEditPageController
      * Same as EntityCreatePageController::relationLabels() - kept as its
      * own private copy rather than a shared service, matching how
      * assignableUsers() above is already duplicated between the two
-     * controllers (docs/21).
+     * controllers.
      *
      * @param array<string, mixed> $currentValues
      * @return array<string, string>

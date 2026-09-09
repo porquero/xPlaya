@@ -1,0 +1,63 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Excepciones de campo · {{ entity }} · {{ role.name }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_permissions_list') }}" class="text-secondary">Permisos</a> /
+    <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="text-secondary">{{ role.name }}</a> /
+    Excepciones de campo · {{ entity }}
+{% endblock %}
+
+{% block content %}
+    <div class="alert alert-info" role="alert">
+        Por defecto, un campo se hereda del permiso que <strong>{{ role.name }}</strong> ya tiene sobre
+        <strong>{{ entity }}</strong> — acá se declaran las excepciones puntuales. "Hereda"
+        no es lo mismo que "Sin acceso": Hereda sigue lo que diga el permiso de la entidad (y lo que
+        diga en el futuro, si cambia); Sin acceso oculta el campo pase lo que pase con ese permiso.
+    </div>
+
+    <div class="card">
+        <form method="post" action="{{ path('xplaya_admin_permissions_role_fields', { role: role.id, entity: entity }) }}">
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead>
+                        <tr>
+                            <th>Campo</th>
+                            <th>Hereda</th>
+                            <th>Sin acceso</th>
+                            <th>Solo lectura</th>
+                            <th>Lectura y edición</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                            {% set current = row.exception is null
+                                ? states.inherit
+                                : (row.exception.canEdit ? states.readWrite : (row.exception.canRead ? states.read : states.deny)) %}
+                            <tr>
+                                <td>{{ row.field }}</td>
+                                <td class="text-center"><input type="radio" class="form-check-input" name="field[{{ row.field }}]" value="{{ states.inherit }}" {% if current == states.inherit %}checked{% endif %}></td>
+                                <td class="text-center"><input type="radio" class="form-check-input" name="field[{{ row.field }}]" value="{{ states.deny }}" {% if current == states.deny %}checked{% endif %}></td>
+                                <td class="text-center"><input type="radio" class="form-check-input" name="field[{{ row.field }}]" value="{{ states.read }}" {% if current == states.read %}checked{% endif %}></td>
+                                <td class="text-center"><input type="radio" class="form-check-input" name="field[{{ row.field }}]" value="{{ states.readWrite }}" {% if current == states.readWrite %}checked{% endif %}></td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="5">
+                                    <div class="empty">
+                                        <p class="empty-title">{{ entity }} no tiene campos asegurables</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer d-flex gap-2">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_permissions_role_fields') }}">
+                <button type="submit" class="btn btn-primary">Guardar excepciones</button>
+                <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="btn btn-link">Volver</a>
+            </div>
+        </form>
+    </div>
+{% endblock %}

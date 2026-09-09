@@ -15,8 +15,8 @@ use Xplaya\Core\Access\Permission\GlobalPermissionValue;
 use Xplaya\Core\Access\Permission\UserType;
 
 /**
- * The third axis: role-level permissions, the ones that hang off no entity
- * (docs/09). Two things are pinned here - that "not set" grants nothing
+ * The third axis: role-level permissions, the ones that hang off no entity.
+ * Two things are pinned here - that "not set" grants nothing
  * because there is nothing enclosing a role-level permission to inherit
  * from, and that the one permission actually wired to behaviour,
  * assignment, composes with field security instead of replacing it.
@@ -127,7 +127,7 @@ final class GlobalPermissionTest extends KernelTestCase
     {
         // Rocio may touch assignedUserId - field security allows it. What
         // she may not do is point it at someone outside her teams. Two
-        // gates, both have to open (docs/09).
+        // gates, both have to open.
         $id = $this->dataAccess->create('Account', ['name' => 'Suya'], $this->rocio);
 
         $this->expectException(AssignmentNotAllowedException::class);

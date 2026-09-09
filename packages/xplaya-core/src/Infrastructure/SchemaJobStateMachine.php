@@ -12,12 +12,12 @@ use Xplaya\Core\Access\SchemaJob;
 
 /**
  * The real Symfony\Component\Workflow state machine behind a schema job's
- * status (docs/10 §8). Built here, wired programmatically rather than via
+ * status. Built here, wired programmatically rather than via
  * framework.yaml's `workflows:` config, so the container never has to know
  * this exists - SchemaGateway is the only caller, and only it ever hands
  * out a SchemaJob object to transition.
  *
- * "failed" is terminal (docs/10 §6, CLAUDE.md): notice there is no
+ * "failed" is terminal (CLAUDE.md): notice there is no
  * transition out of it. Once a job fails, this state machine itself
  * refuses to move it anywhere else - recovery is the administrator
  * starting a *new* job (a fresh call to changeFieldType()), never
@@ -31,10 +31,9 @@ final class SchemaJobStateMachine
     {
         // Positional constructor arguments throughout this method: exact
         // parameter names for Definition/MethodMarkingStore are not
-        // something I can verify by execution in this sandbox (docs/06,
-        // verification note for this phase), so this relies only on
-        // argument ORDER, which is the part of the public API a minor
-        // version is far less likely to break.
+        // something I can verify by execution in this sandbox, so this
+        // relies only on argument ORDER, which is the part of the public
+        // API a minor version is far less likely to break.
         $definition = new Definition(
             ['pending', 'running', 'applied', 'failed'],
             [
@@ -84,7 +83,7 @@ final class SchemaJobStateMachine
     {
         if (!$this->machine->can($job, $transition)) {
             throw new \LogicException(sprintf(
-                'Schema job "%s" cannot transition "%s" from its current status "%s" (docs/10 §8). '
+                'Schema job "%s" cannot transition "%s" from its current status "%s". '
                 . 'This is not a race to retry - it means something already changed this job in a way '
                 . 'that made the requested transition invalid.',
                 $job->id,

@@ -28,8 +28,8 @@
                     {% for name, meta in entities %}
                         <tr>
                             <td>
-                                {#- El nombre lleva al detalle - mismo criterio que entity/list.html.twig
-                                   (docs/15 §3): la primera columna es el link, nunca un botón "Ver" aparte. #}
+                                {#- El nombre lleva al detalle - mismo criterio que entity/list.html.twig:
+                                   la primera columna es el link, nunca un botón "Ver" aparte. #}
                                 <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: name }) }}"><strong>{{ name }}</strong></a>
                             </td>
                             <td><code>{{ meta.table }}</code></td>
@@ -40,10 +40,13 @@
                             </td>
                             <td>{{ meta.fields|length }}</td>
                             <td class="text-end">
-                                {#- Acciones de fila - vacío por ahora, a propósito: "Ver campos" ya no
-                                   hace falta (el nombre lleva al detalle), y no hay ninguna acción de
-                                   una sola fila todavía (Fórmulas/personalización viven en el detalle,
-                                   no en el listado). Queda la columna para lo que se agregue después. #}
+                                {#- No todas las entidades estan visibles en el menu, asi que
+                                   este es el unico lugar donde un administrador que escanea el listado
+                                   completo puede saltar directo a los registros sin pasar por el detalle. #}
+                                <a href="{{ path('xplaya_entity_list', { type: name }) }}" class="btn btn-sm btn-outline-secondary" title="Ver registros">
+                                    <i class="ti ti-table"></i>
+                                    Ver registros
+                                </a>
                             </td>
                         </tr>
                     {% else %}

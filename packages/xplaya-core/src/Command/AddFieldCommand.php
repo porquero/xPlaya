@@ -16,7 +16,7 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * Adds a field to an existing entity - only when the operation classifies
- * as instant (docs/10 §2/§7): nullable, or NOT NULL with an explicit
+ * as instant: nullable, or NOT NULL with an explicit
  * default. Anything else is rejected, not queued - there is no queue yet.
  */
 #[AsCommand(
@@ -47,7 +47,7 @@ final class AddFieldCommand extends Command
             ->addArgument('type', InputArgument::REQUIRED, sprintf('One of: %s', implode(', ', $supportedTypes)))
             ->addOption('not-null', null, InputOption::VALUE_NONE, 'Marks the field NOT NULL - requires --default')
             ->addOption('default', null, InputOption::VALUE_REQUIRED, 'Explicit default value, required with --not-null')
-            ->addOption('personal-data', null, InputOption::VALUE_NONE, 'Flags the field as holding personal data (docs/08)');
+            ->addOption('personal-data', null, InputOption::VALUE_NONE, 'Flags the field as holding personal data');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int

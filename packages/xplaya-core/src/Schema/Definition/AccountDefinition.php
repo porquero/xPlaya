@@ -39,7 +39,7 @@ final class AccountDefinition extends EntityDefinition
             new FieldDefinition('modifiedAt', 'modified_at', FieldType::DateTime, FieldVisibility::System, nullable: false),
             new FieldDefinition('createdById', 'created_by_id', FieldType::Id, FieldVisibility::System),
             new FieldDefinition('modifiedById', 'modified_by_id', FieldType::Id, FieldVisibility::System),
-            // Subject to FieldSecurity like any other field - see docs/03 §2.5.
+            // Subject to FieldSecurity like any other field.
             new FieldDefinition('assignedUserId', 'assigned_user_id', FieldType::Id, FieldVisibility::Standard),
             new FieldDefinition('deleted', 'deleted', FieldType::Bool, FieldVisibility::System, nullable: false),
         ];

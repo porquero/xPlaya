@@ -15,7 +15,7 @@ use Xplaya\Core\Schema\Definition\AccountDefinition;
 use Xplaya\Core\Schema\EntityRegistry;
 
 /**
- * The merge docs/10 §7 describes: EntityRegistry (code) and
+ * The merge that puts EntityRegistry (code) and
  * DbEntityMetaProvider (entity_definition rows) behind one
  * EntityMetaProviderInterface. PHP puro - same style as EntityRegistryTest
  * and DbEntityMetaProviderTest, no container and no database.
@@ -43,7 +43,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
         };
     }
 
-    /** Nunca configura fórmulas en estos tests - siempre vacío, docs/19. */
+    /** Nunca configura fórmulas en estos tests - siempre vacío. */
     private function fakeFormulas(): EntityFormulaGatewayInterface
     {
         return new class implements EntityFormulaGatewayInterface {
@@ -58,7 +58,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
         };
     }
 
-    /** Nunca declara relaciones en estos tests - siempre vacío, docs/20. */
+    /** Nunca declara relaciones en estos tests - siempre vacío. */
     private function fakeRelations(): RelationGatewayInterface
     {
         return new class implements RelationGatewayInterface {
@@ -101,7 +101,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
     }
 
     /**
-     * docs/18: un administrador puede abrir una entidad de codigo a
+     * Un administrador puede abrir una entidad de codigo a
      * personalizacion (SchemaSynchronizer::enableCustomization()), lo que
      * le da una fila en entity_definition CON EL MISMO NOMBRE que ya usa
      * EntityRegistry - a proposito, no por accidente (createEntity() sigue
@@ -110,7 +110,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
      * genuino - fusiona los campos extra de la fila de base de datos sobre
      * el EntityMeta de codigo en vez de tirar. Este test reemplaza a uno
      * viejo que esperaba \LogicException aca: ese comportamiento quedo
-     * obsoleto el dia que docs/18 agrego el merge, y el test nunca se
+     * obsoleto el dia que se agrego el merge, y el test nunca se
      * actualizo para reflejarlo.
      */
     public function test_a_database_entity_reusing_a_code_entity_name_merges_extra_fields(): void

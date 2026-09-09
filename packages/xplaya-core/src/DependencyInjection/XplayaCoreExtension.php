@@ -26,7 +26,7 @@ final class XplayaCoreExtension extends Extension
         // Any EntityDefinition registered as a service - here, or in a
         // client's own bundle - is tagged automatically and ends up in
         // EntityRegistry. Adding an entity is dropping in one class; no
-        // core file is edited, no tag is written by hand. See docs/07 §3.1.
+        // core file is edited, no tag is written by hand.
         $container->registerForAutoconfiguration(EntityDefinition::class)
             ->addTag('xplaya.entity');
     }

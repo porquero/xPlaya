@@ -1,7 +1,29 @@
 {# Shared by new.html.twig and edit.html.twig - un input Tabler por
-   EntityFormField (docs/14, docs/15). #}
+   EntityFormField. field.editable == false
+   (DataAccess::editableFieldNames()/creatableFieldNames()) se muestra como
+   texto de solo lectura, sin ningun elemento con "name" - así nunca viaja
+   en el POST, sea cual sea su valor. #}
 {% for field in fields %}
-    {% if field.widget == 'checkbox' %}
+    {% if not field.editable %}
+        <div class="mb-3">
+            <label class="form-label">{{ field.label }} <span class="badge bg-secondary-lt">Solo lectura</span></label>
+            <div class="form-control-plaintext">
+                {% if field.widget == 'checkbox' %}
+                    {{ field.value ? 'Sí' : 'No' }}
+                {% elseif field.widget == 'relation' %}
+                    {{ field.relationLabel ?? field.value ?? '—' }}
+                {% elseif field.widget == 'select' %}
+                    {% set matchedLabel = null %}
+                    {% for option in field.options %}
+                        {% if option.value == field.value %}{% set matchedLabel = option.label %}{% endif %}
+                    {% endfor %}
+                    {{ matchedLabel ?? field.value ?? '—' }}
+                {% else %}
+                    {{ field.value ?? '—' }}
+                {% endif %}
+            </div>
+        </div>
+    {% elseif field.widget == 'checkbox' %}
         <div class="mb-3">
             <label class="form-check">
                 <input type="checkbox" class="form-check-input" id="field-{{ field.name }}" name="{{ field.name }}" value="1" {% if field.value %}checked{% endif %}>
@@ -9,7 +31,7 @@
             </label>
         </div>
     {% elseif field.widget == 'relation' %}
-        {# Picker de registro único (docs/21): input oculto con el id real
+        {# Picker de registro único: input oculto con el id real
            + texto de solo lectura con la etiqueta resuelta por el
            controlador (EntityFormField::$relationLabel) + botón que abre
            el modal de búsqueda compartido (ver el JS en app.js). #}
@@ -43,7 +65,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
-                        {# docs/26 (corrección tras probarlo Cristian en vivo):
+                        {# (corrección tras probarlo Cristian en vivo):
                            cerrar el modal a mano con la API de Bootstrap
                            (Modal.getOrCreateInstance().hide(), en app.js) en
                            el mismo click que aplicaba la selección no
@@ -77,7 +99,7 @@
             {% elseif field.widget == 'number' %}
                 <input type="number" step="1" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
             {% elseif field.widget == 'decimal' %}
-                {# Texto, no number: docs/15 §3 / RowMapper::cast() - un
+                {# Texto, no number: RowMapper::cast() - un
                    <input type=number> dejaría que el navegador lo trate
                    como float y redondee plata en silencio. #}
                 <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">

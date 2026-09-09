@@ -18,9 +18,9 @@ use Xplaya\Core\Security\UserContextFactory;
 /**
  * PATCH /api/entities/{type}/{id}. DataAccess::update() throws
  * AccessDeniedException identically whether the row does not exist or
- * exists outside the actor's reach (docs/03) - this controller does not
+ * exists outside the actor's reach - this controller does not
  * attempt to tell those apart either, and ApiExceptionListener maps both
- * to the same 403 documented in docs/12 section 4.
+ * to the same 403.
  */
 #[AsController]
 final class UpdateEntityController

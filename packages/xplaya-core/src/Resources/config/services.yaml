@@ -3,8 +3,7 @@ services:
         autowire: true
         autoconfigure: true
         # Private by default: nothing can pull these out of the container,
-        # it has to be injected. This is the encapsulation guarantee - see
-        # docs/07 §7.
+        # it has to be injected. This is the encapsulation guarantee.
         public: false
 
     # ------------------------------------------------------------------
@@ -22,7 +21,7 @@ services:
 
     # La convencion de nombres fisicos. Un solo servicio, inyectado en
     # todo lo que nombra una tabla, para que el prefijo no pueda quedar
-    # aplicado a medias (docs/11 §5).
+    # aplicado a medias.
     Xplaya\Core\Access\Meta\TableNaming:
         arguments:
             $prefix: '%xplaya_core.table_prefix%'
@@ -31,14 +30,14 @@ services:
         arguments:
             $definitions: !tagged_iterator xplaya.entity
 
-    # Fase 2 (docs/10 §7): entidades creadas por SchemaSynchronizer se leen
+    # Fase 2: entidades creadas por SchemaSynchronizer se leen
     # de entity_definition, coexistiendo con las seis definidas en codigo.
     Xplaya\Core\Schema\DbEntityMetaProvider: ~
     Xplaya\Core\Schema\CompositeEntityMetaProvider: ~
 
     # El motor se tipa contra la interfaz, nunca contra el registro concreto:
     # es lo que permite que el origen de las definiciones sea codigo, tabla,
-    # o ambos, sin tocar una linea del motor (docs/04 §1).
+    # o ambos, sin tocar una linea del motor.
     Xplaya\Core\Access\Contract\EntityMetaProviderInterface:
         alias: Xplaya\Core\Schema\CompositeEntityMetaProvider
 
@@ -61,7 +60,7 @@ services:
     Xplaya\Core\Access\Contract\PermissionGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway
 
-    # Etiquetas administrables (docs/27) - mismo patron que PdoPermissionGateway
+    # Etiquetas administrables - mismo patron que PdoPermissionGateway
     # arriba: tabla chica, de forma fija, PDO liso.
     Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway:
         arguments:
@@ -74,7 +73,7 @@ services:
     Xplaya\Core\Access\Contract\LabelResolverInterface:
         alias: Xplaya\Core\Access\LabelResolver
 
-    # Menu de navegacion administrable (docs/28) - mismo patron que
+    # Menu de navegacion administrable - mismo patron que
     # PdoLabelGateway arriba: tabla chica, de forma fija, PDO liso.
     Xplaya\Core\Infrastructure\Persistence\PdoMenuGateway:
         arguments:
@@ -115,7 +114,7 @@ services:
         alias: Xplaya\Core\Access\DataAccess
 
     # ------------------------------------------------------------------
-    # Ver/anonimizar datos personales (docs/08 §2). Fachada propia,
+    # Ver/anonimizar datos personales. Fachada propia,
     # deliberadamente separada de DataAccess - ver el docblock de
     # Access\DataPrivacy para la asimetria de como compone con el resto
     # del motor de permisos.
@@ -124,7 +123,7 @@ services:
     Xplaya\Core\Access\Contract\DataPrivacyInterface:
         alias: Xplaya\Core\Access\DataPrivacy
 
-    # Bitacora de auditoria de datos personales (docs/08 §2): insert-only,
+    # Bitacora de auditoria de datos personales: insert-only,
     # su propia tabla - ver ConnectionIsolationPass.
     Xplaya\Core\Infrastructure\Persistence\DataPrivacyLogGateway:
         arguments:
@@ -138,7 +137,7 @@ services:
     Xplaya\Core\Security\UserContextFactory: ~
     Xplaya\Core\Security\XplayaVoter: ~
 
-    # Credenciales de servicio (docs/12). El gateway es el unico consumidor
+    # Credenciales de servicio. El gateway es el unico consumidor
     # de xplaya.pdo fuera del motor de permisos - ver ConnectionIsolationPass.
     Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway:
         arguments:
@@ -146,7 +145,7 @@ services:
     Xplaya\Core\Access\Contract\ServiceCredentialGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway
 
-    # La mitad humana de xplaya_user (docs/13) - separado de
+    # La mitad humana de xplaya_user - separado de
     # ServiceCredentialGateway a propósito, ver el docblock de
     # HumanUserGatewayInterface para por qué las dos consultas de
     # búsqueda no se pueden colapsar en una.
@@ -156,10 +155,10 @@ services:
     Xplaya\Core\Access\Contract\HumanUserGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\HumanUserGateway
 
-    # Catalogo de esquema (docs/10 §7): entity_definition/field_definition,
+    # Catalogo de esquema: entity_definition/field_definition,
     # el DDL que las materializa, y la verificacion contra information_schema.
     # Una sola clase para las dos interfaces - ver Access/Contract para el
-    # porque del split. Fase 2 (docs/10 §8): tambien es el unico consumidor
+    # porque del split. Fase 2: tambien es el unico consumidor
     # de SchemaJobStateMachine (Symfony\Component\Workflow real) - nadie
     # mas toca esa clase directamente, ni siquiera SchemaSynchronizer.
     Xplaya\Core\Infrastructure\Persistence\SchemaGateway:
@@ -173,7 +172,7 @@ services:
     Xplaya\Core\Infrastructure\SchemaJobStateMachine: ~
 
     # ------------------------------------------------------------------
-    # Fase 2 de SchemaSynchronizer (docs/10 §8): cambio de tipo de un
+    # Fase 2 de SchemaSynchronizer: cambio de tipo de un
     # campo via expand-and-contract, sobre recursos reales de Symfony -
     # nunca un sistema de jobs o de locking propio.
     # ------------------------------------------------------------------
@@ -186,7 +185,7 @@ services:
     # Argumentos posicionales, no nombrados: el nombre exacto del segundo
     # parametro del constructor de PdoStore ha variado entre versiones de
     # symfony/lock, y no tengo forma de verificarlo por ejecucion en este
-    # entorno (docs/06, seccion de verificacion de esta fase) - posicional
+    # entorno - posicional
     # es lo unico que no depende de acertarle a ese nombre.
     Symfony\Component\Lock\Store\PdoStore:
         arguments:
@@ -207,7 +206,7 @@ services:
     Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface:
         alias: Xplaya\Core\Infrastructure\Messenger\MessengerSchemaJobDispatcher
 
-    # Campos calculados (docs/19): el unico lugar del motor que importa el
+    # Campos calculados: el unico lugar del motor que importa el
     # ExpressionLanguage de Symfony - DataAccess y SchemaSynchronizer solo
     # ven FormulaEvaluatorInterface, igual que con Lock/Messenger arriba.
     Xplaya\Core\Infrastructure\Formula\SymfonyFormulaEvaluator: ~
@@ -226,7 +225,7 @@ services:
     Xplaya\Core\Access\Contract\RelationGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\RelationGateway
 
-    # Permisos por defecto en entidades nuevas (docs/22): a que rol(es)
+    # Permisos por defecto en entidades nuevas: a que rol(es)
     # marcados con Role.grantsFullEntityAccess se les otorga acceso
     # completo automatico cuando SchemaSynchronizer::createEntity() crea
     # una entidad - separado de PermissionGatewayInterface (lectura, en
@@ -238,6 +237,18 @@ services:
     Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\DefaultRolePermissionGateway
 
+    # Administracion completa de permisos (B002): matriz entidad x
+    # accion x alcance, excepciones de campo, permisos globales - separado
+    # de DefaultRolePermissionGateway arriba por el mismo motivo que ese
+    # gateway esta separado de PermissionGatewayInterface (lectura, en
+    # tiempo de request): este es de administracion, ese es de alta
+    # automatica al crear una entidad.
+    Xplaya\Core\Infrastructure\Persistence\RolePermissionAdminGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\RolePermissionAdminGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\RolePermissionAdminGateway
+
     # #[AsMessageHandler] ya lo etiqueta via autoconfigure - se declara
     # igual, explicito, porque es el unico consumidor de un mensaje de
     # Messenger que tiene el motor hoy.
@@ -247,7 +258,7 @@ services:
     # (token_handler:) - no necesita alias propio.
     Xplaya\Core\Security\ServiceCredential\ApiTokenHandler: ~
 
-    # Autenticación humana (docs/13). Referenciado por su FQCN desde
+    # Autenticación humana. Referenciado por su FQCN desde
     # backend/config/packages/security.yaml (providers.xplaya_human_users.id) -
     # no necesita alias propio, igual que ApiTokenHandler arriba.
     Xplaya\Core\Security\Human\HumanUserProvider: ~
@@ -259,12 +270,12 @@ services:
 
     # DataAccess se tipa contra la interfaz, nunca contra esta clase:
     # es lo que mantiene a Access sin dependencias hacia afuera, y lo
-    # que deptrac verifica en cada build (docs/11 §3).
+    # que deptrac verifica en cada build.
     Xplaya\Core\Access\Contract\IdGeneratorInterface:
         alias: Xplaya\Core\Infrastructure\IdGenerator
 
     # ------------------------------------------------------------------
-    # HTTP API - endpoint generico via EntityMeta (docs/12 §4)
+    # HTTP API - endpoint generico via EntityMeta
     # ------------------------------------------------------------------
     Xplaya\Core\Http\Controller\ListEntitiesController: ~
     Xplaya\Core\Http\Controller\FindEntityController: ~
@@ -272,18 +283,18 @@ services:
     Xplaya\Core\Http\Controller\UpdateEntityController: ~
     Xplaya\Core\Http\Controller\DeleteEntityController: ~
 
-    # Autenticación humana y la página de bienvenida (docs/13) - registrados
+    # Autenticación humana y la página de bienvenida - registrados
     # aquí igual que el resto de Http/Controller, aunque no son parte de la
-    # API JSON de docs/12.
+    # API JSON.
     Xplaya\Core\Http\Controller\LoginController: ~
     Xplaya\Core\Http\Controller\DashboardController: ~
     Xplaya\Core\Http\Controller\LocaleSwitchController: ~
 
-    # Entity manager generico (docs/14): la vista humana de
+    # Entity manager generico: la vista humana de
     # list()/find()/create()/update()/delete(), como Twig en vez de
     # JSON. EntityFormFields es el unico servicio nuevo sin controlador
     # propio - lo comparten los controladores de alta y edicion.
-    # Idioma activo de sesion y resolucion de etiquetas (docs/27).
+    # Idioma activo de sesion y resolucion de etiquetas.
     Xplaya\Core\Http\LocaleContext:
         arguments:
             $defaultLocale: '%xplaya_core.default_locale%'
@@ -293,7 +304,7 @@ services:
 
     Xplaya\Core\Http\Twig\LabelExtension: ~
 
-    # Arma el arbol del sidebar a partir de xplaya_menu_item (docs/28).
+    # Arma el arbol del sidebar a partir de xplaya_menu_item.
     Xplaya\Core\Http\MenuBuilder: ~
 
     Xplaya\Core\Http\Twig\MenuExtension: ~
@@ -306,14 +317,14 @@ services:
     Xplaya\Core\Http\Controller\EntityEditPageController: ~
     Xplaya\Core\Http\Controller\EntityDeletePageController: ~
 
-    # Picker/panel de registros relacionados (docs/21): buscador
+    # Picker/panel de registros relacionados: buscador
     # generico para el widget de seleccion y alta/baja de relaciones
-    # HasMany sin tabla de junction (docs/20).
+    # HasMany sin tabla de junction.
     Xplaya\Core\Http\Controller\EntityPickerSearchController: ~
     Xplaya\Core\Http\Controller\EntityRelationAttachController: ~
     Xplaya\Core\Http\Controller\EntityRelationDetachController: ~
 
-    # Entity Manager real (docs/17) - administración de esquema, no de
+    # Entity Manager real - administración de esquema, no de
     # registros: llama a Admin/SchemaSynchronizer, gateado por ROLE_ADMIN.
     Xplaya\Core\Http\Controller\SchemaOverviewPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityDetailPageController: ~
@@ -321,23 +332,58 @@ services:
     Xplaya\Core\Http\Controller\SchemaAddFieldPageController: ~
     Xplaya\Core\Http\Controller\SchemaEnableCustomizationController: ~
     Xplaya\Core\Http\Controller\SchemaToggleCustomizableController: ~
-    Xplaya\Core\Http\Controller\SchemaEntityFormulaPageController: ~  # docs/19
-    Xplaya\Core\Http\Controller\SchemaAddRelationPageController: ~  # docs/20
+    Xplaya\Core\Http\Controller\SchemaEntityFormulaPageController: ~
+    Xplaya\Core\Http\Controller\SchemaAddRelationPageController: ~
 
-    # Administracion del menu de navegacion (docs/28): mostrar/ocultar y
+    # Editar/borrar entidad, campo o relación ya creados - las
+    # cuatro sobre el mismo SchemaSynchronizer que el resto de este bloque.
+    Xplaya\Core\Http\Controller\SchemaDeleteEntityController: ~
+    Xplaya\Core\Http\Controller\SchemaEditFieldPageController: ~
+    Xplaya\Core\Http\Controller\SchemaDeleteFieldController: ~
+    Xplaya\Core\Http\Controller\SchemaDeleteRelationController: ~
+
+    # UI para cambio de tipo de campo (B008) - expand-and-contract
+    # sobre el mismo SchemaSynchronizer que ya usa la consola
+    # (xplaya:schema:change-field-type/job-status/contract-field-type).
+    Xplaya\Core\Http\Controller\SchemaFieldTypeChangePageController: ~
+    Xplaya\Core\Http\Controller\SchemaTypeChangeJobPageController: ~
+    Xplaya\Core\Http\Controller\SchemaContractFieldTypePageController: ~
+
+    # Administracion del menu de navegacion: mostrar/ocultar y
     # reordenar arrastrando, gateado por ROLE_ADMIN igual que el resto de
     # Admin: [Access, Schema] arriba.
     Xplaya\Core\Http\Controller\MenuAdminListController: ~
     Xplaya\Core\Http\Controller\MenuAdminToggleVisibleController: ~
     Xplaya\Core\Http\Controller\MenuAdminReorderController: ~
 
+    # Crear/editar/borrar/mover items de menu (B010) - lo que
+    # antes quedaba como "SQL a mano". setVisible()/reorder() arriba siguen
+    # hablandole directo a MenuGatewayInterface (sin logica de negocio que
+    # centralizar); estos cinco pasan por Admin\MenuAdministrator.
+    Xplaya\Core\Http\Controller\MenuAdminCreateGroupController: ~
+    Xplaya\Core\Http\Controller\MenuAdminCreateLinkController: ~
+    Xplaya\Core\Http\Controller\MenuAdminEditItemController: ~
+    Xplaya\Core\Http\Controller\MenuAdminDeleteController: ~
+    Xplaya\Core\Http\Controller\MenuAdminMoveController: ~
+
+    # Administracion de permisos (B002): matriz entidad x accion x
+    # alcance por rol, excepciones de campo, permisos globales - gateado
+    # por ROLE_ADMIN igual que el resto de Admin: [Access, Schema] arriba.
+    Xplaya\Core\Http\Controller\PermissionOverviewPageController: ~
+    Xplaya\Core\Http\Controller\PermissionRolePageController: ~
+    Xplaya\Core\Http\Controller\PermissionMatrixSaveController: ~
+    Xplaya\Core\Http\Controller\PermissionGlobalSaveController: ~
+    Xplaya\Core\Http\Controller\PermissionFieldExceptionsPageController: ~
+
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
 
     # ------------------------------------------------------------------
     # Admin: el unico punto de entrada autorizado de definicion a tabla
-    # fisica (docs/10 §7)
+    # fisica
     # ------------------------------------------------------------------
     Xplaya\Core\Admin\SchemaSynchronizer: ~
+    Xplaya\Core\Admin\PermissionAdministrator: ~
+    Xplaya\Core\Admin\MenuAdministrator: ~
 
     # ------------------------------------------------------------------
     # Comandos de consola

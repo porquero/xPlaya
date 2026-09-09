@@ -12,7 +12,7 @@ use Xplaya\Core\Access\Meta\FieldVisibility;
 
 /**
  * The camelCase/snake_case boundary, and the place the field mask is
- * actually applied to data (docs/04).
+ * actually applied to data.
  *
  * Pure translation - no database, no ACL decisions of its own. It is told
  * which fields are readable or editable and enforces exactly that, which
@@ -27,7 +27,7 @@ final class RowMapper
      *
      * A field the actor cannot read is ABSENT from the result, never
      * present as null: "you may not see this" and "this is empty" are
-     * different facts and must not be confused by the consumer (docs/03).
+     * different facts and must not be confused by the consumer.
      *
      * @param array<string, mixed> $row Raw row keyed by column
      * @param array<int, string> $readableFields Logical names from FieldSecurity
@@ -48,7 +48,7 @@ final class RowMapper
                 FieldVisibility::System => true,
                 FieldVisibility::Standard => isset($readable[$field->logicalName]),
                 // Retired: the column and its data survive, nothing reads
-                // them through the engine (docs/10).
+                // them through the engine.
                 FieldVisibility::Deprecated => false,
                 // Never leaves the access layer, whatever the role says.
                 FieldVisibility::Internal => false,
@@ -73,7 +73,7 @@ final class RowMapper
      * against what this actor may edit. All or nothing: one field outside
      * the allowance rejects the whole operation rather than silently
      * dropping it, because a silent drop looks like success to the caller
-     * and loses data (docs/03).
+     * and loses data.
      *
      * @param array<string, mixed> $payload
      * @param array<int, string> $editableFields Logical names from FieldSecurity

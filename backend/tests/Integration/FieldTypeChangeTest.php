@@ -13,8 +13,8 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * SchemaSynchronizer::changeFieldType()/contractFieldTypeChange() end to
- * end (docs/10 §8), through the real container. Unlike SchemaSynchronizerTest
- * (docs/10 §7, the instant-only path), this is the ONE place that actually
+ * end, through the real container. Unlike SchemaSynchronizerTest
+ * (the instant-only path), this is the ONE place that actually
  * exercises genuine Symfony Messenger, Lock and Workflow wiring rather than
  * the hand-coded stand-ins used to smoke-test the SQL/business-logic layer
  * before this file existed - if symfony/messenger, symfony/lock or
@@ -23,7 +23,7 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * services.yaml, this is where it fails, not in a private stub.
  *
  * The default Messenger transport is synchronous (no routing configured in
- * framework.yaml - docs/10 §8), so dispatch() here runs the handler
+ * framework.yaml), so dispatch() here runs the handler
  * in-process, and the handler's own self-requeue for the next batch runs
  * the same way, recursively, until the job is done - exactly like it will
  * in production until a client needs a real queue.
@@ -118,8 +118,7 @@ final class FieldTypeChangeTest extends KernelTestCase
         // A single row resolves in one batch and would already be applied
         // by the time changeFieldType() returns with the synchronous
         // transport, so this forces the job back to pending afterwards -
-        // the other terminal state contractFieldTypeChange() must reject
-        // (docs/10 §8).
+        // the other terminal state contractFieldTypeChange() must reject.
         $this->seedVendorWithAmount(1);
         $jobId = $this->synchronizer->changeFieldType('Vendor', 'amount', 'amountDecimal', 'amount_decimal', FieldType::Decimal);
 
@@ -147,7 +146,7 @@ final class FieldTypeChangeTest extends KernelTestCase
         self::assertSame(1, (int) $old['deprecated']);
 
         $meta = $this->entities->get('Vendor');
-        self::assertNotNull($meta->fieldByLogicalName('amount'), 'a deprecated field stays a real column, docs/10 §8');
+        self::assertNotNull($meta->fieldByLogicalName('amount'), 'a deprecated field stays a real column');
         self::assertNotContains('amount', $meta->layout->listFields);
         self::assertNotContains('amount', $meta->layout->detailFields);
         self::assertContains('amountDecimal', $meta->layout->listFields);
@@ -166,9 +165,8 @@ final class FieldTypeChangeTest extends KernelTestCase
      * A single-threaded test cannot observe true concurrency - what it CAN
      * prove is that the real Symfony\Component\Lock wiring is present and
      * functional at all: hold the lock manually first, and confirm
-     * SchemaSynchronizer's own attempt to acquire it is refused (docs/10 §8;
-     * the fuller concurrency-between-instances discussion is still open,
-     * docs/10 §6).
+     * SchemaSynchronizer's own attempt to acquire it is refused; the fuller
+     * concurrency-between-instances discussion is still open.
      */
     public function test_a_field_type_change_is_rejected_while_the_schema_lock_is_held(): void
     {
@@ -184,5 +182,35 @@ final class FieldTypeChangeTest extends KernelTestCase
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * allowedTypeTransitions() (B008) is the only way the web UI
+     * (SchemaFieldTypeChangePageController) knows which target types a
+     * <select> may offer - it has to mirror SUPPORTED_TYPE_TRANSITIONS
+     * exactly, or the form could offer a conversion
+     * changeFieldType() then rejects after a full round-trip, or hide one
+     * that is actually supported.
+     */
+    public function test_allowed_type_transitions_matches_the_documented_matrix(): void
+    {
+        self::assertSame(
+            [FieldType::Decimal, FieldType::String, FieldType::Text],
+            $this->synchronizer->allowedTypeTransitions(FieldType::Int),
+        );
+        self::assertSame(
+            [FieldType::String, FieldType::Text],
+            $this->synchronizer->allowedTypeTransitions(FieldType::Decimal),
+        );
+        self::assertSame([FieldType::Int], $this->synchronizer->allowedTypeTransitions(FieldType::Bool));
+        self::assertSame([FieldType::String], $this->synchronizer->allowedTypeTransitions(FieldType::DateTime));
+
+        // Sin entrada en la matriz - deliberadamente vacío, no un error
+        // (nada convierte todavía HACIA Int/Decimal/DateTime
+        // desde texto libre).
+        self::assertSame([], $this->synchronizer->allowedTypeTransitions(FieldType::String));
+        self::assertSame([], $this->synchronizer->allowedTypeTransitions(FieldType::Text));
+        self::assertSame([], $this->synchronizer->allowedTypeTransitions(FieldType::Id));
+        self::assertSame([], $this->synchronizer->allowedTypeTransitions(FieldType::Enum));
     }
 }

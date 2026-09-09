@@ -1,11 +1,11 @@
 # Rutas del motor - controladores propios, invocables, uno por caso de
-# uso (docs/07 §4, docs/12 §4). El motor las declara, la app solo las
+# uso. El motor las declara, la app solo las
 # importa; agregar una entidad nueva no toca este archivo.
 xplaya_core_api:
     resource: '../vendor/playa/xplaya-core/src/Http/Controller/'
     type: attribute
 
-# Sin controlador a propósito (docs/13): LogoutListener intercepta la
+# Sin controlador a propósito: LogoutListener intercepta la
 # request en KernelEvents::REQUEST, antes de que el kernel busque un
 # controlador para esta ruta - es el patrón documentado de Symfony para
 # `logout.path` en security.yaml.

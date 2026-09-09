@@ -12,13 +12,22 @@ actualiza en cada sesión — si algo de acá no coincide con `CLAUDE.md`,
 |---|---|
 | 3 bugs de invalidación de caché de metadata (docs/10) | ✅ Hecho — commit `5c28482` |
 | Cuadro de búsqueda en vistas de lista (docs/12 §6) | ✅ Hecho — commit `5c28482` |
-| Toolbar de página en 3 filas: sesión / búsqueda / acciones (docs/29) | 🟡 Aplicado, **sin commitear** — falta que confirmes en el navegador |
-| Fix: botón "Buscar" se caía a otra línea (`.input-group`) | 🟡 Aplicado, **sin commitear** — falta que confirmes en el navegador |
+| Toolbar de página en 3 filas: sesión / búsqueda / acciones (docs/29) | ✅ Hecho — commit `f72aba4` |
+| Fix: botón "Buscar" se caía a otra línea (`.input-group`) | ✅ Hecho — commit `f72aba4` |
+| B006: editar/borrar entidad, campo o relación ya creados (docs/30) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales y que confirmes en el navegador |
+| Botón "Ver registros" en admin/schema (listado y detalle de entidad) | 🟡 Aplicado, **sin commitear** — solo Twig, no requiere phpunit/deptrac |
+| B008: UI para cambio de tipo de campo (docs/31) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales y que confirmes en el navegador |
+| B002: pantalla de administración de permisos (docs/32) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales y que confirmes en el navegador |
+| Fix reportado en vivo: campos de solo lectura y diff de cambios reales en formularios (docs/33) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales y que repitas en el navegador el caso de `Account.industry` |
+| B010: crear/borrar grupos de menú, mover items entre grupos, editar ícono/etiqueta/`requires_admin` (docs/34) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales y que confirmes en el navegador |
+| Link personalizado en el menú, URL interna o externa (docs/35) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales (incluye el cambio de `schema.sql`) y que confirmes en el navegador |
+| Limpieza: sin referencias a `docs/NN` en 197 archivos de código; regla 14 nueva y permanente (docs/36) | 🟡 Aplicado, **sin commitear** — solo texto de comentarios/mensajes, sin cambios de lógica; igual conviene correr `phpunit`/`deptrac` una vez para confirmar |
 
 ## Hecho (commiteado y verificado), más reciente primero
 
 | Doc | Qué es | Estado |
 |---|---|---|
+| docs/29 | Toolbar de página en 3 filas (sesión / búsqueda / acciones) + fix `.input-group` | ✅ Verificado por vos en el navegador |
 | docs/28 | Menú de navegación administrable (mostrar/ocultar, reordenar arrastrando) | ✅ Verificado por vos en la app |
 | docs/27 | Etiquetas administrables desde el navegador + idioma real | ✅ phpunit + deptrac |
 | docs/26 | Picker: confirmar/cancelar (single) + "Solo disponibles" (multi) | ✅ Verificado por vos en vivo |
@@ -43,31 +52,31 @@ actualiza en cada sesión — si algo de acá no coincide con `CLAUDE.md`,
 
 ## Pendiente (backlog, agrupado por área)
 
-| Área | Qué falta | Referencia |
-|---|---|---|
-| Usuarios | Alta y gestión de equipos desde UI (hoy solo consola: `xplaya:user:set-password`/`set-admin`) | — |
-| Permisos | Pantalla de administración: matriz entidad/acción/alcance por rol, excepciones de campo, permisos globales | docs/22 §6 |
-| Permisos | Ocultar en el CRUD las acciones que el rol no tiene permitidas (hoy se entera recién al enviar) | docs/14 §6 |
-| Relaciones | Escritor de junction genérico para `ManyToMany` | docs/21 §5 |
-| Relaciones | `Uno a Uno` y self-relations | docs/20 §5 |
-| Entity Manager | Editar/borrar una entidad, campo o relación ya creados | docs/17, docs/20 |
-| Entity Manager | Catálogo de valores para campos `Enum` | docs/14 §6 |
-| Entity Manager | UI para cambio de tipo de campo (hoy solo por consola) | docs/10 §8 |
-| Etiquetas / i18n | Conectar `label()` en las pantallas de administración de esquema (hoy muestran nombres técnicos) | docs/27 |
-| Menú | Crear/borrar grupos, mover items entre grupos, editar ícono/etiqueta/`requires_admin` (hoy SQL a mano) | docs/28 |
-| SchemaSynchronizer | Concurrencia entre instancias distintas (el lock actual es de una instancia contra sí misma) | docs/10 §6, §8 |
-| SchemaSynchronizer | Rollback más allá de que `failed` sea terminal | docs/10 §8 |
-| SchemaSynchronizer | Destino `NOT NULL` en cambio de tipo de campo | docs/10 §8 |
-| SchemaSynchronizer | Conversión texto libre ↔ `Int`/`Decimal`/`DateTime` | docs/10 §8 |
-| Permisos globales | 6 sin implementar: `user`, `export`, `massUpdate`, `groupEmailAccount`, `followerManagement`, `message` | docs/09 |
-| Datos personales | Exponer `DataPrivacy` operativamente (consola o API — hoy solo PHP directo) | docs/08 §2 |
-| Deuda técnica | `ApiTokenCodecTest`: `@dataProvider` por docblock (deprecado en PHPUnit 11) → atributo `#[DataProvider]` | 1 línea, ofrecido y sin confirmar |
-| Infra | Checklist de subida de LTS de Symfony, cuando toque (política de todas las instancias juntas) | docs/06 |
+Para continuar con un ítem puntual, decime "Continúa con BXXX" usando el ID
+de la primera columna.
+
+| ID | Área | Qué falta | Referencia |
+|---|---|---|---|
+| B001 | Usuarios | Alta y gestión de equipos desde UI (hoy solo consola: `xplaya:user:set-password`/`set-admin`) | — |
+| B003 | Permisos | Ocultar en el CRUD las acciones que el rol no tiene permitidas (hoy se entera recién al enviar) | docs/14 §6 |
+| B004 | Relaciones | Escritor de junction genérico para `ManyToMany` | docs/21 §5 |
+| B005 | Relaciones | `Uno a Uno` y self-relations | docs/20 §5 |
+| B007 | Entity Manager | Catálogo de valores para campos `Enum` | docs/14 §6 |
+| B009 | Etiquetas / i18n | Conectar `label()` en las pantallas de administración de esquema (hoy muestran nombres técnicos) | docs/27 |
+| B011 | SchemaSynchronizer | Concurrencia entre instancias distintas (el lock actual es de una instancia contra sí misma) | docs/10 §6, §8 |
+| B012 | SchemaSynchronizer | Rollback más allá de que `failed` sea terminal | docs/10 §8 |
+| B013 | SchemaSynchronizer | Destino `NOT NULL` en cambio de tipo de campo | docs/10 §8 |
+| B014 | SchemaSynchronizer | Conversión texto libre ↔ `Int`/`Decimal`/`DateTime` | docs/10 §8 |
+| B015 | Permisos globales | 6 sin implementar: `user`, `export`, `massUpdate`, `groupEmailAccount`, `followerManagement`, `message` | docs/09 |
+| B016 | Datos personales | Exponer `DataPrivacy` operativamente (consola o API — hoy solo PHP directo) | docs/08 §2 |
+| B017 | Deuda técnica | `ApiTokenCodecTest`: `@dataProvider` por docblock (deprecado en PHPUnit 11) → atributo `#[DataProvider]` | 1 línea, ofrecido y sin confirmar |
+| B018 | Infra | Checklist de subida de LTS de Symfony, cuando toque (política de todas las instancias juntas) | docs/06 |
 
 ## Cómo usar esto
 
-- ¿Por dónde seguir? Mirá "Pendiente" y elegí un área — cada fila es
-  independiente, ninguna bloquea a otra salvo que se indique lo contrario.
+- ¿Por dónde seguir? Mirá "Pendiente" y elegí una fila por su ID
+  (B001-B018) — cada una es independiente, ninguna bloquea a otra salvo
+  que se indique lo contrario. Para arrancar, decime "Continúa con BXXX".
 - ¿Algo se ve raro o incompleto? El detalle completo (decisiones,
   contrapuntos, qué se evaluó y se descartó) está en el `docs/NN-*.md` de
   la columna Referencia — este archivo es solo el resumen ejecutivo.

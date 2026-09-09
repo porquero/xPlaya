@@ -13,7 +13,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 
 /**
  * Makes "every read and write goes through DataAccess" a compile-time fact
- * instead of a rule in a document (docs/00, docs/07 §5).
+ * instead of a rule in a document.
  *
  * We chose DBAL over Doctrine ORM, which means we gave up the ORM's
  * SQLFilter as a structural guarantee. This pass buys that guarantee back
@@ -57,74 +57,91 @@ final class ConnectionIsolationPass implements CompilerPassInterface
 
         // Resolves a bearer token BEFORE a UserContext exists, so it
         // cannot go through DataAccess - one of the few things
-        // genuinely allowed at the persistence boundary (docs/12 §3).
+        // genuinely allowed at the persistence boundary.
         'Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway'
-            => 'service-credential lookup and provisioning (docs/12)',
+            => 'service-credential lookup and provisioning',
 
         // Reads/writes entity_definition and field_definition and runs
         // the DDL that brings a table in line with them - the schema
         // catalog is bootstrapping data DataAccess itself depends on to
         // know what a table looks like, so it cannot go through
-        // DataAccess either (docs/10 §7).
+        // DataAccess either.
         'Xplaya\Core\Infrastructure\Persistence\SchemaGateway'
-            => 'schema catalog reads/writes and DDL execution (docs/10 §7)',
+            => 'schema catalog reads/writes and DDL execution',
 
         // Reads/writes xplaya_entity_formula - the per-entity computed-field
-        // scripts (docs/19). Same bootstrapping cycle as SchemaGateway just
+        // scripts. Same bootstrapping cycle as SchemaGateway just
         // above: CompositeEntityMetaProvider needs this to build EntityMeta,
         // and EntityMeta is what DataAccess itself depends on to know what
         // an entity looks like - it cannot go through DataAccess either.
         'Xplaya\Core\Infrastructure\Persistence\EntityFormulaGateway'
-            => 'entity-level computed-field script catalog reads/writes (docs/19)',
+            => 'entity-level computed-field script catalog reads/writes',
 
-        // Insert-only audit log for viewing/anonymizing personal data
-        // (docs/08 §2). Its own table, never a business table, and it
+        // Insert-only audit log for viewing/anonymizing personal data.
+        // Its own table, never a business table, and it
         // cannot go through DataAccess either - the whole point of this
         // log is to record an action DataAccess's own ACL is deliberately
         // bypassed for (Access\DataPrivacy).
         'Xplaya\Core\Infrastructure\Persistence\DataPrivacyLogGateway'
-            => 'audit log for viewing/anonymizing personal data (docs/08 §2)',
+            => 'audit log for viewing/anonymizing personal data',
 
-        // The human half of xplaya_user (docs/13) - login lookups and
+        // The human half of xplaya_user - login lookups and
         // password provisioning. Its own gateway, kept separate from
         // ServiceCredentialGateway on purpose (see HumanUserGatewayInterface).
         'Xplaya\Core\Infrastructure\Persistence\HumanUserGateway'
-            => 'human login lookup and password provisioning (docs/13)',
+            => 'human login lookup and password provisioning',
 
         // Reads/writes xplaya_relation_definition - the administered
-        // entity-relation catalog (docs/20). Same bootstrapping cycle as
+        // entity-relation catalog. Same bootstrapping cycle as
         // SchemaGateway/EntityFormulaGateway above: CompositeEntityMetaProvider
         // needs this to build EntityMeta::$relations, and EntityMeta is what
         // DataAccess itself depends on - it cannot go through DataAccess either.
         'Xplaya\Core\Infrastructure\Persistence\RelationGateway'
-            => 'entity-relation catalog reads/writes (docs/20)',
+            => 'entity-relation catalog reads/writes',
 
-        // Grants a Role automatic full access to a newly created entity
-        // (docs/22) - reads xplaya_role, writes xplaya_role_permission,
+        // Grants a Role automatic full access to a newly created entity -
+        // reads xplaya_role, writes xplaya_role_permission,
         // both from SchemaSynchronizer::createEntity() itself, which
         // cannot go through DataAccess for the same bootstrapping reason
         // SchemaGateway/RelationGateway above cannot: the entity being
         // granted access does not have a working ACL yet, that is the
         // whole point of this gateway.
         'Xplaya\Core\Infrastructure\Persistence\DefaultRolePermissionGateway'
-            => 'default role-permission grants on entity creation (docs/22)',
+            => 'default role-permission grants on entity creation',
 
         // Reads xplaya_label - resolved on every request, for any actor,
         // regardless of whether they can read the Label entity itself
-        // through the ACL (docs/27) - same bootstrapping shape as
+        // through the ACL - same bootstrapping shape as
         // PdoPermissionGateway above, just for display text instead of
         // access rules.
         'Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway'
-            => 'label/i18n catalogue reads (docs/27)',
+            => 'label/i18n catalogue reads',
 
-        // Reads/writes xplaya_menu_item - the navigation menu (docs/28),
+        // Reads/writes xplaya_menu_item - the navigation menu,
         // resolved on every request for any actor to build the sidebar,
         // and written to by SchemaSynchronizer::createEntity() itself
         // (same bootstrapping shape as DefaultRolePermissionGateway
         // above: a brand-new entity's menu item cannot go through
         // DataAccess, that entity has no working ACL yet).
         'Xplaya\Core\Infrastructure\Persistence\PdoMenuGateway'
-            => 'navigation menu reads/writes (docs/28)',
+            => 'navigation menu reads/writes',
+
+        // Reads/writes xplaya_role (read-only), xplaya_role_permission,
+        // xplaya_role_permission_field and xplaya_role_permission_global -
+        // the /admin/permissions screens. None of the three
+        // write tables have an EntityDefinition behind them (they are the
+        // permission engine's own configuration, not business data), so
+        // nothing else can write them - same reasoning as
+        // SchemaGateway/RelationGateway/DefaultRolePermissionGateway
+        // above. xplaya_role itself DOES have a working EntityDefinition
+        // (Role, generic CRUD), but is read here anyway and
+        // never through DataAccess: gating who may administer every
+        // role's permissions by the ACTOR'S OWN role's ACL on the Role
+        // entity would make it possible to lock every administrator out
+        // of the one screen that could fix that exact misconfiguration -
+        // #[IsGranted('ROLE_ADMIN')] on the controllers is the only gate.
+        'Xplaya\Core\Infrastructure\Persistence\RolePermissionAdminGateway'
+            => 'role-permission administration screens - matrix, field exceptions, global permissions',
     ];
 
     /** Service ids that represent a database handle. */
@@ -153,7 +170,7 @@ final class ConnectionIsolationPass implements CompilerPassInterface
             throw new \LogicException(sprintf(
                 'Service "%s" receives the database connection ("%s"), which is not allowed. '
                 . 'Every read and write must go through DataAccess so that the permission engine '
-                . 'cannot be bypassed (see docs/07 §5). Inject DataAccessInterface instead. If this '
+                . 'cannot be bypassed. Inject DataAccessInterface instead. If this '
                 . 'service genuinely belongs at the persistence boundary, add its service id to '
                 . '%s::ALLOWED with a one-line justification.',
                 $id,

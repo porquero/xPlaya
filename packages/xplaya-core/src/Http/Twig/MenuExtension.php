@@ -9,7 +9,7 @@ use Twig\TwigFunction;
 use Xplaya\Core\Http\MenuBuilder;
 
 /**
- * Expone Http\MenuBuilder a _app_layout.html.twig (docs/28): un solo
+ * Expone Http\MenuBuilder a _app_layout.html.twig: un solo
  * `main_menu()` que devuelve el arbol ya resuelto (Http\Menu\MenuNode[]),
  * mismo criterio que Twig\LabelExtension - la plantilla no decide nada,
  * solo itera lo que esto le da.

@@ -18,7 +18,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
  * Adding an entity is dropping in one tagged class; no file here changes.
  * And when Phase 2 arrives, a second implementation of
  * EntityMetaProviderInterface reading `entity_definition` rows replaces or
- * joins this one without the engine noticing (docs/04 §1).
+ * joins this one without the engine noticing.
  */
 final class EntityRegistry implements EntityMetaProviderInterface
 {
@@ -74,8 +74,8 @@ final class EntityRegistry implements EntityMetaProviderInterface
     }
 
     /**
-     * Parte del contrato (EntityMetaProviderInterface::invalidate(), docs/10
-     * bug fix) pero sin nada real que hacer aca: los EntityDefinition
+     * Parte del contrato (EntityMetaProviderInterface::invalidate())
+     * pero sin nada real que hacer aca: los EntityDefinition
      * inyectados son servicios de codigo, no filas de una tabla - no hay
      * escritura en este proceso que pueda dejarlos desactualizados. Se
      * limpia igual, por las dudas y por uniformidad con las otras dos

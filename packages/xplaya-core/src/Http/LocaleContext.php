@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
- * El idioma activo para esta request (docs/27): un valor de sesion, igual
+ * El idioma activo para esta request: un valor de sesion, igual
  * de simple que el toggle de tema claro/oscuro (backend/assets/app.js) pero
  * del lado del servidor, porque las etiquetas se resuelven al renderizar
  * Twig, no en el navegador. `xplaya_core.default_locale` y
@@ -49,8 +49,8 @@ final class LocaleContext
         try {
             $locale = $this->requestStack->getSession()->get(self::SESSION_KEY);
         } catch (SessionNotFoundException) {
-            // Sin request (consola) o sin sesion iniciada todavia (docs/13:
-            // la sesion existe recien con el firewall `main`) - el default
+            // Sin request (consola) o sin sesion iniciada todavia (la
+            // sesion existe recien con el firewall `main`) - el default
             // de la instancia es la unica respuesta razonable.
             return $this->defaultLocale;
         }

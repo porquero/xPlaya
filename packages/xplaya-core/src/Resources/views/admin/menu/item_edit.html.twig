@@ -1,0 +1,77 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Editar item de menú — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_menu_list') }}" class="text-secondary">Menú</a> / Editar item
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {# Mismo criterio que regla 11 en admin/schema/field_edit.html.twig:
+       la identidad del item - tipo, y a qué entidad/ruta apunta, y
+       su labelKey - se muestra de solo lectura, nunca en un <input> editable.
+       Lo único que este formulario puede tocar es etiqueta, ícono,
+       requiresAdmin y, solo para kind='link', la URL - la única
+       excepción a esa regla de solo-lectura (ver el docblock de
+       MenuAdministrator::updateItem()). Para mover el item de grupo, o
+       borrarlo, están los controles de la propia lista - acá no se
+       duplican. #}
+    <div class="card">
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-auto"><span class="text-secondary">Tipo:</span> <code>{{ item.kind }}</code></div>
+                {% if item.kind == 'entity' %}
+                    <div class="col-auto"><span class="text-secondary">Entidad:</span> <code>{{ item.entityType }}</code></div>
+                {% elseif item.kind == 'route' %}
+                    <div class="col-auto"><span class="text-secondary">Ruta:</span> <code>{{ item.routeName }}</code></div>
+                {% endif %}
+                <div class="col-auto"><span class="text-secondary">Clave de etiqueta:</span> <code>{{ item.labelKey }}</code></div>
+            </div>
+
+            <form method="post" action="{{ path('xplaya_admin_menu_item_edit', { id: item.id }) }}">
+                <div class="mb-3">
+                    <label for="item-label-default" class="form-label">Etiqueta</label>
+                    <input type="text" id="item-label-default" name="label_default" class="form-control" value="{{ values.labelDefault }}" required>
+                    <small class="form-hint">
+                        Se usa cuando no hay traducción cargada para <code>{{ item.labelKey }}</code> - para
+                        cambiar la traducción en sí, es desde /entities/Label.
+                    </small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="item-icon" class="form-label">Ícono</label>
+                    <input type="text" id="item-icon" name="icon" class="form-control" value="{{ values.icon }}" required>
+                </div>
+
+                {% if item.kind == 'link' %}
+                    <div class="mb-3">
+                        <label for="item-url" class="form-label">URL</label>
+                        <input type="text" id="item-url" name="url" class="form-control" value="{{ values.url }}" placeholder="/ruta-interna o https://…" required>
+                        <small class="form-hint">
+                            A diferencia del resto de este formulario, la URL sí es identidad editable en un link
+                            personalizado - no apunta a ninguna entidad ni ruta de código.
+                        </small>
+                    </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="requires_admin" value="1" {% if values.requiresAdmin %}checked{% endif %}>
+                        <span class="form-check-label">Solo visible para ROLE_ADMIN</span>
+                    </label>
+                </div>
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_item_edit') }}">
+
+                <div class="form-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <a href="{{ path('xplaya_admin_menu_list') }}" class="btn btn-link">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

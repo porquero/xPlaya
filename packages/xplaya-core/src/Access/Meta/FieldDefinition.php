@@ -10,7 +10,7 @@ use Xplaya\Core\Access\Query\QueryCriteria;
  * One field of an entity, and the ONE place the camelCase (logical) /
  * snake_case (physical column) split lives - matching EspoCRM, where the
  * ORM/API/metadata speak camelCase (`creditLimit`) and the database column
- * stays snake_case (`credit_limit`). See docs/04.
+ * stays snake_case (`credit_limit`).
  *
  * $logicalName is what role_permission_field.field, i18n dictionary keys,
  * QueryCriteria filters/orderBy keys, and DataAccess's create()/update()
@@ -36,7 +36,7 @@ final class FieldDefinition
          * exists so the system can answer "what personal data do we hold
          * about this person" and "erase it", governed by its own role
          * permission - exactly how EspoCRM separates Data Privacy from
-         * CRUD and field-level access. See docs/08.
+         * CRUD and field-level access.
          */
         public readonly bool $isPersonalData = false,
     ) {

@@ -10,7 +10,7 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Xplaya\Core\Access\Contract\ServiceCredentialGatewayInterface;
 
 /**
- * Resolves the bearer token on the `api` firewall (docs/12 section 3) into
+ * Resolves the bearer token on the `api` firewall into
  * a UserBadge wrapping ServiceCredentialUser. Deliberately thin: it does
  * selector lookup + verifier check and nothing else - it does not build a
  * UserContext itself, because that job already belongs to

@@ -10,14 +10,13 @@ use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\Permission\DataPrivacyAction;
 
 /**
- * Plain PDO, like PdoPermissionGateway and ServiceCredentialGateway
- * (docs/05): one small fixed-shape statement, no query builder needed.
+ * Plain PDO, like PdoPermissionGateway and ServiceCredentialGateway:
+ * one small fixed-shape statement, no query builder needed.
  *
  * Deliberately the only gateway in `core/` with no update()/delete(): the
  * table it writes (xplaya_data_privacy_log by default naming) has no
  * `deleted` column, unlike every other table in the schema - an audit
- * trail that can be edited or soft-deleted is not an audit trail
- * (docs/08 §2).
+ * trail that can be edited or soft-deleted is not an audit trail.
  */
 final class DataPrivacyLogGateway implements DataPrivacyLogGatewayInterface
 {

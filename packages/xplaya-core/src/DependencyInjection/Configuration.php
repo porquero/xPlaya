@@ -25,7 +25,7 @@ final class Configuration implements ConfigurationInterface
                     ->info('Locale used to resolve entity/field labels when the request carries none.')
                 ->end()
                 ->arrayNode('available_locales')
-                    ->info('Locales the language switcher offers (docs/27) - a label with any other locale value is simply never reachable from the UI selector, though it can still be read directly via LabelResolverInterface.')
+                    ->info('Locales the language switcher offers - a label with any other locale value is simply never reachable from the UI selector, though it can still be read directly via LabelResolverInterface.')
                     ->scalarPrototype()->end()
                     ->defaultValue(['es_ES', 'en_US'])
                 ->end()
@@ -34,7 +34,7 @@ final class Configuration implements ConfigurationInterface
                     ->info(
                         'Prefijo de TODAS las tablas del motor. Se decide al instalar y no se '
                         . 'cambia despues: cambiarlo no renombra nada, deja al motor consultando '
-                        . 'tablas que no existen. Cadena vacia = sin prefijo (docs/11 §5).'
+                        . 'tablas que no existen. Cadena vacia = sin prefijo.'
                     )
                 ->end()
             ->end();

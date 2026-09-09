@@ -17,7 +17,7 @@ use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\RowMapper;
 
 /**
- * Real implementation of FormulaEvaluatorInterface (docs/19), wrapping
+ * Real implementation of FormulaEvaluatorInterface, wrapping
  * Symfony's ExpressionLanguage. Lives in Infrastructure, never in Access,
  * Schema or Admin, because it is the one place in this feature that
  * actually imports Symfony (regla 13, CLAUDE.md) - DataAccess and
@@ -34,7 +34,7 @@ use Xplaya\Core\Access\RowMapper;
  * sequencing or control flow, only ever more read-only functions.
  *
  * related(relationName): the one deliberate, documented exception to
- * "every read goes through DataAccess with the actor's own ACL" (docs/03).
+ * "every read goes through DataAccess with the actor's own ACL".
  * A computed field is a business rule an administrator authored, not a
  * query the current actor is making - its result has to be the same
  * regardless of who triggered the create/update that ran it, exactly
@@ -45,13 +45,11 @@ use Xplaya\Core\Access\RowMapper;
  * restriction - and maps it through RowMapper::toPayload() with every
  * Standard field marked readable. The one wall this can never cross is
  * RowMapper's own hardcoded `Internal => false`: a formula can no more
- * read passwordHash off a related User than a normal API payload can
- * (docs/08 documents the equivalent, narrower bypass in
- * DataPrivacy::viewPersonalData()).
+ * read passwordHash off a related User than a normal API payload can.
  *
  * Only BelongsTo and LinkParent relations resolve: both are backed by a
  * column already present on the record being written (Contact.accountId,
- * Task.parentType/parentId - docs/19). HasMany/ManyToMany/
+ * Task.parentType/parentId). HasMany/ManyToMany/
  * PolymorphicChildren are the reverse direction (a collection on the
  * OTHER side) and cannot be resolved from a single record's own columns -
  * a documented limitation, not a bug.
@@ -105,8 +103,8 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface
             }
 
             $computed[$fieldName] = $value;
-            // Un campo ya calculado queda visible para la siguiente línea
-            // (docs/19) - mismo comportamiento que tiene el Formula de
+            // Un campo ya calculado queda visible para la siguiente línea -
+            // mismo comportamiento que tiene el Formula de
             // EspoCRM dentro de un mismo guardado.
             $record[$fieldName] = $value;
         }
@@ -224,7 +222,7 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface
             RelationType::LinkParent => $record[$relationName . self::RELATION_TYPE_SUFFIX] ?? null,
             default => throw new FormulaException(sprintf(
                 'related("%s"): la relación es de tipo "%s" - solo belongsTo y linkParent se pueden leer '
-                . 'desde una fórmula (docs/19), porque son las únicas que resuelven por una columna que el '
+                . 'desde una fórmula, porque son las únicas que resuelven por una columna que el '
                 . 'registro ya trae al momento de escribirse.',
                 $relationName,
                 $relation->type->value,

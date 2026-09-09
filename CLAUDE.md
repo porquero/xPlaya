@@ -85,6 +85,13 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
     impacto porque son PHP puro. Ver el checklist de subida de LTS en
     docs/06.
 
+14. **Ningún comentario, docblock, mensaje de excepción ni texto de interfaz cita
+    `docs/NN`.** La interfaz y el código están pensados para usuarios finales — la
+    trazabilidad de diseño (qué ronda agregó qué, contra qué decisión anterior se
+    comparó) vive únicamente en `docs/*.md`, `CLAUDE.md` y `ESTADO.md`. Un
+    comentario puede seguir explicando el *por qué* de una decisión puntual, solo
+    que sin nombrar el archivo de docs de donde salió. Ver docs/36.
+
 ## Dónde va cada cosa
 
 | Quiero... | Va en |
@@ -119,6 +126,12 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Etiquetas administrables e idioma real (docs/27) | `Schema/Definition/LabelDefinition.php`, `Access/LabelResolver.php`, `Infrastructure/Persistence/PdoLabelGateway.php`, `Http/Labels.php`, `Http/LocaleContext.php`, `Http/Twig/LabelExtension.php` |
 | Menú de navegación administrable (docs/28) | `Access/Contract/MenuGatewayInterface.php`, `Infrastructure/Persistence/PdoMenuGateway.php`, `Http/MenuBuilder.php`, `Http/Menu/MenuNode.php`, `Http/Twig/MenuExtension.php`, `Http/Controller/MenuAdmin*Controller.php` |
 | Toolbar de página: sesión / búsqueda / acciones de entidad en filas separadas (docs/29) | `Resources/views/_app_layout.html.twig` (bloques `toolbar_search`, `page_actions`), `Resources/views/entity/list.html.twig` |
+| Editar/borrar entidad, campo o relación ya creados (docs/30) | `Admin/SchemaSynchronizer.php` (`deleteEntity`/`deleteField`/`deleteRelation`/`editField`), `Access/Contract/SchemaGatewayInterface.php`, `Access/Contract/RelationGatewayInterface.php`, `Http/Controller/SchemaDelete*`/`SchemaEditFieldPageController.php`, `Resources/views/admin/schema/{entity_detail,field_edit}.html.twig` |
+| UI para cambio de tipo de campo (docs/31, B008) | `Admin/SchemaSynchronizer.php` (`allowedTypeTransitions`), `Http/Controller/SchemaFieldTypeChangePageController.php`/`SchemaTypeChangeJobPageController.php`/`SchemaContractFieldTypePageController.php`, `Resources/views/admin/schema/{field_type_change,type_change_job}.html.twig` |
+| Administración de permisos: matriz, excepciones de campo, permisos globales (docs/32, B002) | `Admin/PermissionAdministrator.php`, `Access/Contract/RolePermissionAdminGatewayInterface.php`, `Infrastructure/Persistence/RolePermissionAdminGateway.php`, `Http/Controller/Permission*Controller.php`, `Resources/views/admin/permissions/*.html.twig` |
+| Campos de solo lectura y diff de cambios reales en formularios (docs/33) | `Access/DataAccess.php` (`editableFieldNames`/`creatableFieldNames`), `Http/EntityFormField.php`/`EntityFormFields.php`, `Http/Controller/EntityEditPageController.php::onlyActualChanges()`, `Resources/views/entity/{_form_fields,edit}.html.twig` |
+| Crear/borrar grupos de menú, mover items entre grupos, editar ícono/etiqueta/requires_admin (docs/34, B010) | `Admin/MenuAdministrator.php`, `Access/Contract/MenuGatewayInterface.php` (`createGroup`/`updateItem`/`delete`/`moveToGroup`), `Http/Controller/MenuAdmin{CreateGroup,EditItem,Delete,Move}Controller.php`, `Resources/views/admin/menu/{list,item_edit}.html.twig` |
+| Link personalizado en el menú, URL interna o externa (docs/35) | `Admin/MenuAdministrator.php::createLink()`, `Access/Contract/MenuGatewayInterface.php::createLink()`, `Http/Controller/MenuAdminCreateLinkController.php`, `Http/MenuBuilder.php::hrefFor()` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -165,9 +178,10 @@ enmascarado por fila/campo, sin una línea nueva en el motor: lo único
 nuevo es la capa Twig. Decisión explícita de Cristian: CRUD completo de
 una (no solo lectura), y `assignedUserId` como selector real de
 usuarios en vez de una caja de texto con el id crudo. El lado de
-lectura de los formularios es optimista a propósito — no repite en
-Twig la decisión de editabilidad que `DataAccess` ya toma al escribir,
-ver docs/14 §3. Afuera de esta ronda: relaciones (`teams`, `contacts`,
+lectura de los formularios era optimista a propósito — no repetía en
+Twig la decisión de editabilidad que `DataAccess` ya tomaba al escribir,
+ver docs/14 §3 — corregido en docs/33 (ver más abajo) una vez que dejó
+de ser inofensivo. Afuera de esta ronda: relaciones (`teams`, `contacts`,
 `tasks`) sin UI, botones de acción visibles aunque el actor no tenga el
 permiso (se entera al enviar), `Enum` sin catálogo de valores en
 ningún lado del motor todavía, sin i18n de etiquetas — ver docs/14 §6
@@ -405,6 +419,109 @@ Account mostraba el fallback humanizado puro para cada campo aun con la
 instancia en español. Las pantallas de administración de esquema quedan
 sin tocar por ahora (ver "Falta" más abajo).
 
+También implementado (docs/36): **sin referencias a `docs/NN` en el código** — barrido de
+197 archivos (`packages/xplaya-core/src/`, `backend/`, `database/`) que citaban un `docs/NN` fuera
+de un archivo `.md`. La interfaz y el código están pensados para usuarios finales: la trazabilidad
+de diseño vive solo en `docs/*.md`, `CLAUDE.md` y `ESTADO.md`, nunca en un comentario, un docblock,
+un mensaje de excepción o un hint de formulario. Regla 14 nueva y permanente. Detalle completo en
+docs/36.
+
+También implementado (docs/35): **link personalizado en el menú** — un cuarto `kind` en
+`xplaya_menu_item`, `'link'`, con una nueva columna `url` (interna, empezando con `/`, o externa,
+`http(s)://...`) para enlazar herramientas o páginas que el motor no sirve, sin corresponder a
+ninguna entidad ni ruta de Symfony. `Admin\MenuAdministrator::createLink()` (mismo molde que
+`createGroup()`, docs/34) valida etiqueta/ícono/URL; `updateItem()` suma un quinto parámetro
+opcional para la URL, la única excepción al congelamiento de identidad de regla 11 en este motor —
+a diferencia de `entityType`/`routeName`, la URL de un link no apunta a código real, así que
+`MenuAdministrator` la deja editable después de creado. `Http\MenuBuilder::hrefFor()` resuelve el
+href directo desde `url` en vez de pasar por el Router, y un link nunca se marca "activo". Un link
+externo abre en pestaña nueva desde `_app_layout.html.twig`. Detalle completo en docs/35.
+
+También implementado (docs/34, B010): **crear/borrar grupos de menú, mover items entre grupos,
+editar ícono/etiqueta/requires_admin** — lo que docs/28 había dejado explícitamente como "SQL a
+mano" en su sección "Qué falta". `Admin\MenuAdministrator` (mismo molde que
+`PermissionAdministrator`, docs/32: sin imports de Symfony, valida antes de llamar al gateway,
+`\InvalidArgumentException` para rechazos y `\LogicException` para id inexistente) suma
+`createGroup()`/`updateItem()`/`delete()`/`moveToGroup()` a `MenuGatewayInterface`; `setVisible()`/
+`reorder()` (docs/28) siguen sin pasar por él, por no tener ninguna validación de negocio que
+centralizar. Deliberada desviación del criterio "sin bloqueo y sin cascada" de docs/30: borrar un
+grupo que todavía tiene hijos está bloqueado, porque un item cuyo `parent_id` apunta a un grupo ya
+borrado desaparece de todos lados (sidebar y la propia pantalla de administración —
+`PdoMenuGateway::nest()` solo desciende a los hijos de un grupo que sigue entre las filas no
+borradas), sin ninguna forma de recuperarlo desde la UI — peor que el fallo degradado-pero-visible
+que docs/30 sí tolera para campos y relaciones. Detalle completo en docs/34.
+
+También implementado (docs/33): **campos de solo lectura y diff de cambios reales en
+formularios** — reporte en vivo de Cristian probando docs/32: marcar un campo como solo lectura
+(`can_read=1, can_edit=0`) para un rol no lo mostraba como tal, y como el navegador reenvía el valor
+actual de todo input habilitado, cualquier guardado de ese registro fallaba entero con
+`FieldNotAllowedException`, incluso tocando solo otros campos. Causa: `EntityFormFields` (docs/14 §3)
+era deliberadamente optimista sobre editabilidad, algo inofensivo mientras ningún rol quedaba en esa
+situación sobre `Account` — dejó de serlo en cuanto docs/32 hizo esa configuración un click de
+distancia. Dos métodos de solo lectura nuevos en `DataAccess`
+(`editableFieldNames()`/`creatableFieldNames()`, regla 1 y regla 2 — repiten a propósito la misma
+resolución fila+rol de `update()`/`create()` en vez de compartir función, mismo criterio que
+`list()`/`maskRow()`) alimentan tres cambios: un campo que el actor no puede leer se omite del
+formulario, uno que puede leer pero no editar se muestra de solo lectura sin ningún atributo `name`
+(nunca puede viajar en el POST), y `EntityEditPageController::onlyActualChanges()` compara lo
+enviado contra la fila actual y no llama a `update()` en absoluto si no hay ninguna diferencia real
+(muestra "No realizaste ninguna modificación." en vez de guardar o de fallar). La validación de
+servidor no cambió ni una línea — un intento real de escribir un campo no editable sigue rechazado
+por `RowMapper::toColumns()` exactamente igual que antes, por pedido explícito de Cristian. Detalle
+completo en docs/33.
+
+También implementado (docs/32): **pantalla de administración de permisos** — pedido
+explícito de Cristian (B002 de `ESTADO.md`), lo que docs/22 §6 había dejado pendiente: matriz
+entidad/acción/alcance por rol, excepciones de campo, y permisos globales, todo lo que hasta ahora
+era `INSERT`/`UPDATE` a mano sobre `role_permission`/`role_permission_field`/`role_permission_global`.
+Puerto nuevo y deliberadamente separado de `PermissionGatewayInterface` (que es de solo lectura para
+`ScopeResolver`/`FieldSecurity` en tiempo de request): `Access/Contract/RolePermissionAdminGatewayInterface.php`
++ `Infrastructure/Persistence/RolePermissionAdminGateway.php` (PDO liso, nueva entrada en
+`ConnectionIsolationPass::ALLOWED`), leído/escrito por `Admin/PermissionAdministrator.php` — mismo
+molde sin Symfony que `SchemaSynchronizer` (regla 13). Las tres tablas de escritura no tienen
+`deleted` en su UNIQUE KEY (docs/02), así que cada guardado es un upsert que revive una fila borrada
+lógicamente en vez de duplicarla. Tres pantallas nuevas bajo `/admin/permissions`, gateadas por
+`#[IsGranted('ROLE_ADMIN')]` igual que el resto de `/admin/`, con un link "Nuevo rol" hacia el CRUD
+genérico de `Role` (docs/22 §1) en vez de duplicarlo. Deliberadamente acotado a roles ya existentes:
+sin una vista "efectivo" que combine los varios roles de un usuario (eso es trabajo de
+`ScopeResolver`, no de esta pantalla) y sin arreglo retroactivo para roles ya mal configurados, mismo
+criterio que docs/22/docs/23. Detalle completo en docs/32.
+
+También implementado (docs/31): **UI para cambio de tipo de campo** —
+pedido explícito de Cristian (B008 de `ESTADO.md`), sobre el mismo motor de
+docs/10 §8 (*expand and contract*: campo nuevo, backfill, contracción
+manual) que hasta ahora solo se operaba por consola
+(`xplaya:schema:change-field-type`/`job-status`/`contract-field-type`).
+Único método de negocio nuevo: `SchemaSynchronizer::allowedTypeTransitions()`,
+una lectura pura que expone `SUPPORTED_TYPE_TRANSITIONS` para que el
+`<select>` del formulario nunca ofrezca una conversión que el propio
+sincronizador vaya a rechazar. Tres pantallas nuevas — arrancar el cambio,
+ver el estado del job (filas procesadas/total, error si `failed`), y
+confirmar la contracción una vez `applied` — más un link "Cambiar tipo" en
+la tabla de Campos del detalle de entidad, junto a "Editar", visible solo
+para un campo administrado, no deprecated y con al menos una conversión
+soportada. Nada de la matriz de conversiones, el lock, la cola síncrona de
+Messenger o el criterio de "failed es terminal" cambió — es la misma
+máquina de docs/10 §8, con una puerta web además de la consola. Detalle
+completo en docs/31.
+
+También implementado (docs/30): **editar/borrar una entidad, campo o
+relación ya creados** desde el Entity Manager — pedido explícito de
+Cristian (B006 de `ESTADO.md`), con cuatro decisiones de alcance resueltas
+antes de escribir código (docs/30 §0): editar un campo se limita a lo que
+regla 11 permite (valor por defecto, dato personal, relajar NOT NULL a
+anulable — nunca nombre lógico ni tipo); borrar una entidad o campo que
+una relación todavía usa no bloquea ni se cascadea (comportamiento
+avanzado); el campo FK de una relación borrada queda como campo normal;
+reactivar algo borrado queda para otra ronda. `deleted = 1` (regla 9) en
+las tres tablas del catálogo — ya tenían la columna y las lecturas ya
+filtraban por ella, así que no hizo falta ninguna migración. Sin cascada
+significa que una relación puede quedar apuntando a algo borrado —
+`relationLabels()`/`relatedSections()` ya degradaban bien ese caso por la
+jerarquía de excepciones existente (`UnknownEntityException` extiende
+`AccessException`); se agregó un `catch` más para el único hueco real
+(borrar el campo FK de una relación activa). Detalle completo en docs/30.
+
 También implementado (docs/29): **toolbar de página en tres filas fijas** —
 sesión (título + tema + idioma + cerrar sesión) arriba, cuadro de
 búsqueda de listas en medio, botones de la entidad ("Nuevo",
@@ -499,10 +616,13 @@ de metadatos), `Admin/` (`SchemaSynchronizer`, docs/10 §7) — más `Http/` y
 **Falta**: gestión de usuarios (alta, equipos) desde una UI — sigue
 siendo solo consola (`xplaya:user:set-password`, `xplaya:user:set-admin`).
 `Role` sí es administrable por frontend desde docs/22 (CRUD genérico +
-`grantsFullEntityAccess`), pero solo eso — no hay pantalla de permisos
-(matriz de entidad/acción/alcance por rol, excepciones de campo,
-permisos globales): eso sigue siendo SQL a mano sobre `role_permission`/
-`role_permission_field`/`role_permission_global` (docs/22 §6). El CRUD
+`grantsFullEntityAccess`), y desde docs/32 también lo son sus permisos —
+matriz de entidad/acción/alcance, excepciones de campo, y permisos
+globales, sobre `/admin/permissions` — sin necesitar más SQL a mano sobre
+`role_permission`/`role_permission_field`/`role_permission_global`; sigue
+faltando una vista "efectivo" que combine los varios roles de un mismo
+usuario (eso es trabajo de `ScopeResolver`, no de una pantalla de
+administración). El CRUD
 humano de registros (docs/14) cubre Account/Contact/Task con picker y
 panel de registros relacionados (docs/21) para `BelongsTo`/`HasMany` sin
 junction, pero no para `ManyToMany` (docs/21 §5 — necesita un escritor de
@@ -513,18 +633,23 @@ con idioma real vía `Http/LocaleContext`), pero solo se conectó en las
 pantallas de negocio — las de administración de esquema (`admin/schema/
 *.html.twig`) todavía muestran nombres técnicos sin pasar por `label()`.
 El menú de navegación es administrable desde docs/28 (mostrar/ocultar,
-reordenar arrastrando dentro de su grupo), pero crear/borrar un grupo,
-mover un item entre grupos, y editar el ícono/etiqueta/`requires_admin`
-de un item siguen siendo `INSERT`/`UPDATE` a mano sobre
-`xplaya_menu_item` — la pantalla `/admin/menu` solo cubre lo que se pidió
-en esa ronda.
+reordenar arrastrando dentro de su grupo) y, desde docs/34 (B010),
+también crear/borrar un grupo, mover un item entre grupos, y editar el
+ícono/etiqueta/`requires_admin` de un item — ya no hace falta ningún
+`INSERT`/`UPDATE` a mano sobre `xplaya_menu_item` para eso. Sigue sin
+limpiarse solo el item de menú de una entidad que se borra (no existe
+"borrar entidad" en el Entity Manager todavía), y un grupo nunca puede
+anidarse dentro de otro (docs/28: dos niveles nada más, a propósito).
 El
-Entity Manager real (docs/17, docs/20) cubre crear entidad, agregar campo
-y declarar una relación Uno a Muchos/Muchos a Uno; falta editar/borrar
-una entidad, campo o relación ya creados, catálogo de valores para
-`Enum`, relaciones Muchos a Muchos/Uno a Uno o con self-relations
-(docs/20 §5), y la UI de cambio de tipo de campo (docs/10 §8, sigue por
-consola).
+Entity Manager real (docs/17, docs/20) cubre crear entidad, agregar campo,
+declarar una relación Uno a Muchos/Muchos a Uno, y editar/borrar una
+entidad, campo o relación ya creados (docs/30 — editar acotado a lo que
+regla 11 permite: valor por defecto, dato personal, relajar NOT NULL a
+anulable; borrar siempre lógico, regla 9, sin cascada) y cambio de tipo de
+campo vía web (docs/31, sobre el mismo *expand and contract* de docs/10
+§8); falta reactivar algo borrado (docs/30 §0.4), catálogo de valores para
+`Enum`, y relaciones Muchos a Muchos/Uno a Uno o con self-relations
+(docs/20 §5).
 De `SchemaSynchronizer` (docs/10 §6, §8): concurrencia entre instancias
 distintas (el lock de docs/10 §8 es de una sola instancia contra sí misma),
 rollback más allá de que `failed` sea terminal, un destino `NOT NULL` en

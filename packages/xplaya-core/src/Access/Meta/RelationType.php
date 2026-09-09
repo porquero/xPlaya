@@ -10,7 +10,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
  * Shape of a relation, for documentation/tooling purposes (the future
  * Entity Manager UI, mainly) - relate() in DataAccessInterface does not
  * branch on this today, it is told the relation name and re-derives the
- * join itself (see docs/03, relate() section).
+ * join itself.
  */
 enum RelationType: string
 {

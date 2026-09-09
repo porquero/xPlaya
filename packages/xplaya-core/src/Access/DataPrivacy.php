@@ -21,16 +21,16 @@ use Xplaya\Core\Access\Permission\DataPrivacyAction;
 use Xplaya\Core\Access\Permission\GlobalPermission;
 
 /**
- * View and erase (anonymize) personal data (docs/08 §2). Deliberately its
+ * View and erase (anonymize) personal data. Deliberately its
  * own facade, not a mode of DataAccess, because it composes with the rest
  * of the ACL engine asymmetrically:
  *
  *  - viewPersonalData() answers a subject-access request. It is gated ONLY
  *    by the `dataPrivacy` global permission, and bypasses row-scope and
  *    field-read permission entirely - the point is to see personal data on
- *    ANY record, not just ones the actor could normally read (docs/08 §2
- *    is explicit that this axis does not compose with ordinary read
- *    access, unlike erase below).
+ *    ANY record, not just ones the actor could normally read (this axis
+ *    deliberately does not compose with ordinary read access, unlike
+ *    erase below).
  *  - anonymizePersonalData() additionally intersects with ordinary
  *    field-edit permission, per field: a field the actor cannot edit is
  *    SKIPPED, never anonymized, and this does not fail the whole
@@ -47,7 +47,7 @@ use Xplaya\Core\Access\Permission\GlobalPermission;
  * to let a caller distinguish "doesn't exist" from "no access" (ID
  * enumeration prevention).
  *
- * Every call is logged (docs/08 §2 decision: audit who/when) via
+ * Every call is logged (audit who/when) via
  * DataPrivacyLogGatewayInterface - an insert-only table, because an
  * editable audit trail is not an audit trail.
  */
@@ -143,7 +143,7 @@ final class DataPrivacy implements DataPrivacyInterface
         if ($row === null) {
             // Deliberately the same exception ordinary reads use for a
             // missing row - never let a caller learn "exists but I can't
-            // see it" vs "doesn't exist" (docs/03 §2's ID-enumeration
+            // see it" vs "doesn't exist" (the same ID-enumeration
             // rationale, unchanged here even though this path never
             // consults row-scope in the first place).
             throw new AccessDeniedException($entityType, Action::Read, $id);

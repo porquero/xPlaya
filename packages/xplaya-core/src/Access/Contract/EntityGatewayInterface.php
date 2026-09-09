@@ -12,11 +12,11 @@ use Xplaya\Core\Access\Query\QueryFragment;
  * can be read, reviewed and tested without a database in the room.
  *
  * Everything here speaks PHYSICAL names: tables and snake_case columns.
- * The camelCase boundary is DataAccess's job and stops here (docs/04).
+ * The camelCase boundary is DataAccess's job and stops here.
  *
  * The scope fragment is always applied with AND. An implementation that
  * makes it optional, or that lets a caller widen it, defeats the entire
- * design - see docs/03.
+ * design.
  */
 interface EntityGatewayInterface
 {
@@ -42,8 +42,8 @@ interface EntityGatewayInterface
 
     /**
      * Case-insensitive substring match (LIKE) on exactly one column -
-     * docs/21's relation pickers, deliberately not the generic filter
-     * language docs/12 §6 reserves for later. $term is escaped for LIKE's
+     * relation pickers, deliberately not a generic filter
+     * language reserved for later. $term is escaped for LIKE's
      * own wildcards (%, _) by the implementation before being embedded in
      * a bound parameter; it is never concatenated into SQL.
      *
@@ -87,7 +87,7 @@ interface EntityGatewayInterface
     /** @param array<string, mixed> $columns */
     public function update(string $table, string $id, array $columns): void;
 
-    /** Soft delete: sets deleted = 1. Never a physical DELETE (docs/00). */
+    /** Soft delete: sets deleted = 1. Never a physical DELETE. */
     public function softDelete(string $table, string $id): void;
 
     /**
@@ -97,7 +97,7 @@ interface EntityGatewayInterface
      * exists for the pair, even a soft-deleted one: the unique key does not
      * include `deleted`, so re-linking a previously unlinked pair collides
      * on a blind insert. This is an access-layer responsibility; no caller
-     * should ever learn about it (docs/02, docs/03).
+     * should ever learn about it.
      *
      * @param array<int, string> $teamIds
      */

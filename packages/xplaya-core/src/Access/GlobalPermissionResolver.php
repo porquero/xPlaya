@@ -10,7 +10,7 @@ use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Permission\GlobalPermissionValue;
 
 /**
- * Resolves the role-level permissions of an actor (docs/09).
+ * Resolves the role-level permissions of an actor.
  *
  * Two rules, and they are the same two that govern the rest of the engine:
  *

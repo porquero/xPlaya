@@ -6,7 +6,7 @@ namespace Xplaya\Core\Access\Contract;
 
 /**
  * A short-lived, cross-process lock guarding schema operations on this
- * instance (docs/10 §6 "concurrencia entre instancias" - bounded to
+ * instance ("concurrencia entre instancias" - bounded to
  * *within* one instance, since deployment is one database per client, so
  * nothing distributed is needed). The real implementation, in
  * Infrastructure/, wraps Symfony Lock (LockFactory + a PDO-backed store) -

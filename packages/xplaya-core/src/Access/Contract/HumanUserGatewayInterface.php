@@ -12,7 +12,7 @@ namespace Xplaya\Core\Access\Contract;
  * findActiveByEmail() and findIdByEmail() are deliberately NOT the same
  * query. Login needs "does this email belong to an active user who
  * already has a password" - a user with no password set yet must fail
- * login exactly like one that does not exist (docs/12's own reasoning for
+ * login exactly like one that does not exist (the same reasoning behind
  * ServiceCredentialGateway::findActiveBySelector(), reused here). But
  * provisioning a FIRST password for a seeded user (xplaya:user:set-password)
  * needs the opposite: find the user precisely BECAUSE they have no
@@ -33,7 +33,7 @@ interface HumanUserGatewayInterface
     public function updatePasswordHash(string $userId, string $passwordHash): void;
 
     /**
-     * Grants or revokes admin privilege (docs/17) - the ONLY writer of
+     * Grants or revokes admin privilege - the ONLY writer of
      * is_admin. Deliberately its own method, never folded into a generic
      * "update user" - the same reasoning updatePasswordHash() already
      * follows for a sensitive, narrowly-scoped field.

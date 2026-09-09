@@ -9,8 +9,8 @@ use Xplaya\Core\Access\SchemaJob;
 
 /**
  * What Admin\SchemaSynchronizer needs to create an entity, add an instant
- * field (docs/10 §7), and change a field's type via expand-and-contract
- * (docs/10 §8): write the definition tables, run the DDL, verify against
+ * field, and change a field's type via expand-and-contract: write the
+ * definition tables, run the DDL, verify against
  * information_schema, and track the async backfill job. Lives in
  * Access/Contract for the same Security/Infrastructure isolation reason as
  * PermissionGatewayInterface and EntityDefinitionGatewayInterface.
@@ -45,16 +45,28 @@ interface SchemaGatewayInterface
     public function markEntityReady(string $id): void;
 
     /**
-     * Toggles is_customizable (docs/18) - the only writer. false blocks
+     * Toggles is_customizable - the only writer. false blocks
      * addField() from now on without touching fields already added; it
      * never runs DDL and never deletes a field_definition row.
      */
     public function setEntityCustomizable(string $entityDefinitionId, bool $isCustomizable): void;
 
     /**
+     * Soft-deletes an entity definition (CLAUDE.md regla 9: `deleted = 1`,
+     * nunca DELETE) - the physical table and every row in it are left
+     * untouched, only entity_definition stops reporting it as alive (every
+     * read query here already filters `deleted = 0`). Never touches
+     * xplaya_relation_definition rows that still reference this entity -
+     * decisión explícita de Cristian: sin cascada, sin bloqueo.
+     * Nunca se llama sobre una entidad de EntityRegistry -
+     * Admin\SchemaSynchronizer::deleteEntity() lo rechaza antes de llegar
+     * acá.
+     */
+    public function deleteEntityDefinition(string $id): void;
+
+    /**
      * CREATE TABLE with system columns only - id, timestamps, audit ids,
-     * deleted, and assignedUserId when $supportsOwnScope (docs/10 §4
-     * "Crear entidad", §7 "Columnas de auditoría").
+     * deleted, and assignedUserId when $supportsOwnScope.
      */
     public function createEntityTable(string $tableName, bool $supportsOwnScope): void;
 
@@ -63,8 +75,11 @@ interface SchemaGatewayInterface
 
     public function fieldExists(string $entityDefinitionId, string $logicalName): bool;
 
-    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, deprecated: bool}|null */
+    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string}|null */
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array;
+
+    /** @return array<int, string> Logical names of every non-deleted field_definition row for this entity - the schema-managed fields editField()/deleteField() can act on, as opposed to a field hardcoded in a *Definition class or a system column, neither of which ever has a field_definition row. */
+    public function fieldLogicalNames(string $entityDefinitionId): array;
 
     /** @return array{id: string, entityDefinitionId: string, logicalName: string, columnName: string, type: string, nullable: bool, deprecated: bool}|null */
     public function findFieldDefinitionById(string $id): ?array;
@@ -80,7 +95,7 @@ interface SchemaGatewayInterface
         bool $isPersonalData,
     ): void;
 
-    /** ALTER TABLE ... ADD COLUMN, always the instant shape (docs/10 §2/§7) - nullable, or NOT NULL with an explicit default. */
+    /** ALTER TABLE ... ADD COLUMN, always the instant shape - nullable, or NOT NULL with an explicit default. */
     public function addColumn(
         string $tableName,
         string $columnName,
@@ -91,13 +106,57 @@ interface SchemaGatewayInterface
 
     public function markFieldReady(string $id): void;
 
-    /** The old field's column and data stay - it just stops being served (docs/04 §3, docs/10 §8). */
+    /** The old field's column and data stay - it just stops being served. */
     public function markFieldDeprecated(string $fieldDefinitionId): void;
+
+    /**
+     * Soft-deletes a field definition (regla 9) - same as
+     * deleteEntityDefinition(), the physical column and its data stay
+     * exactly as they are. Works on any field ever added through
+     * insertFieldDefinition(), including a relation's FK column - deleting
+     * that field never touches the xplaya_relation_definition row that
+     * still names it (misma decisión "sin cascada").
+     */
+    public function deleteFieldDefinition(string $id): void;
+
+    /**
+     * Updates the three things a field may still change after creation
+     * - regla 11 keeps the logical name and the type frozen
+     * forever, for anyone. $nullable here only writes the metadata row;
+     * modifyColumn() below is what actually relaxes the column, and the
+     * only caller (SchemaSynchronizer::editField()) always runs it first
+     * whenever $nullable or $defaultValue actually differ from what is
+     * already there.
+     */
+    public function updateFieldDefinition(
+        string $id,
+        ?string $defaultValue,
+        bool $isPersonalData,
+        bool $nullable,
+    ): void;
+
+    /**
+     * ALTER TABLE ... MODIFY COLUMN - restates the column's full
+     * definition to change its DEFAULT and/or relax it to NULL. $type is
+     * always the field's own existing, immutable type (regla 11) - this
+     * is never how a column's type changes (that stays
+     * changeFieldType()'s expand-and-contract). Unlike
+     * addColumn(), no ALGORITHM=INSTANT: MySQL/MariaDB do not guarantee
+     * INSTANT for a nullability change, only for adding a column at the
+     * end of the table.
+     */
+    public function modifyColumn(
+        string $tableName,
+        string $columnName,
+        FieldType $type,
+        bool $nullable,
+        ?string $defaultValue,
+    ): void;
 
     public function countRows(string $tableName): int;
 
     // ------------------------------------------------------------------
-    // docs/10 §8: cambio de tipo de un campo (expand-and-contract)
+    // Cambio de tipo de un campo (expand-and-contract)
     // ------------------------------------------------------------------
 
     public function insertSchemaJob(
@@ -128,7 +187,7 @@ interface SchemaGatewayInterface
     /**
      * Runs one bounded batch of `UPDATE ... SET new = CAST(old AS type)`,
      * advances the job's cursor, and reports whether more rows remain.
-     * The whole batch is one statement (docs/10 §8) - no per-row loop.
+     * The whole batch is one statement - no per-row loop.
      *
      * @return array{processed: int, lastId: ?string, done: bool}
      */

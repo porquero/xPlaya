@@ -1,0 +1,72 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Cambiar tipo · {{ field }} · {{ entity }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Cambiar tipo de {{ field }}
+{% endblock %}
+
+{% block content %}
+    {% if deprecated|default(false) %}
+        <div class="alert alert-warning" role="alert">
+            <strong>{{ field }}</strong> ya está deprecated — no se puede volver a cambiar su tipo. Si
+            necesitás otro cambio, es sobre el campo nuevo que lo reemplazó.
+        </div>
+    {% elseif noTransitions|default(false) %}
+        <div class="alert alert-warning" role="alert">
+            El tipo actual de <strong>{{ field }}</strong> (<code>{{ current.type }}</code>) todavía no
+            tiene ninguna conversión soportada — la matriz de conversiones permitidas es
+            deliberadamente chica, para no arriesgar un <code>CAST()</code> que falle o trunque en
+            silencio fila por fila.
+        </div>
+    {% elseif error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="alert alert-info" role="alert">
+        Esto arranca un <em>expand and contract</em>: se crea un campo nuevo, se copian
+        los datos en segundo plano, y recién cuando confirmes el campo viejo pasa a
+        <span class="badge bg-yellow-lt">deprecated</span> — su columna y sus datos nunca se borran.
+        El nombre lógico y el tipo de <strong>{{ field }}</strong> quedan como están para siempre
+        (regla 11); esta es la única puerta para llegar a un tipo distinto. El nombre lógico y la
+        columna del campo nuevo se generan solos, combinando <code>{{ field }}</code> con el tipo que
+        elijas (por ejemplo, a <code>Decimal</code> daría <code>{{ field }}Decimal</code> / columna
+        <code>{{ current.columnName }}_decimal</code>) — lo único que elegís acá es el tipo.
+    </div>
+
+    {# Regla 11: el campo VIEJO no se toca desde este formulario -
+       solo se muestra de solo lectura. Lo único que se pide es el tipo del
+       campo NUEVO que lo va a reemplazar; su nombre lógico y columna los
+       sintetiza el controlador (SchemaFieldTypeChangePageController::
+       deriveNewFieldNaming()) - pedido de Cristian, para no exponer al
+       administrador una decisión de nombrado que no necesita tomar. #}
+    <div class="card"{% if deprecated|default(false) or noTransitions|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-auto"><span class="text-secondary">Campo actual:</span> <code>{{ field }}</code></div>
+                <div class="col-auto"><span class="text-secondary">Columna actual:</span> <code>{{ current.columnName }}</code></div>
+                <div class="col-auto"><span class="text-secondary">Tipo actual:</span> <code>{{ current.type }}</code></div>
+            </div>
+
+            <form method="post" action="{{ path('xplaya_admin_schema_field_type_change', { entity: entity, field: field }) }}">
+                <div class="mb-3">
+                    <label for="type-new-type" class="form-label">Nuevo tipo</label>
+                    <select id="type-new-type" name="newType" class="form-select" required>
+                        <option value="">—</option>
+                        {% for option in typeOptions %}
+                            <option value="{{ option.value }}" {% if option.value == values.newType %}selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                    <small class="form-hint">Solo se ofrecen los tipos que <code>SchemaSynchronizer::SUPPORTED_TYPE_TRANSITIONS</code> acepta para <code>{{ current.type }}</code>.</small>
+                </div>
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_type_change') }}">
+
+                <div class="form-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Iniciar cambio de tipo</button>
+                    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-link">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

@@ -15,7 +15,7 @@ use Xplaya\Core\Access\Contract\ServiceCredentialGatewayInterface;
 use Xplaya\Core\Security\ServiceCredential\ApiTokenCodec;
 
 /**
- * Provisions a service credential (docs/12 section 6): without a UI, this
+ * Provisions a service credential: without a UI, this
  * is the only way one gets created. The plaintext token is shown exactly
  * once, here, and never again - only its verifier hash is ever persisted
  * (ApiTokenCodec::hash()). Losing it means issuing a new one; this command

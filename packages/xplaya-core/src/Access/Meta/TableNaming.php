@@ -6,12 +6,12 @@ namespace Xplaya\Core\Access\Meta;
 
 /**
  * Del nombre lógico de una tabla al nombre físico. Un solo lugar, como
- * EntityMeta::columnFor() lo es para las columnas (docs/04 §1).
+ * EntityMeta::columnFor() lo es para las columnas.
  *
  * Existe para que instalar el bundle sobre una base que ya tiene tablas no
  * colisione por nombre: `user`, `role` y `task` son de los nombres más
  * disputados que hay, y una instalación sobre un proyecto anfitrión que ya
- * los use no falla de a poco, falla entera (docs/11 §5).
+ * los use no falla de a poco, falla entera.
  *
  * DOS COSAS QUE IMPORTAN Y NO SE VEN:
  *
@@ -50,11 +50,11 @@ final class TableNaming
     }
 
     /**
-     * The inverse of physical() (docs/18) - needed the day something
+     * The inverse of physical() - needed the day something
      * already holds a physical table name (EntityMeta::$table, always
      * prefixed via EntityDefinition::toMeta()) but has to store it back
-     * into entity_definition.table_name, which is logical by convention
-     * (docs/10 §7). Throws rather than silently returning the input
+     * into entity_definition.table_name, which is logical by convention.
+     * Throws rather than silently returning the input
      * unstripped - a caller passing something that was never physical to
      * begin with is a bug worth surfacing, not a table to guess at.
      */

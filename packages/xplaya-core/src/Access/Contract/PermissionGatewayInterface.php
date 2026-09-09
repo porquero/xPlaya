@@ -11,7 +11,7 @@ namespace Xplaya\Core\Access\Contract;
  * Doctrine DBAL: this reads a handful of small, simply-keyed tables, not
  * the varied filter/pagination queries DataAccess needs for the business
  * entities - a query builder buys nothing here, so this can be (and, in
- * Phase 1, is) implemented directly on PDO. See docs/05.
+ * Phase 1, is) implemented directly on PDO.
  */
 interface PermissionGatewayInterface
 {
@@ -27,7 +27,7 @@ interface PermissionGatewayInterface
     /**
      * One row per (role, field) declared for $entityType among the given
      * roles, with deleted=0 already filtered out. $field is the LOGICAL
-     * (camelCase) name, per role_permission_field.field - see docs/04.
+     * (camelCase) name, per role_permission_field.field.
      *
      * @param array<int, string> $roleIds
      * @return array<int, array{role_id: string, field: string, can_read: bool, can_edit: bool}>

@@ -12,7 +12,7 @@ use Xplaya\Core\Access\UserContext;
  *
  * This is the ONLY bridge between the framework's notion of identity and
  * the engine's - which is what keeps UserContext free of any Symfony
- * dependency, and keeps it explicit rather than ambient (docs/03 §2.1):
+ * dependency, and keeps it explicit rather than ambient:
  * a UserContext is built once and passed by hand from there on.
  */
 final class UserContextFactory

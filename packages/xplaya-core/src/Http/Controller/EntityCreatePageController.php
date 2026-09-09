@@ -31,17 +31,19 @@ use Xplaya\Core\Security\UserContextFactory;
 
 /**
  * GET/POST /entities/{type}/new - the human-facing twin of
- * CreateEntityController (docs/12 section 4). Priority 10: without it,
+ * CreateEntityController. Priority 10: without it,
  * this route and EntityDetailPageController's /entities/{type}/{id} both
  * match a "new" path segment (an {id} placeholder matches the literal
  * string "new" just as well as a real id), and which one wins would
- * depend on attribute-loading order rather than intent (docs/14).
+ * depend on attribute-loading order rather than intent.
  *
- * Like CreateEntityController itself, this does not pre-validate which
- * fields the actor may set - DataAccess::create() is the real
- * enforcement (FieldNotAllowedException, AssignmentNotAllowedException,
+ * DataAccess::create() is still the real enforcement for what actually
+ * gets written (FieldNotAllowedException, AssignmentNotAllowedException,
  * TeamOutOfScopeException, AccessDeniedException all extend the same
- * AccessException, caught here as one group and shown back on the form).
+ * AccessException, caught here as one group and shown back on the form) -
+ * but the form itself only offers inputs for
+ * DataAccess::creatableFieldNames(), so a field this actor may not set
+ * never gets the chance to trip that exception in the first place.
  */
 #[AsController]
 final class EntityCreatePageController
@@ -81,17 +83,21 @@ final class EntityCreatePageController
 
                 return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
             } catch (AccessException $e) {
+                $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
+
                 return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
                     'type' => $type,
-                    'fields' => $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $data, $actor)),
+                    'fields' => $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $data, $actor), $creatableFields, recordExists: false),
                     'error' => $e->getMessage(),
                 ]));
             }
         }
 
+        $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
+
         return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
             'type' => $type,
-            'fields' => $this->formFields->build($meta, [], $this->assignableUsers($meta, $actor)),
+            'fields' => $this->formFields->build($meta, [], $this->assignableUsers($meta, $actor), editableFields: $creatableFields, recordExists: false),
             'error' => null,
         ]));
     }
@@ -156,7 +162,7 @@ final class EntityCreatePageController
      * value (only reachable here on the error-redisplay branch - a brand
      * new record has no current values yet), the target record's label
      * (its own first listFields entry), so EntityFormFields never touches
-     * DataAccess itself (docs/21 - see EntityFormField's docblock). Skips
+     * DataAccess itself (see EntityFormField's docblock). Skips
      * a value silently, same as assignableUsers() above, when the actor
      * cannot read the target record at all - the picker then just shows
      * the raw id instead of a resolved label.

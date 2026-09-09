@@ -12,8 +12,7 @@ use Xplaya\Core\Access\UserContext;
  * The single entry point to any read or write of the business entities.
  * No repository, application service, HTTP controller, or third-party
  * plugin/BI tool builds its own permission WHERE clause or decides which
- * fields to return - everything goes through here. See
- * docs/03-data-access-layer.md for the full design.
+ * fields to return - everything goes through here.
  *
  * $entityType is always a name from entity_type (e.g. 'Account'), never a
  * domain class name - keeps this interface agnostic of how each entity is
@@ -40,14 +39,39 @@ interface DataAccessInterface
     public function update(string $entityType, string $id, array $changes, UserContext $actor): void;
 
     /**
-     * Soft delete only - sets `deleted = 1`, never a physical DELETE. See docs/00.
+     * Which of $entityType's Standard fields this actor may EDIT on THIS
+     * row right now - the exact permission update() itself enforces
+     * (row-scoped roles), exposed read-only so a form can
+     * render a field this actor cannot edit as a non-submitting read-only
+     * display instead of an input that update() would refuse on submit.
+     * Empty when the actor cannot reach this row for Edit at
+     * all - no permission, or the row does not exist - the same "no
+     * access" shape find() uses, returning null rather than throwing.
+     *
+     * @return array<int, string> Logical field names
+     */
+    public function editableFieldNames(string $entityType, string $id, UserContext $actor): array;
+
+    /**
+     * Same idea as editableFieldNames() above, for the CREATE form - which
+     * fields this actor may set on a record that does not exist yet.
+     * Mirrors create()'s own role resolution (no row to scope
+     * against). Empty when the actor has no Create permission on
+     * $entityType at all.
+     *
+     * @return array<int, string> Logical field names
+     */
+    public function creatableFieldNames(string $entityType, UserContext $actor): array;
+
+    /**
+     * Soft delete only - sets `deleted = 1`, never a physical DELETE.
      */
     public function delete(string $entityType, string $id, UserContext $actor): void;
 
     /**
      * Navigates a relationship from a source record, re-evaluating the full
      * ACL of the target entity - never inherits the source's permission
-     * "by proxy". See docs/03, relate() section.
+     * "by proxy".
      */
     public function relate(
         string $sourceEntityType,
@@ -59,9 +83,9 @@ interface DataAccessInterface
 
     /**
      * Narrow substring search over one entity's label field (its first
-     * Layout::listFields entry, by convention - docs/21) for relation
-     * pickers. Deliberately NOT the generic filter language docs/12 §6
-     * reserves for later - this does exactly one thing, a LIKE on a
+     * Layout::listFields entry, by convention) for relation
+     * pickers. Deliberately NOT a generic filter language reserved for
+     * later - this does exactly one thing, a LIKE on a
      * single column, under the exact same ACL as list()/find(). Degrades
      * to an unfiltered list (never an error) when the entity declares no
      * usable label field, or when this actor cannot read it - a picker is
@@ -71,15 +95,15 @@ interface DataAccessInterface
      * no pagination, so the exact size of the full match set is not worth
      * a second query, unlike list()'s $total.
      *
-     * $excludeRelatedToType/$excludeRelatedToId (docs/25) are an optional
+     * $excludeRelatedToType/$excludeRelatedToId are an optional
      * pair: when both are given, rows already pointing at that specific
      * record via a BelongsTo back to it are left out of the result - the
-     * "Seleccionar registros relacionados" picker (docs/21) passes its own
+     * "Seleccionar registros relacionados" picker passes its own
      * type/id here so it never re-offers what its table already lists.
      * Silently ignored (falls back to unfiltered) if $entityType has no
      * such relation - a stale request degrades, it does not fail.
      *
-     * $onlyUnassignedTo (docs/26, "Solo disponibles", on by default in that
+     * $onlyUnassignedTo ("Solo disponibles", on by default in that
      * same picker): when true and $excludeRelatedToType is given, rows are
      * required to have that BelongsTo column completely empty - stricter
      * than $excludeRelatedToId, which only rules out rows pointing at ONE

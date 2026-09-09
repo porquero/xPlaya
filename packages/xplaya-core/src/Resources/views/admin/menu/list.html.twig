@@ -6,7 +6,7 @@
 
 {% macro visible_toggle(item) %}
     {# Un form de una sola fila (misma idea que el toggle de
-       "personalizable" en admin/schema/entity_detail.html.twig, docs/18)
+       "personalizable" en admin/schema/entity_detail.html.twig)
        que se manda solo al tocar el switch - sin fetch, sin JS propio,
        consistente con el resto de esta pantalla de administracion. #}
     <form method="post" action="{{ path('xplaya_admin_menu_toggle_visible', { id: item.id }) }}" class="mb-0">
@@ -17,14 +17,129 @@
     </form>
 {% endmacro %}
 
+{% macro item_actions(item, groups) %}
+    {# (B010): editar / mover-a-grupo / borrar, uno al lado del
+       otro - "mover a grupo" no se ofrece para un 'group' (dos
+       niveles nada mas, un grupo nunca se mueve) aunque MenuAdministrator
+       lo rechazaria igual si alguien lo forzara por fuera de esta
+       plantilla. #}
+    <div class="d-flex align-items-center gap-1">
+        {% if item.kind != 'group' %}
+            <form method="post" action="{{ path('xplaya_admin_menu_move', { id: item.id }) }}" class="mb-0">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_move') }}">
+                <select name="group_id" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()" title="Mover a grupo">
+                    <option value="" {% if item.parentId is null %}selected{% endif %}>Nivel superior</option>
+                    {% for group in groups %}
+                        <option value="{{ group.id }}" {% if item.parentId == group.id %}selected{% endif %}>{{ label(group.labelKey, group.labelDefault) }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        {% endif %}
+        <a href="{{ path('xplaya_admin_menu_item_edit', { id: item.id }) }}" class="btn btn-sm btn-icon" title="Editar">
+            <i class="ti ti-pencil"></i>
+        </a>
+        <form method="post" action="{{ path('xplaya_admin_menu_delete', { id: item.id }) }}" class="mb-0" onsubmit="return confirm('¿Borrar este item de menú?');">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_delete') }}">
+            <button type="submit" class="btn btn-sm btn-icon text-danger" title="Borrar">
+                <i class="ti ti-trash"></i>
+            </button>
+        </form>
+    </div>
+{% endmacro %}
+
 {% block content %}
+    {# (B010): la lista de grupos existentes se arma acá, a mano y
+       con merge (en vez de un filtro de array), para no depender de que
+       la versión de Twig instalada soporte arrow functions en |filter -
+       la reusan tanto el <select> de "mover a grupo" de cada fila como,
+       en teoría, cualquier otro control futuro que necesite la misma
+       lista. #}
+    {% set groups = [] %}
+    {% for item in items %}
+        {% if item.kind == 'group' %}
+            {% set groups = groups|merge([item]) %}
+        {% endif %}
+    {% endfor %}
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title">Nuevo grupo</h3>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{{ path('xplaya_admin_menu_group_create') }}" class="row g-2 align-items-end">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_group_create') }}">
+                        <div class="col-auto">
+                            <label class="form-label">Etiqueta</label>
+                            <input type="text" name="label_default" class="form-control" required>
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label">Ícono</label>
+                            <input type="text" name="icon" class="form-control" placeholder="p. ej. folder" required>
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-check form-switch mt-4">
+                                <input class="form-check-input" type="checkbox" name="requires_admin">
+                                <span class="form-check-label">Solo admin</span>
+                            </label>
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-primary">Crear grupo</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title">Nuevo link personalizado</h3>
+                </div>
+                <div class="card-body">
+                    {# kind='link' - una URL cualquiera (interna, empezando
+                       con "/", o externa, "http(s)://...") que no corresponde a
+                       ninguna entidad ni ruta de Symfony, para enlazar herramientas
+                       externas o páginas que el motor no sirve. Se crea al final del
+                       nivel superior, igual que un grupo; después se puede mover a
+                       un grupo con el mismo selector "mover a grupo" de cada fila. #}
+                    <form method="post" action="{{ path('xplaya_admin_menu_link_create') }}" class="row g-2 align-items-end">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_link_create') }}">
+                        <div class="col-auto">
+                            <label class="form-label">Etiqueta</label>
+                            <input type="text" name="label_default" class="form-control" required>
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label">Ícono</label>
+                            <input type="text" name="icon" class="form-control" placeholder="p. ej. link" required>
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label">URL</label>
+                            <input type="text" name="url" class="form-control" placeholder="/ruta-interna o https://…" required>
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-check form-switch mt-4">
+                                <input class="form-check-input" type="checkbox" name="requires_admin">
+                                <span class="form-check-label">Solo admin</span>
+                            </label>
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-primary">Crear link</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="card mb-3">
         <div class="card-body">
             <p class="text-secondary mb-0">
                 Arrastrá desde <i class="ti ti-grip-vertical"></i> para reordenar. Un grupo (como "Administración") se
                 mueve entero entre el resto de nivel superior; sus items de adentro solo se reordenan entre sí - no se
-                pueden sacar de su grupo arrastrando. El interruptor de la derecha oculta o muestra cada item del menú
-                de navegación, sin borrar nada.
+                pueden sacar de su grupo arrastrando (para eso está el selector "mover a grupo" de cada item). El
+                interruptor de la derecha oculta o muestra cada item del menú de navegación, sin borrar nada.
             </p>
         </div>
     </div>
@@ -39,11 +154,16 @@
                         <strong class="flex-fill">{{ label(item.labelKey, item.labelDefault) }}</strong>
                         {% if item.kind == 'group' %}
                             <span class="badge bg-secondary-lt">grupo</span>
+                        {% elseif item.kind == 'entity' %}
+                            <span class="text-secondary small font-monospace">{{ item.entityType }}</span>
+                        {% elseif item.kind == 'link' %}
+                            <span class="text-secondary small font-monospace">{{ item.url }}</span>
                         {% else %}
-                            <span class="text-secondary small font-monospace">{{ item.kind == 'entity' ? item.entityType : item.routeName }}</span>
+                            <span class="text-secondary small font-monospace">{{ item.routeName }}</span>
                         {% endif %}
                         {% if item.requiresAdmin %}<span class="badge bg-orange-lt">ROLE_ADMIN</span>{% endif %}
                         {{ _self.visible_toggle(item) }}
+                        {{ _self.item_actions(item, groups) }}
                     </div>
                     {% if item.kind == 'group' %}
                         <ul class="list-group list-group-flush ps-5 mt-2" data-menu-sortable data-parent-id="{{ item.id }}">
@@ -52,9 +172,16 @@
                                     <div class="d-flex align-items-center gap-2">
                                         <i class="ti ti-grip-vertical menu-drag-handle text-secondary" style="cursor: grab;"></i>
                                         <strong class="flex-fill">{{ label(child.labelKey, child.labelDefault) }}</strong>
-                                        <span class="text-secondary small font-monospace">{{ child.kind == 'entity' ? child.entityType : child.routeName }}</span>
+                                        {% if child.kind == 'entity' %}
+                                            <span class="text-secondary small font-monospace">{{ child.entityType }}</span>
+                                        {% elseif child.kind == 'link' %}
+                                            <span class="text-secondary small font-monospace">{{ child.url }}</span>
+                                        {% else %}
+                                            <span class="text-secondary small font-monospace">{{ child.routeName }}</span>
+                                        {% endif %}
                                         {% if child.requiresAdmin %}<span class="badge bg-orange-lt">ROLE_ADMIN</span>{% endif %}
                                         {{ _self.visible_toggle(child) }}
+                                        {{ _self.item_actions(child, groups) }}
                                     </div>
                                 </li>
                             {% else %}

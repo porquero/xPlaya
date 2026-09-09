@@ -12,16 +12,16 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 
 /**
- * GET /admin/schema/entities - el Entity Manager real (docs/17), a
- * diferencia del CRUD de registros de docs/14: lista TODAS las entidades
+ * GET /admin/schema/entities - el Entity Manager real, a
+ * diferencia del CRUD de registros: lista TODAS las entidades
  * que EntityMetaProviderInterface::all() conoce hoy (escritas a mano via
  * EntityRegistry, y creadas por un administrador via SchemaSynchronizer -
  * CompositeEntityMetaProvider ya las combina, esta pantalla no distingue
- * el origen). Es exactamente lo que docs/10 §7 dejó pendiente de que
+ * el origen). Es exactamente lo que quedaba pendiente de que
  * existiera este módulo: "gobernar entity_definition/field_definition por
  * rol es una capa de permisos protegiendo una puerta que nadie usa" - acá
  * la puerta pasa a ser #[IsGranted('ROLE_ADMIN')], un eje aparte del motor
- * de permisos por fila/campo, nunca ese motor mismo (docs/17).
+ * de permisos por fila/campo, nunca ese motor mismo.
  */
 #[AsController]
 final class SchemaOverviewPageController

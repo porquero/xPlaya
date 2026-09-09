@@ -20,11 +20,10 @@ use Xplaya\Core\Http\MenuBuilder;
 /**
  * PHP puro, sin base: MenuBuilder solo compone MenuGatewayInterface,
  * Http\Labels, el Router y AuthorizationCheckerInterface, asi que fakes
- * alcanzan (docs/28) - el foco de estos tests es SU logica propia
+ * alcanzan - el foco de estos tests es SU logica propia
  * (filtrar por requiresAdmin, esconder un grupo que se quedo sin hijos
  * visibles para este usuario, calcular "activo"), no la resolucion de
- * etiquetas en si (eso ya lo cubre LabelResolverTest/LabelResolutionTest,
- * docs/27).
+ * etiquetas en si (eso ya lo cubre LabelResolverTest/LabelResolutionTest).
  *
  * Http\Labels es una clase concreta `final` - en vez de intentar mockearla
  * (PHPUnit no puede extender una clase final para su doble), se construye

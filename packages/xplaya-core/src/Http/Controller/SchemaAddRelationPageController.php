@@ -21,11 +21,11 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * GET/POST /admin/schema/entities/{entity}/relations/new - la
- * administración de relaciones docs/20 pidió, modelada en el estilo de
+ * administración de relaciones pedida, modelada en el estilo de
  * EspoCRM's Entity Manager (https://docs.espocrm.com/administration/entity-manager/#relationships)
  * pero acotada a lo que esta fase soporta: Uno a Muchos / Muchos a Uno
- * únicamente, sin self-relations y una sola relación por par de entidades
- * (docs/20 §2) - SchemaSynchronizer::createRelation() es quien realmente
+ * únicamente, sin self-relations y una sola relación por par de entidades -
+ * SchemaSynchronizer::createRelation() es quien realmente
  * aplica esas reglas, este controlador solo traduce "tipo elegido desde
  * $entity" a los parámetros manyEntity/oneEntity que ese método espera.
  *

@@ -9,6 +9,10 @@
         <div class="alert alert-danger" role="alert">{{ error }}</div>
     {% endif %}
 
+    {% if notice %}
+        <div class="alert alert-info" role="alert">{{ notice }}</div>
+    {% endif %}
+
     <div class="card">
         <div class="card-body">
             <form method="post" action="{{ path('xplaya_entity_edit', { type: type, id: id }) }}">

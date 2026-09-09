@@ -22,11 +22,11 @@ use Xplaya\Core\Security\UserContextFactory;
 
 /**
  * POST /entities/{type}/{id}/delete - the human-facing twin of
- * DeleteEntityController (docs/12 section 4). Soft delete only
+ * DeleteEntityController. Soft delete only
  * (CLAUDE.md rule 9, DataAccess::delete() -> EntityGateway::softDelete()) -
  * there is no physical DELETE anywhere in this engine.
  *
- * No confirmation dialog in this first pass (docs/14 - out of scope for
+ * No confirmation dialog in this first pass (out of scope for
  * this round); the button posts straight to this route. Failure (the
  * record moved out of reach between page load and click, or a role with
  * no delete permission at all) redirects back to the record with a flash

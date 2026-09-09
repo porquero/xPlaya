@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http\Menu;
 
 /**
- * Un nodo ya resuelto del menu (docs/28): etiqueta ya traducida, href ya
+ * Un nodo ya resuelto del menu: etiqueta ya traducida, href ya
  * armado, estado activo ya calculado - _app_layout.html.twig solo itera y
  * pinta, no decide nada (mismo reparto de responsabilidades que
  * Http\Labels/EntityFormFields: la logica vive en PHP, Twig se queda

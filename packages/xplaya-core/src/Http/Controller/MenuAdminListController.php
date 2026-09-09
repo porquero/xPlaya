@@ -12,13 +12,13 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 
 /**
- * GET /admin/menu (docs/28) - la pantalla de administracion del menu:
+ * GET /admin/menu - la pantalla de administracion del menu:
  * mostrar/ocultar cada item y arrastrar para reordenar (dentro de su
  * misma lista - nivel superior, o los hijos de un grupo puntual, nunca
  * cruzando de una a otra). A diferencia de /entities/{type}, esto no es
  * CRUD generico sobre una entidad de negocio - es una pantalla de
- * administracion de esquema mas, mismo eje que /admin/schema/entities
- * (docs/17): gateada por ROLE_ADMIN, no por el motor de permisos por
+ * administracion de esquema mas, mismo eje que /admin/schema/entities:
+ * gateada por ROLE_ADMIN, no por el motor de permisos por
  * fila/campo.
  *
  * $includeHidden=true a proposito: a diferencia de Http\MenuBuilder (el

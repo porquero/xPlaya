@@ -13,7 +13,7 @@ use Xplaya\Core\Access\Permission\UserType;
 use Xplaya\Core\Access\UserContext;
 
 /**
- * View and anonymize personal data (docs/08 §2). Every assertion here
+ * View and anonymize personal data. Every assertion here
  * pins an explicit product/legal decision Cristian made, not a default
  * picked unprompted: Ley 21.719 (Chile) -> anonymization, never a real
  * DELETE; every operation is audited with who and when; and the
@@ -64,7 +64,7 @@ final class DataPrivacyTest extends KernelTestCase
     public function test_without_data_privacy_permission_view_is_denied(): void
     {
         // role-finance never mentions dataPrivacy - not set grants nothing,
-        // same rule as every other global permission (docs/09).
+        // same rule as every other global permission.
         $this->expectException(DataPrivacyNotAllowedException::class);
         $this->dataPrivacy->viewPersonalData('Contact', 'cont-javiera', $this->gabriela);
     }
@@ -107,7 +107,7 @@ final class DataPrivacyTest extends KernelTestCase
         // Order matters: the permission gate is checked first (it did open
         // here), so a missing row surfaces as the SAME exception an
         // ordinary read would use - never a hint that "it exists but you
-        // still can't see it" (ID-enumeration prevention, docs/03).
+        // still can't see it" (ID-enumeration prevention).
         $this->grantDataPrivacy('role-finance');
 
         $this->expectException(AccessDeniedException::class);
@@ -120,7 +120,7 @@ final class DataPrivacyTest extends KernelTestCase
 
         // Take edit away from ONE personal field, leaving the entity-level
         // edit grant - and every other personal field - intact. This is
-        // the exact composition docs/08 §2 describes, mirroring EspoCRM's
+        // the exact composition personal-data handling describes, mirroring EspoCRM's
         // own documented behaviour ("it's possible to erase certain fields
         // if the User has edit access").
         $this->connection->executeStatement(

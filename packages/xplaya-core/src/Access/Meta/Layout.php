@@ -6,8 +6,8 @@ namespace Xplaya\Core\Access\Meta;
 
 /**
  * Which fields a list view and a detail view show, and in what order -
- * the "Layout" quarter of Cristian's Clase/Modelo/Layout/i18n proposal
- * (see docs/04). Field order here is display order, not a security
+ * the "Layout" quarter of Cristian's Clase/Modelo/Layout/i18n proposal.
+ * Field order here is display order, not a security
  * decision: a logical name appearing in a layout is still subject to
  * FieldSecurity, so an actor without read access to a field simply never
  * sees it rendered in that slot - the layout does not grant access.

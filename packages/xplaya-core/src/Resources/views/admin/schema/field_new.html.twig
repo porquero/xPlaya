@@ -10,10 +10,8 @@
     {% if unmanaged|default(false) %}
         <div class="alert alert-warning" role="alert">
             <strong>{{ entity }}</strong> todavía no acepta campos nuevos.
-            Es una entidad definida en código (<code>EntityRegistry</code>,
-            docs/04) — hay que habilitar la personalización primero, desde
-            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>
-            (docs/18).
+            Es una entidad definida en código (<code>EntityRegistry</code>) — hay que habilitar la personalización primero, desde
+            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>.
         </div>
     {% elseif disabled|default(false) %}
         <div class="alert alert-warning" role="alert">
@@ -59,13 +57,13 @@
                 <div class="mb-3" id="default-value-wrapper">
                     <label for="field-default" class="form-label">Valor por defecto</label>
                     <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}">
-                    <small class="form-hint" id="default-value-hint">Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das (docs/10 §2).</small>
+                    <small class="form-hint" id="default-value-hint">Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das.</small>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="personalData" value="1" {% if values.personalData %}checked{% endif %}>
-                        <span class="form-check-label">Dato personal (docs/08)</span>
+                        <span class="form-check-label">Dato personal</span>
                     </label>
                 </div>
 
@@ -95,7 +93,7 @@
             var TEXT_NO_DEFAULT_HINT = 'Los campos "Texto largo" no admiten valor por defecto '
                 + '(MySQL/MariaDB no permite DEFAULT en columnas TEXT salvo NULL) - '
                 + 'este campo va a quedar siempre anulable.';
-            var DEFAULT_HINT = 'Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das (docs/10 §2).';
+            var DEFAULT_HINT = 'Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das.';
 
             function sync() {
                 var isText = type.value === 'text';

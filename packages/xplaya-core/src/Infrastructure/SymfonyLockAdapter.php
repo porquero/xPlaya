@@ -9,7 +9,7 @@ use Symfony\Component\Lock\LockInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
 
 /**
- * Real Symfony Lock (docs/10 §8, CLAUDE.md regla 13 - this is the only
+ * Real Symfony Lock (CLAUDE.md regla 13 - this is the only
  * class that imports Symfony\Component\Lock). The factory is built in
  * Resources/config/services.yaml on top of Symfony Lock's own PdoStore,
  * pointed at xplaya.pdo directly (never through a DSN string) and at its
@@ -34,10 +34,9 @@ final class SymfonyLockAdapter implements SchemaLockInterface
     public function acquire(string $resource, float $ttlSeconds): bool
     {
         // Positional, not named: autoRelease's exact parameter name is not
-        // something I can verify by execution in this sandbox (docs/06,
-        // verification note for this phase) - true is createLock()'s own
-        // default for that third argument, so passing it positionally
-        // carries no risk of a renamed keyword.
+        // something I can verify by execution in this sandbox - true is
+        // createLock()'s own default for that third argument, so passing
+        // it positionally carries no risk of a renamed keyword.
         $lock = $this->factory->createLock($resource, $ttlSeconds, true);
 
         if (!$lock->acquire(false)) {

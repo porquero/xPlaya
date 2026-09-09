@@ -10,14 +10,14 @@ use Xplaya\Core\Security\XplayaUserInterface;
 
 /**
  * The first real implementer of XplayaUserInterface (until now only the
- * interface and its factory existed - docs/12 section 3). Wraps a resolved
+ * interface and its factory existed). Wraps a resolved
  * service credential so it can travel through Symfony's own token/user
  * machinery: ApiTokenHandler builds one of these, Symfony wraps it in a
  * TokenInterface, and UserContextFactory::fromToken() - already built,
  * unmodified by this - turns it into the engine's UserContext.
  *
  * A service credential has no team membership with business meaning
- * (docs/12 section 2), and its Symfony-level role is a constant: nothing
+ * and its Symfony-level role is a constant: nothing
  * here reads Symfony roles for authorization, only our own
  * getXplayaRoleIds() does (via XplayaVoter and ScopeResolver). getRoles()
  * exists solely because UserInterface requires it.

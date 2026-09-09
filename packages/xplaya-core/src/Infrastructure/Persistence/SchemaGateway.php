@@ -18,8 +18,8 @@ use Xplaya\Core\Infrastructure\SchemaJobStateMachine;
  * own tables are read and written with fixed, simply-keyed queries, so
  * there is no need for Doctrine DBAL here. One class implements both
  * interfaces because both read and write the same tables and run the same
- * DDL - splitting the interfaces was about the Access/Contract boundary
- * (docs/10 §7), not about needing two implementations.
+ * DDL - splitting the interfaces was about the Access/Contract boundary,
+ * not about needing two implementations.
  */
 final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGatewayInterface
 {
@@ -82,7 +82,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     }
 
     // ------------------------------------------------------------------
-    // SchemaGatewayInterface - entity/field definitions (docs/10 §7)
+    // SchemaGatewayInterface - entity/field definitions
     // ------------------------------------------------------------------
 
     public function findEntityDefinitionByName(string $name): ?array
@@ -177,13 +177,23 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         $stmt->execute(['id' => $entityDefinitionId, 'isCustomizable' => $isCustomizable ? 1 : 0]);
     }
 
+    public function deleteEntityDefinition(string $id): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('entity_definition')}
+             SET deleted = 1, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id]);
+    }
+
     public function createEntityTable(string $tableName, bool $supportsOwnScope): void
     {
         $this->assertIdentifier($tableName);
         $physical = $this->naming->physical($tableName);
 
         // Mirrors every hand-written entity's system columns exactly
-        // (docs/10 §7 "Columnas de auditoría") - only assignedUserId is
+        // ("Columnas de auditoría") - only assignedUserId is
         // conditional, on the same flag ScopeResolver uses for 'own'.
         $columns = [
             'id VARCHAR(24) NOT NULL',
@@ -243,7 +253,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, logical_name, column_name, field_type, nullable, deprecated
+            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
         );
@@ -260,8 +270,22 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'columnName' => $row['column_name'],
             'type' => $row['field_type'],
             'nullable' => (bool) $row['nullable'],
+            'isPersonalData' => (bool) $row['is_personal_data'],
             'deprecated' => (bool) $row['deprecated'],
+            'defaultValue' => $row['default_value'],
         ];
+    }
+
+    public function fieldLogicalNames(string $entityDefinitionId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT logical_name
+             FROM {$this->naming->physical('field_definition')}
+             WHERE entity_definition_id = :entityDefinitionId AND deleted = 0"
+        );
+        $stmt->execute(['entityDefinitionId' => $entityDefinitionId]);
+
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
 
     public function findFieldDefinitionById(string $id): ?array
@@ -371,6 +395,62 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         $stmt->execute(['id' => $fieldDefinitionId]);
     }
 
+    public function deleteFieldDefinition(string $id): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET deleted = 1, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id]);
+    }
+
+    public function updateFieldDefinition(
+        string $id,
+        ?string $defaultValue,
+        bool $isPersonalData,
+        bool $nullable,
+    ): void {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET default_value = :defaultValue, is_personal_data = :isPersonalData, nullable = :nullable, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'defaultValue' => $defaultValue,
+            'isPersonalData' => $isPersonalData ? 1 : 0,
+            'nullable' => $nullable ? 1 : 0,
+        ]);
+    }
+
+    public function modifyColumn(
+        string $tableName,
+        string $columnName,
+        FieldType $type,
+        bool $nullable,
+        ?string $defaultValue,
+    ): void {
+        $this->assertIdentifier($tableName);
+        $this->assertIdentifier($columnName);
+
+        $physical = $this->naming->physical($tableName);
+        $sqlType = $this->sqlTypeFor($type);
+        $nullSql = $nullable ? 'NULL' : 'NOT NULL';
+        $defaultSql = $defaultValue !== null ? ' DEFAULT ' . $this->pdo->quote($defaultValue) : '';
+
+        $sql = sprintf(
+            'ALTER TABLE `%s` MODIFY COLUMN `%s` %s %s%s',
+            $physical,
+            $columnName,
+            $sqlType,
+            $nullSql,
+            $defaultSql,
+        );
+
+        $this->pdo->exec($sql);
+    }
+
     public function countRows(string $tableName): int
     {
         $this->assertIdentifier($tableName);
@@ -380,7 +460,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     }
 
     // ------------------------------------------------------------------
-    // SchemaGatewayInterface - cambio de tipo de un campo (docs/10 §8)
+    // SchemaGatewayInterface - cambio de tipo de un campo
     // ------------------------------------------------------------------
 
     public function insertSchemaJob(
@@ -536,16 +616,16 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     /**
      * FieldType::Enum has no mapping here on purpose - it would need a
      * value set this schema does not model yet, and SchemaSynchronizer
-     * rejects it before addColumn() is ever called (docs/10 §7).
+     * rejects it before addColumn() is ever called.
      *
      * FieldType::Id DOES map here, to VARCHAR(24) - the exact shape every
      * id column in this schema already has (createEntityTable() above:
      * `id`, `created_by_id`, `modified_by_id`, `assigned_user_id`, all
-     * VARCHAR(24), matching IdGeneratorInterface's own id format). Until
-     * docs/20, addColumn() was simply never called with FieldType::Id -
+     * VARCHAR(24), matching IdGeneratorInterface's own id format). Before
+     * relations existed, addColumn() was simply never called with FieldType::Id -
      * addField()'s public gate excludes it (still does, on purpose: an
      * administrator adding an ordinary field never needs it) and nothing
-     * else called addColumn() at all. docs/20's createRelation() is the
+     * else called addColumn() at all. createRelation() is the
      * first caller that legitimately does: a relation's FK column is
      * exactly this shape - a reference to another row's `id` - and
      * SchemaSynchronizer::provisionField() reaches this directly with
@@ -562,7 +642,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             FieldType::Bool => 'TINYINT(1)',
             FieldType::DateTime => 'DATETIME',
             FieldType::Enum => throw new \LogicException(sprintf(
-                'SchemaGateway cannot map FieldType::%s to a SQL column type in this phase (docs/10 §7).',
+                'SchemaGateway cannot map FieldType::%s to a SQL column type in this phase.',
                 $type->name,
             )),
         };
@@ -573,7 +653,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
      * from sqlTypeFor() above, which is column DDL syntax (e.g. CAST has
      * no VARCHAR, TINYINT, or TEXT target; it has CHAR and SIGNED). Only
      * ever called with a $type from SchemaSynchronizer's own supported
-     * transition matrix (docs/10 §8), never directly from user input.
+     * transition matrix, never directly from user input.
      */
     private function castTypeFor(FieldType $type): string
     {
@@ -584,7 +664,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             FieldType::Text => 'CHAR',
             FieldType::DateTime => 'DATETIME',
             FieldType::Id, FieldType::Enum => throw new \LogicException(sprintf(
-                'SchemaGateway cannot CAST into FieldType::%s (docs/10 §8).',
+                'SchemaGateway cannot CAST into FieldType::%s.',
                 $type->name,
             )),
         };

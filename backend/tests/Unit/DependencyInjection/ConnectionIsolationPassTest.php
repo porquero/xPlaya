@@ -79,7 +79,7 @@ final class ConnectionIsolationPassTest extends TestCase
 
     public function test_the_service_credential_gateway_is_also_allowlisted(): void
     {
-        // Added alongside docs/12: resolving a bearer token happens before
+        // Resolving a bearer token happens before
         // a UserContext exists, so it cannot go through DataAccess either -
         // the same exception PdoPermissionGateway already has, for the
         // same reason.
@@ -102,7 +102,7 @@ final class ConnectionIsolationPassTest extends TestCase
 
     public function test_the_schema_gateway_is_also_allowlisted(): void
     {
-        // Added alongside docs/10 §7: entity_definition/field_definition
+        // entity_definition/field_definition
         // and the DDL that materialises them are bootstrapping data
         // DataAccess itself depends on to know a table's shape, so this
         // cannot go through DataAccess either - same exception as

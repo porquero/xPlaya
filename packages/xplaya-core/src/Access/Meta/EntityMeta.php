@@ -7,7 +7,7 @@ namespace Xplaya\Core\Access\Meta;
 /**
  * Everything the engine knows about an entity - and the ONLY thing it knows.
  *
- * This is the load-bearing decision of the whole design (docs/04 §1):
+ * This is the load-bearing decision of the whole design:
  * ScopeResolver, FieldSecurity, DataAccess and RowMapper depend on this
  * value object and never on whatever produced it. In Phase 1 the producer
  * is a hand-written PHP class per entity (Schema\Definition\*Definition); in
@@ -23,7 +23,7 @@ namespace Xplaya\Core\Access\Meta;
  *
  * The logical (camelCase) / physical (snake_case) split lives in
  * FieldDefinition; columnFor()/logicalNameFor() are the only sanctioned
- * translation between the two (docs/04 §2).
+ * translation between the two.
  */
 final class EntityMeta
 {
@@ -37,7 +37,7 @@ final class EntityMeta
      * @param ?string $formulaOnCreate One script, evaluated by
      *        FormulaEvaluatorInterface before a create() writes this
      *        entity - one "campo: expresión" per line, null when nothing
-     *        is configured (docs/19). Populated by
+     *        is configured. Populated by
      *        CompositeEntityMetaProvider from xplaya_entity_formula,
      *        never by EntityDefinition::toMeta() or DbEntityMetaProvider
      *        directly - see that class for why.
@@ -118,7 +118,7 @@ final class EntityMeta
 
     /**
      * Retired fields: the column and its data are still there, but nothing
-     * reads or writes them through the engine (docs/10).
+     * reads or writes them through the engine.
      *
      * @return array<int, FieldDefinition>
      */
@@ -129,7 +129,7 @@ final class EntityMeta
 
     /**
      * Fields holding personal data. Deliberately unrelated to permissions:
-     * this list never decides what an actor may read (docs/08 §2).
+     * this list never decides what an actor may read.
      *
      * @return array<int, FieldDefinition>
      */

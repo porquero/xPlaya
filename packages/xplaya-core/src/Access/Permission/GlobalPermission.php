@@ -8,7 +8,7 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
 
 /**
  * Role-level permissions: the ones that hang off no entity at all, taken
- * from EspoCRM's own Role "Permissions" tab (docs/09).
+ * from EspoCRM's own Role "Permissions" tab.
  *
  * They are a THIRD axis, alongside entity/action permissions and field
  * permissions. Nothing encloses them, so an unset one grants nothing -
@@ -38,7 +38,7 @@ enum GlobalPermission: string
 
     /**
      * View and erase (anonymize) personal data (FieldDefinition::$isPersonalData).
-     * yes/no. ENFORCED - see Access\DataPrivacy (docs/08 §2).
+     * yes/no. ENFORCED - see Access\DataPrivacy.
      */
     case DataPrivacy = 'dataPrivacy';
 

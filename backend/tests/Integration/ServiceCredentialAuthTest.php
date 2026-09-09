@@ -15,7 +15,7 @@ use Xplaya\Core\Security\ServiceCredential\ServiceCredentialUser;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
- * The auth half of docs/12, end to end against a real database: a bearer
+ * The auth half of service-credential authentication, end to end against a real database: a bearer
  * token in, a working UserContext out, through the exact chain a real HTTP
  * request takes on the `api` firewall - ApiTokenHandler resolves the token
  * against xplaya_user (ServiceCredentialGateway, real SQL), Symfony wraps
@@ -113,7 +113,7 @@ final class ServiceCredentialAuthTest extends KernelTestCase
      * The point of the whole chain: once resolved, the token behaves
      * exactly like any other actor with role-integration's permissions -
      * read-all on every entity (seed_demo.sql), with creditLimit masked
-     * out (the same field restriction role-sales-rep gets, docs/08).
+     * out (the same field restriction role-sales-rep gets).
      */
     public function test_the_resolved_credential_reads_through_the_real_permission_engine(): void
     {

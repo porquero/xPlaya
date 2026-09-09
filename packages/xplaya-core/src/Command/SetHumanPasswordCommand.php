@@ -15,9 +15,9 @@ use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Security\Human\XplayaUser;
 
 /**
- * Sets or resets a human user's login password (docs/13): without a UI,
+ * Sets or resets a human user's login password: without a UI,
  * this is the only way one gets set - the same reasoning as
- * xplaya:api-credential:create for service tokens (docs/12 §6). Uses
+ * xplaya:api-credential:create for service tokens. Uses
  * findIdByEmail(), never findActiveByEmail(): the whole point is to set
  * the FIRST password for a seeded user who does not have one yet, which
  * findActiveByEmail() would treat as "no such user" (see

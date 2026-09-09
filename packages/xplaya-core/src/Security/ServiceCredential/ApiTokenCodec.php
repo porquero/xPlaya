@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Xplaya\Core\Security\ServiceCredential;
 
 /**
- * Generates and verifies service-credential tokens as selector + verifier
- * (docs/12 section 2). Deliberately NOT password_hash()/bcrypt: a token is
+ * Generates and verifies service-credential tokens as selector + verifier.
+ * Deliberately NOT password_hash()/bcrypt: a token is
  * 32 random bytes from random_bytes(), not something a person chose, so
  * there is no dictionary of candidates to make expensive to try - a fast
  * hash bought nothing there and would only slow down every request. What a

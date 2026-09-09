@@ -19,7 +19,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
- * POST /admin/schema/entities/{entity}/customization/toggle (docs/18) -
+ * POST /admin/schema/entities/{entity}/customization/toggle -
  * enciende o apaga is_customizable sobre una entidad YA administrada
  * (creada de una con createEntity(), o abierta con
  * enableCustomization()). Nunca borra ni deprecia un campo ya agregado -

@@ -13,8 +13,8 @@ namespace Xplaya\Core\Access\Contract;
  * forma estática, y eso tenía dos costos que no se veían:
  *
  *  - Access quedaba dependiendo de Infrastructure, que es la frontera que
- *    justamente hace posible publicar xplaya/access por separado
- *    (docs/11 §4). Una violación silenciosa, porque compilaba igual.
+ *    justamente hace posible publicar xplaya/access por separado.
+ *    Una violación silenciosa, porque compilaba igual.
  *  - Una llamada estática no se puede sustituir en un test, así que no hay
  *    manera de fijar el id de un registro creado y afirmar sobre él.
  *

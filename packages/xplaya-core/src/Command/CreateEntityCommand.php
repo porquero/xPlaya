@@ -15,9 +15,9 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * Provisions a new entity - an empty table with system columns only,
- * verified against information_schema before it is offered anywhere
- * (docs/10 §1/§4/§7). No UI exists yet, so this is the only door - same
- * reasoning as CreateApiCredentialCommand (docs/12 §6). Fields are added
+ * verified against information_schema before it is offered anywhere.
+ * No UI exists yet, so this is the only door - same
+ * reasoning as CreateApiCredentialCommand. Fields are added
  * afterward, one at a time, with xplaya:schema:add-field.
  */
 #[AsCommand(

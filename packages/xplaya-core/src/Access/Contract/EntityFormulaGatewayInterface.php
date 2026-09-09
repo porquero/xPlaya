@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access\Contract;
 
 /**
- * Reads and writes xplaya_entity_formula (docs/19) - one script per entity
+ * Reads and writes xplaya_entity_formula - one script per entity
  * per event, independent of xplaya_entity_definition on purpose: a
  * computed-field script only ever touches fields that already exist, so it
- * needs no "managed"/"customizable" gate (docs/17, docs/18) and works the
+ * needs no "managed"/"customizable" gate and works the
  * same for a pure code entity that was never opened up for customization.
  *
  * Lives in Access/Contract for the same reason SchemaGatewayInterface does:

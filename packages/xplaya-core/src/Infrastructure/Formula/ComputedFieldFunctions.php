@@ -8,8 +8,8 @@ use Symfony\Component\ExpressionLanguage\ExpressionFunction;
 use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
 
 /**
- * The fixed, code-reviewed function catalogue computed fields can call
- * (docs/19) - this IS the security boundary FormulaEvaluatorInterface's
+ * The fixed, code-reviewed function catalogue computed fields can call -
+ * this IS the security boundary FormulaEvaluatorInterface's
  * docblock describes, not a list checked at runtime against a text file.
  * Adding a function means adding a case here, reviewed like any other
  * code change; nothing an administrator types into a formula can reach

@@ -6,8 +6,7 @@ namespace Xplaya\Core\Access\Permission;
 
 /**
  * The values a role-level permission can take, matching EspoCRM's own
- * vocabulary: yes/no for the boolean ones, all/team/no for the scoped ones
- * (docs/09).
+ * vocabulary: yes/no for the boolean ones, all/team/no for the scoped ones.
  *
  * "Not set" is deliberately NOT a case here: it is the absence of a row,
  * not a value. A role that says nothing contributes nothing to the merge,

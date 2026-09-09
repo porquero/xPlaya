@@ -10,7 +10,7 @@ use PDO;
 /**
  * The single point where the DBAL connection is unwrapped into a native
  * PDO handle, so the permission gateway keeps its plain-PDO implementation
- * (verified in docs/05) while the app still has one connection, one pool
+ * while the app still has one connection, one pool
  * and one place that configures it.
  *
  * This class is on ConnectionIsolationPass::ALLOWED precisely because it

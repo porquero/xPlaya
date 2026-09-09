@@ -20,7 +20,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
- * POST /admin/schema/entities/{entity}/customization/enable (docs/18) - el
+ * POST /admin/schema/entities/{entity}/customization/enable - el
  * botón "Habilitar personalización" para una entidad de código
  * (EntityRegistry: Account, Contact, Task, User, Team, Role) que todavía no
  * tiene fila en xplaya_entity_definition. Llama a

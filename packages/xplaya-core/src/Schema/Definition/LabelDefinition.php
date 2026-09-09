@@ -11,8 +11,8 @@ use Xplaya\Core\Access\Meta\Layout;
 use Xplaya\Core\Schema\EntityDefinition;
 
 /**
- * Etiquetas administrables desde el CRUD generico (docs/27), igual que Role
- * (docs/22): una entidad definida en codigo, sin relaciones, expuesta por
+ * Etiquetas administrables desde el CRUD generico, igual que Role: una
+ * entidad definida en codigo, sin relaciones, expuesta por
  * las mismas pantallas List/Detail/New/Edit que cualquier entidad de
  * negocio - sin escribir una pantalla propia.
  *
@@ -21,9 +21,9 @@ use Xplaya\Core\Schema\EntityDefinition;
  * el singular, '{Entity}.plural' para el plural, y '{Entity}.{field}' para
  * un campo o relacion puntual ('Account.creditLimit'). Administrar una
  * traduccion, agregar un idioma nuevo, o usar una palabra distinta para el
- * mismo concepto segun el rubro del cliente (docs/27: "Descripcion/Detalle,
+ * mismo concepto segun el rubro del cliente ("Descripcion/Detalle,
  * Cuenta/Cliente") es todo la misma operacion: crear o editar una fila
- * aca, sin tocar codigo ni redeployar - lo que docs/04 §7 dejaba pendiente
+ * aca, sin tocar codigo ni redeployar - algo que antes quedaba pendiente
  * como "no hay resolucion todavia".
  */
 final class LabelDefinition extends EntityDefinition
