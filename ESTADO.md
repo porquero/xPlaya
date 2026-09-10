@@ -10,6 +10,7 @@ actualiza en cada sesión — si algo de acá no coincide con `CLAUDE.md`,
 
 | Ítem | Estado |
 |---|---|
+| Formato de campo (Teléfono/Correo/Web, sin catálogo de Listas todavía — sigue B007), selector único de "Tipo" (ya no un segundo select de "Formato esperado"), y autocompletado de nombre lógico/columna al crear un campo (docs/42) | 🟡 Aplicado, **sin commitear** — columna nueva `format` en `xplaya_field_definition` (hay que aplicar el `ALTER TABLE` en la base), sin tabla nueva; `SchemaAddFieldPageController::UI_TYPES` funde `FieldType`+`FieldFormat` en un solo mapa para el `<select name="type">`, agregado a pedido de Cristian tras la primera prueba; falta `phpunit`/`deptrac` reales y que confirmes en el navegador |
 | 3 bugs de invalidación de caché de metadata (docs/10) | ✅ Hecho — commit `5c28482` |
 | Cuadro de búsqueda en vistas de lista (docs/12 §6) | ✅ Hecho — commit `5c28482` |
 | Toolbar de página en 3 filas: sesión / búsqueda / acciones (docs/29) | ✅ Hecho — commit `f72aba4` |
@@ -23,8 +24,9 @@ actualiza en cada sesión — si algo de acá no coincide con `CLAUDE.md`,
 | Link personalizado en el menú, URL interna o externa (docs/35) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales (incluye el cambio de `schema.sql`) y que confirmes en el navegador |
 | Limpieza: sin referencias a `docs/NN` en 197 archivos de código; regla 14 nueva y permanente (docs/36) | 🟡 Aplicado, **sin commitear** — solo texto de comentarios/mensajes, sin cambios de lógica; igual conviene correr `phpunit`/`deptrac` una vez para confirmar |
 | B009: etiquetas administrables en las pantallas de administración de esquema (docs/37) | 🟡 Aplicado, **sin commitear** — solo Twig/JS, no requiere phpunit/deptrac; falta que confirmes en el navegador |
-| B019: layouts administrables de detalle/formulario — grid de 12 unidades, editor con GridStack.js (docs/38 diseño, docs/39 implementación) | 🟡 Aplicado, **sin commitear** — falta correr `bin/console importmap:require gridstack` (+ su CSS), aplicar el `CREATE TABLE xplaya_entity_layout` nuevo en la base, `phpunit`/`deptrac` reales, tests nuevos (no se escribieron en esta ronda), y que pruebes el editor en el navegador |
+| B019: layouts administrables de detalle/formulario — grid de 12 unidades, editor con GridStack.js (docs/38 diseño, docs/39 implementación) | 🟡 Aplicado, **sin commitear** — dos causas distintas detrás del "no puedo arrastrar", las dos resueltas: (1) `sortablejs`/`gridstack` estaban instalados solo en WSL, y al traer `assets/vendor/{gridstack,sortablejs}` a Windows quedó afuera el `importmap.php` actualizado — se agregaron a mano las tres entradas que faltaban (`sortablejs@1.15.7`, `gridstack@13.2.0`, `gridstack/dist/gridstack.min.css`); (2) con el paquete ya resuelto, `acceptWidgets: true` en `app.js` seguía rechazando el drop en silencio porque ese valor le exige al elemento arrastrado matchear `.grid-stack-item` (la clase que GridStack agrega recién a las celdas YA puestas en una grilla, no a las filas de "Campos disponibles") — cambiado a `acceptWidgets: '.layout-available-field'`, el mismo selector que ya usa `GridStack.setupDragIn()`, ver docs/39 punto 5. Ojo aparte: `assets/vendor/installed.php` (bookkeeping de `importmap:require`/`update`, no se usa en runtime) sigue siendo el de antes de WSL — no bloquea nada, pero conviene traerlo si en algún momento corrés `importmap:update`/`outdated` sobre estos paquetes. Falta aplicar el `CREATE TABLE xplaya_entity_layout` en la base, `phpunit`/`deptrac` reales, tests nuevos, y volver a probar el editor en el navegador |
 | Franja fija de auditoría en el detalle: usuario asignado, creado/modificado por y cuándo, equipos vía `entity_team`, todo en una línea y con "Usuario asignado"/"Equipos" editables con permiso (docs/40) | 🟡 Aplicado, **sin commitear** — sin tabla ni columna nueva, dos endpoints POST nuevos (`EntityAssignController`, `EntityTeamsController`) que solo llaman al `DataAccess::update()` de siempre; falta `phpunit`/`deptrac` reales y que confirmes en el navegador (incluida la reasignación/cambio de equipos en vivo) |
+| B001 (parcial): contraseña y equipos de usuario desde `/entities/User/new` y `/edit`, admin-only (docs/41) | 🟡 Aplicado, **sin commitear** — método nuevo `HumanUserGatewayInterface::replaceUserTeams()` (tabla `xplaya_user_team`, ya existía), sin tabla ni columna nueva; "es administrador" queda fuera a propósito, sigue por consola; falta `phpunit`/`deptrac` reales y que pruebes en el navegador: crear usuario con contraseña y equipos, editar solo equipos sin tocar contraseña, confirmar que un usuario `service` no puede recibir contraseña por acá |
 
 ## Hecho (commiteado y verificado), más reciente primero
 
@@ -60,7 +62,6 @@ de la primera columna.
 
 | ID | Área | Qué falta | Referencia |
 |---|---|---|---|
-| B001 | Usuarios | Alta y gestión de equipos desde UI (hoy solo consola: `xplaya:user:set-password`/`set-admin`) | — |
 | B003 | Permisos | Ocultar en el CRUD las acciones que el rol no tiene permitidas (hoy se entera recién al enviar) | docs/14 §6 |
 | B004 | Relaciones | Escritor de junction genérico para `ManyToMany` | docs/21 §5 |
 | B005 | Relaciones | `Uno a Uno` y self-relations | docs/20 §5 |
@@ -73,14 +74,23 @@ de la primera columna.
 | B016 | Datos personales | Exponer `DataPrivacy` operativamente (consola o API — hoy solo PHP directo) | docs/08 §2 |
 | B017 | Deuda técnica | `ApiTokenCodecTest`: `@dataProvider` por docblock (deprecado en PHPUnit 11) → atributo `#[DataProvider]` | 1 línea, ofrecido y sin confirmar |
 | B018 | Infra | Checklist de subida de LTS de Symfony, cuando toque (política de todas las instancias juntas) | docs/06 |
+| B020 | Deuda técnica | Menú: un link personalizado no deja el grupo desplegado al navegar a su URL, a diferencia de otros ítems (ej.: el grupo se despliega solo en `/entities/Label`, no en `/admin/permissions` agregado como link personalizado) | docs/35 |
+| B021 | Deuda técnica | En `/admin/schema/entities/{entity}/fields/{campo}/change-type`, el `div.alert-info` que explica el expand-and-contract cita "(regla 11)" en texto de cara al usuario — información interna del proyecto filtrada a la UI, mismo espíritu que la regla 14 (nunca citar referencias internas fuera de `docs/*.md`/`CLAUDE.md`/`ESTADO.md`), aunque regla 14 en sí habla de `docs/NN`, no de "reglas" numeradas | docs/31, `Resources/views/admin/schema/field_type_change.html.twig` |
+| B022 | Deuda técnica | En `/admin/schema/entities/{Entidad}`, cambiar el texto del botón "Ver registros" por "Ver {Entidad en plural}" | `Resources/views/admin/schema/{list,entity_detail}.html.twig` |
+| B023 | Deuda técnica | En `/entities/User/{id}/edit`, el campo "Equipos" no muestra el listado al hacer click (recién filtra cuando se escribe) — el buscador compartido (`relation-picker-search`) solo dispara `runSearch()` en el evento `input`, sin uno en foco/click que liste sin filtro todavía; afecta a todo picker que use el mismo componente, no solo Equipos | docs/41, `backend/assets/app.js` (`runSearch`) |
 
 ## Cómo usar esto
 
 - ¿Por dónde seguir? Mirá "Pendiente" y elegí una fila por su ID
-  (B001-B018) — cada una es independiente, ninguna bloquea a otra salvo
+  (B002-B018, B020-B023) — cada una es independiente, ninguna bloquea a otra salvo
   que se indique lo contrario. Para arrancar, decime "Continúa con BXXX".
 - ¿Algo se ve raro o incompleto? El detalle completo (decisiones,
   contrapuntos, qué se evaluó y se descartó) está en el `docs/NN-*.md` de
   la columna Referencia — este archivo es solo el resumen ejecutivo.
+- ¿Encontraste al probar en vivo un ajuste o fix chico que no amerita
+  parar a resolverlo ya? Decime "Deuda técnica: *descripción*" y lo agrego
+  a "Pendiente" con Área "Deuda técnica" y el próximo ID libre (mismo
+  criterio que B017) — queda anotado sin tocar código hasta que pidas
+  explícitamente "Continúa con BXXX" sobre esa fila.
 - Este archivo lo mantiene al día quien te asista en cada sesión; si una
   fila queda vieja, avisá para corregirla.

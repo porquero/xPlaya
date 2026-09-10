@@ -17,6 +17,7 @@ use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
@@ -249,10 +250,23 @@ final class SchemaSynchronizer
         bool $nullable,
         ?string $defaultValue = null,
         bool $isPersonalData = false,
+        ?FieldFormat $format = null,
     ): void {
         if (in_array($type, self::UNSUPPORTED_FIELD_TYPES, true)) {
             throw new \InvalidArgumentException(sprintf(
                 'FieldType::%s is not supported by this phase of SchemaSynchronizer.',
+                $type->name,
+            ));
+        }
+
+        // $format es una pista de formato SOLO para texto corto (VARCHAR) -
+        // Teléfono/Correo no son un FieldType nuevo a propósito (ver
+        // FieldFormat), así que este es el único lugar que impide colarlo
+        // en un Int, un DateTime, etc.
+        if ($format !== null && $type !== FieldType::String) {
+            throw new \InvalidArgumentException(sprintf(
+                'El formato "%s" solo aplica a campos de tipo "Texto corto" (String), no a "%s".',
+                $format->value,
                 $type->name,
             ));
         }
@@ -288,7 +302,7 @@ final class SchemaSynchronizer
             );
         }
 
-        $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData);
+        $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format);
     }
 
     /**
@@ -319,6 +333,7 @@ final class SchemaSynchronizer
         bool $nullable,
         ?string $defaultValue,
         bool $isPersonalData,
+        ?FieldFormat $format = null,
     ): string {
         $entity = $this->schema->findEntityDefinitionByName($entityName)
             ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -380,6 +395,7 @@ final class SchemaSynchronizer
             $nullable,
             $defaultValue,
             $isPersonalData,
+            $format,
         );
 
         $this->schema->markFieldReady($fieldId);

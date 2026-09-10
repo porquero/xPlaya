@@ -9,9 +9,12 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
@@ -19,6 +22,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -27,6 +31,7 @@ use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Http\EntityFormFields;
+use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -44,6 +49,13 @@ use Xplaya\Core\Security\UserContextFactory;
  * but the form itself only offers inputs for
  * DataAccess::creatableFieldNames(), so a field this actor may not set
  * never gets the chance to trip that exception in the first place.
+ *
+ * For type === 'User' only, this screen also sets an initial password and
+ * team membership right after create() - see
+ * EntityEditPageController::applyUserExtras()'s docblock for why neither
+ * can go through DataAccess::create() itself (passwordHash is Internal,
+ * User::supportsTeamScope is false) and why ROLE_ADMIN is required here
+ * independently of this actor's row/field ACL on User.
  */
 #[AsController]
 final class EntityCreatePageController
@@ -57,6 +69,9 @@ final class EntityCreatePageController
         private readonly EntityFormFields $formFields,
         private readonly UrlGeneratorInterface $router,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly HumanUserGatewayInterface $humanUsers,
+        private readonly UserPasswordHasherInterface $passwordHasher,
+        private readonly AuthorizationCheckerInterface $authorizationChecker,
     ) {
     }
 
@@ -80,6 +95,17 @@ final class EntityCreatePageController
 
             try {
                 $id = $this->dataAccess->create($type, $data, $actor);
+
+                // Ver EntityEditPageController::applyUserExtras() - misma
+                // guardia, mismo sentinel _userExtrasPresent (solo lo manda
+                // entity/new.html.twig si la sección se renderizó, lo que ya
+                // exigió ROLE_ADMIN del lado del Twig).
+                if ($type === 'User' && $request->request->has('_userExtrasPresent')) {
+                    $userNotices = $this->applyUserExtras($id, (string) ($data['userType'] ?? 'regular'), (string) ($data['email'] ?? ''), $request);
+                    foreach ($userNotices as $userNotice) {
+                        $request->getSession()->getFlashBag()->add('success', $userNotice);
+                    }
+                }
 
                 return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
             } catch (AccessException $e) {
@@ -209,5 +235,42 @@ final class EntityCreatePageController
         }
 
         return $labels;
+    }
+
+    /**
+     * Same as EntityEditPageController::applyUserExtras() - kept as its own
+     * private copy rather than a shared service, matching how
+     * assignableUsers()/relationLabels() above are already duplicated
+     * between the two controllers. See that method's docblock for the full
+     * reasoning (why password/equipos cannot go through DataAccess::create()
+     * itself, and why ROLE_ADMIN is checked here independently of this
+     * actor's row/field ACL on User).
+     *
+     * @return array<int, string>
+     */
+    private function applyUserExtras(string $userId, string $userType, string $email, Request $request): array
+    {
+        if (!$this->authorizationChecker->isGranted('ROLE_ADMIN')) {
+            throw new AccessDeniedException('Solo un administrador puede fijar la contraseña o los equipos de un usuario.');
+        }
+
+        $notices = [];
+
+        $password = (string) $request->request->get('_password', '');
+        if ($password !== '') {
+            if ($userType !== 'regular') {
+                $notices[] = 'La contraseña no se aplicó: solo los usuarios de tipo "Regular" inician sesión con contraseña.';
+            } else {
+                $placeholder = new XplayaUser($userId, '', $email, null, []);
+                $hash = $this->passwordHasher->hashPassword($placeholder, $password);
+                $this->humanUsers->updatePasswordHash($userId, $hash);
+                $notices[] = 'Contraseña asignada.';
+            }
+        }
+
+        $teamIds = array_values(array_unique(array_map('strval', $request->request->all('_teamIds'))));
+        $this->humanUsers->replaceUserTeams($userId, $teamIds);
+
+        return $notices;
     }
 }

@@ -15,6 +15,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
@@ -67,7 +68,30 @@ final class EntityDetailPageController
             'row' => $row,
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor),
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
+            'fieldFormats' => $this->fieldFormats($meta),
         ]));
+    }
+
+    /**
+     * Nombre lógico => 'phone'/'email' para todo campo String con
+     * FieldFormat seteado - lo único que entity/detail.html.twig necesita
+     * para decidir si una celda se pinta como link `tel:`/`mailto:` en vez
+     * de texto plano. Un campo sin formato, o de cualquier otro tipo,
+     * simplemente no aparece acá - el mismo criterio "solo por razón
+     * positiva" que ya usa RowMapper::toPayload().
+     *
+     * @return array<string, string>
+     */
+    private function fieldFormats(EntityMeta $meta): array
+    {
+        $formats = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type === FieldType::String && $field->format !== null) {
+                $formats[$field->logicalName] = $field->format->value;
+            }
+        }
+
+        return $formats;
     }
 
     /**

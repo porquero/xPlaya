@@ -132,6 +132,12 @@
                                     <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
                                 {% elseif field.widget == 'datetime' %}
                                     <input type="datetime-local" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'tel' %}
+                                    <input type="tel" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'email' %}
+                                    <input type="email" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'url' %}
+                                    <input type="url" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}" placeholder="https://">
                                 {% else %}
                                     <input type="text" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
                                 {% endif %}

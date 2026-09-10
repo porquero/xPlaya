@@ -39,4 +39,22 @@ interface HumanUserGatewayInterface
      * follows for a sensitive, narrowly-scoped field.
      */
     public function setAdmin(string $userId, bool $isAdmin): void;
+
+    /**
+     * Sets this user's team membership (`xplaya_user_team`) to exactly
+     * $teamIds - the human-user-membership counterpart to
+     * DataAccess/DbalEntityGateway::replaceTeams(), which only ever writes
+     * `xplaya_entity_team` (a business record's own team scope, e.g. which
+     * team(s) an Account belongs to). The two tables answer different
+     * questions - "which teams can see this Account" vs. "which teams is
+     * this User a member of" - and DataAccess::resolveTeams() refuses a
+     * 'teams' payload for User outright (EntityMeta::$supportsTeamScope is
+     * false for it), so this cannot go through the generic write path at
+     * all; it needs its own method here, the same way updatePasswordHash()
+     * and setAdmin() already have their own instead of a generic "update
+     * user".
+     *
+     * @param array<int, string> $teamIds
+     */
+    public function replaceUserTeams(string $userId, array $teamIds): void;
 }

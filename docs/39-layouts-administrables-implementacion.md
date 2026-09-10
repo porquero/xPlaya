@@ -163,6 +163,28 @@ regla numerada (1 a 12) arriba de la grilla del editor, como referencia
 visual fija contra el ancho variable de las celdas — puro Twig/CSS
 (`entity_layout.html.twig`, `app.css`), sin ninguna lógica nueva.
 
+5. **`acceptWidgets: true` rechazaba en silencio cualquier campo arrastrado
+   desde "Campos disponibles".** Reportado en vivo ya con GridStack
+   instalado y `sortablejs` andando bien en el menú (docs/28) — así que no
+   era un problema de paquete, era GridStack mismo rechazando el drop.
+   Causa: `acceptWidgets: true` no es una lista blanca abierta, es un atajo
+   de la propia librería para "aceptar cualquier elemento externo que
+   matchee el selector `.grid-stack-item`" — la clase que GridStack le
+   agrega recién a las celdas que YA están adentro de una grilla, nunca a
+   las filas de "Campos disponibles" (`.layout-available-field`, simples
+   `list-group-item`). El chequeo interno de aceptación de GridStack
+   (`s.matches(o)`, con `o = ".grid-stack-item"` cuando el valor es `true`)
+   nunca daba `true` para esas filas, así que el drop se descartaba sin
+   ningún error en consola — parecía "no pasa nada" al soltar. Se cambió
+   `acceptWidgets: true` por `acceptWidgets: '.layout-available-field'` en
+   `app.js` — el MISMO selector que ya recibe `GridStack.setupDragIn()` un
+   poco más abajo, que es como tiene que ser: la grilla acepta exactamente
+   lo que la lista de disponibles ofrece arrastrar. No afecta reordenar o
+   redimensionar una celda que ya está adentro de la grilla — GridStack
+   acepta ese caso por una rama completamente distinta (compara si el
+   widget ya pertenece a esta misma instancia de grid), antes de siquiera
+   mirar `acceptWidgets`.
+
 ## Qué queda fuera, a propósito
 
 Sin cambios respecto a lo ya decidido en docs/38 §6: grupos de campos con

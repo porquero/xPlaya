@@ -16,4 +16,7 @@ return [
     '@tabler/core/dist/css/tabler.min.css' => ['version' => '1.4.0', 'type' => 'css'],
     '@tabler/core/dist/js/tabler.min.js' => ['version' => '1.4.0'],
     '@tabler/icons-webfont/dist/tabler-icons.min.css' => ['version' => '3.46.0', 'type' => 'css'],
+    'sortablejs' => ['version' => '1.15.7'],
+    'gridstack' => ['version' => '13.2.0'],
+    'gridstack/dist/gridstack.min.css' => ['version' => '13.2.0', 'type' => 'css'],
 ];

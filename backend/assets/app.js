@@ -576,7 +576,17 @@ document.addEventListener('DOMContentLoaded', function () {
         // redimensionó - fila vacía de por medio incluida.
         float: true,
         margin: 4,
-        acceptWidgets: true,
+        // Bug real (reportado en vivo): `acceptWidgets: true` le dice a
+        // GridStack que solo acepte un drop externo cuyo elemento arrastrado
+        // matchee el selector ".grid-stack-item" (su propio default cuando
+        // el valor es `true`, no una lista blanca abierta) - las filas de
+        // "Campos disponibles" son ".layout-available-field" comunes, nunca
+        // ".grid-stack-item" (esa clase la agrega GridStack recién a las
+        // celdas que YA están adentro de la grilla), así que la condición
+        // interna de aceptación nunca daba true y el drop se descartaba en
+        // silencio, sin error en consola. El selector tiene que ser el
+        // MISMO que el que ya recibe GridStack.setupDragIn() más abajo.
+        acceptWidgets: '.layout-available-field',
     }, gridEl);
 
     initialItems.forEach(function (item) {

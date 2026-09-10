@@ -14,7 +14,7 @@ namespace Xplaya\Core\Http;
 final class EntityFormField
 {
     /**
-     * @param 'text'|'textarea'|'number'|'decimal'|'checkbox'|'datetime'|'select'|'relation' $widget
+     * @param 'text'|'textarea'|'number'|'decimal'|'checkbox'|'datetime'|'select'|'relation'|'tel'|'email'|'url' $widget
      * @param array<int, array{value: string, label: string}> $options Only for 'select'
      * @param ?string $relationTarget 'relation' only: the entity type the picker modal searches
      * @param ?string $relationLabel 'relation' only: display text for $value, pre-resolved by the

@@ -1,0 +1,41 @@
+{#
+    Sección "Usuario" de las pantallas de alta/edición genéricas, solo para
+    type == 'User' y solo si is_granted('ROLE_ADMIN') (ver new.html.twig/
+    edit.html.twig) - contraseña y equipos, los dos campos que
+    EntityFormFields/_form_fields.html.twig nunca pueden ofrecer:
+    passwordHash es FieldVisibility::Internal (invisible al CRUD genérico
+    por diseño) y "equipos" de un User no es un campo Standard en absoluto
+    (es user_team, no entity_team - ver
+    EntityEditPageController::applyUserExtras()).
+
+    _userExtrasPresent es el sentinel que distingue, del lado del
+    controlador, "esta sección se envió" (aunque hayan quedado 0 equipos
+    marcados) de "esta sección ni siquiera se renderizó" (un actor sin
+    ROLE_ADMIN nunca la ve, así que su POST nunca la trae) - sin esto, un
+    submit de un campo cualquiera del User por alguien SIN esta sección
+    visible se interpretaría como "vaciar los equipos".
+#}
+<div class="hr-text">Usuario</div>
+
+<div class="mb-3">
+    <label class="form-label" for="user-extra-password">Contraseña</label>
+    <input type="password" class="form-control" id="user-extra-password" name="_password" autocomplete="new-password" placeholder="Dejar en blanco para no cambiarla">
+    <small class="form-hint">Solo aplica a usuarios de tipo "Regular" — los de tipo "Service" se autentican con token de API, no con contraseña.</small>
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Equipos</label>
+    <div class="mb-2 d-flex flex-wrap gap-2 relation-selected-chips" id="user-extra-teams-chips">
+        {% for team in userTeams %}
+            <span class="badge bg-blue-lt d-inline-flex align-items-center gap-1 p-2">
+                <span>{{ team.label }}</span>
+                <input type="hidden" name="_teamIds[]" value="{{ team.id }}" data-chip-id="{{ team.id }}">
+                <button type="button" class="btn-close" style="font-size:.55rem" aria-label="Quitar"></button>
+            </span>
+        {% endfor %}
+    </div>
+    <input type="text" class="form-control relation-picker-search" data-target-entity="Team" data-multi-chips="user-extra-teams-chips" placeholder="Escribí para buscar...">
+    <div class="list-group relation-picker-results"></div>
+</div>
+
+<input type="hidden" name="_userExtrasPresent" value="1">

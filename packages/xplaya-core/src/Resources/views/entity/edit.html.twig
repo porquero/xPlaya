@@ -18,6 +18,10 @@
             <form method="post" action="{{ path('xplaya_entity_edit', { type: type, id: id }) }}">
                 {% include '@XplayaCore/entity/_form_fields.html.twig' %}
 
+                {% if type == 'User' and is_granted('ROLE_ADMIN') %}
+                    {% include '@XplayaCore/entity/_user_extra_fields.html.twig' with { userTeams: userTeams|default([]) } %}
+                {% endif %}
+
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_edit') }}">
 
                 <div class="form-footer d-flex gap-2">

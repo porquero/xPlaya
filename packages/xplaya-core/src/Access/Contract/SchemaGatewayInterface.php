@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Contract;
 
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\SchemaJob;
 
@@ -93,6 +94,7 @@ interface SchemaGatewayInterface
         bool $nullable,
         ?string $defaultValue,
         bool $isPersonalData,
+        ?FieldFormat $format = null,
     ): void;
 
     /** ALTER TABLE ... ADD COLUMN, always the instant shape - nullable, or NOT NULL with an explicit default. */

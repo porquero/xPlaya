@@ -95,4 +95,67 @@ final class HumanUserGateway implements HumanUserGatewayInterface
         );
         $stmt->execute(['userId' => $userId, 'isAdmin' => $isAdmin ? 1 : 0]);
     }
+
+    /**
+     * Same delete-then-selective-upsert shape as
+     * DbalEntityGateway::replaceTeams() - plain PDO here instead of DBAL's
+     * QueryBuilder, since this whole gateway already is (see class
+     * docblock), and UPDATE-before-INSERT for the same reason that one
+     * documents: the unique key on (user_id, team_id) does not include
+     * `deleted`, so a blind insert would collide with the tombstone of a
+     * previous removal. Both statements run in one transaction - a partial
+     * write here (some teams unlinked, the loop failing halfway through
+     * re-linking the rest) would leave membership in a state nobody asked
+     * for.
+     *
+     * @param array<int, string> $teamIds
+     */
+    public function replaceUserTeams(string $userId, array $teamIds): void
+    {
+        $this->pdo->beginTransaction();
+
+        try {
+            $table = $this->naming->physical('user_team');
+
+            $sql = "UPDATE {$table} SET deleted = 1 WHERE user_id = :userId AND deleted = 0";
+            $params = ['userId' => $userId];
+
+            if ($teamIds !== []) {
+                $placeholders = [];
+                foreach ($teamIds as $i => $teamId) {
+                    $placeholders[] = ":keep{$i}";
+                    $params["keep{$i}"] = $teamId;
+                }
+                $sql .= ' AND team_id NOT IN (' . implode(', ', $placeholders) . ')';
+            }
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+
+            foreach ($teamIds as $teamId) {
+                $existsStmt = $this->pdo->prepare(
+                    "SELECT COUNT(*) FROM {$table} WHERE user_id = :userId AND team_id = :teamId"
+                );
+                $existsStmt->execute(['userId' => $userId, 'teamId' => $teamId]);
+
+                if ((int) $existsStmt->fetchColumn() > 0) {
+                    $updateStmt = $this->pdo->prepare(
+                        "UPDATE {$table} SET deleted = 0 WHERE user_id = :userId AND team_id = :teamId"
+                    );
+                    $updateStmt->execute(['userId' => $userId, 'teamId' => $teamId]);
+                    continue;
+                }
+
+                $insertStmt = $this->pdo->prepare(
+                    "INSERT INTO {$table} (user_id, team_id, deleted) VALUES (:userId, :teamId, 0)"
+                );
+                $insertStmt->execute(['userId' => $userId, 'teamId' => $teamId]);
+            }
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
 }

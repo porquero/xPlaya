@@ -35,6 +35,7 @@ interface EntityDefinitionGatewayInterface
      *     logicalName: string,
      *     column: string,
      *     type: string,
+     *     format: ?\Xplaya\Core\Access\Meta\FieldFormat,
      *     nullable: bool,
      *     isPersonalData: bool,
      * }> In creation order - that order becomes field display order via

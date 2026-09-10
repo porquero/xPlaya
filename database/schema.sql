@@ -325,6 +325,14 @@ CREATE TABLE xplaya_field_definition (
     logical_name          VARCHAR(100) NOT NULL,
     column_name           VARCHAR(64)  NOT NULL,
     field_type            VARCHAR(20)  NOT NULL,
+    -- Pista de formato (Access\Meta\FieldFormat: 'phone'/'email'), NULL en
+    -- la inmensa mayoria de los campos. Solo tiene sentido cuando
+    -- field_type = 'string' - addField() lo valida, esta columna no lo
+    -- impone (no hay CHECK ni FK a proposito, ver regla 8). No cambia el
+    -- tipo de columna fisica: sigue siendo el mismo VARCHAR que cualquier
+    -- otro String, solo afecta widget/render/validacion fuera de esta
+    -- tabla.
+    format                VARCHAR(20)  NULL,
     nullable              TINYINT(1)   NOT NULL DEFAULT 1,
     default_value         VARCHAR(255) NULL,
     is_personal_data      TINYINT(1)   NOT NULL DEFAULT 0,

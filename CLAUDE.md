@@ -135,6 +135,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Etiquetas administrables en las pantallas de administración de esquema, B009 (docs/37) | `Resources/views/admin/schema/*.html.twig` (todas), `backend/assets/app.js` |
 | Layouts administrables de detalle/formulario, grid de 12 unidades, B019 (docs/38, docs/39) | `Access/Meta/DetailLayout{,Row,Cell}.php`, `Access/Contract/LayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoLayoutGateway.php`, `Admin/SchemaSynchronizer.php::setDetailLayout()`, `Http/Controller/SchemaEntityLayout{Page,Save}Controller.php`, `Resources/views/{entity/detail,entity/_form_fields,admin/schema/entity_layout}.html.twig` |
 | Franja fija de auditoría en el detalle (usuario asignado, creado/modificado por y cuándo, equipos) — editable con permiso, docs/40 | `Http/Controller/EntityDetailPageController.php::auditInfo()`/`userField()`/`teams()`, `EntityAssignController.php`, `EntityTeamsController.php`, `Resources/views/entity/detail.html.twig`, `backend/assets/app.js` |
+| Contraseña y equipos de usuario desde la UI, B001 parcial (docs/41) | `Access/Contract/HumanUserGatewayInterface.php::replaceUserTeams()`, `Infrastructure/Persistence/HumanUserGateway.php`, `Http/Controller/Entity{Create,Edit}PageController.php::applyUserExtras()`, `Resources/views/entity/_user_extra_fields.html.twig` |
+| Formato de campo (Teléfono/Correo/Web, selector único de Tipo) y autocompletado de nombre lógico/columna (docs/42) | `Access/Meta/FieldFormat.php`, `Admin/SchemaSynchronizer.php::addField()`, `Access/RowMapper.php::toColumns()`/`assertFormat()`, `Access/Exception/InvalidFieldFormatException.php`, `Http/EntityFormFields.php::build()`, `Http/Controller/SchemaAddFieldPageController.php::UI_TYPES`, `Http/Controller/EntityDetailPageController.php`, `Resources/views/{admin/schema/field_new,entity/detail,entity/_form_fields}.html.twig` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -421,6 +423,71 @@ example" de docs/04, nunca antes conectado a nada) a filas reales de
 Account mostraba el fallback humanizado puro para cada campo aun con la
 instancia en español. Las pantallas de administración de esquema se
 conectaron después, ver docs/37.
+
+También implementado (docs/42): **formato de campo (Teléfono/Correo/Web) y
+autocompletado de nombre lógico/columna**. `Access/Meta/FieldFormat`
+(`Phone`, `Email`, `Url`) es un eje nuevo, ortogonal a `FieldType` — no un
+caso más de él — aplicable solo cuando `type === FieldType::String`
+(`SchemaSynchronizer::addField()` lo valida). En almacenamiento sigue
+siendo el mismo `VARCHAR` de siempre (`SchemaGateway::sqlTypeFor()`/
+`RowMapper::cast()` no lo miran); lo que cambia son tres cosas fuera de la
+capa de persistencia: el widget del formulario (`tel`/`email`/`url`, antes
+del `match` genérico de `EntityFormFields::build()`), el render del
+detalle como link `tel:`/`mailto:`/URL directa
+(`EntityDetailPageController::fieldFormats()`, `entity/detail.html.twig`),
+y una validación de FORMA al guardar —la primera que este motor aplica,
+todo lo anterior era de permiso, no de forma— en `RowMapper::toColumns()`
+(`FILTER_VALIDATE_EMAIL` para Correo, un regex permisivo para Teléfono,
+`FILTER_VALIDATE_URL` con esquema obligatorio para Web), que tira
+`InvalidFieldFormatException` nueva por el mismo
+`catch (AccessException $e)` que ya usan los controladores de alta/
+edición, sin tocarlos, y que cubre por igual la UI humana y la API JSON al
+vivir en el paso compartido de `DataAccess::create()`/`update()`. De cara
+al administrador, "Tipo" es un único `<select>`
+(`SchemaAddFieldPageController::UI_TYPES`) que lista los tres formatos
+junto con los `FieldType` planos (texto corto, teléfono, correo, web,
+número entero, decimal, texto largo, sí/no, fecha y hora) — no dos
+selectores separados como en la primera versión; el controlador
+decodifica el valor elegido a `(FieldType, ?FieldFormat)` antes de llamar
+a `addField()`, que sigue recibiendo los mismos dos parámetros de
+siempre. Además, `field_new.html.twig` gana un input "Nombre del campo"
+sin `name` (nunca viaja al servidor) que autocompleta "Nombre lógico"
+(camelCase) y "Columna física" (snake_case) al SALIR del campo ("blur",
+no en cada tecla), separando acentos con `normalize('NFD')` — pero solo
+mientras cada uno de esos dos campos esté vacío en ese momento exacto,
+nunca pisando lo que el usuario ya escribió o editó a mano.
+Deliberadamente afuera: "Listas" (catálogo de valores para `Enum`) sigue
+sin construirse, B007 sin cambios.
+
+También implementado (docs/41, B001 parcial): **contraseña y equipos de
+usuario desde la UI** — integrado en las pantallas ya existentes
+`/entities/User/new` y `/entities/User/{id}/edit`, no una pantalla aparte.
+Alcance acordado con Cristian: cubre contraseña y equipos; "es
+administrador" queda fuera a propósito, sigue solo por consola
+(`xplaya:user:set-admin`). Los dos campos que `EntityFormFields`/
+`_form_fields.html.twig` nunca pudieron ofrecer, por diseño:
+`passwordHash` es `FieldVisibility::Internal` (igual que `isAdmin`), y los
+equipos de un **usuario** viven en `xplaya_user_team` — tabla distinta de
+`xplaya_entity_team` (docs/40, equipos de un **registro de negocio**).
+`UserDefinition` ya declaraba la relación `teams` (`viaTable: 'user_team'`)
+y de hecho ya se podía LEER de forma genérica
+(`DataAccess::relate('User', $id, 'teams', ...)`, `junctionColumnFor()`
+resuelve `user_id`/`team_id` sin cambios) — pero nada la podía escribir:
+`resolveTeams()` rechaza un payload `teams` para cualquier entidad con
+`supportsTeamScope === false`, que es el caso de `User`. Escritor nuevo,
+mínimo: `HumanUserGatewayInterface::replaceUserTeams()` (PDO plano, mismo
+patrón borrar-lo-no-pedido-más-upsert-selectivo que
+`DbalEntityGateway::replaceTeams()`, adaptado a `user_team`), al lado de
+`updatePasswordHash()`/`setAdmin()` que ya existían para
+`xplaya:user:set-password`/`set-admin`. `EntityCreatePageController`/
+`EntityEditPageController` exigen `ROLE_ADMIN` explícito
+(`AuthorizationCheckerInterface`) para tocar cualquiera de los dos campos
+— el ACL por fila/campo de `User` es dato de seed, no una guardia real
+sobre un gateway y una tabla completamente distintos. Un campo oculto
+`_userExtrasPresent` distingue "la sección se envió, con 0 equipos
+marcados" de "la sección ni se renderizó" (un no-admin nunca la ve), para
+que editar cualquier otro campo de un `User` sin ver esa sección no se
+interprete como "vaciar los equipos". Detalle completo en docs/41.
 
 También implementado (docs/40): **franja fija de auditoría** en la vista de detalle — usuario
 asignado, quién creó/modificó el registro y cuándo, y a qué equipo(s) pertenece — arriba a la

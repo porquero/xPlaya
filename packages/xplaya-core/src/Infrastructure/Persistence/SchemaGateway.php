@@ -7,6 +7,7 @@ namespace Xplaya\Core\Infrastructure\Persistence;
 use PDO;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
@@ -59,7 +60,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, nullable, is_personal_data, deprecated
+            "SELECT logical_name, column_name, field_type, format, nullable, is_personal_data, deprecated
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -72,6 +73,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'logicalName' => $row['logical_name'],
                 'column' => $row['column_name'],
                 'type' => $row['field_type'],
+                'format' => $row['format'] !== null ? FieldFormat::from($row['format']) : null,
                 'nullable' => (bool) $row['nullable'],
                 'isPersonalData' => (bool) $row['is_personal_data'],
                 'deprecated' => (bool) $row['deprecated'],
@@ -322,13 +324,14 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         bool $nullable,
         ?string $defaultValue,
         bool $isPersonalData,
+        ?FieldFormat $format = null,
     ): void {
         $this->assertIdentifier($columnName);
 
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('field_definition')}
-                (id, entity_definition_id, logical_name, column_name, field_type, nullable, default_value, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
-             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :nullable, :defaultValue, :isPersonalData, 0, 0, NOW(), NOW(), 0)"
+                (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
+             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :format, :nullable, :defaultValue, :isPersonalData, 0, 0, NOW(), NOW(), 0)"
         );
         $stmt->execute([
             'id' => $id,
@@ -336,6 +339,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'logicalName' => $logicalName,
             'columnName' => $columnName,
             'fieldType' => $type->value,
+            'format' => $format?->value,
             'nullable' => $nullable ? 1 : 0,
             'defaultValue' => $defaultValue,
             'isPersonalData' => $isPersonalData ? 1 : 0,

@@ -28,6 +28,12 @@
         <div class="card-body">
             <form method="post" action="{{ path('xplaya_admin_schema_field_new', { entity: entity }) }}">
                 <div class="mb-3">
+                    <label for="field-label" class="form-label">Nombre del campo</label>
+                    <input type="text" id="field-label" class="form-control" placeholder="p. ej. Dirección de correo">
+                    <small class="form-hint">Escribilo como quieras, con tildes y en tu idioma — completa "Nombre lógico" y "Columna física" abajo, que podés seguir ajustando a mano.</small>
+                </div>
+
+                <div class="mb-3">
                     <label for="field-field" class="form-label">Nombre lógico</label>
                     <input type="text" id="field-field" name="field" class="form-control" value="{{ values.field }}" placeholder="p. ej. taxId" required>
                 </div>
@@ -45,6 +51,7 @@
                             <option value="{{ option.value }}" {% if option.value == values.type %}selected{% endif %}>{{ option.label }}</option>
                         {% endfor %}
                     </select>
+                    <small class="form-hint">"Teléfono", "Correo electrónico" y "Web" son texto corto con una validación y un widget particular: en el formulario se piden con el teclado/validación correspondiente, y en el detalle se muestran como link clickeable (<code>tel:</code>/<code>mailto:</code>/la URL). Un valor que no calza rechaza el guardado.</small>
                 </div>
 
                 <div class="mb-3">
@@ -78,8 +85,9 @@
     </div>
 
     {# Mejora progresiva nada más: resalta que el valor por defecto importa
-       cuando el campo es obligatorio. Si el JS no corre, el campo sigue
-       ahí y SchemaSynchronizer valida igual del lado del servidor. #}
+       cuando el campo es obligatorio, y que "Texto largo" no admite
+       default. Si el JS no corre, los campos siguen ahí y el servidor
+       valida igual en los dos casos. #}
     <script>
         (function () {
             var notNull = document.getElementById('field-notNull');
@@ -112,6 +120,72 @@
             notNull.addEventListener('change', sync);
             type.addEventListener('change', sync);
             sync();
+        })();
+    </script>
+
+    {# Autocompletado de "Nombre lógico"/"Columna física" a partir de
+       "Nombre del campo" - puro cliente, sin envío al servidor (el input
+       de arriba no tiene "name"). Corre al SALIR del campo ("blur"), no en
+       cada tecla - evita recalcular con cada carácter mientras el usuario
+       todavía está escribiendo el nombre completo. Igual SOLO pisa cada
+       campo mientras esté vacío en ese momento exacto (no una bandera
+       "tocado" permanente): así, si el usuario ya editó a mano el nombre
+       lógico o la columna, volver a salir del campo "Nombre del campo" no
+       se los vuelve a pisar. Mismo estilo (var, sin arrow functions) que el
+       diagrama vivo de "Nueva relación" en app.js, la única otra pantalla
+       de administración de esquema con lógica de autocompletado en vivo. #}
+    <script>
+        (function () {
+            var labelInput = document.getElementById('field-label');
+            var fieldInput = document.getElementById('field-field');
+            var columnInput = document.getElementById('field-column');
+            if (!labelInput || !fieldInput || !columnInput) {
+                return;
+            }
+
+            // Tildes y "ñ"/"ü" aparte: normalize('NFD') separa la letra de
+            // su marca diacrítica (á -> a + ´) y el regex se queda solo con
+            // la letra - así "Dirección" tokeniza como "direccion", nunca
+            // se pierde ni queda a medias.
+            function stripAccents(text) {
+                return text.normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]', 'g'), '');
+            }
+
+            function tokens(text) {
+                return stripAccents(text)
+                    .replace(/[^a-zA-Z0-9]+/g, ' ')
+                    .trim()
+                    .split(/\s+/)
+                    .filter(function (token) { return token.length > 0; });
+            }
+
+            function toCamelCase(words) {
+                return words.map(function (word, index) {
+                    var lower = word.toLowerCase();
+                    if (index === 0) {
+                        return lower;
+                    }
+                    return lower.charAt(0).toUpperCase() + lower.slice(1);
+                }).join('');
+            }
+
+            function toSnakeCase(words) {
+                return words.map(function (word) { return word.toLowerCase(); }).join('_');
+            }
+
+            labelInput.addEventListener('blur', function () {
+                var words = tokens(labelInput.value);
+                if (words.length === 0) {
+                    return;
+                }
+
+                if (fieldInput.value === '') {
+                    fieldInput.value = toCamelCase(words);
+                }
+                if (columnInput.value === '') {
+                    columnInput.value = toSnakeCase(words);
+                }
+            });
         })();
     </script>
 {% endblock %}

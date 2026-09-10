@@ -17,6 +17,7 @@ use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
@@ -32,16 +33,33 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 #[AsController]
 final class SchemaAddFieldPageController
 {
-    /** @var array<int, FieldType> */
-    private const UNSUPPORTED_TYPES = [FieldType::Id, FieldType::Enum];
-
-    private const TYPE_LABELS = [
-        'string' => 'Texto corto',
-        'text' => 'Texto largo',
-        'int' => 'Número entero',
-        'decimal' => 'Decimal',
-        'bool' => 'Sí / No',
-        'datetime' => 'Fecha y hora',
+    /**
+     * Un único selector "Tipo" para el administrador, aunque por debajo
+     * sigan siendo dos conceptos ortogonales (FieldType + FieldFormat, ver
+     * Access\Meta\FieldFormat). Antes de esto había dos `<select>`
+     * separados ("Tipo" + "Formato esperado", visible solo para
+     * "Texto corto") - Cristian pidió fundirlos: un valor de tipo elegido
+     * acá se traduce a (FieldType, ?FieldFormat) en decodeUiType(), sin
+     * tocar ninguna otra capa del motor (SchemaSynchronizer::addField()
+     * sigue recibiendo los mismos dos parámetros que siempre).
+     *
+     * Orden pedido por Cristian: los formatos de "Texto corto" primero
+     * (texto corto, teléfono, correo, web), después los tipos numéricos, y
+     * el resto ("entre otros") al final - no el orden de declaración de
+     * FieldType::cases().
+     *
+     * @var array<string, array{type: FieldType, format: ?FieldFormat, label: string}>
+     */
+    private const UI_TYPES = [
+        'string' => ['type' => FieldType::String, 'format' => null, 'label' => 'Texto corto'],
+        'phone' => ['type' => FieldType::String, 'format' => FieldFormat::Phone, 'label' => 'Teléfono'],
+        'email' => ['type' => FieldType::String, 'format' => FieldFormat::Email, 'label' => 'Correo electrónico'],
+        'url' => ['type' => FieldType::String, 'format' => FieldFormat::Url, 'label' => 'Web'],
+        'int' => ['type' => FieldType::Int, 'format' => null, 'label' => 'Número entero'],
+        'decimal' => ['type' => FieldType::Decimal, 'format' => null, 'label' => 'Decimal'],
+        'text' => ['type' => FieldType::Text, 'format' => null, 'label' => 'Texto largo'],
+        'bool' => ['type' => FieldType::Bool, 'format' => null, 'label' => 'Sí / No'],
+        'datetime' => ['type' => FieldType::DateTime, 'format' => null, 'label' => 'Fecha y hora'],
     ];
 
     public function __construct(
@@ -104,10 +122,16 @@ final class SchemaAddFieldPageController
             'personalData' => $request->request->has('personalData'),
         ];
 
-        $type = FieldType::tryFrom($values['type']);
+        // Un único valor de "Tipo" ($values['type']) se descompone acá en
+        // los dos parámetros que SchemaSynchronizer::addField() siempre
+        // esperó (FieldType + ?FieldFormat) - ver el docblock de
+        // self::UI_TYPES. Un valor fuera del mapa (manipulado a mano, o un
+        // tipo que UI_TYPES deliberadamente no lista, como Id/Enum) se
+        // rechaza acá mismo, antes de llegar al motor.
+        $uiType = self::UI_TYPES[$values['type']] ?? null;
         $error = null;
 
-        if ($type === null || in_array($type, self::UNSUPPORTED_TYPES, true)) {
+        if ($uiType === null) {
             $error = sprintf('Tipo de campo desconocido o no soportado: "%s".', $values['type']);
         }
 
@@ -117,10 +141,11 @@ final class SchemaAddFieldPageController
                     $entity,
                     $values['field'],
                     $values['column'],
-                    $type,
+                    $uiType['type'],
                     nullable: !$values['notNull'],
                     defaultValue: $values['default'] === '' ? null : $values['default'],
                     isPersonalData: $values['personalData'],
+                    format: $uiType['format'],
                 );
 
                 return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
@@ -141,12 +166,8 @@ final class SchemaAddFieldPageController
     private function typeOptions(): array
     {
         $options = [];
-        foreach (FieldType::cases() as $type) {
-            if (in_array($type, self::UNSUPPORTED_TYPES, true)) {
-                continue;
-            }
-
-            $options[] = ['value' => $type->value, 'label' => self::TYPE_LABELS[$type->value] ?? $type->value];
+        foreach (self::UI_TYPES as $value => $uiType) {
+            $options[] = ['value' => $value, 'label' => $uiType['label']];
         }
 
         return $options;

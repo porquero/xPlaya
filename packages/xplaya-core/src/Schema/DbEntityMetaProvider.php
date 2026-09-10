@@ -116,6 +116,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $deprecated ? FieldVisibility::Deprecated : FieldVisibility::Standard,
                 $row['nullable'],
                 $row['isPersonalData'],
+                $row['format'] ?? null,
             );
         }
 

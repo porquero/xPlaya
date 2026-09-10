@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http;
 
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\RelationType;
@@ -118,6 +119,20 @@ final class EntityFormFields
                     relationLabel: $relationLabels[$logicalName] ?? null,
                     editable: $editable,
                 );
+                continue;
+            }
+
+            // Un String con FieldFormat (Teléfono/Correo/Web) se resuelve
+            // antes del match genérico de más abajo, que no distingue entre
+            // los distintos String - FieldFormat es ortogonal a FieldType,
+            // no un caso más de él (ver el enum).
+            if ($field->type === FieldType::String && $field->format !== null) {
+                $widget = match ($field->format) {
+                    FieldFormat::Phone => 'tel',
+                    FieldFormat::Email => 'email',
+                    FieldFormat::Url => 'url',
+                };
+                $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable);
                 continue;
             }
 

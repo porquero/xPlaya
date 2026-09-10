@@ -9,9 +9,12 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
@@ -19,6 +22,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -27,6 +31,7 @@ use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Http\EntityFormFields;
+use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -58,6 +63,17 @@ use Xplaya\Core\Security\UserContextFactory;
  * to a field this actor cannot edit exactly as before (AccessException,
  * caught below) - the form change only stops the accidental case where
  * the value never actually moved.
+ *
+ * For type === 'User' only, this same screen also carries two concerns
+ * DataAccess::update() can never touch at all - password (passwordHash is
+ * FieldVisibility::Internal, invisible to payloadFromForm()) and team
+ * membership (User::supportsTeamScope is false, so a 'teams' payload is
+ * refused outright; see HumanUserGatewayInterface::replaceUserTeams()'s
+ * docblock for why that is a different table from entity_team). Both go
+ * through applyUserExtras() below, gated on ROLE_ADMIN independently of
+ * this actor's row/field ACL on User - that ACL is data
+ * (role_permission_field seed rows), not a real guard against a non-admin
+ * reaching a different gateway on a different table entirely.
  */
 #[AsController]
 final class EntityEditPageController
@@ -71,6 +87,9 @@ final class EntityEditPageController
         private readonly EntityFormFields $formFields,
         private readonly UrlGeneratorInterface $router,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly HumanUserGatewayInterface $humanUsers,
+        private readonly UserPasswordHasherInterface $passwordHasher,
+        private readonly AuthorizationCheckerInterface $authorizationChecker,
     ) {
     }
 
@@ -100,7 +119,19 @@ final class EntityEditPageController
             $submitted = $this->payloadFromForm($request, $meta);
             $changes = $this->onlyActualChanges($submitted, $currentRow);
 
-            if ($changes === []) {
+            // Password/equipos son ajenos al diff de arriba - viven en otra
+            // tabla, bajo otro gateway, y "sin cambios" en los campos
+            // Standard de siempre no debe impedir aplicarlos. El sentinel
+            // _userExtrasPresent (ver entity/edit.html.twig) solo está en el
+            // POST si la sección se llegó a renderizar (lo que ya exigió
+            // ROLE_ADMIN en el propio Twig) - aun así, applyUserExtras()
+            // vuelve a exigirlo del lado del servidor, la única guardia real.
+            $userNotices = [];
+            if ($type === 'User' && $request->request->has('_userExtrasPresent')) {
+                $userNotices = $this->applyUserExtras($id, (string) ($currentRow['userType'] ?? ''), (string) ($currentRow['email'] ?? ''), $request);
+            }
+
+            if ($changes === [] && $userNotices === []) {
                 $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true);
 
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
@@ -109,29 +140,37 @@ final class EntityEditPageController
                     'fields' => $fields,
                     'fieldsByName' => array_column($fields, null, 'name'),
                     'layoutRows' => $meta->detailLayout->rows,
+                    'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
                     'error' => null,
                     'notice' => 'No realizaste ninguna modificación.',
                 ]));
             }
 
-            try {
-                $this->dataAccess->update($type, $id, $changes, $actor);
+            if ($changes !== []) {
+                try {
+                    $this->dataAccess->update($type, $id, $changes, $actor);
+                } catch (AccessException $e) {
+                    $mergedValues = [...$currentRow, ...$changes];
+                    $fields = $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true);
 
-                return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
-            } catch (AccessException $e) {
-                $mergedValues = [...$currentRow, ...$changes];
-                $fields = $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true);
-
-                return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
-                    'type' => $type,
-                    'id' => $id,
-                    'fields' => $fields,
-                    'fieldsByName' => array_column($fields, null, 'name'),
-                    'layoutRows' => $meta->detailLayout->rows,
-                    'error' => $e->getMessage(),
-                    'notice' => null,
-                ]));
+                    return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
+                        'type' => $type,
+                        'id' => $id,
+                        'fields' => $fields,
+                        'fieldsByName' => array_column($fields, null, 'name'),
+                        'layoutRows' => $meta->detailLayout->rows,
+                        'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
+                        'error' => $e->getMessage(),
+                        'notice' => null,
+                    ]));
+                }
             }
+
+            foreach ($userNotices as $userNotice) {
+                $request->getSession()->getFlashBag()->add('success', $userNotice);
+            }
+
+            return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
         }
 
         $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true);
@@ -142,9 +181,88 @@ final class EntityEditPageController
             'fields' => $fields,
             'fieldsByName' => array_column($fields, null, 'name'),
             'layoutRows' => $meta->detailLayout->rows,
+            'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
             'error' => null,
             'notice' => null,
         ]));
+    }
+
+    /**
+     * Contraseña y equipos de un User - ver el docblock de la clase.
+     * Ninguno de los dos pasa por DataAccess::update() ni por su ACL de
+     * fila/campo: es HumanUserGatewayInterface directo, la misma ruta que
+     * xplaya:user:set-password ya usa para contraseña, más el método nuevo
+     * replaceUserTeams() para equipos - por eso ROLE_ADMIN se exige acá
+     * mismo, explícito, en vez de confiar en el role_permission_field de
+     * turno para User (eso es dato de seed, no una guardia real sobre esta
+     * ruta de escritura distinta).
+     *
+     * Equipos se reemplaza siempre por la lista completa que trajo el
+     * formulario (los chips ya muestran la membresía actual al cargar, así
+     * que enviar el form siempre significa "esta es la lista entera ahora")
+     * - mismo contrato todo-o-nada que EntityTeamsController usa para
+     * entity_team, aplicado acá a user_team.
+     *
+     * @return array<int, string> avisos para mostrar - nunca lanza por un
+     *     rechazo esperado (contraseña enviada para un usuario 'service'),
+     *     solo por algo genuinamente indebido (un no-admin llegando hasta acá)
+     */
+    private function applyUserExtras(string $userId, string $userType, string $email, Request $request): array
+    {
+        if (!$this->authorizationChecker->isGranted('ROLE_ADMIN')) {
+            throw new AccessDeniedException('Solo un administrador puede cambiar la contraseña o los equipos de un usuario.');
+        }
+
+        $notices = [];
+
+        $password = (string) $request->request->get('_password', '');
+        if ($password !== '') {
+            if ($userType !== 'regular') {
+                $notices[] = 'La contraseña no se aplicó: solo los usuarios de tipo "Regular" inician sesión con contraseña.';
+            } else {
+                // hashPassword() solo lee la CLASE de este objeto para saber
+                // qué algoritmo le corresponde según security.yaml - nunca
+                // lee getPassword() sobre esta instancia descartable, mismo
+                // patrón que SetHumanPasswordCommand ya usa.
+                $placeholder = new XplayaUser($userId, '', $email, null, []);
+                $hash = $this->passwordHasher->hashPassword($placeholder, $password);
+                $this->humanUsers->updatePasswordHash($userId, $hash);
+                $notices[] = 'Contraseña actualizada.';
+            }
+        }
+
+        $teamIds = array_values(array_unique(array_map('strval', $request->request->all('_teamIds'))));
+        $this->humanUsers->replaceUserTeams($userId, $teamIds);
+
+        return $notices;
+    }
+
+    /**
+     * Equipos actuales de un usuario, para precargar los chips removibles
+     * del bloque "Usuario" del formulario - misma relación 'teams' ManyToMany
+     * que UserDefinition ya declara (viaTable: 'user_team'), leída por el
+     * camino genérico DataAccess::relate()/relateViaJunction() de siempre;
+     * solo la ESCRITURA de esta relación no tiene camino genérico (ver
+     * applyUserExtras() arriba).
+     *
+     * @return array<int, array{id: string, label: string}>
+     */
+    private function userTeams(string $userId, UserContext $actor): array
+    {
+        if (!$this->entities->has('Team')) {
+            return [];
+        }
+
+        try {
+            $result = $this->dataAccess->relate('User', $userId, 'teams', new QueryCriteria(limit: 50), $actor);
+        } catch (AccessException|\InvalidArgumentException) {
+            return [];
+        }
+
+        return array_map(
+            static fn (array $team): array => ['id' => (string) $team['id'], 'label' => (string) ($team['name'] ?? $team['id'])],
+            $result->rows,
+        );
     }
 
     /**

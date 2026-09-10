@@ -184,6 +184,12 @@
                                                 <span class="badge bg-red-lt">No</span>
                                             {%- elseif value is null or value == '' -%}
                                                 <span class="text-muted">—</span>
+                                            {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'phone' -%}
+                                                <a href="tel:{{ value }}">{{ value }}</a>
+                                            {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'email' -%}
+                                                <a href="mailto:{{ value }}">{{ value }}</a>
+                                            {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'url' -%}
+                                                <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
                                             {%- else -%}
                                                 {{ value }}
                                             {%- endif -%}

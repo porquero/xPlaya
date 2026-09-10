@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access;
 
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 
@@ -99,6 +101,17 @@ final class RowMapper
                 throw new FieldNotAllowedException($meta->name, $field->logicalName);
             }
 
+            // Primera y única validación de FORMA (no de permiso) que este
+            // motor aplica a un valor de escritura. Vacío/null no se
+            // valida - un Teléfono/Correo sigue siendo un String opcional
+            // como cualquier otro, esto solo rechaza un valor presente que
+            // no calza con el formato declarado (Admin\SchemaSynchronizer::
+            // addField() garantiza que $format nunca está seteado salvo en
+            // FieldType::String).
+            if ($field->format !== null && $value !== null && $value !== '') {
+                $this->assertFormat($field, $value);
+            }
+
             $columns[$field->column] = $value;
         }
 
@@ -136,6 +149,38 @@ final class RowMapper
     private function isSecurable(FieldDefinition $field): bool
     {
         return $field->visibility === FieldVisibility::Standard;
+    }
+
+    /**
+     * FILTER_VALIDATE_EMAIL para Correo - la misma validación que PHP usa
+     * en cualquier otro lado del ecosistema, sin reinventar un regex de
+     * email (notoriamente fácil de hacer mal). Para Teléfono, un regex
+     * permisivo a propósito: dígitos, espacios, guiones, paréntesis y un
+     * "+" inicial opcional, 6 a 20 caracteres - alcanza para rechazar un
+     * valor que claramente no es un teléfono ("abc") sin imponer un
+     * formato regional (código de país, cantidad exacta de dígitos) que
+     * esta instancia no pidió. Para Web, FILTER_VALIDATE_URL exige un
+     * esquema explícito (http://, https://, etc.) - "google.com" sin
+     * esquema no pasa, a propósito: es lo que hace falta para que el link
+     * `<a href>` del detalle (entity/detail.html.twig) apunte a algún lado
+     * de verdad en vez de una ruta relativa rota.
+     */
+    private function assertFormat(FieldDefinition $field, mixed $value): void
+    {
+        $format = $field->format;
+        if ($format === null) {
+            return;
+        }
+
+        $valid = match ($format) {
+            FieldFormat::Email => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
+            FieldFormat::Phone => is_string($value) && preg_match('/^[+]?[0-9\s\-()]{6,20}$/', $value) === 1,
+            FieldFormat::Url => is_string($value) && filter_var($value, FILTER_VALIDATE_URL) !== false,
+        };
+
+        if (!$valid) {
+            throw new InvalidFieldFormatException($field->logicalName, $format);
+        }
     }
 
     private function cast(FieldDefinition $field, mixed $value): mixed

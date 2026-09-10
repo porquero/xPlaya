@@ -39,6 +39,14 @@ final class FieldDefinition
          * CRUD and field-level access.
          */
         public readonly bool $isPersonalData = false,
+        /**
+         * Solo tiene sentido cuando $type === FieldType::String - null en
+         * cualquier otro caso, forzado por
+         * Admin\SchemaSynchronizer::addField(). Ver FieldFormat para qué
+         * cambia (widget, render de detalle, validación al guardar) y qué
+         * no (almacenamiento: sigue siendo el mismo VARCHAR de siempre).
+         */
+        public readonly ?FieldFormat $format = null,
     ) {
     }
 }
