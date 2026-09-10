@@ -225,6 +225,14 @@ services:
     Xplaya\Core\Access\Contract\RelationGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\RelationGateway
 
+    # Layouts administrables de detalle/formulario (B019) - mismo patron
+    # que EntityFormulaGateway/RelationGateway de arriba.
+    Xplaya\Core\Infrastructure\Persistence\PdoLayoutGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\LayoutGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoLayoutGateway
+
     # Permisos por defecto en entidades nuevas: a que rol(es)
     # marcados con Role.grantsFullEntityAccess se les otorga acceso
     # completo automatico cuando SchemaSynchronizer::createEntity() crea
@@ -329,6 +337,8 @@ services:
     Xplaya\Core\Http\Controller\SchemaOverviewPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaCreateEntityPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutSaveController: ~
     Xplaya\Core\Http\Controller\SchemaAddFieldPageController: ~
     Xplaya\Core\Http\Controller\SchemaEnableCustomizationController: ~
     Xplaya\Core\Http\Controller\SchemaToggleCustomizableController: ~

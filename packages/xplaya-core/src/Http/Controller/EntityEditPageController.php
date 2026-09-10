@@ -101,10 +101,14 @@ final class EntityEditPageController
             $changes = $this->onlyActualChanges($submitted, $currentRow);
 
             if ($changes === []) {
+                $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true);
+
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                     'type' => $type,
                     'id' => $id,
-                    'fields' => $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true),
+                    'fields' => $fields,
+                    'fieldsByName' => array_column($fields, null, 'name'),
+                    'layoutRows' => $meta->detailLayout->rows,
                     'error' => null,
                     'notice' => 'No realizaste ninguna modificación.',
                 ]));
@@ -116,21 +120,28 @@ final class EntityEditPageController
                 return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
             } catch (AccessException $e) {
                 $mergedValues = [...$currentRow, ...$changes];
+                $fields = $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true);
 
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                     'type' => $type,
                     'id' => $id,
-                    'fields' => $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true),
+                    'fields' => $fields,
+                    'fieldsByName' => array_column($fields, null, 'name'),
+                    'layoutRows' => $meta->detailLayout->rows,
                     'error' => $e->getMessage(),
                     'notice' => null,
                 ]));
             }
         }
 
+        $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true);
+
         return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
             'type' => $type,
             'id' => $id,
-            'fields' => $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true),
+            'fields' => $fields,
+            'fieldsByName' => array_column($fields, null, 'name'),
+            'layoutRows' => $meta->detailLayout->rows,
             'error' => null,
             'notice' => null,
         ]));

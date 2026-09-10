@@ -1,12 +1,12 @@
 # Las reglas de arquitectura, ejecutables. Un import que cruce una frontera
 # no declarada aquí rompe el build - no queda como comentario en un doc que
-# nadie relee. Ver docs/11 §3.
+# nadie relee.
 #
 #   backend\vendor\bin\deptrac analyse --config-file=deptrac.yaml   (desde la raíz)
 #
-# El monolito modular de docs/11 §2 se sostiene sobre una sola regla, y es
+# El monolito modular se sostiene sobre una sola regla, y es
 # la que este archivo hace fallar: Access no importa de Schema. Mientras eso
-# se cumpla, partir Access en su propio paquete (docs/11 §4) es un
+# se cumpla, partir Access en su propio paquete es un
 # subtree-split y no una reescritura.
 deptrac:
     paths:
@@ -32,7 +32,7 @@ deptrac:
 
         # Entity Manager: la lógica de administración de esquema
         # (SchemaSynchronizer), sin Symfony (regla 13, CLAUDE.md) - los
-        # controladores HTTP que la exponen viven en Http/ (docs/17), no
+        # controladores HTTP que la exponen viven en Http/, no
         # acá, precisamente para no importar Symfony en esta capa.
         - name: Admin
           collectors:
@@ -54,15 +54,15 @@ deptrac:
               - type: directory
                 value: packages/xplaya-core/src/DependencyInjection/.*
 
-        # La API generica via EntityMeta (docs/12 §4): controladores y el
+        # La API generica via EntityMeta: controladores y el
         # listener que traduce las excepciones del motor a HTTP.
         - name: Http
           collectors:
               - type: directory
                 value: packages/xplaya-core/src/Http/.*
 
-        # Comandos de consola: alta de credenciales de servicio (docs/12 §6)
-        # y las dos operaciones de SchemaSynchronizer (docs/10 §7).
+        # Comandos de consola: alta de credenciales de servicio
+        # y las dos operaciones de SchemaSynchronizer.
         - name: Command
           collectors:
               - type: directory
@@ -78,7 +78,7 @@ deptrac:
         # Security. Se tipa contra sus propias interfaces y alguien más las
         # satisface. No es purismo - es lo que permite que exista un
         # xplaya/access instalable sobre entidades Doctrine tradicionales,
-        # sin arrastrar el Entity Manager dinámico (docs/11 §4).
+        # sin arrastrar el Entity Manager dinámico.
         Access: ~
 
         # Un solo sentido: Schema conoce a Access porque produce el
@@ -108,7 +108,7 @@ deptrac:
         # El controlador generico solo necesita el contrato de DataAccess
         # (para leer/escribir) y Security (para armar el UserContext desde
         # el token) - nunca Infrastructure ni Schema directamente. Admin se
-        # suma acá (docs/17) para los controladores del Entity Manager real
+        # suma acá para los controladores del Entity Manager real
         # (crear entidad, agregar campo): llaman a Admin/SchemaSynchronizer
         # exactamente como ya hacía Command más abajo, solo que por HTTP en
         # vez de consola. Es la frontera que el comentario original de la

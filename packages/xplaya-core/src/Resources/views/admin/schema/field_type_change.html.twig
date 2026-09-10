@@ -1,20 +1,20 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Cambiar tipo · {{ field }} · {{ entity }} — xPlaya{% endblock %}
+{% block title %}Cambiar tipo · {{ label(entity ~ '.' ~ field) }} · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Cambiar tipo de {{ field }}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Cambiar tipo de {{ label(entity ~ '.' ~ field) }}
 {% endblock %}
 
 {% block content %}
     {% if deprecated|default(false) %}
         <div class="alert alert-warning" role="alert">
-            <strong>{{ field }}</strong> ya está deprecated — no se puede volver a cambiar su tipo. Si
+            <strong>{{ label(entity ~ '.' ~ field) }}</strong> ya está deprecated — no se puede volver a cambiar su tipo. Si
             necesitás otro cambio, es sobre el campo nuevo que lo reemplazó.
         </div>
     {% elseif noTransitions|default(false) %}
         <div class="alert alert-warning" role="alert">
-            El tipo actual de <strong>{{ field }}</strong> (<code>{{ current.type }}</code>) todavía no
+            El tipo actual de <strong>{{ label(entity ~ '.' ~ field) }}</strong> (<code>{{ current.type }}</code>) todavía no
             tiene ninguna conversión soportada — la matriz de conversiones permitidas es
             deliberadamente chica, para no arriesgar un <code>CAST()</code> que falle o trunque en
             silencio fila por fila.
@@ -43,6 +43,7 @@
     <div class="card"{% if deprecated|default(false) or noTransitions|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-body">
             <div class="row mb-3">
+                <div class="col-auto"><span class="text-secondary">Etiqueta:</span> {{ label(entity ~ '.' ~ field) }}</div>
                 <div class="col-auto"><span class="text-secondary">Campo actual:</span> <code>{{ field }}</code></div>
                 <div class="col-auto"><span class="text-secondary">Columna actual:</span> <code>{{ current.columnName }}</code></div>
                 <div class="col-auto"><span class="text-secondary">Tipo actual:</span> <code>{{ current.type }}</code></div>

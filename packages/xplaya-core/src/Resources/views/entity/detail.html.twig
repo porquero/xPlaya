@@ -21,27 +21,55 @@
 {% block content %}
     <div class="card">
         <div class="card-body">
-            <div class="datagrid">
-                {% for field in fields %}
-                    {% if row[field] is defined %}
-                        <div class="datagrid-item">
-                            <div class="datagrid-title">{{ label(type ~ '.' ~ field) }}</div>
-                            <div class="datagrid-content">
-                                {%- set value = row[field] -%}
-                                {%- if value is same as(true) -%}
-                                    <span class="badge bg-green-lt">Sí</span>
-                                {%- elseif value is same as(false) -%}
-                                    <span class="badge bg-red-lt">No</span>
-                                {%- elseif value is null or value == '' -%}
-                                    <span class="text-muted">—</span>
-                                {%- else -%}
-                                    {{ value }}
-                                {%- endif -%}
-                            </div>
-                        </div>
+            {# Recorre el árbol de filas/celdas (Access\Meta\DetailLayout) en
+               vez de una lista plana - cada celda pesa su ancho en doceavos
+               (grid de 12 unidades, mismo criterio que las clases col-* de
+               Bootstrap/Tabler). Un separador es una celda más, de ancho
+               completo. row[cell.name] is defined sigue siendo el único
+               filtro de seguridad: DataAccess::find() ya dejó afuera lo que
+               este actor no puede leer, así que una celda de un campo
+               ausente simplemente no se pinta, sea cual sea su lugar en la
+               grilla - el layout nunca decide qué se oculta. #}
+            {% for layoutRow in layoutRows %}
+                {% set rowHasVisibleCell = false %}
+                {% for cell in layoutRow.cells %}
+                    {% if cell.type == 'separator' or (cell.type == 'field' and row[cell.name] is defined) %}
+                        {% set rowHasVisibleCell = true %}
                     {% endif %}
                 {% endfor %}
-            </div>
+                {% if rowHasVisibleCell %}
+                    <div class="row mb-3">
+                        {% for cell in layoutRow.cells %}
+                            {% if cell.type == 'separator' %}
+                                <div class="col-{{ cell.width }}"><hr class="my-2"></div>
+                            {% elseif cell.type == 'spacer' %}
+                                {# Puro hueco - conserva la posición horizontal de la
+                                   celda siguiente (por ejemplo, un campo alineado a la
+                                   derecha de la fila), nunca se pinta nada adentro. #}
+                                <div class="col-{{ cell.width }}"></div>
+                            {% elseif row[cell.name] is defined %}
+                                <div class="col-{{ cell.width }}">
+                                    <div class="datagrid-item">
+                                        <div class="datagrid-title">{{ label(type ~ '.' ~ cell.name) }}</div>
+                                        <div class="datagrid-content">
+                                            {%- set value = row[cell.name] -%}
+                                            {%- if value is same as(true) -%}
+                                                <span class="badge bg-green-lt">Sí</span>
+                                            {%- elseif value is same as(false) -%}
+                                                <span class="badge bg-red-lt">No</span>
+                                            {%- elseif value is null or value == '' -%}
+                                                <span class="text-muted">—</span>
+                                            {%- else -%}
+                                                {{ value }}
+                                            {%- endif -%}
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endfor %}
         </div>
     </div>
 

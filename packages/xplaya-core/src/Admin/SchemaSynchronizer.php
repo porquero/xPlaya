@@ -9,11 +9,14 @@ use Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
+use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
@@ -68,6 +71,7 @@ final class SchemaSynchronizer
         private readonly EntityMetaProviderInterface $entities,
         private readonly FormulaEvaluatorInterface $formulas,
         private readonly EntityFormulaGatewayInterface $entityFormulas,
+        private readonly LayoutGatewayInterface $layouts,
         private readonly RelationGatewayInterface $relations,
         private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
         private readonly MenuGatewayInterface $menu,
@@ -887,6 +891,102 @@ final class SchemaSynchronizer
         // invalidar, un get() posterior en el mismo request/test seguia sin
         // ver la formula recien guardada.
         $this->entities->invalidate();
+    }
+
+    /**
+     * Guarda el árbol de filas/celdas del layout de detalle/formulario de
+     * $entityName - un layout único, compartido entre la vista de detalle
+     * y el formulario de alta/edición (nunca dos independientes). Igual
+     * que setEntityFormulas(), funciona para cualquier entidad que
+     * EntityMetaProviderInterface reconozca, de código o de base, porque
+     * xplaya_entity_layout es independiente de xplaya_entity_definition.
+     *
+     * $rows === [] no es un error - es la forma de volver al layout por
+     * defecto: borra la fila guardada (LayoutGatewayInterface::save() con
+     * un array vacío) y la próxima lectura recae en el fallback trivial de
+     * DetailLayout::fallbackFrom(), que EntityMeta arma solo.
+     *
+     * Valida la forma completa ANTES de persistir nada - un ancho fuera de
+     * 1-12, una fila que suma más de 12, un nombre de campo que no existe
+     * en esta entidad, o un campo repetido dos veces, se rechazan enteros
+     * en vez de guardar un árbol a medias que después rompería el render.
+     *
+     * @param array<int, array{cells: array<int, array{type: string, name?: string, width: int}>}> $rows
+     */
+    public function setDetailLayout(string $entityName, array $rows): void
+    {
+        if (!$this->entities->has($entityName)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+        }
+
+        $meta = $this->entities->get($entityName);
+        $this->assertValidDetailLayout($rows, $meta);
+
+        $this->layouts->save($entityName, $rows);
+
+        // Mismo bug fix que setEntityFormulas(): $detailLayout viaja
+        // dentro de EntityMeta (CompositeEntityMetaProvider::withDetailLayout()) -
+        // sin invalidar, un get() posterior en el mismo request/test
+        // seguiría viendo el árbol viejo.
+        $this->entities->invalidate();
+    }
+
+    /**
+     * @param array<int, mixed> $rows
+     */
+    private function assertValidDetailLayout(array $rows, EntityMeta $meta): void
+    {
+        $knownFieldNames = array_map(
+            static fn (FieldDefinition $f): string => $f->logicalName,
+            $meta->fields,
+        );
+        $seenFieldNames = [];
+
+        foreach ($rows as $row) {
+            if (!is_array($row) || !isset($row['cells']) || !is_array($row['cells']) || $row['cells'] === []) {
+                throw new \LogicException('Cada fila del layout necesita al menos una celda.');
+            }
+
+            $widthSum = 0;
+
+            foreach ($row['cells'] as $cell) {
+                if (!is_array($cell) || !isset($cell['type'], $cell['width'])) {
+                    throw new \LogicException('Cada celda del layout necesita "type" y "width".');
+                }
+
+                $width = $cell['width'];
+                if (!is_int($width) || $width < 1 || $width > 12) {
+                    throw new \LogicException('El ancho de una celda debe ser un entero entre 1 y 12.');
+                }
+                $widthSum += $width;
+
+                // El espaciador no tiene contenido ni nombre - existe solo
+                // para que una celda después de él pueda empezar más allá
+                // de la columna 0 (por ejemplo, un campo alineado a la
+                // derecha de la fila) sin perder esa posición al guardar.
+                if ($cell['type'] === 'separator' || $cell['type'] === 'spacer') {
+                    continue;
+                }
+
+                if ($cell['type'] !== 'field') {
+                    throw new \LogicException(sprintf('Tipo de celda desconocido en el layout: "%s".', (string) $cell['type']));
+                }
+
+                $name = $cell['name'] ?? null;
+                if (!is_string($name) || $name === '' || !in_array($name, $knownFieldNames, true)) {
+                    throw new \LogicException(sprintf('Campo desconocido en el layout de "%s": "%s".', $meta->name, (string) $name));
+                }
+
+                if (isset($seenFieldNames[$name])) {
+                    throw new \LogicException(sprintf('El campo "%s" aparece más de una vez en el layout.', $name));
+                }
+                $seenFieldNames[$name] = true;
+            }
+
+            if ($widthSum > 12) {
+                throw new \LogicException('El ancho total de una fila del layout no puede superar 12.');
+            }
+        }
     }
 
     /**

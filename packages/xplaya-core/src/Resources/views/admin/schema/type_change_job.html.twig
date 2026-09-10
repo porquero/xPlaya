@@ -1,9 +1,9 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Cambio de tipo · {{ entity }} — xPlaya{% endblock %}
+{% block title %}Cambio de tipo · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Cambio de tipo
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Cambio de tipo
 {% endblock %}
 
 {% block content %}
@@ -57,6 +57,6 @@
     </div>
 
     <div class="mt-3">
-        <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">← Volver a {{ entity }}</a>
+        <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">← Volver a {{ label(entity) }}</a>
     </div>
 {% endblock %}

@@ -6,8 +6,10 @@ namespace Xplaya\Core\Schema;
 
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
+use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\Layout;
@@ -44,6 +46,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         private readonly DbEntityMetaProvider $dbDefinitions,
         private readonly EntityFormulaGatewayInterface $entityFormulas,
         private readonly RelationGatewayInterface $relations,
+        private readonly LayoutGatewayInterface $layouts,
     ) {
     }
 
@@ -113,6 +116,22 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 $metaByName[$relation['oneEntity']] = $this->withRelations($metaByName[$relation['oneEntity']], [
                     new RelationDefinition($relation['hasManyName'], RelationType::HasMany, $relation['manyEntity']),
                 ]);
+            }
+        }
+
+        // Layouts administrables de detalle/formulario: igual que
+        // fórmulas, xplaya_entity_layout es independiente de
+        // xplaya_entity_definition, así que esto alcanza por igual a una
+        // entidad de código, una personalizada, y una creada desde cero.
+        // A diferencia de fórmulas, acá no hace falta reconstruir nada
+        // para la entidad que NO tiene fila: el propio constructor de
+        // EntityMeta ya le dejó el fallback trivial armado a partir de
+        // $layout->detailFields (ver su docblock), y ese layout ya es el
+        // definitivo en este punto del pipeline - esta es la última
+        // transformación, después de fields/relations/fórmulas.
+        foreach ($this->layouts->findAll() as $name => $tree) {
+            if (isset($metaByName[$name])) {
+                $metaByName[$name] = $this->withDetailLayout($metaByName[$name], $tree);
             }
         }
 
@@ -196,6 +215,23 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->layout,
             $formulas['formulaOnCreate'],
             $formulas['formulaOnUpdate'],
+        );
+    }
+
+    /** @param array<int, array{cells: array<int, array{type: string, name?: string, width: int}>}> $tree */
+    private function withDetailLayout(EntityMeta $meta, array $tree): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            $meta->layout,
+            $meta->formulaOnCreate,
+            $meta->formulaOnUpdate,
+            DetailLayout::fromStoredArray($tree),
         );
     }
 }

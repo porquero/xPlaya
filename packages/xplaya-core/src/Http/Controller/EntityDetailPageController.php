@@ -63,7 +63,7 @@ final class EntityDetailPageController
         return new Response($this->twig->render('@XplayaCore/entity/detail.html.twig', [
             'type' => $type,
             'id' => $id,
-            'fields' => $meta->layout->detailFields,
+            'layoutRows' => $meta->detailLayout->rows,
             'row' => $row,
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
         ]));

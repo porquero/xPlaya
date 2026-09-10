@@ -574,3 +574,40 @@ CREATE TABLE xplaya_menu_item (
     KEY idx_menu_item_deleted (deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- 10. LAYOUTS ADMINISTRABLES DE DETALLE/FORMULARIO
+--
+-- Un JSON por entidad con el arbol de filas y celdas que un administrador
+-- armo arrastrando campos en la pantalla de edicion de layout -
+-- independiente de xplaya_entity_definition a proposito, mismo criterio
+-- que xplaya_entity_formula: alcanza por igual a una entidad de codigo
+-- (Account, Contact, Task...) y a una creada por el usuario, sin exigirle
+-- a la primera una fila en una tabla que hoy es solo de Fase 2.
+--
+-- El contenido de `layout` es un array de filas, cada fila un array de
+-- celdas, cada celda un campo o un separador, con un ancho en doceavos
+-- (grid de 12 unidades, igual que las clases col-* de Bootstrap/Tabler):
+--
+--   [
+--     { "cells": [ { "type": "field", "name": "name", "width": 12 } ] },
+--     { "cells": [
+--         { "type": "field", "name": "industry", "width": 6 },
+--         { "type": "field", "name": "website", "width": 6 }
+--     ] }
+--   ]
+--
+-- Se lee y se escribe siempre entero, nunca fila por fila
+-- (Access/Contract/LayoutGatewayInterface). Una entidad sin fila aca se ve
+-- exactamente como si esta tabla no existiera - una columna, un campo por
+-- fila, en el orden de Access/Meta/Layout::$detailFields - el fallback lo
+-- arma Access/Meta/DetailLayout::fallbackFrom(), nunca esta tabla ni
+-- ninguna plantilla.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_entity_layout (
+    entity_name  VARCHAR(100) NOT NULL,
+    layout       JSON         NOT NULL,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+

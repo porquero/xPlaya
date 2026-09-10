@@ -1,0 +1,95 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a> / Layout
+{% endblock %}
+
+{% block page_actions %}
+    <button type="button" class="btn btn-outline-secondary" id="layout-add-separator">
+        <i class="ti ti-separator-horizontal"></i>
+        Agregar separador
+    </button>
+    <button type="button" class="btn btn-primary" id="layout-save-button">
+        <i class="ti ti-device-floppy"></i>
+        Guardar
+    </button>
+{% endblock %}
+
+{% block content %}
+    {# El árbol se arma y se lee siempre como JSON (ver
+       Access\Contract\LayoutGatewayInterface) - acá se construye una sola
+       vez con las etiquetas ya resueltas (label()) y GridStack (app.js) lo
+       pinta entero del lado del cliente. Guardar vuelve a leer el estado
+       de GridStack, nunca este JSON inicial - esto es solo el punto de
+       partida. #}
+    {% set placedItemsWithLabels = [] %}
+    {% for item in placedItems %}
+        {% set placedItemsWithLabels = placedItemsWithLabels|merge([item|merge({
+            'label': item.type == 'separator' ? 'Separador' : label(meta.name ~ '.' ~ item.name),
+        })]) %}
+    {% endfor %}
+
+    {% set availableFieldsWithLabels = [] %}
+    {% for name in availableFields %}
+        {% set availableFieldsWithLabels = availableFieldsWithLabels|merge([{
+            'name': name,
+            'label': label(meta.name ~ '.' ~ name),
+        }]) %}
+    {% endfor %}
+
+    <div id="layout-save-feedback" class="alert alert-danger d-none" role="alert"></div>
+
+    <div class="row">
+        <div class="col-12 col-lg-3">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Campos disponibles</h3>
+                </div>
+                <div class="card-body">
+                    <p class="text-secondary">Arrastrá un campo a la grilla de la derecha para agregarlo.</p>
+                    <div id="layout-available-fields" class="list-group">
+                        {% for f in availableFieldsWithLabels %}
+                            <div class="list-group-item layout-available-field" data-field-name="{{ f.name }}" data-field-label="{{ f.label|e('html_attr') }}">
+                                <i class="ti ti-grip-vertical text-secondary"></i>
+                                {{ f.label }}
+                                <code class="text-secondary ms-1">{{ f.name }}</code>
+                            </div>
+                        {% else %}
+                            <p class="text-secondary mb-0">Todos los campos ya están en el layout.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-9">
+            <div class="card">
+                <div class="card-body">
+                    <p class="text-secondary">
+                        Arrastrá para reordenar, estirá el borde derecho para cambiar el ancho.
+                        Grid de 12 columnas: el ancho total de una fila no puede superar 12.
+                    </p>
+                    {# Regla puramente visual, para ubicarse contra el grid de 12
+                       columnas mientras se arrastra/redimensiona - no participa en
+                       el guardado, GridStack sigue siendo la única fuente de verdad
+                       de x/y/w. #}
+                    <div class="layout-grid-ruler">
+                        {% for i in 1..12 %}
+                            <span class="layout-grid-ruler-cell">{{ i }}</span>
+                        {% endfor %}
+                    </div>
+                    <div class="grid-stack" id="entity-layout-grid"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="application/json" id="layout-initial-items">{{ placedItemsWithLabels|json_encode|raw }}</script>
+    <input type="hidden" id="layout-editor-csrf" value="{{ csrf_token('xplaya_admin_schema_entity_layout') }}">
+    <div
+        id="layout-editor-root"
+        data-save-url="{{ path('xplaya_admin_schema_entity_layout_save', { entity: meta.name }) }}"
+        data-back-url="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}"
+    ></div>
+{% endblock %}

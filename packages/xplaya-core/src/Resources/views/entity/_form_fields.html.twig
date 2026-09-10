@@ -1,113 +1,145 @@
 {# Shared by new.html.twig and edit.html.twig - un input Tabler por
-   EntityFormField. field.editable == false
+   EntityFormField, organizados en el árbol de filas/celdas
+   (Access\Meta\DetailLayout) en vez de una lista plana - cada celda pesa
+   su ancho en doceavos (grid de 12 unidades, mismo criterio que las clases
+   col-* de Bootstrap/Tabler). fieldsByName (name => EntityFormField,
+   armado por el controlador con array_column) es la única forma de
+   resolver una celda: EntityFormFields::build() ya filtró qué campos
+   corresponden a este actor/registro, así que una celda cuyo nombre no
+   está en fieldsByName simplemente no se pinta - el layout nunca decide
+   eso, solo respeta lo que ya vino filtrado. field.editable == false
    (DataAccess::editableFieldNames()/creatableFieldNames()) se muestra como
    texto de solo lectura, sin ningun elemento con "name" - así nunca viaja
    en el POST, sea cual sea su valor. #}
-{% for field in fields %}
-    {% if not field.editable %}
-        <div class="mb-3">
-            <label class="form-label">{{ field.label }} <span class="badge bg-secondary-lt">Solo lectura</span></label>
-            <div class="form-control-plaintext">
-                {% if field.widget == 'checkbox' %}
-                    {{ field.value ? 'Sí' : 'No' }}
-                {% elseif field.widget == 'relation' %}
-                    {{ field.relationLabel ?? field.value ?? '—' }}
-                {% elseif field.widget == 'select' %}
-                    {% set matchedLabel = null %}
-                    {% for option in field.options %}
-                        {% if option.value == field.value %}{% set matchedLabel = option.label %}{% endif %}
-                    {% endfor %}
-                    {{ matchedLabel ?? field.value ?? '—' }}
-                {% else %}
-                    {{ field.value ?? '—' }}
-                {% endif %}
-            </div>
-        </div>
-    {% elseif field.widget == 'checkbox' %}
-        <div class="mb-3">
-            <label class="form-check">
-                <input type="checkbox" class="form-check-input" id="field-{{ field.name }}" name="{{ field.name }}" value="1" {% if field.value %}checked{% endif %}>
-                <span class="form-check-label">{{ field.label }}</span>
-            </label>
-        </div>
-    {% elseif field.widget == 'relation' %}
-        {# Picker de registro único: input oculto con el id real
-           + texto de solo lectura con la etiqueta resuelta por el
-           controlador (EntityFormField::$relationLabel) + botón que abre
-           el modal de búsqueda compartido (ver el JS en app.js). #}
-        <div class="mb-3">
-            <label class="form-label">{{ field.label }}</label>
-            <div class="input-group">
-                <input type="hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}">
-                <input type="text" class="form-control relation-display" id="field-{{ field.name }}-display" value="{{ field.relationLabel ?? field.value }}" readonly placeholder="Sin seleccionar">
-                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#picker-modal-{{ field.name }}">
-                    <i class="ti ti-search"></i>
-                    Buscar
-                </button>
-                {% if field.value %}
-                    <button type="button" class="btn btn-outline-secondary relation-clear" data-clear-for="field-{{ field.name }}" data-clear-display="field-{{ field.name }}-display">
-                        <i class="ti ti-x"></i>
-                    </button>
-                {% endif %}
-            </div>
-        </div>
+{% for layoutRow in layoutRows %}
+    {% set rowHasVisibleCell = false %}
+    {% for cell in layoutRow.cells %}
+        {% if cell.type == 'separator' or (cell.type == 'field' and fieldsByName[cell.name] is defined) %}
+            {% set rowHasVisibleCell = true %}
+        {% endif %}
+    {% endfor %}
+    {% if rowHasVisibleCell %}
+        <div class="row">
+            {% for cell in layoutRow.cells %}
+                {% if cell.type == 'separator' %}
+                    <div class="col-{{ cell.width }}"><hr class="my-2"></div>
+                {% elseif cell.type == 'spacer' %}
+                    {# Puro hueco - conserva la posición horizontal de la celda
+                       siguiente (por ejemplo, un campo alineado a la derecha de
+                       la fila), nunca se pinta nada adentro. #}
+                    <div class="col-{{ cell.width }}"></div>
+                {% elseif fieldsByName[cell.name] is defined %}
+                    {% set field = fieldsByName[cell.name] %}
+                    <div class="col-{{ cell.width }}">
+                        {% if not field.editable %}
+                            <div class="mb-3">
+                                <label class="form-label">{{ field.label }} <span class="badge bg-secondary-lt">Solo lectura</span></label>
+                                <div class="form-control-plaintext">
+                                    {% if field.widget == 'checkbox' %}
+                                        {{ field.value ? 'Sí' : 'No' }}
+                                    {% elseif field.widget == 'relation' %}
+                                        {{ field.relationLabel ?? field.value ?? '—' }}
+                                    {% elseif field.widget == 'select' %}
+                                        {% set matchedLabel = null %}
+                                        {% for option in field.options %}
+                                            {% if option.value == field.value %}{% set matchedLabel = option.label %}{% endif %}
+                                        {% endfor %}
+                                        {{ matchedLabel ?? field.value ?? '—' }}
+                                    {% else %}
+                                        {{ field.value ?? '—' }}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% elseif field.widget == 'checkbox' %}
+                            <div class="mb-3">
+                                <label class="form-check">
+                                    <input type="checkbox" class="form-check-input" id="field-{{ field.name }}" name="{{ field.name }}" value="1" {% if field.value %}checked{% endif %}>
+                                    <span class="form-check-label">{{ field.label }}</span>
+                                </label>
+                            </div>
+                        {% elseif field.widget == 'relation' %}
+                            {# Picker de registro único: input oculto con el id real
+                               + texto de solo lectura con la etiqueta resuelta por el
+                               controlador (EntityFormField::$relationLabel) + botón que abre
+                               el modal de búsqueda compartido (ver el JS en app.js). #}
+                            <div class="mb-3">
+                                <label class="form-label">{{ field.label }}</label>
+                                <div class="input-group">
+                                    <input type="hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}">
+                                    <input type="text" class="form-control relation-display" id="field-{{ field.name }}-display" value="{{ field.relationLabel ?? field.value }}" readonly placeholder="Sin seleccionar">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#picker-modal-{{ field.name }}">
+                                        <i class="ti ti-search"></i>
+                                        Buscar
+                                    </button>
+                                    {% if field.value %}
+                                        <button type="button" class="btn btn-outline-secondary relation-clear" data-clear-for="field-{{ field.name }}" data-clear-display="field-{{ field.name }}-display">
+                                            <i class="ti ti-x"></i>
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </div>
 
-        <div class="modal modal-blur fade" id="picker-modal-{{ field.name }}" tabindex="-1">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">Seleccionar {{ field.label }}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body">
-                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ field.relationTarget }}" data-single-for="field-{{ field.name }}" data-single-display="field-{{ field.name }}-display" placeholder="Escribí para buscar...">
-                        <div class="list-group relation-picker-results"></div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
-                        {# (corrección tras probarlo Cristian en vivo):
-                           cerrar el modal a mano con la API de Bootstrap
-                           (Modal.getOrCreateInstance().hide(), en app.js) en
-                           el mismo click que aplicaba la selección no
-                           cerraba de forma confiable - Bootstrap tira un
-                           warning de aria-hidden/foco y a veces se queda
-                           abierto. data-bs-dismiss="modal" usa el mismo
-                           mecanismo declarativo que ya usa "Cancelar" (el
-                           propio data-api de Bootstrap maneja el foco antes
-                           de ocultar) y sí cierra siempre - el listener
-                           propio de este botón (ver app.js) sigue aplicando
-                           la selección primero, porque corre en el mismo
-                           click antes de que el data-api de Bootstrap actúe. #}
-                        <button type="button" class="btn btn-primary relation-picker-confirm" data-bs-dismiss="modal" disabled>Seleccionar</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    {% else %}
-        <div class="mb-3">
-            <label for="field-{{ field.name }}" class="form-label">{{ field.label }}</label>
+                            <div class="modal modal-blur fade" id="picker-modal-{{ field.name }}" tabindex="-1">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Seleccionar {{ field.label }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ field.relationTarget }}" data-single-for="field-{{ field.name }}" data-single-display="field-{{ field.name }}-display" placeholder="Escribí para buscar...">
+                                            <div class="list-group relation-picker-results"></div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
+                                            {# (corrección tras probarlo Cristian en vivo):
+                                               cerrar el modal a mano con la API de Bootstrap
+                                               (Modal.getOrCreateInstance().hide(), en app.js) en
+                                               el mismo click que aplicaba la selección no
+                                               cerraba de forma confiable - Bootstrap tira un
+                                               warning de aria-hidden/foco y a veces se queda
+                                               abierto. data-bs-dismiss="modal" usa el mismo
+                                               mecanismo declarativo que ya usa "Cancelar" (el
+                                               propio data-api de Bootstrap maneja el foco antes
+                                               de ocultar) y sí cierra siempre - el listener
+                                               propio de este botón (ver app.js) sigue aplicando
+                                               la selección primero, porque corre en el mismo
+                                               click antes de que el data-api de Bootstrap actúe. #}
+                                            <button type="button" class="btn btn-primary relation-picker-confirm" data-bs-dismiss="modal" disabled>Seleccionar</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="mb-3">
+                                <label for="field-{{ field.name }}" class="form-label">{{ field.label }}</label>
 
-            {% if field.widget == 'textarea' %}
-                <textarea id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" rows="4">{{ field.value }}</textarea>
-            {% elseif field.widget == 'select' %}
-                <select id="field-{{ field.name }}" name="{{ field.name }}" class="form-select">
-                    <option value="">—</option>
-                    {% for option in field.options %}
-                        <option value="{{ option.value }}" {% if option.value == field.value %}selected{% endif %}>{{ option.label }}</option>
-                    {% endfor %}
-                </select>
-            {% elseif field.widget == 'number' %}
-                <input type="number" step="1" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
-            {% elseif field.widget == 'decimal' %}
-                {# Texto, no number: RowMapper::cast() - un
-                   <input type=number> dejaría que el navegador lo trate
-                   como float y redondee plata en silencio. #}
-                <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
-            {% elseif field.widget == 'datetime' %}
-                <input type="datetime-local" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
-            {% else %}
-                <input type="text" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
-            {% endif %}
+                                {% if field.widget == 'textarea' %}
+                                    <textarea id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" rows="4">{{ field.value }}</textarea>
+                                {% elseif field.widget == 'select' %}
+                                    <select id="field-{{ field.name }}" name="{{ field.name }}" class="form-select">
+                                        <option value="">—</option>
+                                        {% for option in field.options %}
+                                            <option value="{{ option.value }}" {% if option.value == field.value %}selected{% endif %}>{{ option.label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                {% elseif field.widget == 'number' %}
+                                    <input type="number" step="1" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'decimal' %}
+                                    {# Texto, no number: RowMapper::cast() - un
+                                       <input type=number> dejaría que el navegador lo trate
+                                       como float y redondee plata en silencio. #}
+                                    <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'datetime' %}
+                                    <input type="datetime-local" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% else %}
+                                    <input type="text" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endfor %}
         </div>
     {% endif %}
 {% endfor %}

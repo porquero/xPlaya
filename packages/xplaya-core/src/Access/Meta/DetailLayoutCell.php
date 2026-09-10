@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Meta;
+
+/**
+ * Una celda dentro de una fila de DetailLayout: un campo, un separador o un
+ * espaciador, con su ancho en doceavos (grid de 12 unidades, igual que las
+ * clases col-* de Bootstrap/Tabler) - nunca celdas de ancho fijo, para que
+ * un checkbox angosto y un campo de texto ancho puedan convivir en la
+ * misma fila sin quedar forzados al mismo tamaño.
+ *
+ * Un espaciador no tiene ningún contenido, ni siquiera la línea visual del
+ * separador - existe solo para que un campo pueda empezar más allá de la
+ * columna 0 (por ejemplo, quedar alineado a la derecha de la fila) sin que
+ * el editor lo vuelva a pegar contra el borde izquierdo: el árbol solo
+ * guarda una LISTA de celdas en orden, nunca la posición horizontal de
+ * cada una, así que un hueco antes de una celda tiene que existir como
+ * celda propia o esa información se pierde al guardar.
+ *
+ * $name es null para un separador o un espaciador - un campo siempre lo
+ * trae, y es el nombre LOGICO (camelCase), el mismo que
+ * EntityMeta::fieldByLogicalName() espera, nunca la columna física.
+ */
+final class DetailLayoutCell
+{
+    private function __construct(
+        public readonly string $type,
+        public readonly ?string $name,
+        public readonly int $width,
+    ) {
+    }
+
+    public static function field(string $name, int $width): self
+    {
+        return new self('field', $name, $width);
+    }
+
+    public static function separator(int $width = 12): self
+    {
+        return new self('separator', null, $width);
+    }
+
+    public static function spacer(int $width): self
+    {
+        return new self('spacer', null, $width);
+    }
+
+    public function isSeparator(): bool
+    {
+        return $this->type === 'separator';
+    }
+
+    public function isSpacer(): bool
+    {
+        return $this->type === 'spacer';
+    }
+}

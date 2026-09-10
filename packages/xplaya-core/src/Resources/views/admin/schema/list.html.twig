@@ -29,8 +29,12 @@
                         <tr>
                             <td>
                                 {#- El nombre lleva al detalle - mismo criterio que entity/list.html.twig:
-                                   la primera columna es el link, nunca un botón "Ver" aparte. #}
-                                <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: name }) }}"><strong>{{ name }}</strong></a>
+                                   la primera columna es el link, nunca un botón "Ver" aparte. La etiqueta
+                                   administrable es el texto principal; el nombre técnico queda debajo
+                                   porque un administrador de esquema todavía lo necesita para ubicar la
+                                   entidad en el código o en otra pantalla. #}
+                                <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: name }) }}"><strong>{{ label(name) }}</strong></a>
+                                <div><code class="text-secondary">{{ name }}</code></div>
                             </td>
                             <td><code>{{ meta.table }}</code></td>
                             <td>

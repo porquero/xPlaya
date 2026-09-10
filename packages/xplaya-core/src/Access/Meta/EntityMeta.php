@@ -42,7 +42,17 @@ final class EntityMeta
      *        never by EntityDefinition::toMeta() or DbEntityMetaProvider
      *        directly - see that class for why.
      * @param ?string $formulaOnUpdate Same as $formulaOnCreate, for update().
+     * @param ?DetailLayout $detailLayout El árbol de filas/celdas que la vista de
+     *        detalle y el formulario comparten. Casi nunca se pasa acá directamente:
+     *        null (el default) hace que el constructor arme el fallback trivial a
+     *        partir de $layout->detailFields (ver DetailLayout::fallbackFrom()), que
+     *        es exactamente cómo se ve una entidad sin fila en
+     *        xplaya_entity_layout. CompositeEntityMetaProvider es quien reemplaza
+     *        esto por el árbol real cuando esa tabla sí tiene una fila para la
+     *        entidad.
      */
+    public readonly DetailLayout $detailLayout;
+
     public function __construct(
         public readonly string $name,
         public readonly string $table,
@@ -53,7 +63,9 @@ final class EntityMeta
         public readonly Layout $layout,
         public readonly ?string $formulaOnCreate = null,
         public readonly ?string $formulaOnUpdate = null,
+        ?DetailLayout $detailLayout = null,
     ) {
+        $this->detailLayout = $detailLayout ?? DetailLayout::fallbackFrom($layout);
     }
 
     public function fieldByLogicalName(string $logicalName): ?FieldDefinition

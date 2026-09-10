@@ -22,6 +22,8 @@ actualiza en cada sesión — si algo de acá no coincide con `CLAUDE.md`,
 | B010: crear/borrar grupos de menú, mover items entre grupos, editar ícono/etiqueta/`requires_admin` (docs/34) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales y que confirmes en el navegador |
 | Link personalizado en el menú, URL interna o externa (docs/35) | 🟡 Aplicado, **sin commitear** — falta `phpunit`/`deptrac` reales (incluye el cambio de `schema.sql`) y que confirmes en el navegador |
 | Limpieza: sin referencias a `docs/NN` en 197 archivos de código; regla 14 nueva y permanente (docs/36) | 🟡 Aplicado, **sin commitear** — solo texto de comentarios/mensajes, sin cambios de lógica; igual conviene correr `phpunit`/`deptrac` una vez para confirmar |
+| B009: etiquetas administrables en las pantallas de administración de esquema (docs/37) | 🟡 Aplicado, **sin commitear** — solo Twig/JS, no requiere phpunit/deptrac; falta que confirmes en el navegador |
+| B019: layouts administrables de detalle/formulario — grid de 12 unidades, editor con GridStack.js (docs/38 diseño, docs/39 implementación) | 🟡 Aplicado, **sin commitear** — falta correr `bin/console importmap:require gridstack` (+ su CSS), aplicar el `CREATE TABLE xplaya_entity_layout` nuevo en la base, `phpunit`/`deptrac` reales, tests nuevos (no se escribieron en esta ronda), y que pruebes el editor en el navegador |
 
 ## Hecho (commiteado y verificado), más reciente primero
 
@@ -62,7 +64,6 @@ de la primera columna.
 | B004 | Relaciones | Escritor de junction genérico para `ManyToMany` | docs/21 §5 |
 | B005 | Relaciones | `Uno a Uno` y self-relations | docs/20 §5 |
 | B007 | Entity Manager | Catálogo de valores para campos `Enum` | docs/14 §6 |
-| B009 | Etiquetas / i18n | Conectar `label()` en las pantallas de administración de esquema (hoy muestran nombres técnicos) | docs/27 |
 | B011 | SchemaSynchronizer | Concurrencia entre instancias distintas (el lock actual es de una instancia contra sí misma) | docs/10 §6, §8 |
 | B012 | SchemaSynchronizer | Rollback más allá de que `failed` sea terminal | docs/10 §8 |
 | B013 | SchemaSynchronizer | Destino `NOT NULL` en cambio de tipo de campo | docs/10 §8 |

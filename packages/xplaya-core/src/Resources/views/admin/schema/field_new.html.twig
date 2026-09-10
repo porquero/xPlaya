@@ -1,21 +1,21 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Agregar campo · {{ entity }} — xPlaya{% endblock %}
+{% block title %}Agregar campo · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Nuevo campo
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Nuevo campo
 {% endblock %}
 
 {% block content %}
     {% if unmanaged|default(false) %}
         <div class="alert alert-warning" role="alert">
-            <strong>{{ entity }}</strong> todavía no acepta campos nuevos.
+            <strong>{{ label(entity) }}</strong> todavía no acepta campos nuevos.
             Es una entidad definida en código (<code>EntityRegistry</code>) — hay que habilitar la personalización primero, desde
             <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>.
         </div>
     {% elseif disabled|default(false) %}
         <div class="alert alert-warning" role="alert">
-            La personalización de <strong>{{ entity }}</strong> está deshabilitada.
+            La personalización de <strong>{{ label(entity) }}</strong> está deshabilitada.
             Rehabilitala desde
             <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>
             para poder agregar campos de nuevo.

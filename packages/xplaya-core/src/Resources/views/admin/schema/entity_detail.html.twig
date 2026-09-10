@@ -1,9 +1,10 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}{{ meta.name }} · Esquema — xPlaya{% endblock %}
+{% block title %}{{ label(meta.name) }} · Esquema — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_list') }}" class="text-secondary">Esquema</a> / {{ meta.name }}
+    <a href="{{ path('xplaya_admin_schema_list') }}" class="text-secondary">Esquema</a> / {{ label(meta.name) }}
+    <code class="text-secondary fs-6">{{ meta.name }}</code>
 {% endblock %}
 
 {% block page_actions %}
@@ -20,6 +21,10 @@
         <i class="ti ti-function"></i>
         Fórmulas
         {% if meta.formulaOnCreate or meta.formulaOnUpdate %}<span class="badge bg-blue-lt ms-1">configuradas</span>{% endif %}
+    </a>
+    <a href="{{ path('xplaya_admin_schema_entity_layout', { entity: meta.name }) }}" class="btn btn-outline-primary">
+        <i class="ti ti-layout-grid"></i>
+        Layout
     </a>
     <a href="{{ path('xplaya_admin_schema_relation_new', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-arrows-right-left"></i>
@@ -64,7 +69,7 @@
 
     {% if not managed %}
         <div class="alert alert-info" role="alert">
-            <strong>{{ meta.name }}</strong> está definida en código
+            <strong>{{ label(meta.name) }}</strong> está definida en código
             (<code>EntityRegistry</code>). Para agregarle campos
             desde acá hay que habilitar la personalización primero
             — no borra ni cambia nada de lo que ya existe, solo
@@ -76,7 +81,7 @@
         </div>
     {% elseif not isCustomizable %}
         <div class="alert alert-warning" role="alert">
-            La personalización de <strong>{{ meta.name }}</strong> está deshabilitada — los campos ya
+            La personalización de <strong>{{ label(meta.name) }}</strong> está deshabilitada — los campos ya
             agregados siguen funcionando, pero no se pueden agregar campos nuevos hasta rehabilitarla
             (botón arriba a la derecha).
         </div>
@@ -106,11 +111,12 @@
                     <tbody>
                         {% for relation in meta.relations %}
                             <tr>
-                                <td>{{ relation.name }}</td>
+                                <td>{{ label(meta.name ~ '.' ~ relation.name) }} <code class="text-secondary">{{ relation.name }}</code></td>
                                 <td>{{ relation.type.value }}</td>
                                 <td>
                                     {% if relation.targetEntity != '*' %}
-                                        <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: relation.targetEntity }) }}">{{ relation.targetEntity }}</a>
+                                        <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: relation.targetEntity }) }}">{{ label(relation.targetEntity) }}</a>
+                                        <code class="text-secondary">{{ relation.targetEntity }}</code>
                                     {% else %}
                                         <span class="text-secondary">cualquiera (polimórfica)</span>
                                     {% endif %}
@@ -149,7 +155,7 @@
                 <tbody>
                     {% for field in meta.fields %}
                         <tr{% if field.visibility.value == 'deprecated' %} class="text-secondary"{% endif %}>
-                            <td>{{ field.logicalName }}</td>
+                            <td>{{ label(meta.name ~ '.' ~ field.logicalName) }} <code class="text-secondary">{{ field.logicalName }}</code></td>
                             <td><code>{{ field.column }}</code></td>
                             <td>{{ field.type.value }}</td>
                             <td>{{ field.nullable ? 'sí' : 'no' }}</td>

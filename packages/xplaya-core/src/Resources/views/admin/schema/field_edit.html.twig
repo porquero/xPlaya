@@ -1,9 +1,9 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Editar {{ field }} · {{ entity }} — xPlaya{% endblock %}
+{% block title %}Editar {{ label(entity ~ '.' ~ field) }} · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Editar campo
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Editar {{ label(entity ~ '.' ~ field) }}
 {% endblock %}
 
 {% block content %}
@@ -25,6 +25,7 @@
     <div class="card"{% if deprecated|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-body">
             <div class="row mb-3">
+                <div class="col-auto"><span class="text-secondary">Etiqueta:</span> {{ label(entity ~ '.' ~ field) }}</div>
                 <div class="col-auto"><span class="text-secondary">Nombre lógico:</span> <code>{{ field }}</code></div>
                 <div class="col-auto"><span class="text-secondary">Columna:</span> <code>{{ current.columnName }}</code></div>
                 <div class="col-auto"><span class="text-secondary">Tipo:</span> <code>{{ current.type }}</code></div>

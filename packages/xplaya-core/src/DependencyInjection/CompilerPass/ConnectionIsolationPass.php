@@ -142,6 +142,15 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // #[IsGranted('ROLE_ADMIN')] on the controllers is the only gate.
         'Xplaya\Core\Infrastructure\Persistence\RolePermissionAdminGateway'
             => 'role-permission administration screens - matrix, field exceptions, global permissions',
+
+        // Reads/writes xplaya_entity_layout - the administered detail/form
+        // layout tree. Same bootstrapping cycle as SchemaGateway/
+        // EntityFormulaGateway/RelationGateway above: CompositeEntityMetaProvider
+        // needs this to build EntityMeta::$detailLayout, and EntityMeta is what
+        // DataAccess itself depends on to know what an entity looks like - it
+        // cannot go through DataAccess either.
+        'Xplaya\Core\Infrastructure\Persistence\PdoLayoutGateway'
+            => 'detail/form layout catalog reads/writes',
     ];
 
     /** Service ids that represent a database handle. */

@@ -132,6 +132,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Campos de solo lectura y diff de cambios reales en formularios (docs/33) | `Access/DataAccess.php` (`editableFieldNames`/`creatableFieldNames`), `Http/EntityFormField.php`/`EntityFormFields.php`, `Http/Controller/EntityEditPageController.php::onlyActualChanges()`, `Resources/views/entity/{_form_fields,edit}.html.twig` |
 | Crear/borrar grupos de menú, mover items entre grupos, editar ícono/etiqueta/requires_admin (docs/34, B010) | `Admin/MenuAdministrator.php`, `Access/Contract/MenuGatewayInterface.php` (`createGroup`/`updateItem`/`delete`/`moveToGroup`), `Http/Controller/MenuAdmin{CreateGroup,EditItem,Delete,Move}Controller.php`, `Resources/views/admin/menu/{list,item_edit}.html.twig` |
 | Link personalizado en el menú, URL interna o externa (docs/35) | `Admin/MenuAdministrator.php::createLink()`, `Access/Contract/MenuGatewayInterface.php::createLink()`, `Http/Controller/MenuAdminCreateLinkController.php`, `Http/MenuBuilder.php::hrefFor()` |
+| Etiquetas administrables en las pantallas de administración de esquema, B009 (docs/37) | `Resources/views/admin/schema/*.html.twig` (todas), `backend/assets/app.js` |
+| Layouts administrables de detalle/formulario, grid de 12 unidades, B019 (docs/38, docs/39) | `Access/Meta/DetailLayout{,Row,Cell}.php`, `Access/Contract/LayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoLayoutGateway.php`, `Admin/SchemaSynchronizer.php::setDetailLayout()`, `Http/Controller/SchemaEntityLayout{Page,Save}Controller.php`, `Resources/views/{entity/detail,entity/_form_fields,admin/schema/entity_layout}.html.twig` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -416,8 +418,59 @@ contenido de `Resources/i18n/{es_ES,en_US}/Account.json` (el "worked
 example" de docs/04, nunca antes conectado a nada) a filas reales de
 `xplaya_label` en `seed_demo.sql` — antes de esto el formulario de
 Account mostraba el fallback humanizado puro para cada campo aun con la
-instancia en español. Las pantallas de administración de esquema quedan
-sin tocar por ahora (ver "Falta" más abajo).
+instancia en español. Las pantallas de administración de esquema se
+conectaron después, ver docs/37.
+
+También implementado (docs/38 diseño, docs/39 implementación, B019): **layouts administrables de
+detalle/formulario** — por UI se arma el formulario/vista de detalle de una entidad arrastrando
+campos en filas y columnas, con separadores. El ancho de cada celda es variable, en un grid de 12
+unidades (como las clases `col-*` de Bootstrap/Tabler) — no columnas fijas — decisión que docs/38
+dejó abierta y Cristian resolvió a favor del grid variable. Tabla nueva `xplaya_entity_layout`
+(independiente de `entity_definition`, mismo criterio que `entity_formula`) guarda el árbol por
+entidad; tres value objects nuevos en `Access\Meta` (`DetailLayout`/`DetailLayoutRow`/
+`DetailLayoutCell`) lo modelan, con `DetailLayout::fallbackFrom()` construyendo automáticamente un
+layout trivial (una fila por campo, ancho 12) a partir de `Layout::$detailFields` para toda
+entidad sin fila guardada — `EntityMeta::$detailLayout` nunca es null, así que ninguna entidad
+existente se rompió el día que esto se desplegó. Una celda es de tres tipos: `field`, `separator`
+o `spacer` — este último sin nombre ni contenido visual, puro ancho, agregado tras probar el
+editor en vivo (docs/39): el árbol solo guarda una LISTA de celdas por fila, nunca su posición
+horizontal, así que un campo dejado a la derecha de una fila necesita un espaciador propio antes
+para no perder ese hueco al volver a cargar el layout. `LayoutGatewayInterface`/`PdoLayoutGateway`
+(PDO liso, mismo molde que `EntityFormulaGateway`) leen/escriben; `CompositeEntityMetaProvider`
+lo cose al final del pipeline (`withDetailLayout()`), después de fields/relations/fórmulas.
+`SchemaSynchronizer::setDetailLayout()` valida la forma completa (ancho 1-12 por celda, suma ≤12
+por fila, campo conocido, sin repetidos) antes de persistir; un árbol vacío borra la fila guardada
+y vuelve al fallback. `entity/detail.html.twig` y `_form_fields.html.twig` recorren
+`meta.detailLayout.rows` en vez de la lista plana de siempre, con `col-{{ cell.width }}` de
+Bootstrap/Tabler — el chequeo de seguridad no cambió: un campo que `FieldSecurity`/`DataAccess`
+ya sacó de `row`/`fieldsByName` simplemente no se pinta, el layout nunca decide qué se oculta.
+Editor nuevo en `/admin/schema/entities/{entity}/layout`, con **GridStack.js** (elegido sobre
+SortableJS porque redimensionar el ancho de una celda es parte central del modelo, no un extra)
+sobre una grilla de 12 columnas que mapea 1 a 1 con `(x, y, w)`. **Qué falta antes de darlo por
+probado** (detalle completo en docs/39): correr `bin/console importmap:require gridstack` (+ su
+CSS) — no se pudo instalar desde este entorno, mismo motivo de siempre; aplicar a mano el
+`CREATE TABLE xplaya_entity_layout` nuevo (`database/migraciones/` sigue vacía, sin mecanismo de
+migraciones incremental todavía); correr `phpunit`/`deptrac` reales — solo se actualizó
+`CompositeEntityMetaProviderTest`, sin tests nuevos para `DetailLayout`, `PdoLayoutGateway`,
+`SchemaSynchronizer::setDetailLayout()` ni los dos controladores; y probar en vivo el
+drag-and-drop/redimensionado/guardado del editor, la superficie más nueva y menos probada de esta
+ronda. Detalle completo en docs/38 (diseño) y docs/39 (implementación).
+
+También implementado (docs/37, B009): **etiquetas administrables en las pantallas de
+administración de esquema** — lo que docs/27 había dejado pendiente porque son pantallas de
+`ROLE_ADMIN`. Las nueve plantillas de `admin/schema/` (`list`, `entity_detail`, `field_edit`,
+`field_new`, `field_type_change`, `relation_new`, `type_change_job`, `entity_formula`) ahora
+pasan el nombre de cada entidad, campo y relación por `label()`, siguiendo el mismo criterio que
+`entity/{list,detail}.html.twig`: la etiqueta administrable es el texto principal, y el nombre
+técnico queda visible al lado (en `<code>`) porque un administrador de esquema todavía lo
+necesita para identificar con precisión qué está editando. El diagrama en vivo de "Nueva
+relación" (`backend/assets/app.js`) también pasó a mostrar la etiqueta de la entidad actual y de
+la seleccionada en el `<select>`, vía un nuevo atributo `data-entity-label` y leyendo el texto de
+la opción elegida en vez de su `value` — el valor técnico sigue siendo lo que viaja al servidor,
+solo cambió lo que se muestra. De paso se encontraron y limpiaron dos archivos que el barrido de
+docs/36 no había cubierto (`deptrac.yaml`, `backend/composer.json`) más `backend/assets/app.js`,
+los tres con menciones a `docs/NN` en comentarios — regla 14, sin excepciones por ubicación.
+Detalle completo en docs/37.
 
 También implementado (docs/36): **sin referencias a `docs/NN` en el código** — barrido de
 197 archivos (`packages/xplaya-core/src/`, `backend/`, `database/`) que citaban un `docs/NN` fuera

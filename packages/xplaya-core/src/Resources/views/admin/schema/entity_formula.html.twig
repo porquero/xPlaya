@@ -1,9 +1,9 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Fórmulas · {{ entity }} — xPlaya{% endblock %}
+{% block title %}Fórmulas · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Fórmulas
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Fórmulas
 {% endblock %}
 
 {% block content %}

@@ -84,20 +84,26 @@ final class EntityCreatePageController
                 return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
             } catch (AccessException $e) {
                 $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
+                $fields = $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $data, $actor), $creatableFields, recordExists: false);
 
                 return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
                     'type' => $type,
-                    'fields' => $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $data, $actor), $creatableFields, recordExists: false),
+                    'fields' => $fields,
+                    'fieldsByName' => array_column($fields, null, 'name'),
+                    'layoutRows' => $meta->detailLayout->rows,
                     'error' => $e->getMessage(),
                 ]));
             }
         }
 
         $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
+        $fields = $this->formFields->build($meta, [], $this->assignableUsers($meta, $actor), editableFields: $creatableFields, recordExists: false);
 
         return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
             'type' => $type,
-            'fields' => $this->formFields->build($meta, [], $this->assignableUsers($meta, $actor), editableFields: $creatableFields, recordExists: false),
+            'fields' => $fields,
+            'fieldsByName' => array_column($fields, null, 'name'),
+            'layoutRows' => $meta->detailLayout->rows,
             'error' => null,
         ]));
     }

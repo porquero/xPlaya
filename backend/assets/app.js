@@ -1,10 +1,10 @@
-// Entrypoint de AssetMapper (docs/13, docs/15). Importar CSS/JS desde aca
+// Entrypoint de AssetMapper. Importar CSS/JS desde aca
 // es el patron documentado de Symfony para que se linkeen solo al
 // renderizar {{ importmap('app') }} - no hace falta un <link>/<script>
 // manual en el layout.
 //
-// Tabler (docs/15) se trae entero via `bin/console importmap:require`
-// (jsDelivr, sin Node/npm - ver docs/15 §2) y se sirve auto-hospedado
+// Tabler se trae entero via `bin/console importmap:require`
+// (jsDelivr, sin Node/npm) y se sirve auto-hospedado
 // desde assets/vendor/, no desde un CDN en vivo. Su JS ya trae Bootstrap
 // compilado adentro - nunca importar bootstrap aparte, se duplicaria.
 import '@tabler/core/dist/css/tabler.min.css';
@@ -13,14 +13,22 @@ import './styles/app.css';
 
 import '@tabler/core/dist/js/tabler.min.js';
 
-// Arrastrar y soltar del menu de navegacion (docs/28,
-// admin/menu/list.html.twig) - trae su propio paquete via
-// `bin/console importmap:require sortablejs` (jsDelivr, sin Node/npm,
-// mismo mecanismo que Tabler - ver docs/15 §2), auto-hospedado desde
-// assets/vendor/ igual que el resto.
+// Arrastrar y soltar del menu de navegacion (admin/menu/list.html.twig) -
+// trae su propio paquete via `bin/console importmap:require sortablejs`
+// (jsDelivr, sin Node/npm, mismo mecanismo que Tabler), auto-hospedado
+// desde assets/vendor/ igual que el resto.
 import Sortable from 'sortablejs';
 
-// Toggle de tema claro/oscuro (docs/16). El valor inicial ya lo aplica el
+// Editor de layout de detalle/formulario
+// (admin/schema/entity_layout.html.twig) - arrastrar Y redimensionar
+// celdas en una grilla de 12 columnas es lo que SortableJS no resuelve
+// (solo reordena listas); GridStack.js sí, con el mismo mecanismo de
+// instalacion que el resto (`bin/console importmap:require gridstack` +
+// `.../gridstack.min.css`, jsDelivr, auto-hospedado).
+import { GridStack } from 'gridstack';
+import 'gridstack/dist/gridstack.min.css';
+
+// Toggle de tema claro/oscuro. El valor inicial ya lo aplica el
 // script inline de base.html.twig (antes de que cargue este módulo, para
 // evitar flash); esto sólo atiende el click y persiste el cambio.
 document.addEventListener('DOMContentLoaded', function () {
@@ -37,7 +45,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
-// Picker de registros relacionados (docs/21, docs/25, docs/26) - un solo
+// Picker de registros relacionados - un solo
 // buscador para dos modos, montado sobre EntityPickerSearchController (GET
 // /entities/{type}/picker?q=...):
 //
@@ -47,29 +55,29 @@ document.addEventListener('DOMContentLoaded', function () {
 //     "Relacionar" del modal-footer habilitado) - recién al apretar
 //     "Relacionar" se fija el id en el input oculto del campo BelongsTo,
 //     se muestra la etiqueta y se cierra el modal. "Cancelar" cierra sin
-//     aplicar nada (docs/26 - antes el click mismo cerraba el modal, sin
-//     forma de arrepentirse ni de seguir mirando resultados).
+//     aplicar nada - antes el click mismo cerraba el modal, sin
+//     forma de arrepentirse ni de seguir mirando resultados.
 //   - Modo multi (data-multi-chips, ver entity/detail.html.twig): click en
 //     un resultado agrega un "chip" (input oculto name="ids[]" + label +
 //     botón de quitar) al contenedor indicado, sin cerrar el modal - así
 //     se arman varias relaciones HasMany antes de enviar el form de
 //     "Relacionar" una sola vez.
 //
-// El modo multi además manda data-exclude-related-to-type/-id (docs/25) -
+// El modo multi además manda data-exclude-related-to-type/-id -
 // la entidad/id desde la que se abrió el modal, para que el servidor deje
 // afuera los registros que ya apuntan para acá (los que la tabla de arriba
 // ya lista) en vez de volver a ofrecerlos - y, si el switch "Solo
 // disponibles" (.relation-picker-only-unassigned, activado por defecto)
 // está tildado, onlyUnassigned=1 además de eso: deja afuera lo que ya
 // pertenece a CUALQUIER otro registro de la misma relación, para no
-// reasignarlo sin querer (docs/26).
+// reasignarlo sin querer.
 //
 // El cierre del modal en ambos modos lo hace siempre data-bs-dismiss
 // (Cancelar en los dos; Relacionar en modo single) - se probó llamar a
 // Modal.getOrCreateInstance().hide() a mano desde el propio click de
 // "Relacionar" y no cerraba de forma confiable (Bootstrap tira un warning
 // de foco/aria-hidden y a veces se queda abierto), así que ese método
-// quedó afuera (docs/26).
+// quedó afuera.
 document.addEventListener('DOMContentLoaded', function () {
     var searchInputs = document.querySelectorAll('.relation-picker-search');
     if (searchInputs.length === 0) {
@@ -119,7 +127,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (confirmBtn) {
-            // docs/26 (corrección): el cierre lo hace el propio
+            // El cierre lo hace el propio
             // data-bs-dismiss="modal" del botón (ver el comentario en
             // _form_fields.html.twig) - éste sólo aplica la selección
             // pendiente, en el mismo click, antes de que el data-api de
@@ -160,7 +168,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var url = '/entities/' + encodeURIComponent(entity) + '/picker?q=' + encodeURIComponent(term);
 
-        // docs/25: el modal multi ("Seleccionar registros relacionados")
+        // El modal multi ("Seleccionar registros relacionados")
         // lleva estos dos data-* para que el servidor deje afuera lo que la
         // tabla de arriba ya lista - el picker single (BelongsTo) no los
         // tiene, y no manda nada de más.
@@ -170,7 +178,7 @@ document.addEventListener('DOMContentLoaded', function () {
             url += '&excludeRelatedToType=' + encodeURIComponent(excludeType) + '&excludeRelatedToId=' + encodeURIComponent(excludeId);
         }
 
-        // docs/26: "Solo disponibles" - se relee al momento de buscar (en
+        // "Solo disponibles" - se relee al momento de buscar (en
         // vez de guardarse en una variable) porque el usuario lo puede
         // destildar sin cerrar el modal.
         var modal = input.closest('.modal');
@@ -200,7 +208,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderResults(input, resultsEl, items) {
         resultsEl.innerHTML = '';
 
-        // docs/26 (segunda vuelta): en modo single, el valor ya elegido
+        // En modo single, el valor ya elegido
         // para este campo (lo que ya se ve en el input de sólo lectura de
         // al lado, o lo último que se confirmó en esta misma apertura del
         // modal) no vuelve a aparecer en la lista - volver a elegir lo
@@ -237,7 +245,7 @@ document.addEventListener('DOMContentLoaded', function () {
             row.textContent = item.label;
 
             if (singleFor) {
-                // docs/26: ya no se aplica ni se cierra al toque - sólo
+                // Ya no se aplica ni se cierra al toque - sólo
                 // queda "pendiente" hasta que el usuario confirme con el
                 // botón "Relacionar" del modal-footer (o se arrepienta con
                 // "Cancelar").
@@ -330,8 +338,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
-// Diagrama vivo de "Nueva relación" (docs/24; ampliado tras el reporte
-// Hijo/Padre - ver docs/24 actualizado): el icono central, las etiquetas de
+// Diagrama vivo de "Nueva relación" (corregido tras un reporte real de
+// etiquetas cruzadas Hijo/Padre): el icono central, las etiquetas de
 // belongsToName/hasManyName y el resumen final se recalculan en vivo. La
 // razon de fondo: belongsToName vive fisicamente del lado "muchos" pero debe
 // nombrar a quien apunta (el lado "uno"), y hasManyName vive del lado "uno"
@@ -353,7 +361,12 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     }
 
-    var currentEntity = form.dataset.entity;
+    // data-entity-label es la etiqueta administrable de esta entidad; el
+    // diagrama y el resumen en lenguaje llano la usan en vez del nombre
+    // técnico, igual que el resto de la pantalla - el <select> de la
+    // entidad relacionada aporta lo mismo por su lado leyendo el texto de
+    // la opción elegida en vez de su value.
+    var currentEntity = form.dataset.entityLabel || form.dataset.entity;
 
     var ICONS = {
         manyToOne: 'ti-arrows-join',
@@ -368,10 +381,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Traduce la seleccion (relativa a "esta entidad") al mismo par
     // (many, one) que arma SchemaAddRelationPageController al procesar el
-    // envio - ver docs/20 SS1: direction=manyToOne implica que "esta entidad"
+    // envio: direction=manyToOne implica que "esta entidad"
     // es el lado "muchos"; direction=oneToMany, lo contrario.
     function sides() {
-        var other = otherEntity.value || 'la entidad relacionada';
+        var selected = otherEntity.options[otherEntity.selectedIndex];
+        var other = (selected && selected.value ? selected.text : '') || 'la entidad relacionada';
         if (direction.value === 'oneToMany') {
             return { many: other, one: currentEntity };
         }
@@ -410,7 +424,7 @@ document.addEventListener('DOMContentLoaded', function () {
     update();
 });
 
-// Arrastrar y soltar del menu de navegacion (docs/28): una instancia de
+// Arrastrar y soltar del menu de navegacion: una instancia de
 // Sortable por cada [data-menu-sortable] - la de nivel superior y una por
 // cada grupo. Nunca comparten "group" de SortableJS a proposito: eso es lo
 // que impide soltar un item adentro de la lista equivocada (ver el
@@ -457,4 +471,234 @@ document.addEventListener('DOMContentLoaded', function () {
             },
         });
     });
+});
+
+// Editor de layout de detalle/formulario
+// (admin/schema/entity_layout.html.twig) - GridStack sobre una grilla de
+// 12 columnas mapea 1 a 1 con Access\Meta\DetailLayout: cada celda es un
+// widget con (x, y, w) - "y" es el índice de fila, "x" la posición
+// horizontal, "w" el ancho en doceavos. Guardar vuelve a leer ESE estado
+// (nunca el JSON inicial) para no depender de que ninguna otra parte del
+// DOM haya quedado sincronizada con GridStack.
+document.addEventListener('DOMContentLoaded', function () {
+    var gridEl = document.getElementById('entity-layout-grid');
+    var root = document.getElementById('layout-editor-root');
+    if (!gridEl || !root) {
+        return;
+    }
+
+    var itemsDataEl = document.getElementById('layout-initial-items');
+    var initialItems = itemsDataEl ? JSON.parse(itemsDataEl.textContent) : [];
+    var csrfInput = document.getElementById('layout-editor-csrf');
+    var csrfToken = csrfInput ? csrfInput.value : '';
+    var saveUrl = root.getAttribute('data-save-url');
+    var backUrl = root.getAttribute('data-back-url');
+    var feedback = document.getElementById('layout-save-feedback');
+    var availableFieldsList = document.getElementById('layout-available-fields');
+
+    function widgetContentHtml(cellType, label) {
+        var isSeparator = cellType === 'separator';
+        var text = isSeparator ? 'Separador' : label;
+
+        return (
+            '<div class="layout-grid-item-content' + (isSeparator ? ' layout-grid-item-separator' : '') + '">'
+            + '<span class="layout-grid-item-label">' + (isSeparator ? '<i class="ti ti-separator-horizontal"></i> ' : '') + text + '</span>'
+            + '<button type="button" class="btn btn-icon btn-sm layout-grid-item-remove" title="Quitar"><i class="ti ti-x"></i></button>'
+            + '</div>'
+        );
+    }
+
+    // Agrega un widget Y le marca (data-cell-type/data-field-name) qué es -
+    // GridStack no guarda eso por su cuenta, y save() (más abajo) necesita
+    // leerlo de vuelta del DOM, no solo x/y/w.
+    function addLayoutWidget(grid, position, cellType, fieldName, label) {
+        var el = grid.addWidget(Object.assign({}, position, {
+            h: 1,
+            content: widgetContentHtml(cellType, label),
+        }));
+        el.setAttribute('data-cell-type', cellType);
+        if (fieldName) {
+            el.setAttribute('data-field-name', fieldName);
+        }
+
+        return el;
+    }
+
+    // Desde GridStack 9, `content` ya no se inyecta como HTML por defecto -
+    // se trata como texto plano (proteccion XSS de la libreria), a menos que
+    // se habilite explicitamente este callback. widgetContentHtml() de acá
+    // arriba es HTML propio (nombre/etiqueta + boton "Quitar"), nunca datos
+    // sin confiar, así que confiamos en el.innerHTML sin escapar de vuelta.
+    GridStack.renderCB = function (el, w) {
+        el.innerHTML = w.content;
+    };
+
+    var grid = GridStack.init({
+        column: 12,
+        cellHeight: 70,
+        // `float: true` - sin esto GridStack aplica gravedad: empuja cada
+        // celda hacia arriba para ocupar cualquier hueco horizontal libre en
+        // la fila de encima, así que un campo nunca puede quedar solo en su
+        // propia fila mientras haya lugar arriba (reportado en vivo:
+        // angostar un campo y soltar otro debajo lo pegaba junto al primero
+        // en vez de dejarlo en una fila propia). Con gravedad apagada cada
+        // celda se queda exactamente donde el usuario la soltó o
+        // redimensionó - fila vacía de por medio incluida.
+        float: true,
+        margin: 4,
+        acceptWidgets: true,
+    }, gridEl);
+
+    initialItems.forEach(function (item) {
+        addLayoutWidget(
+            grid,
+            { x: item.x, y: item.y, w: item.w },
+            item.type,
+            item.name,
+            item.label,
+        );
+    });
+
+    // Quitar un campo/separador de la grilla.
+    gridEl.addEventListener('click', function (event) {
+        var button = event.target.closest('.layout-grid-item-remove');
+        if (!button) {
+            return;
+        }
+        var widgetEl = button.closest('.grid-stack-item');
+        if (!widgetEl) {
+            return;
+        }
+
+        // Un campo que se saca de la grilla vuelve a la lista de
+        // "disponibles" - si no, quedaría irrecuperable sin recargar la
+        // página.
+        var fieldName = widgetEl.getAttribute('data-field-name');
+        var fieldLabel = widgetEl.querySelector('.layout-grid-item-label');
+        if (fieldName && availableFieldsList) {
+            var restored = document.createElement('div');
+            restored.className = 'list-group-item layout-available-field';
+            restored.setAttribute('data-field-name', fieldName);
+            restored.setAttribute('data-field-label', fieldLabel ? fieldLabel.textContent : fieldName);
+            restored.innerHTML = '<i class="ti ti-grip-vertical text-secondary"></i> '
+                + (fieldLabel ? fieldLabel.textContent : fieldName)
+                + ' <code class="text-secondary ms-1">' + fieldName + '</code>';
+            availableFieldsList.appendChild(restored);
+        }
+
+        grid.removeWidget(widgetEl);
+    });
+
+    // Arrastrar un campo "disponible" hacia la grilla.
+    GridStack.setupDragIn('.layout-available-field', { appendTo: 'body', helper: 'clone' });
+    grid.on('dropped', function (event, previousWidget, newWidget) {
+        var sourceEl = newWidget.el;
+        var fieldName = sourceEl.getAttribute('data-field-name');
+        var fieldLabel = sourceEl.getAttribute('data-field-label');
+        if (!fieldName) {
+            return;
+        }
+
+        // El elemento que soltó GridStack es el clon arrastrado desde la
+        // lista de disponibles, sin el contenido de celda real todavía -
+        // se reemplaza por un widget propio y se saca de "disponibles".
+        grid.removeWidget(sourceEl, true);
+        addLayoutWidget(
+            grid,
+            { x: newWidget.x, y: newWidget.y, w: newWidget.w || 6 },
+            'field',
+            fieldName,
+            fieldLabel,
+        );
+
+        var sourceListItem = availableFieldsList
+            ? availableFieldsList.querySelector('.layout-available-field[data-field-name="' + fieldName + '"]')
+            : null;
+        if (sourceListItem) {
+            sourceListItem.remove();
+        }
+    });
+
+    var addSeparatorButton = document.getElementById('layout-add-separator');
+    if (addSeparatorButton) {
+        addSeparatorButton.addEventListener('click', function () {
+            addLayoutWidget(grid, { x: 0, y: grid.getRow(), w: 12 }, 'separator', null, null);
+        });
+    }
+
+    var saveButton = document.getElementById('layout-save-button');
+    if (saveButton) {
+        saveButton.addEventListener('click', function () {
+            var items = Array.prototype.map.call(gridEl.querySelectorAll('.grid-stack-item'), function (el) {
+                var node = el.gridstackNode || {};
+                var cellType = el.getAttribute('data-cell-type') || 'field';
+
+                return {
+                    x: node.x || 0,
+                    y: node.y || 0,
+                    cell: cellType === 'separator'
+                        ? { type: 'separator', width: node.w || 12 }
+                        : { type: 'field', name: el.getAttribute('data-field-name'), width: node.w || 12 },
+                };
+            });
+
+            var rowsByY = {};
+            items.forEach(function (item) {
+                rowsByY[item.y] = rowsByY[item.y] || [];
+                rowsByY[item.y].push(item);
+            });
+
+            // El árbol solo guarda una LISTA de celdas por fila, nunca la
+            // posición horizontal (x) de cada una - así que un campo que
+            // arrancó después de la columna 0 (por ejemplo, alineado a la
+            // derecha, con nada a su izquierda) pierde ese hueco al volver
+            // a cargar el layout si no queda registrado como una celda
+            // "spacer" propia, de puro ancho, sin contenido.
+            var rows = Object.keys(rowsByY)
+                .map(Number)
+                .sort(function (a, b) { return a - b; })
+                .map(function (y) {
+                    var sorted = rowsByY[y].sort(function (a, b) { return a.x - b.x; });
+                    var cells = [];
+                    var cursor = 0;
+                    sorted.forEach(function (entry) {
+                        if (entry.x > cursor) {
+                            cells.push({ type: 'spacer', width: entry.x - cursor });
+                        }
+                        cells.push(entry.cell);
+                        cursor = entry.x + entry.cell.width;
+                    });
+
+                    return { cells: cells };
+                });
+
+            if (feedback) {
+                feedback.classList.add('d-none');
+            }
+
+            fetch(saveUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rows: rows, _csrf_token: csrfToken }),
+            }).then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    return { ok: response.ok, data: data };
+                });
+            }).then(function (result) {
+                if (result.ok) {
+                    window.location.href = backUrl;
+                    return;
+                }
+                if (feedback) {
+                    feedback.textContent = result.data.error || 'No se pudo guardar el layout.';
+                    feedback.classList.remove('d-none');
+                }
+            }).catch(function () {
+                if (feedback) {
+                    feedback.textContent = 'No se pudo guardar el layout.';
+                    feedback.classList.remove('d-none');
+                }
+            });
+        });
+    }
 });

@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Http\Controller;
+
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Twig\Environment;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+
+/**
+ * GET /admin/schema/entities/{entity}/layout - la pantalla "Layout" del
+ * detalle de entidad: arrastrar campos para organizarlos en filas y
+ * columnas (grid de 12 unidades, separadores como celda de ancho
+ * completo). El guardado real es SchemaEntityLayoutSaveController, un
+ * endpoint JSON aparte - esta pantalla solo arma el estado inicial para
+ * que el JS (GridStack) lo pinte.
+ *
+ * Funciona para cualquier entidad que EntityMetaProviderInterface
+ * reconozca - de código o de base, gestionada o no - mismo criterio que
+ * SchemaEntityFormulaPageController, porque xplaya_entity_layout es
+ * independiente de xplaya_entity_definition.
+ */
+#[AsController]
+final class SchemaEntityLayoutPageController
+{
+    public function __construct(
+        private readonly EntityMetaProviderInterface $entities,
+        private readonly Environment $twig,
+    ) {
+    }
+
+    #[Route(path: '/admin/schema/entities/{entity}/layout', name: 'xplaya_admin_schema_entity_layout', methods: ['GET'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function __invoke(string $entity): Response
+    {
+        if (!$this->entities->has($entity)) {
+            throw new NotFoundHttpException(sprintf('Unknown entity "%s".', $entity));
+        }
+
+        $meta = $this->entities->get($entity);
+
+        return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout.html.twig', [
+            'meta' => $meta,
+            'placedItems' => $this->placedItems($meta),
+            'availableFields' => $this->availableFields($meta),
+        ]));
+    }
+
+    /**
+     * El árbol ya resuelto (DetailLayout, con el fallback trivial aplicado
+     * si hace falta), aplanado a lo que GridStack espera: cada celda es un
+     * widget con posición (x, y) y ancho (w) - "y" es directamente el
+     * índice de la fila, "x" es la suma de los anchos de las celdas
+     * anteriores EN ESA MISMA fila. Un separador es un widget más, sin
+     * "name". Un espaciador NUNCA se manda como widget - no tiene nada que
+     * arrastrar ni que quitar, es puro hueco - pero su ancho igual suma
+     * para que la próxima celda de la fila aparezca en el "x" correcto.
+     *
+     * @return array<int, array{x: int, y: int, w: int, type: string, name: ?string}>
+     */
+    private function placedItems(EntityMeta $meta): array
+    {
+        $items = [];
+
+        foreach ($meta->detailLayout->rows as $y => $row) {
+            $x = 0;
+            foreach ($row->cells as $cell) {
+                if (!$cell->isSpacer()) {
+                    $items[] = [
+                        'x' => $x,
+                        'y' => $y,
+                        'w' => $cell->width,
+                        'type' => $cell->type,
+                        'name' => $cell->name,
+                    ];
+                }
+                $x += $cell->width;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Campos de la entidad que todavía no están en el árbol - para la
+     * columna "Campos disponibles" del editor. Internal/Deprecated quedan
+     * afuera: un campo como User.passwordHash nunca tiene nada que hacer
+     * en una pantalla de detalle, colocado o no.
+     *
+     * @return array<int, string>
+     */
+    private function availableFields(EntityMeta $meta): array
+    {
+        $placedNames = [];
+        foreach ($meta->detailLayout->rows as $row) {
+            foreach ($row->cells as $cell) {
+                if ($cell->name !== null) {
+                    $placedNames[$cell->name] = true;
+                }
+            }
+        }
+
+        $available = [];
+        foreach ($meta->fields as $field) {
+            if ($field->visibility === FieldVisibility::Internal || $field->visibility === FieldVisibility::Deprecated) {
+                continue;
+            }
+            if (!isset($placedNames[$field->logicalName])) {
+                $available[] = $field->logicalName;
+            }
+        }
+
+        return $available;
+    }
+}

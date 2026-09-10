@@ -60,7 +60,7 @@ final class EntityFormFields
         $fields = [];
         $belongsToTargetsByFkField = $this->belongsToTargetsByFkField($meta);
 
-        foreach ($meta->layout->detailFields as $logicalName) {
+        foreach ($this->fieldNamesInLayoutOrder($meta) as $logicalName) {
             $field = $meta->fieldByLogicalName($logicalName);
 
             if ($field === null || $field->visibility !== FieldVisibility::Standard) {
@@ -141,6 +141,32 @@ final class EntityFormFields
         }
 
         return $fields;
+    }
+
+    /**
+     * Nombres de campo, en el orden del árbol de filas/celdas
+     * (Access\Meta\DetailLayout) - fila por fila, celda por celda,
+     * separadores omitidos. Reemplaza a meta.layout.detailFields como
+     * fuente del orden: el árbol es lo que un administrador organizó
+     * arrastrando campos, y build() tiene que construir un EntityFormField
+     * para cada uno de esos campos, no solo para los de la lista plana
+     * original - de lo contrario un campo agregado al layout después de
+     * migrarlo nunca aparecería en el formulario aunque sí en el árbol.
+     *
+     * @return array<int, string>
+     */
+    private function fieldNamesInLayoutOrder(EntityMeta $meta): array
+    {
+        $names = [];
+        foreach ($meta->detailLayout->rows as $row) {
+            foreach ($row->cells as $cell) {
+                if ($cell->name !== null) {
+                    $names[] = $cell->name;
+                }
+            }
+        }
+
+        return $names;
     }
 
     /** @return array<string, string> FK field logical name ("{relation}Id") => target entity, for every BelongsTo relation on $meta. */

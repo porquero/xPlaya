@@ -7,6 +7,7 @@ namespace Xplaya\Tests\Unit\Schema;
 use PHPUnit\Framework\TestCase;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
+use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Schema\CompositeEntityMetaProvider;
@@ -58,6 +59,21 @@ final class CompositeEntityMetaProviderTest extends TestCase
         };
     }
 
+    /** Nunca guarda un layout administrable en estos tests - siempre vacío (fallback trivial en todos los casos). */
+    private function fakeLayouts(): LayoutGatewayInterface
+    {
+        return new class implements LayoutGatewayInterface {
+            public function findAll(): array
+            {
+                return [];
+            }
+
+            public function save(string $entityName, array $rows): void
+            {
+            }
+        };
+    }
+
     /** Nunca declara relaciones en estos tests - siempre vacío. */
     private function fakeRelations(): RelationGatewayInterface
     {
@@ -93,6 +109,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             ])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
+            $this->fakeLayouts(),
         );
 
         self::assertTrue($composite->has('Account'));
@@ -125,6 +142,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             )),
             $this->fakeFormulas(),
             $this->fakeRelations(),
+            $this->fakeLayouts(),
         );
 
         $account = $composite->get('Account');
@@ -144,6 +162,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             new DbEntityMetaProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
+            $this->fakeLayouts(),
         );
 
         $this->expectException(UnknownEntityException::class);
@@ -157,6 +176,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             new DbEntityMetaProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
+            $this->fakeLayouts(),
         );
 
         self::assertSame($composite->get('Account'), $composite->get('Account'));

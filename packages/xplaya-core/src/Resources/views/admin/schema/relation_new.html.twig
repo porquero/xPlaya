@@ -1,9 +1,9 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Nueva relación · {{ entity }} — xPlaya{% endblock %}
+{% block title %}Nueva relación · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ entity }}</a> / Nueva relación
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Nueva relación
 {% endblock %}
 
 {% block content %}
@@ -13,12 +13,12 @@
 
     {% if otherEntities is empty %}
         <div class="alert alert-warning" role="alert">
-            No hay otra entidad con la que relacionar <strong>{{ entity }}</strong> todavía.
+            No hay otra entidad con la que relacionar <strong>{{ label(entity) }}</strong> todavía.
         </div>
     {% else %}
         <div class="card">
             <div class="card-body">
-                <form method="post" action="{{ path('xplaya_admin_schema_relation_new', { entity: entity }) }}" data-entity="{{ entity|e('html_attr') }}">
+                <form method="post" action="{{ path('xplaya_admin_schema_relation_new', { entity: entity }) }}" data-entity="{{ entity|e('html_attr') }}" data-entity-label="{{ label(entity)|e('html_attr') }}">
                     {# Diagrama de la relación: entidad A > tipo < entidad B, en
                        columnas, para que se lea de un vistazo qué se está declarando. El
                        ícono central cambia con la selección (relation-diagram.js en app.js) -
@@ -26,7 +26,7 @@
                     <div class="row g-2 align-items-center text-center mb-4 relation-diagram">
                         <div class="col-12 col-md-5">
                             <div class="label mb-1">Esta entidad</div>
-                            <div class="border rounded-3 p-3 fw-bold fs-4">{{ entity }}</div>
+                            <div class="border rounded-3 p-3 fw-bold fs-4">{{ label(entity) }}</div>
                         </div>
 
                         <div class="col-12 col-md-2">
@@ -48,7 +48,7 @@
                             <select id="relation-otherEntity" name="otherEntity" class="form-select border rounded-3 fw-bold fs-4 text-center" required>
                                 <option value="">—</option>
                                 {% for name in otherEntities %}
-                                    <option value="{{ name }}" {% if name == values.otherEntity %}selected{% endif %}>{{ name }}</option>
+                                    <option value="{{ name }}" {% if name == values.otherEntity %}selected{% endif %}>{{ label(name) }}</option>
                                 {% endfor %}
                             </select>
                         </div>
