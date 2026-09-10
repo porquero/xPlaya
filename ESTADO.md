@@ -24,6 +24,7 @@ actualiza en cada sesión — si algo de acá no coincide con `CLAUDE.md`,
 | Limpieza: sin referencias a `docs/NN` en 197 archivos de código; regla 14 nueva y permanente (docs/36) | 🟡 Aplicado, **sin commitear** — solo texto de comentarios/mensajes, sin cambios de lógica; igual conviene correr `phpunit`/`deptrac` una vez para confirmar |
 | B009: etiquetas administrables en las pantallas de administración de esquema (docs/37) | 🟡 Aplicado, **sin commitear** — solo Twig/JS, no requiere phpunit/deptrac; falta que confirmes en el navegador |
 | B019: layouts administrables de detalle/formulario — grid de 12 unidades, editor con GridStack.js (docs/38 diseño, docs/39 implementación) | 🟡 Aplicado, **sin commitear** — falta correr `bin/console importmap:require gridstack` (+ su CSS), aplicar el `CREATE TABLE xplaya_entity_layout` nuevo en la base, `phpunit`/`deptrac` reales, tests nuevos (no se escribieron en esta ronda), y que pruebes el editor en el navegador |
+| Franja fija de auditoría en el detalle: usuario asignado, creado/modificado por y cuándo, equipos vía `entity_team`, todo en una línea y con "Usuario asignado"/"Equipos" editables con permiso (docs/40) | 🟡 Aplicado, **sin commitear** — sin tabla ni columna nueva, dos endpoints POST nuevos (`EntityAssignController`, `EntityTeamsController`) que solo llaman al `DataAccess::update()` de siempre; falta `phpunit`/`deptrac` reales y que confirmes en el navegador (incluida la reasignación/cambio de equipos en vivo) |
 
 ## Hecho (commiteado y verificado), más reciente primero
 

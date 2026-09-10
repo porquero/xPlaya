@@ -134,6 +134,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Link personalizado en el menú, URL interna o externa (docs/35) | `Admin/MenuAdministrator.php::createLink()`, `Access/Contract/MenuGatewayInterface.php::createLink()`, `Http/Controller/MenuAdminCreateLinkController.php`, `Http/MenuBuilder.php::hrefFor()` |
 | Etiquetas administrables en las pantallas de administración de esquema, B009 (docs/37) | `Resources/views/admin/schema/*.html.twig` (todas), `backend/assets/app.js` |
 | Layouts administrables de detalle/formulario, grid de 12 unidades, B019 (docs/38, docs/39) | `Access/Meta/DetailLayout{,Row,Cell}.php`, `Access/Contract/LayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoLayoutGateway.php`, `Admin/SchemaSynchronizer.php::setDetailLayout()`, `Http/Controller/SchemaEntityLayout{Page,Save}Controller.php`, `Resources/views/{entity/detail,entity/_form_fields,admin/schema/entity_layout}.html.twig` |
+| Franja fija de auditoría en el detalle (usuario asignado, creado/modificado por y cuándo, equipos) — editable con permiso, docs/40 | `Http/Controller/EntityDetailPageController.php::auditInfo()`/`userField()`/`teams()`, `EntityAssignController.php`, `EntityTeamsController.php`, `Resources/views/entity/detail.html.twig`, `backend/assets/app.js` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -420,6 +421,40 @@ example" de docs/04, nunca antes conectado a nada) a filas reales de
 Account mostraba el fallback humanizado puro para cada campo aun con la
 instancia en español. Las pantallas de administración de esquema se
 conectaron después, ver docs/37.
+
+También implementado (docs/40): **franja fija de auditoría** en la vista de detalle — usuario
+asignado, quién creó/modificó el registro y cuándo, y a qué equipo(s) pertenece — arriba a la
+derecha del `<div class="card">`, todo en una sola línea, texto plano sin fondo, NUNCA configurable
+por administrador (a diferencia del layout de docs/38/39, que sí lo es). Formato por grupo: "Usuario
+asignado: {nombre}", "Creado: {fecha} · {nombre}", "Modificado: {fecha} · {nombre}", "Equipos:
+{nombres}" — fecha antes que nombre, sin etiquetas "por"/"el". Nada de esto es dato nuevo:
+`assignedUserId`/`createdById`/`modifiedById`/`createdAt`/`modifiedAt` ya venían en `$row`
+(`DataAccess::find()`) desde siempre — los cuatro últimos son `FieldVisibility::System`, ningún rol
+puede ocultarlos; `assignedUserId` es `Standard`, sujeto a `role_permission_field` como cualquier
+otro campo, así que la línea se omite si `FieldSecurity` ya lo dejó afuera de `$row`. Los tres ids
+de usuario se resuelven a un nombre con `DataAccess::find('User', $id, $actor)` — degradando al id
+crudo si este actor no puede leer `User` en absoluto. Los equipos salen de `entity_team`
+(`database/schema.sql` §3), la tabla puente ManyToMany genérica que EspoCRM inspiró y que
+`AccountDefinition`/`ContactDefinition`/`TaskDefinition` ya declaraban como relación `teams` desde
+antes de esta ronda — un registro puede pertenecer a más de uno, por diseño, así que jamás hizo
+falta (ni se agregó) una columna `team_id` por entidad.
+
+"Usuario asignado" y "Equipos" son además **editables ahí mismo, con permiso** — un lápiz junto a
+cada uno abre un modal chico que postea a `EntityAssignController`
+(`POST /entities/{type}/{id}/assign`) o `EntityTeamsController` (`POST /entities/{type}/{id}/teams`),
+los dos wrappers finos sobre el mismo `DataAccess::update()` que el formulario de edición completo
+ya usaba desde antes de esta ronda — `assertMayAssign()`/`resolveTeams()` siguen siendo los únicos
+que deciden qué vale, sin autorización nueva. El lápiz solo se muestra si
+`EntityDetailPageController::auditInfo()` calcula que este actor puede editar ese campo
+(`canEditAssignment`/`canEditTeams`), aunque el servidor sigue siendo el árbitro final. El modal de
+usuario asignado reutiliza el buscador genérico de `_form_fields.html.twig`
+(`relation-picker-search`) sin su paso de "confirmar" (innecesario acá: el modal entero ya es la
+confirmación); el de equipos reutiliza el mecanismo de "chips" del panel de registros relacionados,
+precargado con los equipos actuales como chips removibles, y al guardar reemplaza la lista entera
+(no agrega). `EntityDetailPageController`, `entity/detail.html.twig`, `EntityAssignController`,
+`EntityTeamsController` y `app.js` (un modo de selección única sin confirmar, y quitar un chip
+precargado por el servidor) son los archivos tocados — todo lo demás ya existía en el motor. Detalle
+completo en docs/40.
 
 También implementado (docs/38 diseño, docs/39 implementación, B019): **layouts administrables de
 detalle/formulario** — por UI se arma el formulario/vista de detalle de una entidad arrastrando

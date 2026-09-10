@@ -19,6 +19,131 @@
 {% endblock %}
 
 {% block content %}
+    {# Franja fija de auditoría - NUNCA configurable por administrador, a
+       diferencia del árbol de layoutRows de más abajo: los mismos cinco
+       datos, en el mismo lugar, para cualquier entidad, todos en una sola
+       línea (ajuste pedido tras ver la versión apilada en vivo). Un dato
+       que esta entidad ni siquiera declara (audit.assignedUser/createdBy/
+       etc. en null) se omite del todo - nunca se muestra una etiqueta
+       vacía. Texto plano a propósito, sin ningún fondo ni borde - es
+       contexto, no contenido.
+
+       "Usuario asignado" y "Equipos" llevan además un lápiz que abre un
+       modal chico para cambiarlos ahí mismo (canEditAssignment/
+       canEditTeams) - mismo picker de búsqueda que ya usa el formulario de
+       edición completo (relation-picker-search en app.js), solo que este
+       vive en su propio <form> que postea directo a
+       xplaya_entity_assign/xplaya_entity_teams en vez de al form de edición
+       entero. #}
+    {% if audit.assignedUser or audit.canEditAssignment or audit.createdBy or audit.createdAt or audit.modifiedBy or audit.modifiedAt or audit.teamsLabel is not null or audit.canEditTeams %}
+        <div class="d-flex flex-wrap justify-content-end align-items-center gap-3 text-secondary mb-2 small">
+            {% if audit.assignedUser or audit.canEditAssignment %}
+                <div class="d-flex align-items-center gap-1">
+                    <b>Usuario asignado:</b> <span>{{ audit.assignedUser.label ?? '—' }}</span>
+                    {% if audit.canEditAssignment %}
+                        <button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-bs-toggle="modal" data-bs-target="#assign-modal" title="Cambiar usuario asignado" aria-label="Cambiar usuario asignado">
+                            <i class="ti ti-pencil"></i>
+                        </button>
+                    {% endif %}
+                </div>
+            {% endif %}
+            {% if audit.createdBy or audit.createdAt %}
+                <div><b>Creado:</b> <span>{{ audit.createdAt ?? '—' }}</span> · <span>{{ audit.createdBy.label ?? '—' }}</span></div>
+            {% endif %}
+            {% if audit.modifiedBy or audit.modifiedAt %}
+                <div><b>Modificado:</b> <span>{{ audit.modifiedAt ?? '—' }}</span> · <span>{{ audit.modifiedBy.label ?? '—' }}</span></div>
+            {% endif %}
+            {% if audit.teamsLabel is not null or audit.canEditTeams %}
+                <div class="d-flex align-items-center gap-1">
+                    <b>Equipos:</b> <span>{{ audit.teamsLabel ?? '—' }}</span>
+                    {% if audit.canEditTeams %}
+                        <button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-bs-toggle="modal" data-bs-target="#teams-modal" title="Cambiar equipos" aria-label="Cambiar equipos">
+                            <i class="ti ti-pencil"></i>
+                        </button>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if audit.canEditAssignment %}
+        {# Un solo modal, sin el paso intermedio "Buscar abre otro modal, y
+           ese otro modal recién confirma" que sí tiene _form_fields.html.twig
+           (ese sí lo necesita: ahí el picker vive DENTRO del form grande de
+           edición completo, donde aplicar la fila recién clickeada de una
+           sola vez sería fácil de tocar sin querer). Acá el modal entero ya
+           es la confirmación -
+           "Guardar" es el único botón que persiste algo - así que clickear un
+           resultado escribe el valor al toque (data-single-immediate, ver
+           app.js) y "Guardar" simplemente envía lo que haya quedado en el
+           campo, elegido o sin tocar. #}
+        <div class="modal modal-blur fade" id="assign-modal" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <form method="post" action="{{ path('xplaya_entity_assign', { type: type, id: id }) }}" class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Cambiar usuario asignado</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_assign') }}">
+                        <input type="hidden" id="assign-assignedUserId" name="assignedUserId" value="{{ audit.assignedUser.id ?? '' }}">
+                        <div class="input-group mb-3">
+                            <input type="text" class="form-control relation-display" id="assign-assignedUserId-display" value="{{ audit.assignedUser.label ?? '' }}" readonly placeholder="Sin asignar">
+                            {% if audit.assignedUser %}
+                                <button type="button" class="btn btn-outline-secondary relation-clear" data-clear-for="assign-assignedUserId" data-clear-display="assign-assignedUserId-display">
+                                    <i class="ti ti-x"></i>
+                                </button>
+                            {% endif %}
+                        </div>
+                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="User" data-single-for="assign-assignedUserId" data-single-display="assign-assignedUserId-display" data-single-immediate="1" placeholder="Escribí para buscar...">
+                        <div class="list-group relation-picker-results"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if audit.canEditTeams %}
+        <div class="modal modal-blur fade" id="teams-modal" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <form method="post" action="{{ path('xplaya_entity_teams', { type: type, id: id }) }}" class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Cambiar equipos</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_teams') }}">
+                        {# Precargados como chips removibles - a diferencia del modal
+                           "Seleccionar registros relacionados" de más abajo (que solo
+                           AGREGA), acá enviar el form reemplaza la lista entera
+                           (DataAccess::replaceTeams()), así que lo que ya tiene el
+                           registro tiene que estar presente para no perderlo al
+                           guardar sin tocar nada. #}
+                        <div class="mb-3 d-flex flex-wrap gap-2 relation-selected-chips" id="teams-chips">
+                            {% for team in audit.teams %}
+                                <span class="badge bg-blue-lt d-inline-flex align-items-center gap-1 p-2">
+                                    <span>{{ team.label }}</span>
+                                    <input type="hidden" name="ids[]" value="{{ team.id }}" data-chip-id="{{ team.id }}">
+                                    <button type="button" class="btn-close" style="font-size:.55rem" aria-label="Quitar"></button>
+                                </span>
+                            {% endfor %}
+                        </div>
+                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="Team" data-multi-chips="teams-chips" placeholder="Escribí para buscar...">
+                        <div class="list-group relation-picker-results"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
     <div class="card">
         <div class="card-body">
             {# Recorre el árbol de filas/celdas (Access\Meta\DetailLayout) en

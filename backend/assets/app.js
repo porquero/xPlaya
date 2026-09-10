@@ -160,6 +160,21 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // Quitar un "chip" ya elegido - por delegación en el contenedor, para
+    // que funcione igual con los chips que agrega addChip() en vivo Y con
+    // los que ya vienen renderizados por el servidor (ver el modal "Cambiar
+    // equipos" en entity/detail.html.twig, que precarga los equipos
+    // actuales del registro como chips removibles desde el arranque, sin
+    // haber pasado nunca por addChip()).
+    document.querySelectorAll('.relation-selected-chips').forEach(function (container) {
+        container.addEventListener('click', function (event) {
+            var button = event.target.closest('.btn-close');
+            if (button && container.contains(button)) {
+                button.closest('.badge').remove();
+            }
+        });
+    });
+
     function runSearch(input, resultsEl, term) {
         var entity = input.getAttribute('data-target-entity');
         if (!entity) {
@@ -244,7 +259,22 @@ document.addEventListener('DOMContentLoaded', function () {
             row.className = 'list-group-item list-group-item-action';
             row.textContent = item.label;
 
-            if (singleFor) {
+            if (singleFor && input.hasAttribute('data-single-immediate')) {
+                // Variante sin paso de "confirmar" (ver el modal de "Cambiar
+                // usuario asignado" en entity/detail.html.twig): ese modal
+                // ya es en sí mismo la confirmación - "Guardar" es el único
+                // botón que persiste algo - así que clickear un resultado
+                // escribe el valor al toque, sin el estado "pendiente" que sí
+                // necesita el picker de _form_fields.html.twig (ese vive
+                // dentro del form grande de edición completo).
+                row.addEventListener('click', function () {
+                    setSingleValue(singleFor, input.getAttribute('data-single-display'), {
+                        id: item.id,
+                        label: item.label,
+                    });
+                    runSearch(input, resultsEl, input.value);
+                });
+            } else if (singleFor) {
                 // Ya no se aplica ni se cierra al toque - sólo
                 // queda "pendiente" hasta que el usuario confirme con el
                 // botón "Relacionar" del modal-footer (o se arrepienta con

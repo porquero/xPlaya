@@ -65,8 +65,140 @@ final class EntityDetailPageController
             'id' => $id,
             'layoutRows' => $meta->detailLayout->rows,
             'row' => $row,
+            'audit' => $this->auditInfo($meta, $type, $id, $row, $actor),
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
         ]));
+    }
+
+    /**
+     * La franja fija de "quién y cuándo" que se muestra arriba del layout
+     * administrable de detalle - a diferencia de éste, NO es configurable
+     * por administrador: son los mismos cinco datos, en el mismo lugar,
+     * para cualquier entidad. Un dato que esta entidad ni siquiera declara
+     * (User no tiene assignedUserId ni participa de entity_team, por
+     * ejemplo) se omite del todo - nunca se muestra vacío.
+     *
+     * El chequeo de seguridad de siempre sigue aplicando, sin ningún atajo
+     * nuevo: assignedUserId es un campo Standard, así que solo aparece acá
+     * si ya vino en $row - lo que quiere decir que FieldSecurity ya lo dejó
+     * pasar para este actor. createdById/createdAt/modifiedById/modifiedAt
+     * son System (RowMapper::toPayload()), así que siempre vienen en $row,
+     * ningún rol puede ocultarlos. "Equipos" pasa por el mismo
+     * DataAccess::relate() que ya usa relatedSections() para cualquier otra
+     * relación - un actor sin acceso a Team, o una entidad que ni declara
+     * la relación "teams", simplemente no muestra esa línea.
+     *
+     * "Usuario asignado" y "Equipos" son además editables desde acá mismo
+     * (canEditAssignment/canEditTeams): NO es un permiso nuevo, es la misma
+     * autorización que DataAccess::update() ya exige para esos dos campos
+     * desde siempre (assertMayAssign()/resolveTeams()) - lo único nuevo es
+     * un botón que llama a ese mismo update() con un payload de un solo
+     * campo, en vez de obligar a pasar por el formulario de edición
+     * completo. canEditAssignment refleja editableFieldNames() (la misma
+     * lista que ya gobierna qué campos se ven editables en
+     * entity/edit.html.twig); canEditTeams solo refleja si la entidad
+     * participa de entity_team - update() sigue siendo el único que decide
+     * a qué equipos en particular, tirando TeamOutOfScopeException si el
+     * actor pide uno fuera de su alcance.
+     *
+     * @param array<string, mixed> $row
+     * @return array{
+     *     assignedUser: ?array{id: string, label: string},
+     *     canEditAssignment: bool,
+     *     createdBy: ?array{id: string, label: string},
+     *     createdAt: mixed,
+     *     modifiedBy: ?array{id: string, label: string},
+     *     modifiedAt: mixed,
+     *     teams: array<int, array{id: string, label: string}>,
+     *     teamsLabel: ?string,
+     *     canEditTeams: bool,
+     * }
+     */
+    private function auditInfo(EntityMeta $meta, string $type, string $id, array $row, UserContext $actor): array
+    {
+        $teams = $this->teams($meta, $type, $id, $actor);
+        $editableFields = $this->dataAccess->editableFieldNames($type, $id, $actor);
+
+        return [
+            'assignedUser' => $this->userField($row, 'assignedUserId', $actor),
+            'canEditAssignment' => $meta->supportsOwnScope && in_array('assignedUserId', $editableFields, true),
+            'createdBy' => $this->userField($row, 'createdById', $actor),
+            'createdAt' => $row['createdAt'] ?? null,
+            'modifiedBy' => $this->userField($row, 'modifiedById', $actor),
+            'modifiedAt' => $row['modifiedAt'] ?? null,
+            'teams' => $teams ?? [],
+            'teamsLabel' => $teams === null ? null : ($teams === [] ? '—' : implode(', ', array_map(
+                static fn (array $team): string => $team['label'],
+                $teams,
+            ))),
+            'canEditTeams' => $meta->supportsTeamScope,
+        ];
+    }
+
+    /**
+     * Resuelve un id de usuario (assignedUserId/createdById/modifiedById) a
+     * su nombre para mostrar - un find() más, ni distinto ni más permisivo
+     * que cualquier otro: si este actor no puede leer User en absoluto,
+     * degrada al id crudo en vez de romper toda la página (mismo "revelar
+     * lo mínimo" que ya usa relatedSections() para una relación cuyo
+     * destino este actor no alcanza).
+     *
+     * @param array<string, mixed> $row
+     * @return ?array{id: string, label: string}
+     */
+    private function userField(array $row, string $key, UserContext $actor): ?array
+    {
+        if (!array_key_exists($key, $row)) {
+            return null;
+        }
+
+        $userId = $row[$key];
+        if (!is_string($userId) || $userId === '') {
+            return null;
+        }
+
+        try {
+            $user = $this->dataAccess->find('User', $userId, $actor);
+        } catch (AccessException) {
+            $user = null;
+        }
+
+        return ['id' => $userId, 'label' => (string) ($user['name'] ?? $userId)];
+    }
+
+    /**
+     * Equipos del registro, vía entity_team - la misma relación ManyToMany
+     * que AccountDefinition/ContactDefinition/TaskDefinition ya declaran
+     * como "teams". entity_team es genérica (entity_type/entity_id/team_id),
+     * compartida por toda entidad con alcance de equipo - no una tabla
+     * puente por entidad - así que un registro puede pertenecer a más de
+     * un equipo, y mostrar esto no necesita ninguna columna nueva. null
+     * significa "esta entidad ni siquiera participa de entity_team" (User,
+     * Team) - la franja entera se omite; una lista vacía es un registro sin
+     * equipos todavía (auditInfo() la convierte en "—").
+     *
+     * Devuelve la lista cruda (no solo la etiqueta ya unida) porque
+     * también sirve para precargar los "chips" removibles del modal de
+     * edición de equipos - el mismo dato, dos vistas.
+     *
+     * @return ?array<int, array{id: string, label: string}>
+     */
+    private function teams(EntityMeta $meta, string $type, string $id, UserContext $actor): ?array
+    {
+        if (!$meta->supportsTeamScope) {
+            return null;
+        }
+
+        try {
+            $result = $this->dataAccess->relate($type, $id, 'teams', new QueryCriteria(limit: self::RELATED_LIMIT), $actor);
+        } catch (AccessException|\InvalidArgumentException) {
+            return null;
+        }
+
+        return array_map(
+            static fn (array $team): array => ['id' => (string) $team['id'], 'label' => (string) ($team['name'] ?? $team['id'])],
+            $result->rows,
+        );
     }
 
     /**
