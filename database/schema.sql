@@ -325,8 +325,8 @@ CREATE TABLE xplaya_field_definition (
     logical_name          VARCHAR(100) NOT NULL,
     column_name           VARCHAR(64)  NOT NULL,
     field_type            VARCHAR(20)  NOT NULL,
-    -- Pista de formato (Access\Meta\FieldFormat: 'phone'/'email'), NULL en
-    -- la inmensa mayoria de los campos. Solo tiene sentido cuando
+    -- Pista de formato (Access\Meta\FieldFormat: 'phone'/'email'/'url'),
+    -- NULL en la inmensa mayoria de los campos. Solo tiene sentido cuando
     -- field_type = 'string' - addField() lo valida, esta columna no lo
     -- impone (no hay CHECK ni FK a proposito, ver regla 8). No cambia el
     -- tipo de columna fisica: sigue siendo el mismo VARCHAR que cualquier
@@ -348,6 +348,41 @@ CREATE TABLE xplaya_field_definition (
     PRIMARY KEY (id),
     UNIQUE KEY uq_field_definition_logical (entity_definition_id, logical_name),
     UNIQUE KEY uq_field_definition_column (entity_definition_id, column_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- B007: catalogo de valores de un campo field_type = 'enum' administrado.
+-- Independiente de field_definition a proposito (mismo criterio que
+-- entity_formula/entity_layout): field_definition_id no es una FK (regla 8,
+-- sin llaves foraneas) - la integridad ("este valor es de verdad de un
+-- campo Enum") es responsabilidad de Admin\SchemaSynchronizer, no de la
+-- base.
+--
+-- "value" es lo que efectivamente se guarda en la columna del campo (el
+-- mismo VARCHAR(100) que SchemaGateway::sqlTypeFor() ya usa para
+-- FieldType::Enum - deliberadamente NO un ENUM(...) nativo de MySQL/
+-- MariaDB, para que agregar/borrar/renombrar un valor del catalogo nunca
+-- dispare un ALTER TABLE) - inmutable una vez creado, igual que el nombre
+-- logico de un campo (regla 11): la unica columna que se puede corregir
+-- despues es "label". uq_field_enum_value se mantiene incluso sobre una
+-- fila borrada (deleted=1) - mismo trade-off ya aceptado en
+-- uq_field_definition_logical: un valor borrado no se puede volver a dar
+-- de alta con el mismo "value" para ese campo.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_field_enum_value (
+    id                    VARCHAR(24)  NOT NULL,
+    field_definition_id   VARCHAR(24)  NOT NULL,
+    value                 VARCHAR(100) NOT NULL,
+    label                 VARCHAR(200) NOT NULL,
+    -- Orden de aparicion en el <select> - el orden en que se agregaron,
+    -- sin reordenado todavia.
+    sort_order            INT          NOT NULL DEFAULT 0,
+    created_at            DATETIME     NOT NULL,
+    modified_at           DATETIME     NOT NULL,
+    deleted               TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_field_enum_value (field_definition_id, value),
+    KEY idx_field_enum_value_field (field_definition_id, deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------

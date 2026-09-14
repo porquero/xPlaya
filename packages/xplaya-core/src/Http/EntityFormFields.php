@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http;
 
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldEnumOption;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
@@ -136,6 +137,25 @@ final class EntityFormFields
                 continue;
             }
 
+            // Un Enum administrado CON catálogo cargado (B007,
+            // FieldDefinition::$enumOptions) se resuelve antes del match
+            // genérico de más abajo, mismo motivo que String+FieldFormat:
+            // es un `<select>` real, con las mismas opciones
+            // {value, label} que ya usa assignedUserId más arriba. Un Enum
+            // sin ningún valor cargado todavía (o uno hardcodeado en
+            // código - Task.status, User.userType, que nunca puebla
+            // $enumOptions) cae al `match` de abajo, que lo sigue tratando
+            // como texto libre - degradación idéntica a la de
+            // assignedUserId cuando $assignableUsers viene vacío.
+            if ($field->type === FieldType::Enum && $field->enumOptions !== []) {
+                $options = array_map(
+                    static fn (FieldEnumOption $o): array => ['value' => $o->value, 'label' => $o->label],
+                    $field->enumOptions,
+                );
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable);
+                continue;
+            }
+
             $widget = match ($field->type) {
                 FieldType::Text => 'textarea',
                 FieldType::Int => 'number',
@@ -145,10 +165,8 @@ final class EntityFormFields
                 FieldType::Decimal => 'decimal',
                 FieldType::Bool => 'checkbox',
                 FieldType::DateTime => 'datetime',
-                // Enum has no value-set storage anywhere in the engine yet
-                // (Admin\SchemaSynchronizer::UNSUPPORTED_FIELD_TYPES) - a
-                // real <select> needs that catalogue to exist first, so
-                // this falls back to plain text until Enum is finished.
+                // Enum sin catálogo cargado (o hardcodeado en código, ver
+                // el comentario de arriba) cae acá, igual que antes.
                 FieldType::Enum, FieldType::String, FieldType::Id => 'text',
             };
 

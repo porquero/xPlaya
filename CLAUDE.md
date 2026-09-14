@@ -137,6 +137,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Franja fija de auditoría en el detalle (usuario asignado, creado/modificado por y cuándo, equipos) — editable con permiso, docs/40 | `Http/Controller/EntityDetailPageController.php::auditInfo()`/`userField()`/`teams()`, `EntityAssignController.php`, `EntityTeamsController.php`, `Resources/views/entity/detail.html.twig`, `backend/assets/app.js` |
 | Contraseña y equipos de usuario desde la UI, B001 parcial (docs/41) | `Access/Contract/HumanUserGatewayInterface.php::replaceUserTeams()`, `Infrastructure/Persistence/HumanUserGateway.php`, `Http/Controller/Entity{Create,Edit}PageController.php::applyUserExtras()`, `Resources/views/entity/_user_extra_fields.html.twig` |
 | Formato de campo (Teléfono/Correo/Web, selector único de Tipo) y autocompletado de nombre lógico/columna (docs/42) | `Access/Meta/FieldFormat.php`, `Admin/SchemaSynchronizer.php::addField()`, `Access/RowMapper.php::toColumns()`/`assertFormat()`, `Access/Exception/InvalidFieldFormatException.php`, `Http/EntityFormFields.php::build()`, `Http/Controller/SchemaAddFieldPageController.php::UI_TYPES`, `Http/Controller/EntityDetailPageController.php`, `Resources/views/{admin/schema/field_new,entity/detail,entity/_form_fields}.html.twig` |
+| Catálogo de valores para campos `Enum` administrados, B007 (docs/43) | `Access/Meta/FieldEnumOption.php`, `Access/Contract/FieldEnumValueGatewayInterface.php`, `Infrastructure/Persistence/PdoFieldEnumValueGateway.php`, `Access/Exception/InvalidEnumValueException.php`, `Access/RowMapper.php::assertEnumValue()`, `Schema/DbEntityMetaProvider.php::enumOptionsByEntity()`, `Admin/SchemaSynchronizer.php::addEnumValue()`/`renameEnumValueLabel()`/`deleteEnumValue()`/`enumValuesForField()`, `Http/Controller/SchemaFieldEnumValue{s,Edit,Delete}*Controller.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -423,6 +424,37 @@ example" de docs/04, nunca antes conectado a nada) a filas reales de
 Account mostraba el fallback humanizado puro para cada campo aun con la
 instancia en español. Las pantallas de administración de esquema se
 conectaron después, ver docs/37.
+
+También implementado (docs/43, B007): **catálogo de valores para campos
+`Enum` administrados**. Columna `VARCHAR(100)` de siempre, nunca un
+`ENUM(...)` nativo de MySQL — la lista de valores permitidos vive en una
+tabla nueva, `xplaya_field_enum_value` (sin FK a `field_definition`,
+regla 8; `value` inmutable una vez creado, mismo criterio que el nombre
+lógico de un campo, regla 11 — solo `label` se puede corregir después).
+`SchemaSynchronizer::UNSUPPORTED_FIELD_TYPES` deja de incluir `Enum`, con
+dos restricciones nuevas en la creación: no puede ser `NOT NULL` ni tener
+`defaultValue` (el catálogo todavía no existe en ese momento) —
+permanente, porque `editField()` solo relaja hacia nullable, nunca al
+revés. `Schema\DbEntityMetaProvider` trae el catálogo COMPLETO de todos
+los campos Enum en una sola consulta por request
+(`FieldEnumValueGatewayInterface::findAllActive()`, mismo criterio "un
+solo `findAll()`" que `LayoutGatewayInterface`) y reparte el resultado al
+construir cada `FieldDefinition::$enumOptions`; `RowMapper::toColumns()`
+gana una segunda validación de forma (independiente de `FieldFormat`,
+docs/42) que rechaza un valor fuera de catálogo — permisiva cuando el
+catálogo está vacío, igual que un `FieldFormat` nulo. Pantalla nueva de
+administración ("Valores", botón nuevo en el detalle de esquema) para
+cargar/renombrar/borrar valores, con el mismo autocompletado
+etiqueta→código en `snake_case` de docs/42; en la UI de negocio, un
+`Enum` con catálogo se renderiza como `<select>` real (alta/edición) y
+muestra la etiqueta en vez del valor crudo en el detalle
+(`EntityDetailPageController::enumLabels()`, sin consultas extra — sale
+de lo ya cargado), degradando con gracia a mostrar el valor crudo si no
+hay coincidencia. Deliberadamente afuera: un `Enum` hardcodeado en código
+(`Task.status`, `User.userType`) sigue con `ENUM(...)` nativo, sin tocar;
+sin reordenado de valores; sin carga de valores por consola; sin conexión
+con el sistema de etiquetas i18n (docs/27/37), aunque técnicamente ya
+queda desbloqueado.
 
 También implementado (docs/42): **formato de campo (Teléfono/Correo/Web) y
 autocompletado de nombre lógico/columna**. `Access/Meta/FieldFormat`

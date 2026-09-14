@@ -645,10 +645,17 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             FieldType::Decimal => 'DECIMAL(14,2)',
             FieldType::Bool => 'TINYINT(1)',
             FieldType::DateTime => 'DATETIME',
-            FieldType::Enum => throw new \LogicException(sprintf(
-                'SchemaGateway cannot map FieldType::%s to a SQL column type in this phase.',
-                $type->name,
-            )),
+            // Deliberadamente NO un ENUM(...) nativo de MySQL/MariaDB
+            // (B007): la lista de valores permitidos vive en
+            // xplaya_field_enum_value, administrable sin tocar el DDL de
+            // esta columna - agregar/borrar/renombrar un valor del
+            // catálogo nunca dispara un ALTER TABLE. Mismo VARCHAR que
+            // FieldFormat usa para Teléfono/Correo/Web: la validez del
+            // valor la impone RowMapper::assertEnumValue() antes de
+            // escribir (regla 8, sin CHECK ni FK), no la base. 100
+            // caracteres alcanza de sobra para un código de valor
+            // (snake_case, autocompletado desde la etiqueta).
+            FieldType::Enum => 'VARCHAR(100)',
         };
     }
 

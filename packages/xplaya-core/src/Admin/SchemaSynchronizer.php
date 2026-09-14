@@ -7,6 +7,7 @@ namespace Xplaya\Core\Admin;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
+use Xplaya\Core\Access\Contract\FieldEnumValueGatewayInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
@@ -41,8 +42,8 @@ use Xplaya\Core\Schema\EntityRegistry;
  */
 final class SchemaSynchronizer
 {
-    /** FieldType::Id is always the synthesized primary key; FieldType::Enum has no value-set storage in this schema yet. */
-    private const UNSUPPORTED_FIELD_TYPES = [FieldType::Id, FieldType::Enum];
+    /** FieldType::Id is always the synthesized primary key - never an admin-chosen type. */
+    private const UNSUPPORTED_FIELD_TYPES = [FieldType::Id];
 
     /**
      * Only conversions where MySQL's CAST() is deterministic and does not
@@ -74,6 +75,7 @@ final class SchemaSynchronizer
         private readonly EntityFormulaGatewayInterface $entityFormulas,
         private readonly LayoutGatewayInterface $layouts,
         private readonly RelationGatewayInterface $relations,
+        private readonly FieldEnumValueGatewayInterface $enumValues,
         private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
         private readonly MenuGatewayInterface $menu,
         private readonly EntityRegistry $codeEntities,
@@ -292,6 +294,27 @@ final class SchemaSynchronizer
             throw new \InvalidArgumentException(
                 'Un campo "Texto largo" no puede tener un valor por defecto: MySQL/MariaDB no '
                 . 'admite DEFAULT (salvo NULL) en columnas TEXT. Dejá el valor por defecto vacío.',
+            );
+        }
+
+        // Un campo "Lista" recién creado no tiene ningún valor en su
+        // catálogo todavía (B007: el catálogo se carga DESPUÉS de crear el
+        // campo, desde "Valores" en el detalle de la entidad) - no hay
+        // ningún valor real que pueda servir de default obligatorio, y
+        // como editField() nunca permite endurecer nullable -> NOT NULL
+        // (ver su docblock), esta restricción queda fija para siempre en
+        // cualquier campo Lista creado por esta vía.
+        if ($type === FieldType::Enum && !$nullable) {
+            throw new \InvalidArgumentException(
+                'Un campo "Lista" no puede ser NOT NULL: todavía no existe ningún valor en su catálogo '
+                . 'al crear el campo (se carga después, desde "Valores"). Dejalo anulable.',
+            );
+        }
+
+        if ($type === FieldType::Enum && $defaultValue !== null) {
+            throw new \InvalidArgumentException(
+                'Un campo "Lista" no puede tener un valor por defecto al crearlo: todavía no existe '
+                . 'ningún valor en su catálogo. Dejá el valor por defecto vacío.',
             );
         }
 
@@ -824,6 +847,133 @@ final class SchemaSynchronizer
 
         return $this->schema->findFieldDefinition($entity['id'], $logicalName)
             ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+    }
+
+    /**
+     * Catálogo de valores de un campo Lista (B007) para la pantalla
+     * "Valores" - a diferencia de findFieldForEdit(), esto SÍ funciona
+     * sobre un campo deprecated (de solo lectura, mismo criterio que
+     * SchemaEditFieldPageController usa para mostrar el campo sin
+     * formulario en vez de un 404).
+     *
+     * @return array<int, array{id: string, value: string, label: string}>
+     */
+    public function enumValuesForField(string $entityName, string $logicalName): array
+    {
+        $field = $this->resolveEnumField($entityName, $logicalName);
+
+        return $this->enumValues->valuesForField($field['id']);
+    }
+
+    /**
+     * Agrega un valor al catálogo de un campo Lista. $value es
+     * INMUTABLE una vez creado (ver FieldEnumOption) - si hace falta
+     * corregirlo, hay que borrarlo y cargar uno nuevo, lo que dejaría
+     * cualquier fila que ya lo tenga guardado con un valor "huérfano" (se
+     * sigue mostrando crudo, sin resolver a ninguna etiqueta, mismo
+     * criterio que un campo deprecated) - por eso el formulario de "Valores"
+     * autocompleta $value a partir de la etiqueta (mismo mecanismo que
+     * "Nombre del campo" en el alta de campos) en vez de pedirlo como el
+     * dato principal.
+     */
+    public function addEnumValue(string $entityName, string $logicalName, string $value, string $label): void
+    {
+        $field = $this->resolveEnumField($entityName, $logicalName);
+        $this->assertEnumFieldEditable($field, $logicalName);
+
+        $value = trim($value);
+        $label = trim($label);
+
+        if ($value === '' || $label === '') {
+            throw new \InvalidArgumentException('El valor y la etiqueta son obligatorios.');
+        }
+
+        $existing = $this->enumValues->valuesForField($field['id']);
+
+        foreach ($existing as $row) {
+            if ($row['value'] === $value) {
+                throw new \LogicException(sprintf('El valor "%s" ya existe en este campo.', $value));
+            }
+        }
+
+        $this->enumValues->insertValue($this->ids->generate(), $field['id'], $value, $label, count($existing));
+
+        // Bug fix (mismo patrón que setEntityFormulas()/setDetailLayout()):
+        // FieldDefinition::$enumOptions viaja dentro de EntityMeta - sin
+        // invalidar, un get() posterior en el mismo request/test seguiría
+        // sin ver el valor recién agregado.
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Corrige la etiqueta de un valor ya cargado - nunca el valor en sí
+     * (ver el docblock de addEnumValue()).
+     */
+    public function renameEnumValueLabel(string $entityName, string $logicalName, string $valueId, string $newLabel): void
+    {
+        $field = $this->resolveEnumField($entityName, $logicalName);
+        $this->assertEnumFieldEditable($field, $logicalName);
+        $this->assertValueBelongsToField($field['id'], $valueId);
+
+        $newLabel = trim($newLabel);
+        if ($newLabel === '') {
+            throw new \InvalidArgumentException('La etiqueta no puede quedar vacía.');
+        }
+
+        $this->enumValues->updateValueLabel($valueId, $newLabel);
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Borrado lógico (regla 9) de un valor del catálogo - una fila que ya
+     * lo tenga guardado lo conserva tal cual, crudo, sin resolver a
+     * ninguna etiqueta (mismo criterio que un campo deprecated,
+     * FieldDefinition::$enumOptions ya no lo incluye).
+     */
+    public function deleteEnumValue(string $entityName, string $logicalName, string $valueId): void
+    {
+        $field = $this->resolveEnumField($entityName, $logicalName);
+        $this->assertEnumFieldEditable($field, $logicalName);
+        $this->assertValueBelongsToField($field['id'], $valueId);
+
+        $this->enumValues->deleteValue($valueId);
+        $this->entities->invalidate();
+    }
+
+    /**
+     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string}
+     */
+    private function resolveEnumField(string $entityName, string $logicalName): array
+    {
+        $field = $this->findFieldForEdit($entityName, $logicalName);
+
+        if ($field['type'] !== FieldType::Enum->value) {
+            throw new \LogicException(sprintf('"%s" no es un campo de tipo "Lista".', $logicalName));
+        }
+
+        return $field;
+    }
+
+    /** @param array{deprecated: bool, ...} $field */
+    private function assertEnumFieldEditable(array $field, string $logicalName): void
+    {
+        if ($field['deprecated']) {
+            throw new \LogicException(sprintf(
+                'El campo "%s" está deprecado - no se puede modificar su catálogo de valores.',
+                $logicalName,
+            ));
+        }
+    }
+
+    private function assertValueBelongsToField(string $fieldDefinitionId, string $valueId): void
+    {
+        foreach ($this->enumValues->valuesForField($fieldDefinitionId) as $existing) {
+            if ($existing['id'] === $valueId) {
+                return;
+            }
+        }
+
+        throw new \LogicException('El valor indicado no existe (o no pertenece a este campo).');
     }
 
     /**

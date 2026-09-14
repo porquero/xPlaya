@@ -233,6 +233,14 @@ services:
     Xplaya\Core\Access\Contract\LayoutGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoLayoutGateway
 
+    # Catalogo de valores de un campo Enum administrado (B007) - mismo
+    # patron que PdoLayoutGateway de arriba.
+    Xplaya\Core\Infrastructure\Persistence\PdoFieldEnumValueGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\FieldEnumValueGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoFieldEnumValueGateway
+
     # Permisos por defecto en entidades nuevas: a que rol(es)
     # marcados con Role.grantsFullEntityAccess se les otorga acceso
     # completo automatico cuando SchemaSynchronizer::createEntity() crea
@@ -358,6 +366,12 @@ services:
     Xplaya\Core\Http\Controller\SchemaFieldTypeChangePageController: ~
     Xplaya\Core\Http\Controller\SchemaTypeChangeJobPageController: ~
     Xplaya\Core\Http\Controller\SchemaContractFieldTypePageController: ~
+
+    # Catalogo de valores de un campo Enum administrado (B007) -
+    # pantalla "Valores": listar/cargar, renombrar etiqueta, borrar.
+    Xplaya\Core\Http\Controller\SchemaFieldEnumValuesPageController: ~
+    Xplaya\Core\Http\Controller\SchemaFieldEnumValueEditController: ~
+    Xplaya\Core\Http\Controller\SchemaFieldEnumValueDeleteController: ~
 
     # Administracion del menu de navegacion: mostrar/ocultar y
     # reordenar arrastrando, gateado por ROLE_ADMIN igual que el resto de

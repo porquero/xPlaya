@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access;
 
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\InvalidEnumValueException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
@@ -101,15 +102,19 @@ final class RowMapper
                 throw new FieldNotAllowedException($meta->name, $field->logicalName);
             }
 
-            // Primera y única validación de FORMA (no de permiso) que este
-            // motor aplica a un valor de escritura. Vacío/null no se
-            // valida - un Teléfono/Correo sigue siendo un String opcional
-            // como cualquier otro, esto solo rechaza un valor presente que
-            // no calza con el formato declarado (Admin\SchemaSynchronizer::
-            // addField() garantiza que $format nunca está seteado salvo en
-            // FieldType::String).
+            // Validaciones de FORMA (no de permiso) que este motor aplica a
+            // un valor de escritura. Vacío/null nunca se valida en ninguna
+            // de las dos - un Teléfono/Correo sigue siendo un String
+            // opcional como cualquier otro, y un Enum sin ningún valor
+            // todavía cargado en su catálogo se comporta como texto libre
+            // (ver FieldDefinition::$enumOptions) - esto solo rechaza un
+            // valor PRESENTE que no calza.
             if ($field->format !== null && $value !== null && $value !== '') {
                 $this->assertFormat($field, $value);
+            }
+
+            if ($field->type === FieldType::Enum && $field->enumOptions !== [] && $value !== null && $value !== '') {
+                $this->assertEnumValue($field, $value);
             }
 
             $columns[$field->column] = $value;
@@ -181,6 +186,28 @@ final class RowMapper
         if (!$valid) {
             throw new InvalidFieldFormatException($field->logicalName, $format);
         }
+    }
+
+    /**
+     * Comparación exacta contra el catálogo activo (FieldDefinition::
+     * $enumOptions, ya filtrado a valores no borrados por
+     * FieldEnumValueGatewayInterface::findAllActive()) - sin normalizar
+     * mayúsculas/espacios: el valor que se guarda es exactamente el que el
+     * administrador definió al cargar el catálogo (B007).
+     */
+    private function assertEnumValue(FieldDefinition $field, mixed $value): void
+    {
+        if (!is_string($value)) {
+            throw new InvalidEnumValueException($field->logicalName, (string) $value, $field->enumOptions);
+        }
+
+        foreach ($field->enumOptions as $option) {
+            if ($option->value === $value) {
+                return;
+            }
+        }
+
+        throw new InvalidEnumValueException($field->logicalName, $value, $field->enumOptions);
     }
 
     private function cast(FieldDefinition $field, mixed $value): mixed

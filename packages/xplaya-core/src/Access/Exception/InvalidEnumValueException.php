@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Exception;
+
+use Xplaya\Core\Access\Meta\FieldEnumOption;
+
+/**
+ * Un valor no está en el catálogo activo del campo Enum (B007) - tirada por
+ * RowMapper::toColumns(), la misma validación de FORMA que
+ * InvalidFieldFormatException (todo lo anterior en el motor era de
+ * permiso, no de forma). Extiende AccessException por el mismo motivo: fluye
+ * por el mismo catch (AccessException $e) que EntityCreatePageController/
+ * EntityEditPageController ya usan para mostrar cualquier otro rechazo de
+ * guardado, sin tocar esos controladores.
+ */
+final class InvalidEnumValueException extends AccessException
+{
+    /** @param array<int, FieldEnumOption> $allowed */
+    public function __construct(string $field, string $value, array $allowed)
+    {
+        $labels = implode(', ', array_map(static fn (FieldEnumOption $o): string => $o->label, $allowed));
+
+        parent::__construct(sprintf(
+            "El valor '%s' no es válido para el campo '%s'. Valores permitidos: %s.",
+            $value,
+            $field,
+            $labels,
+        ));
+    }
+}

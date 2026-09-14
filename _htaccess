@@ -1,0 +1,25 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # 1. Mapeo de Assets
+    RewriteCond %{DOCUMENT_ROOT}/backend/public/assets/$1 -f
+    RewriteRule ^assets/(.*)$ backend/public/assets/$1 [L]
+
+    # 2. Evitar bucles si la petición ya apunta internamente
+    RewriteCond %{REQUEST_URI} ^/backend/public/
+    RewriteRule ^ - [L]
+
+    # 3. Si piden un archivo físico real en la raíz (ej: robots.txt, favicon), dejarlo pasar
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    # 4. Enrutamiento dinámico a Symfony:
+    # Si la petición coincide con un archivo real dentro de public/, lo sirve directamente
+    RewriteCond %{DOCUMENT_ROOT}/backend/public/$1 -f
+    RewriteRule ^(.*)$ backend/public/$1 [L]
+
+    # 5. Controlador Frontal: Todo lo demás (rutas de Symfony como /admin/menu/reorder)
+    # se envía de forma transparente al index.php de Symfony
+    RewriteRule ^(.*)$ backend/public/index.php [QSA,L]
+</IfModule>

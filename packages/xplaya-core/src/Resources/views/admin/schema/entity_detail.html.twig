@@ -178,6 +178,12 @@
                                 {% if field.logicalName in managedFieldNames %}
                                     {% if field.visibility.value != 'deprecated' %}
                                         <a href="{{ path('xplaya_admin_schema_field_edit', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
+                                        {% if field.type.value == 'enum' %}
+                                            {# B007: catálogo de valores - se administra en su propia
+                                               pantalla, no en "Editar" (que solo toca default/dato
+                                               personal/nullable, ver SchemaSynchronizer::editField()). #}
+                                            <a href="{{ path('xplaya_admin_schema_field_enum_values', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">Valores</a>
+                                        {% endif %}
                                         {% if field.logicalName in typeChangeableFieldNames %}
                                             {# B008: regla 11 - el tipo es inmutable por UPDATE directo;
                                                esto es la puerta al expand-and-contract, nunca una

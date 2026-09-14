@@ -6,9 +6,11 @@ namespace Xplaya\Core\Schema;
 
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\FieldEnumValueGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldEnumOption;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\Layout;
@@ -34,8 +36,17 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
     /** @var array<string, EntityMeta>|null Built once, on first access - same memoisation as EntityRegistry. */
     private ?array $metaByName = null;
 
+    /**
+     * @var array<string, array<string, array<int, array{value: string, label: string}>>>|null
+     *      entityDefinitionId => logicalName => valores (FieldEnumValueGatewayInterface::findAllActive()),
+     *      cacheado por separado de $metaByName porque findExtraFieldsFor()
+     *      lo necesita también FUERA del loop de all() (ver esa función).
+     */
+    private ?array $enumOptionsByEntity = null;
+
     public function __construct(
         private readonly EntityDefinitionGatewayInterface $gateway,
+        private readonly FieldEnumValueGatewayInterface $enumValues,
         private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
@@ -77,6 +88,13 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
     public function invalidate(): void
     {
         $this->metaByName = null;
+        $this->enumOptionsByEntity = null;
+    }
+
+    /** @return array<string, array<string, array<int, array{value: string, label: string}>>> */
+    private function enumOptionsByEntity(): array
+    {
+        return $this->enumOptionsByEntity ??= $this->enumValues->findAllActive();
     }
 
     /**
@@ -106,17 +124,29 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
     /** @return array<int, FieldDefinition> */
     private function businessFields(string $entityDefinitionId): array
     {
+        $enumOptionsByField = $this->enumOptionsByEntity()[$entityDefinitionId] ?? [];
+
         $business = [];
         foreach ($this->gateway->findReadyFields($entityDefinitionId) as $row) {
+            $type = FieldType::from($row['type']);
             $deprecated = $row['deprecated'] ?? false;
+
+            $enumOptions = [];
+            if ($type === FieldType::Enum) {
+                foreach ($enumOptionsByField[$row['logicalName']] ?? [] as $option) {
+                    $enumOptions[] = new FieldEnumOption($option['value'], $option['label']);
+                }
+            }
+
             $business[] = new FieldDefinition(
                 $row['logicalName'],
                 $row['column'],
-                FieldType::from($row['type']),
+                $type,
                 $deprecated ? FieldVisibility::Deprecated : FieldVisibility::Standard,
                 $row['nullable'],
                 $row['isPersonalData'],
                 $row['format'] ?? null,
+                $enumOptions,
             );
         }
 

@@ -1,0 +1,13 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Define la base de la URL para que Symfony entienda la subcarpeta
+    RewriteBase /backend/public/
+
+    # Si el archivo o directorio existe físicamente, se carga directamente
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    # De lo contrario, redirige todo a index.php
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

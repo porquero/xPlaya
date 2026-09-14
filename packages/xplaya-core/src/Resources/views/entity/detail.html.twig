@@ -190,6 +190,8 @@
                                                 <a href="mailto:{{ value }}">{{ value }}</a>
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'url' -%}
                                                 <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
+                                            {%- elseif enumLabels[cell.name] is defined and enumLabels[cell.name][value] is defined -%}
+                                                {{ enumLabels[cell.name][value] }}
                                             {%- else -%}
                                                 {{ value }}
                                             {%- endif -%}

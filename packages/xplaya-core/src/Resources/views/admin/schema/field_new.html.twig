@@ -51,7 +51,7 @@
                             <option value="{{ option.value }}" {% if option.value == values.type %}selected{% endif %}>{{ option.label }}</option>
                         {% endfor %}
                     </select>
-                    <small class="form-hint">"Teléfono", "Correo electrónico" y "Web" son texto corto con una validación y un widget particular: en el formulario se piden con el teclado/validación correspondiente, y en el detalle se muestran como link clickeable (<code>tel:</code>/<code>mailto:</code>/la URL). Un valor que no calza rechaza el guardado.</small>
+                    <small class="form-hint">"Teléfono", "Correo electrónico" y "Web" son texto corto con una validación y un widget particular: en el formulario se piden con el teclado/validación correspondiente, y en el detalle se muestran como link clickeable (<code>tel:</code>/<code>mailto:</code>/la URL). Un valor que no calza rechaza el guardado. "Lista" se crea sin valores — se cargan después, desde "Valores" en el detalle de la entidad.</small>
                 </div>
 
                 <div class="mb-3">
@@ -101,20 +101,24 @@
             var TEXT_NO_DEFAULT_HINT = 'Los campos "Texto largo" no admiten valor por defecto '
                 + '(MySQL/MariaDB no permite DEFAULT en columnas TEXT salvo NULL) - '
                 + 'este campo va a quedar siempre anulable.';
+            var ENUM_NO_DEFAULT_HINT = 'Los campos "Lista" no admiten obligatorio ni valor por defecto al crearlos '
+                + '- todavía no existe ningún valor en su catálogo. Cargalos después desde "Valores", '
+                + 'en el detalle de la entidad; este campo va a quedar siempre anulable.';
             var DEFAULT_HINT = 'Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das.';
 
             function sync() {
-                var isText = type.value === 'text';
-                defaultInput.disabled = isText;
-                if (isText) {
+                var noDefault = type.value === 'text' || type.value === 'enum';
+                defaultInput.disabled = noDefault;
+                if (noDefault) {
                     defaultInput.value = '';
                 }
-                notNull.disabled = isText;
-                if (isText) {
+                notNull.disabled = noDefault;
+                if (noDefault) {
                     notNull.checked = false;
                 }
-                hint.textContent = isText ? TEXT_NO_DEFAULT_HINT : DEFAULT_HINT;
-                hint.classList.toggle('text-danger', !isText && notNull.checked);
+                hint.textContent = type.value === 'text' ? TEXT_NO_DEFAULT_HINT
+                    : (type.value === 'enum' ? ENUM_NO_DEFAULT_HINT : DEFAULT_HINT);
+                hint.classList.toggle('text-danger', !noDefault && notNull.checked);
             }
 
             notNull.addEventListener('change', sync);

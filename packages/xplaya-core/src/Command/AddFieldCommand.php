@@ -32,11 +32,14 @@ final class AddFieldCommand extends Command
 
     protected function configure(): void
     {
+        // FieldType::Enum ya es soportado (B007) pero solo nace con el
+        // catálogo vacío desde este comando - no hay forma de cargar
+        // valores por consola todavía, solo desde /admin/schema/.../enum-values.
         $supportedTypes = array_map(
             static fn (FieldType $t) => $t->value,
             array_values(array_filter(
                 FieldType::cases(),
-                static fn (FieldType $t) => $t !== FieldType::Id && $t !== FieldType::Enum,
+                static fn (FieldType $t) => $t !== FieldType::Id,
             )),
         );
 

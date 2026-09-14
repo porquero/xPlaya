@@ -60,6 +60,12 @@ final class SchemaAddFieldPageController
         'text' => ['type' => FieldType::Text, 'format' => null, 'label' => 'Texto largo'],
         'bool' => ['type' => FieldType::Bool, 'format' => null, 'label' => 'Sí / No'],
         'datetime' => ['type' => FieldType::DateTime, 'format' => null, 'label' => 'Fecha y hora'],
+        // B007: catálogo de valores. Se carga DESPUÉS de crear el campo,
+        // desde "Valores" en el detalle de la entidad - por eso
+        // SchemaSynchronizer::addField() rechaza NOT NULL/default para
+        // este tipo (ver su docblock), y field_new.html.twig deshabilita
+        // esos dos controles igual que ya hacía para "Texto largo".
+        'enum' => ['type' => FieldType::Enum, 'format' => null, 'label' => 'Lista'],
     ];
 
     public function __construct(

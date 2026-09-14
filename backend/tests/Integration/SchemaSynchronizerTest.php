@@ -199,17 +199,65 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame(1, (int) $active, 'MariaDB fills the explicit default on the row inserted above');
     }
 
-    public function test_id_and_enum_field_types_are_rejected(): void
+    public function test_id_field_type_is_rejected(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
 
-        foreach ([FieldType::Id, FieldType::Enum] as $unsupported) {
-            try {
-                $this->synchronizer->addField('Vendor', 'x' . $unsupported->value, 'x_' . $unsupported->value, $unsupported, nullable: true);
-                self::fail(sprintf('expected FieldType::%s to be rejected', $unsupported->name));
-            } catch (\InvalidArgumentException) {
-                // expected
-            }
+        try {
+            $this->synchronizer->addField('Vendor', 'xId', 'x_id', FieldType::Id, nullable: true);
+            self::fail('expected FieldType::Id to be rejected');
+        } catch (\InvalidArgumentException) {
+            // expected
+        }
+    }
+
+    /**
+     * B007: a diferencia de Id, Enum SÍ es soportado - nace siempre
+     * anulable, sin valor por defecto (el catálogo se carga después, ver
+     * SchemaSynchronizer::addEnumValue()), como un VARCHAR(100) normal.
+     */
+    public function test_enum_field_is_accepted_when_nullable_without_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
+
+        $column = $this->connection->fetchAssociative(
+            "SELECT IS_NULLABLE, COLUMN_TYPE FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor' AND column_name = 'status'",
+        );
+        self::assertNotFalse($column);
+        self::assertSame('YES', $column['IS_NULLABLE']);
+        self::assertStringContainsStringIgnoringCase('varchar(100)', $column['COLUMN_TYPE']);
+
+        self::assertNotNull($this->entities->get('Vendor')->fieldByLogicalName('status'));
+    }
+
+    public function test_enum_field_cannot_be_not_null_at_creation(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+
+        try {
+            $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: false, defaultValue: 'not_started');
+            self::fail('expected an InvalidArgumentException');
+        } catch (\InvalidArgumentException) {
+            // expected
+        }
+
+        $columns = $this->connection->fetchFirstColumn(
+            "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
+        );
+        self::assertNotContains('status', $columns, 'the rejected field must never reach the database');
+    }
+
+    public function test_enum_field_cannot_have_a_default_at_creation(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+
+        try {
+            $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true, defaultValue: 'not_started');
+            self::fail('expected an InvalidArgumentException');
+        } catch (\InvalidArgumentException) {
+            // expected
         }
     }
 

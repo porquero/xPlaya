@@ -10,6 +10,7 @@ actualiza en cada sesión — si algo de acá no coincide con `CLAUDE.md`,
 
 | Ítem | Estado |
 |---|---|
+| B007: catálogo de valores para campos `Enum` administrados — columna `VARCHAR(100)` + tabla nueva `xplaya_field_enum_value`, nunca `ENUM(...)` nativo, con pantalla "Valores" de administración y `<select>` real en alta/edición/detalle (docs/43) | 🟡 Aplicado, **sin commitear** — hay que aplicar el `CREATE TABLE xplaya_field_enum_value` en la base (no hay migraciones todavía); alcanza solo a un `Enum` creado desde el Entity Manager, `Task.status`/`User.userType` (código) sin tocar; **fix en vivo**: los tres controladores nuevos (`SchemaFieldEnumValues*Controller`) habían quedado sin registrar en `services.yaml` (este proyecto no usa `resource:` de autocarga, cada controlador se declara a mano uno por uno) — Symfony tiraba "Controller ... does not exist in the container" al abrir "Valores"; agregados, ya corregido; falta `phpunit`/`deptrac` reales y que confirmes en el navegador: crear un campo Lista, cargar/renombrar/borrar valores, y ver el `<select>`/la etiqueta en alta, edición y detalle |
 | Formato de campo (Teléfono/Correo/Web, sin catálogo de Listas todavía — sigue B007), selector único de "Tipo" (ya no un segundo select de "Formato esperado"), y autocompletado de nombre lógico/columna al crear un campo (docs/42) | 🟡 Aplicado, **sin commitear** — columna nueva `format` en `xplaya_field_definition` (hay que aplicar el `ALTER TABLE` en la base), sin tabla nueva; `SchemaAddFieldPageController::UI_TYPES` funde `FieldType`+`FieldFormat` en un solo mapa para el `<select name="type">`, agregado a pedido de Cristian tras la primera prueba; falta `phpunit`/`deptrac` reales y que confirmes en el navegador |
 | 3 bugs de invalidación de caché de metadata (docs/10) | ✅ Hecho — commit `5c28482` |
 | Cuadro de búsqueda en vistas de lista (docs/12 §6) | ✅ Hecho — commit `5c28482` |
@@ -65,7 +66,6 @@ de la primera columna.
 | B003 | Permisos | Ocultar en el CRUD las acciones que el rol no tiene permitidas (hoy se entera recién al enviar) | docs/14 §6 |
 | B004 | Relaciones | Escritor de junction genérico para `ManyToMany` | docs/21 §5 |
 | B005 | Relaciones | `Uno a Uno` y self-relations | docs/20 §5 |
-| B007 | Entity Manager | Catálogo de valores para campos `Enum` | docs/14 §6 |
 | B011 | SchemaSynchronizer | Concurrencia entre instancias distintas (el lock actual es de una instancia contra sí misma) | docs/10 §6, §8 |
 | B012 | SchemaSynchronizer | Rollback más allá de que `failed` sea terminal | docs/10 §8 |
 | B013 | SchemaSynchronizer | Destino `NOT NULL` en cambio de tipo de campo | docs/10 §8 |
@@ -78,11 +78,15 @@ de la primera columna.
 | B021 | Deuda técnica | En `/admin/schema/entities/{entity}/fields/{campo}/change-type`, el `div.alert-info` que explica el expand-and-contract cita "(regla 11)" en texto de cara al usuario — información interna del proyecto filtrada a la UI, mismo espíritu que la regla 14 (nunca citar referencias internas fuera de `docs/*.md`/`CLAUDE.md`/`ESTADO.md`), aunque regla 14 en sí habla de `docs/NN`, no de "reglas" numeradas | docs/31, `Resources/views/admin/schema/field_type_change.html.twig` |
 | B022 | Deuda técnica | En `/admin/schema/entities/{Entidad}`, cambiar el texto del botón "Ver registros" por "Ver {Entidad en plural}" | `Resources/views/admin/schema/{list,entity_detail}.html.twig` |
 | B023 | Deuda técnica | En `/entities/User/{id}/edit`, el campo "Equipos" no muestra el listado al hacer click (recién filtra cuando se escribe) — el buscador compartido (`relation-picker-search`) solo dispara `runSearch()` en el evento `input`, sin uno en foco/click que liste sin filtro todavía; afecta a todo picker que use el mismo componente, no solo Equipos | docs/41, `backend/assets/app.js` (`runSearch`) |
+| B024 | Entity Manager | Reordenar los valores del catálogo de un campo `Enum` (hoy solo se agregan al final, sin drag-and-drop ni subir/bajar) | docs/43 |
+| B025 | SchemaSynchronizer | `Enum` como origen o destino de `changeFieldType()` (expand-and-contract) — hoy `SUPPORTED_TYPE_TRANSITIONS` sigue sin ninguna transición para `Enum` | docs/43, docs/10 §8 |
+| B026 | Entity Manager | Comando de consola para cargar/renombrar/borrar valores del catálogo de un campo `Enum` (hoy solo desde `/admin/schema/.../enum-values` en el navegador) | docs/43 |
+| B027 | Etiquetas e idioma | Conectar las etiquetas del catálogo de `Enum` al sistema de `xplaya_label` (i18n) — docs/37 lo había marcado bloqueado justamente por la falta de este catálogo; ya no hay bloqueo técnico, pero no se hizo | docs/37, docs/43 |
 
 ## Cómo usar esto
 
 - ¿Por dónde seguir? Mirá "Pendiente" y elegí una fila por su ID
-  (B002-B018, B020-B023) — cada una es independiente, ninguna bloquea a otra salvo
+  (B003-B005, B011-B018, B020-B027) — cada una es independiente, ninguna bloquea a otra salvo
   que se indique lo contrario. Para arrancar, decime "Continúa con BXXX".
 - ¿Algo se ve raro o incompleto? El detalle completo (decisiones,
   contrapuntos, qué se evaluó y se descartó) está en el `docs/NN-*.md` de

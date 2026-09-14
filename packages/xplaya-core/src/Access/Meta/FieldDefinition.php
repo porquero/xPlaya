@@ -47,6 +47,19 @@ final class FieldDefinition
          * no (almacenamiento: sigue siendo el mismo VARCHAR de siempre).
          */
         public readonly ?FieldFormat $format = null,
+        /**
+         * Solo tiene sentido cuando $type === FieldType::Enum, y solo para
+         * un campo ADMINISTRADO (con fila en `field_definition`) - vacío
+         * para cualquier otro tipo, y también vacío para un `Enum`
+         * hardcodeado en código (Task.status, User.userType) o para uno
+         * administrado sin ningún valor cargado todavía en su catálogo. Un
+         * `Enum` con esta lista vacía se comporta como texto libre
+         * (Http\EntityFormFields::build() cae al widget genérico) - ver
+         * FieldEnumOption.
+         *
+         * @var array<int, FieldEnumOption>
+         */
+        public readonly array $enumOptions = [],
     ) {
     }
 }

@@ -69,6 +69,7 @@ final class EntityDetailPageController
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor),
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
             'fieldFormats' => $this->fieldFormats($meta),
+            'enumLabels' => $this->enumLabels($meta),
         ]));
     }
 
@@ -92,6 +93,35 @@ final class EntityDetailPageController
         }
 
         return $formats;
+    }
+
+    /**
+     * Nombre lógico => (valor crudo guardado => etiqueta) para todo campo
+     * `Enum` administrado CON catálogo cargado (B007,
+     * FieldDefinition::$enumOptions ya viene armado desde EntityMeta - sin
+     * ninguna consulta extra acá). entity/detail.html.twig lo usa para
+     * mostrar la etiqueta en vez del código crudo; un valor que no
+     * aparece en el mapa (catálogo vacío, o un valor cuya fila del
+     * catálogo se borró después de guardarse en este registro) simplemente
+     * no se resuelve - la plantilla cae al valor crudo, igual que un
+     * `<select>` de solo lectura sin coincidencia.
+     *
+     * @return array<string, array<string, string>>
+     */
+    private function enumLabels(EntityMeta $meta): array
+    {
+        $labels = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Enum || $field->enumOptions === []) {
+                continue;
+            }
+
+            foreach ($field->enumOptions as $option) {
+                $labels[$field->logicalName][$option->value] = $option->label;
+            }
+        }
+
+        return $labels;
     }
 
     /**

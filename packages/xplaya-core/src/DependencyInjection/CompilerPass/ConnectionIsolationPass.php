@@ -151,6 +151,16 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // cannot go through DataAccess either.
         'Xplaya\Core\Infrastructure\Persistence\PdoLayoutGateway'
             => 'detail/form layout catalog reads/writes',
+
+        // Reads/writes xplaya_field_enum_value - the catalog of allowed
+        // values for an administered FieldType::Enum field (B007). Same
+        // bootstrapping cycle as PdoLayoutGateway/EntityFormulaGateway/
+        // RelationGateway above: Schema\DbEntityMetaProvider needs this to
+        // populate FieldDefinition::$enumOptions, and EntityMeta is what
+        // DataAccess itself depends on to know what an entity looks like -
+        // it cannot go through DataAccess either.
+        'Xplaya\Core\Infrastructure\Persistence\PdoFieldEnumValueGateway'
+            => 'Enum field value-catalog reads/writes',
     ];
 
     /** Service ids that represent a database handle. */

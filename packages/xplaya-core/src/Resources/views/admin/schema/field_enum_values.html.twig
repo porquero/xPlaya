@@ -1,0 +1,157 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Valores de {{ label(entity ~ '.' ~ field) }} · {{ label(entity) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a>
+    / {{ label(entity ~ '.' ~ field) }} / Valores
+{% endblock %}
+
+{% block content %}
+    {% if deprecated %}
+        <div class="alert alert-warning" role="alert">
+            El campo <strong>{{ label(entity ~ '.' ~ field) }}</strong> está deprecado - su catálogo de valores queda de solo lectura.
+        </div>
+    {% elseif error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title">Valores cargados</h3></div>
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>Valor</th>
+                        <th>Etiqueta</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in values %}
+                        <tr>
+                            <td><code>{{ item.value }}</code></td>
+                            <td>
+                                {% if deprecated %}
+                                    {{ item.label }}
+                                {% else %}
+                                    <form method="post" action="{{ path('xplaya_admin_schema_field_enum_value_edit', { entity: entity, field: field, valueId: item.id }) }}" class="d-flex gap-2">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_edit') }}">
+                                        <input type="text" name="label" class="form-control form-control-sm" value="{{ item.label }}" required>
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap">Guardar</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                            <td class="w-1 text-nowrap">
+                                {% if not deprecated %}
+                                    <form method="post" action="{{ path('xplaya_admin_schema_field_enum_value_delete', { entity: entity, field: field, valueId: item.id }) }}" onsubmit="return confirm('¿Borrar el valor \'' + {{ item.value|json_encode }} + '\'? Un registro que ya lo tenga guardado lo conserva tal cual, sin resolver a ninguna etiqueta.');" class="d-inline">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_delete') }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="3" class="text-secondary">Sin valores cargados todavía — el campo se comporta como texto libre hasta que agregues el primero.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if not deprecated %}
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">Agregar valor</h3></div>
+            <div class="card-body">
+                <form method="post" action="{{ path('xplaya_admin_schema_field_enum_values', { entity: entity, field: field }) }}">
+                    <div class="mb-3">
+                        <label for="enum-value-label" class="form-label">Etiqueta</label>
+                        <input type="text" id="enum-value-label" name="label" class="form-control" value="{{ newValue.label }}" placeholder="p. ej. No iniciada" required autofocus>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="enum-value-value" class="form-label">Valor</label>
+                        <input type="text" id="enum-value-value" name="value" class="form-control" value="{{ newValue.value }}" placeholder="p. ej. not_started" required>
+                        <small class="form-hint">Lo que se guarda de verdad en la base - inmutable una vez creado (si hace falta corregirlo, hay que borrar este valor y cargar uno nuevo). Se autocompleta desde la etiqueta, pero podés editarlo a mano antes de guardar.</small>
+                    </div>
+
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_add') }}">
+
+                    <div class="form-footer">
+                        <button type="submit" class="btn btn-primary">Agregar valor</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {# Autocompletado de "Valor" a partir de "Etiqueta" - mismo mecanismo
+           que "Nombre del campo" en el alta de campos (field_new.html.twig):
+           corre al SALIR del campo ("blur"), separa acentos, y solo pisa
+           "Valor" mientras esté vacío en ese momento exacto, para no
+           taparle a mano lo que el administrador ya haya editado. Vive
+           inline, igual que aquel - es lógica exclusiva de esta pantalla. #}
+        <script>
+            (function () {
+                var labelInput = document.getElementById('enum-value-label');
+                var valueInput = document.getElementById('enum-value-value');
+                if (!labelInput || !valueInput) {
+                    return;
+                }
+
+                // El pedido es que esta pantalla SIEMPRE arranque con el
+                // cursor en "Etiqueta" - también después de agregar un
+                // valor (POST -> redirect -> GET, o sea una carga de
+                // página nueva de punta a punta cada vez, nunca AJAX). El
+                // atributo HTML `autofocus` de arriba ya lo intenta, pero
+                // depender solo de él (o de un solo evento) no alcanza acá:
+                // 'load' espera a que TODO termine de cargar (CSS, fuentes,
+                // íconos de Tabler) y en este entorno de desarrollo eso
+                // puede demorar o directamente no disparar nunca si algún
+                // recurso externo no resuelve - entonces el foco no llegaba
+                // a aplicarse nunca. En vez de depender de un evento que
+                // puede no llegar, se fija tres veces, en tres momentos
+                // distintos, cada uno cubriendo lo que el anterior podría
+                // perder: ahora mismo (el script corre recién parseado el
+                // <input> de arriba, sin esperar nada), de nuevo apenas el
+                // HTML terminó de parsearse (por si algo entre medio ya le
+                // había robado el foco), y una vez más después del primer
+                // repintado (por si el montaje de Tabler/Bootstrap se lo
+                // roba después de eso) - sin esperar a que cargue nada
+                // externo en ningún caso.
+                function focusLabel() {
+                    labelInput.focus();
+                }
+
+                focusLabel();
+                document.addEventListener('DOMContentLoaded', focusLabel);
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(focusLabel);
+                });
+
+                function stripAccents(text) {
+                    return text.normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]', 'g'), '');
+                }
+
+                function toSnakeCase(text) {
+                    return stripAccents(text)
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, '_')
+                        .replace(/^_+|_+$/g, '');
+                }
+
+                labelInput.addEventListener('blur', function () {
+                    if (valueInput.value !== '') {
+                        return;
+                    }
+
+                    var slug = toSnakeCase(labelInput.value);
+                    if (slug !== '') {
+                        valueInput.value = slug;
+                    }
+                });
+            })();
+        </script>
+    {% endif %}
+{% endblock %}
