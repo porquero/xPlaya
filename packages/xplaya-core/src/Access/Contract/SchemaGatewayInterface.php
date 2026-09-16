@@ -76,13 +76,13 @@ interface SchemaGatewayInterface
 
     public function fieldExists(string $entityDefinitionId, string $logicalName): bool;
 
-    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string}|null */
+    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string}|null */
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array;
 
     /** @return array<int, string> Logical names of every non-deleted field_definition row for this entity - the schema-managed fields editField()/deleteField() can act on, as opposed to a field hardcoded in a *Definition class or a system column, neither of which ever has a field_definition row. */
     public function fieldLogicalNames(string $entityDefinitionId): array;
 
-    /** @return array{id: string, entityDefinitionId: string, logicalName: string, columnName: string, type: string, nullable: bool, deprecated: bool}|null */
+    /** @return array{id: string, entityDefinitionId: string, logicalName: string, columnName: string, type: string, nullable: bool, deprecated: bool, required: bool, requiredDefault: ?string}|null */
     public function findFieldDefinitionById(string $id): ?array;
 
     public function insertFieldDefinition(
@@ -138,6 +138,22 @@ interface SchemaGatewayInterface
     ): void;
 
     /**
+     * Escribe "Requerido" (regla de negocio) y su valor de respaldo -
+     * metadata pura, cero relación con nullable/defaultValue/DDL. Nunca
+     * corre ALTER TABLE ni toca information_schema: a diferencia de
+     * updateFieldDefinition() (que existe para que la fila de metadata
+     * describa lo que la columna física ya es), esta escritura puede
+     * dejar "Requerido" en true sobre una columna que en la base sigue
+     * siendo anulable - la obligatoriedad se hace cumplir en la capa de
+     * Modelo (RowMapper::toColumns()), no en la base de datos, así que
+     * $requiredDefault nunca se valida contra FieldFormat ni contra el
+     * catálogo de un Enum: es un valor de respaldo de negocio, no un
+     * DEFAULT de columna, y puede usarse incluso en tipos que jamás
+     * podrían tener un DEFAULT real (Texto largo, Lista).
+     */
+    public function updateFieldRequired(string $id, bool $required, ?string $requiredDefault): void;
+
+    /**
      * ALTER TABLE ... MODIFY COLUMN - restates the column's full
      * definition to change its DEFAULT and/or relax it to NULL. $type is
      * always the field's own existing, immutable type (regla 11) - this
@@ -156,6 +172,23 @@ interface SchemaGatewayInterface
     ): void;
 
     public function countRows(string $tableName): int;
+
+    /**
+     * Fills every currently-NULL value in this column with $value, in one
+     * plain UPDATE - no per-row loop, no async job. The only caller is
+     * SchemaSynchronizer::editField() when it tightens a field to NOT
+     * NULL: it runs this BEFORE modifyColumn(), so the ALTER never has to
+     * fail (or, worse, let MariaDB silently coerce a leftover NULL into an
+     * implicit empty-string/zero). Deliberately not runBackfillBatch():
+     * that one drives the async changeFieldType() job machinery (casting
+     * into a brand-new column, batched and resumable) - this is a
+     * same-type, synchronous fill of the field's own existing column,
+     * consistent with editField()/addField() always being instant
+     * operations, never a job.
+     *
+     * @return int How many rows were actually NULL and got filled.
+     */
+    public function backfillNullColumn(string $tableName, string $columnName, string $value): int;
 
     // ------------------------------------------------------------------
     // Cambio de tipo de un campo (expand-and-contract)

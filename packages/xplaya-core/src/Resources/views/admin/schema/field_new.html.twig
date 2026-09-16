@@ -56,15 +56,16 @@
 
                 <div class="mb-3">
                     <label class="form-check">
-                        <input type="checkbox" class="form-check-input" id="field-notNull" name="notNull" value="1" {% if values.notNull %}checked{% endif %}>
-                        <span class="form-check-label">Obligatorio (NOT NULL)</span>
+                        <input type="checkbox" class="form-check-input" id="field-required" name="required" value="1" {% if values.required %}checked{% endif %}>
+                        <span class="form-check-label">Requerido</span>
                     </label>
+                    <small class="form-hint">Una regla de negocio, no de la base de datos: decidí más adelante, sin tocar la columna, si este campo pasa a ser requerido o deja de serlo.</small>
                 </div>
 
-                <div class="mb-3" id="default-value-wrapper">
-                    <label for="field-default" class="form-label">Valor por defecto</label>
-                    <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}">
-                    <small class="form-hint" id="default-value-hint">Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das.</small>
+                <div class="mb-3" id="required-default-wrapper">
+                    <label for="field-requiredDefault" class="form-label">Valor de respaldo (opcional)</label>
+                    <input type="text" id="field-requiredDefault" name="requiredDefault" class="form-control" value="{{ values.requiredDefault }}">
+                    <small class="form-hint" id="required-default-hint">Se usa solo si el campo es "Requerido" y llega vacío (por ejemplo, desde la API externa). Sin un valor acá, guardar sin este dato se rechaza en vez de completarse en silencio.</small>
                 </div>
 
                 <div class="mb-3">
@@ -83,49 +84,6 @@
             </form>
         </div>
     </div>
-
-    {# Mejora progresiva nada más: resalta que el valor por defecto importa
-       cuando el campo es obligatorio, y que "Texto largo" no admite
-       default. Si el JS no corre, los campos siguen ahí y el servidor
-       valida igual en los dos casos. #}
-    <script>
-        (function () {
-            var notNull = document.getElementById('field-notNull');
-            var type = document.getElementById('field-type');
-            var defaultInput = document.getElementById('field-default');
-            var hint = document.getElementById('default-value-hint');
-            if (!notNull || !type || !defaultInput || !hint) {
-                return;
-            }
-
-            var TEXT_NO_DEFAULT_HINT = 'Los campos "Texto largo" no admiten valor por defecto '
-                + '(MySQL/MariaDB no permite DEFAULT en columnas TEXT salvo NULL) - '
-                + 'este campo va a quedar siempre anulable.';
-            var ENUM_NO_DEFAULT_HINT = 'Los campos "Lista" no admiten obligatorio ni valor por defecto al crearlos '
-                + '- todavía no existe ningún valor en su catálogo. Cargalos después desde "Valores", '
-                + 'en el detalle de la entidad; este campo va a quedar siempre anulable.';
-            var DEFAULT_HINT = 'Obligatorio si el campo es NOT NULL — MariaDB completa en silencio si no lo das.';
-
-            function sync() {
-                var noDefault = type.value === 'text' || type.value === 'enum';
-                defaultInput.disabled = noDefault;
-                if (noDefault) {
-                    defaultInput.value = '';
-                }
-                notNull.disabled = noDefault;
-                if (noDefault) {
-                    notNull.checked = false;
-                }
-                hint.textContent = type.value === 'text' ? TEXT_NO_DEFAULT_HINT
-                    : (type.value === 'enum' ? ENUM_NO_DEFAULT_HINT : DEFAULT_HINT);
-                hint.classList.toggle('text-danger', !noDefault && notNull.checked);
-            }
-
-            notNull.addEventListener('change', sync);
-            type.addEventListener('change', sync);
-            sync();
-        })();
-    </script>
 
     {# Autocompletado de "Nombre lógico"/"Columna física" a partir de
        "Nombre del campo" - puro cliente, sin envío al servidor (el input

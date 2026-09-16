@@ -87,7 +87,13 @@ final class DbEntityMetaProviderTest extends TestCase
         self::assertSame(FieldVisibility::Standard, $meta->fieldByLogicalName('taxId')?->visibility);
     }
 
-    public function test_business_fields_are_the_layout_and_include_the_timestamps_in_detail(): void
+    /**
+     * createdAt/modifiedAt NO van en detailFields - la franja fija de
+     * auditoría ya los muestra arriba del detalle para toda
+     * entidad, repetirlos acá era un duplicado literal (reportado en
+     * vivo). Antes de esa franja, este test exigía justo lo contrario.
+     */
+    public function test_business_fields_are_the_layout_without_the_timestamps_in_detail(): void
     {
         $provider = new DbEntityMetaProvider($this->fakeGateway(
             [['id' => 'ent-1', 'name' => 'Vendor', 'tableName' => 'vendor', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
@@ -99,7 +105,7 @@ final class DbEntityMetaProviderTest extends TestCase
         $layout = $provider->get('Vendor')->layout;
 
         self::assertSame(['taxId'], $layout->listFields);
-        self::assertSame(['taxId', 'createdAt', 'modifiedAt'], $layout->detailFields);
+        self::assertSame(['taxId'], $layout->detailFields);
     }
 
     public function test_is_personal_data_survives_the_round_trip(): void

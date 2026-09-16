@@ -68,7 +68,10 @@ final class ContactDefinition extends EntityDefinition
     {
         return new Layout(
             listFields: ['firstName', 'lastName', 'accountId', 'assignedUserId'],
-            detailFields: ['firstName', 'lastName', 'email', 'phone', 'title', 'accountId', 'assignedUserId', 'createdAt', 'modifiedAt'],
+            // createdAt/modifiedAt no van acá - la franja fija de
+            // auditoría ya los muestra arriba del detalle,
+            // repetirlos acá era un duplicado literal.
+            detailFields: ['firstName', 'lastName', 'email', 'phone', 'title', 'accountId', 'assignedUserId'],
         );
     }
 }

@@ -61,10 +61,10 @@ final class SchemaAddFieldPageController
         'bool' => ['type' => FieldType::Bool, 'format' => null, 'label' => 'Sí / No'],
         'datetime' => ['type' => FieldType::DateTime, 'format' => null, 'label' => 'Fecha y hora'],
         // B007: catálogo de valores. Se carga DESPUÉS de crear el campo,
-        // desde "Valores" en el detalle de la entidad - por eso
-        // SchemaSynchronizer::addField() rechaza NOT NULL/default para
-        // este tipo (ver su docblock), y field_new.html.twig deshabilita
-        // esos dos controles igual que ya hacía para "Texto largo".
+        // desde "Valores" en el detalle de la entidad. Eso ya no le impide
+        // ser "Requerido" con un valor de respaldo - ese respaldo es
+        // metadata de negocio (setFieldRequired()), nunca un DEFAULT de
+        // columna, así que no depende del catálogo.
         'enum' => ['type' => FieldType::Enum, 'format' => null, 'label' => 'Lista'],
     ];
 
@@ -96,7 +96,7 @@ final class SchemaAddFieldPageController
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_new.html.twig', [
                 'entity' => $entity,
                 'typeOptions' => [],
-                'values' => ['field' => '', 'column' => '', 'type' => '', 'notNull' => false, 'default' => '', 'personalData' => false],
+                'values' => ['field' => '', 'column' => '', 'type' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
                 'error' => null,
                 'unmanaged' => $customizable === null,
                 'disabled' => $customizable === false,
@@ -109,7 +109,7 @@ final class SchemaAddFieldPageController
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_new.html.twig', [
                 'entity' => $entity,
                 'typeOptions' => $typeOptions,
-                'values' => ['field' => '', 'column' => '', 'type' => '', 'notNull' => false, 'default' => '', 'personalData' => false],
+                'values' => ['field' => '', 'column' => '', 'type' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
                 'error' => null,
                 'unmanaged' => false,
             ]));
@@ -123,8 +123,8 @@ final class SchemaAddFieldPageController
             'field' => trim((string) $request->request->get('field', '')),
             'column' => trim((string) $request->request->get('column', '')),
             'type' => (string) $request->request->get('type', ''),
-            'notNull' => $request->request->has('notNull'),
-            'default' => (string) $request->request->get('default', ''),
+            'required' => $request->request->has('required'),
+            'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
             'personalData' => $request->request->has('personalData'),
         ];
 
@@ -143,15 +143,28 @@ final class SchemaAddFieldPageController
 
         if ($error === null) {
             try {
+                // Un campo nuevo nace siempre anulable a nivel de base de
+                // datos - "Requerido" (setFieldRequired() abajo) es quien
+                // decide, como regla de NEGOCIO y sin tocar el DDL, si hace
+                // falta un valor. El viejo par nullable/defaultValue ligado
+                // a NOT NULL sigue existiendo en el motor para quien lo
+                // llame directo, pero ya no se ofrece desde esta pantalla.
                 $this->synchronizer->addField(
                     $entity,
                     $values['field'],
                     $values['column'],
                     $uiType['type'],
-                    nullable: !$values['notNull'],
-                    defaultValue: $values['default'] === '' ? null : $values['default'],
+                    nullable: true,
+                    defaultValue: null,
                     isPersonalData: $values['personalData'],
                     format: $uiType['format'],
+                );
+
+                $this->synchronizer->setFieldRequired(
+                    $entity,
+                    $values['field'],
+                    $values['required'],
+                    $values['requiredDefault'] === '' ? null : $values['requiredDefault'],
                 );
 
                 return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));

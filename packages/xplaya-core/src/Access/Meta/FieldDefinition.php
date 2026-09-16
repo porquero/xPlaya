@@ -60,6 +60,32 @@ final class FieldDefinition
          * @var array<int, FieldEnumOption>
          */
         public readonly array $enumOptions = [],
+        /**
+         * "Requerido": una regla de NEGOCIO, deliberadamente separada de
+         * $nullable. $nullable describe la columna física - lo que la
+         * base de datos exige - y solo cambia vía el motor de NOT NULL de
+         * Admin\SchemaSynchronizer::editField(), que ya no se expone en
+         * ninguna pantalla de administración. $required
+         * es lo que un administrador decide y puede cambiar en cualquier
+         * momento sin tocar el DDL - "que description sea obligatorio en
+         * el futuro (o no)" sin que eso implique una migración de columna.
+         * Access\RowMapper::toColumns() es quien la hace cumplir, así que
+         * cubre tanto el formulario web como la API externa (ambos
+         * convergen en DataAccess::create()/update()) - nunca la base de
+         * datos, que puede seguir siendo anulable aunque $required sea
+         * true.
+         */
+        public readonly bool $required = false,
+        /**
+         * Valor de respaldo de negocio para cuando $required es true y el
+         * payload llega vacío/ausente - NO es un DEFAULT de columna: nunca
+         * pasa por addColumn()/modifyColumn(), así que puede existir incluso
+         * en tipos que jamás podrían tener un DEFAULT real en MySQL/MariaDB
+         * (Texto largo) o que no se validan contra ningún catálogo (Lista).
+         * null aquí, con $required en true, significa "sin respaldo": un
+         * payload vacío se rechaza en vez de completarse en silencio.
+         */
+        public readonly ?string $requiredDefault = null,
     ) {
     }
 }

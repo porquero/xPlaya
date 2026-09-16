@@ -147,6 +147,8 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $row['isPersonalData'],
                 $row['format'] ?? null,
                 $enumOptions,
+                $row['required'] ?? false,
+                $row['requiredDefault'] ?? null,
             );
         }
 
@@ -191,7 +193,12 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
             [], // No relations yet - the Entity Manager this phase precedes is what would let one be declared.
             new Layout(
                 listFields: $layoutNames,
-                detailFields: [...$layoutNames, 'createdAt', 'modifiedAt'],
+                // createdAt/modifiedAt NO van acá: la franja fija de
+                // auditoría ya los muestra arriba del detalle
+                // para toda entidad, código o administrada por igual -
+                // repetirlos acá era un duplicado literal, reportado en
+                // vivo, que quedó de antes de que esa franja existiera.
+                detailFields: $layoutNames,
             ),
         );
     }

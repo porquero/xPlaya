@@ -65,7 +65,10 @@ final class LabelDefinition extends EntityDefinition
     {
         return new Layout(
             listFields: ['labelKey', 'locale', 'label'],
-            detailFields: ['labelKey', 'locale', 'label', 'createdAt', 'modifiedAt'],
+            // createdAt/modifiedAt no van acá - la franja fija de
+            // auditoría ya los muestra arriba del detalle,
+            // repetirlos acá era un duplicado literal.
+            detailFields: ['labelKey', 'locale', 'label'],
         );
     }
 }

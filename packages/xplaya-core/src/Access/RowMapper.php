@@ -7,6 +7,7 @@ namespace Xplaya\Core\Access;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\InvalidEnumValueException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
+use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
@@ -78,11 +79,20 @@ final class RowMapper
      * dropping it, because a silent drop looks like success to the caller
      * and loses data.
      *
+     * $enforceMissingRequired gobierna "Requerido" para un campo
+     * que ni siquiera viene en $payload - DataAccess::create() lo pasa en
+     * true (un alta debe dejar todo campo requerido resuelto), DataAccess::
+     * update() lo deja en false (decir nada de un campo debe dejarlo
+     * exactamente como estaba, mismo principio que resolveTeams()). Un
+     * campo requerido que SÍ viene en el payload pero vacío se valida
+     * siempre, en las dos operaciones - "vacío" y "ausente" son cosas
+     * distintas y el primero es una intención explícita de vaciarlo.
+     *
      * @param array<string, mixed> $payload
      * @param array<int, string> $editableFields Logical names from FieldSecurity
      * @return array<string, mixed> Columns => values
      */
-    public function toColumns(EntityMeta $meta, array $payload, array $editableFields): array
+    public function toColumns(EntityMeta $meta, array $payload, array $editableFields, bool $enforceMissingRequired = false): array
     {
         $editable = array_flip($editableFields);
         $columns = [];
@@ -117,10 +127,53 @@ final class RowMapper
                 $this->assertEnumValue($field, $value);
             }
 
+            // "Requerido": un valor PRESENTE pero vacío en un
+            // campo requerido se completa con requiredDefault, o se
+            // rechaza si no hay respaldo configurado - nunca se valida
+            // contra $format/$enumOptions (ver FieldDefinition::
+            // $requiredDefault): es un respaldo de negocio, no un dato que
+            // el cliente mandó.
+            if ($field->required && ($value === null || $value === '')) {
+                $value = $this->resolveRequiredValue($meta, $field);
+            }
+
             $columns[$field->column] = $value;
         }
 
+        if ($enforceMissingRequired) {
+            foreach ($meta->fields as $field) {
+                if (!$field->required || !$this->isSecurable($field) || !isset($editable[$field->logicalName])) {
+                    continue;
+                }
+
+                // Ya se resolvió arriba, presente en el payload (vacío o
+                // no) - esto solo cubre el campo AUSENTE por completo.
+                if (array_key_exists($field->logicalName, $payload)) {
+                    continue;
+                }
+
+                $columns[$field->column] = $this->resolveRequiredValue($meta, $field);
+            }
+        }
+
         return $columns;
+    }
+
+    /**
+     * El valor de respaldo de un campo "Requerido" sin dato - nunca NULL/''
+     * en silencio: si el administrador no configuró requiredDefault, la
+     * ausencia de dato se rechaza (RequiredFieldMissingException), igual
+     * que el resto del motor rechaza en vez de improvisar (mismo criterio
+     * que "A NOT NULL field needs an explicit default" en
+     * Admin\SchemaSynchronizer::addField()).
+     */
+    private function resolveRequiredValue(EntityMeta $meta, FieldDefinition $field): string
+    {
+        if ($field->requiredDefault !== null) {
+            return $field->requiredDefault;
+        }
+
+        throw new RequiredFieldMissingException($meta->name, $field->logicalName);
     }
 
     /**

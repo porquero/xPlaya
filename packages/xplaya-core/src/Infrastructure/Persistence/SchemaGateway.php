@@ -60,7 +60,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, format, nullable, is_personal_data, deprecated
+            "SELECT logical_name, column_name, field_type, format, nullable, is_personal_data, deprecated, required, required_default
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -77,6 +77,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'nullable' => (bool) $row['nullable'],
                 'isPersonalData' => (bool) $row['is_personal_data'],
                 'deprecated' => (bool) $row['deprecated'],
+                'required' => (bool) $row['required'],
+                'requiredDefault' => $row['required_default'],
             ];
         }
 
@@ -255,7 +257,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value
+            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
         );
@@ -275,6 +277,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'isPersonalData' => (bool) $row['is_personal_data'],
             'deprecated' => (bool) $row['deprecated'],
             'defaultValue' => $row['default_value'],
+            'required' => (bool) $row['required'],
+            'requiredDefault' => $row['required_default'],
         ];
     }
 
@@ -293,7 +297,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinitionById(string $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, entity_definition_id, logical_name, column_name, field_type, nullable, deprecated
+            "SELECT id, entity_definition_id, logical_name, column_name, field_type, nullable, deprecated, required, required_default
              FROM {$this->naming->physical('field_definition')}
              WHERE id = :id AND deleted = 0"
         );
@@ -312,6 +316,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'type' => $row['field_type'],
             'nullable' => (bool) $row['nullable'],
             'deprecated' => (bool) $row['deprecated'],
+            'required' => (bool) $row['required'],
+            'requiredDefault' => $row['required_default'],
         ];
     }
 
@@ -428,6 +434,20 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         ]);
     }
 
+    public function updateFieldRequired(string $id, bool $required, ?string $requiredDefault): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET required = :required, required_default = :requiredDefault, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'required' => $required ? 1 : 0,
+            'requiredDefault' => $requiredDefault,
+        ]);
+    }
+
     public function modifyColumn(
         string $tableName,
         string $columnName,
@@ -461,6 +481,21 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         $physical = $this->naming->physical($tableName);
 
         return (int) $this->pdo->query("SELECT COUNT(*) FROM `{$physical}`")->fetchColumn();
+    }
+
+    public function backfillNullColumn(string $tableName, string $columnName, string $value): int
+    {
+        $this->assertIdentifier($tableName);
+        $this->assertIdentifier($columnName);
+
+        $physical = $this->naming->physical($tableName);
+
+        $stmt = $this->pdo->prepare(
+            "UPDATE `{$physical}` SET `{$columnName}` = :value WHERE `{$columnName}` IS NULL"
+        );
+        $stmt->execute(['value' => $value]);
+
+        return $stmt->rowCount();
     }
 
     // ------------------------------------------------------------------

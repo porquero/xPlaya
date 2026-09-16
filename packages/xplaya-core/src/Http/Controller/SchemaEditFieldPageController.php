@@ -23,11 +23,22 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * GET/POST /admin/schema/entities/{entity}/fields/{field}/edit -
  * lo único que un administrador puede seguir cambiando de un campo ya
  * creado (regla 11: nombre lógico y tipo, congelados para siempre): valor
- * por defecto, dato personal, y relajar NOT NULL a anulable (nunca al
- * revés - ver SchemaSynchronizer::editField()). Un campo deprecated
- * no se puede editar - se muestra la página igual, sin
- * formulario, con el mismo criterio que SchemaAddFieldPageController usa
- * para una entidad sin personalización habilitada.
+ * por defecto (DDL), dato personal, y "Requerido" con su valor
+ * de respaldo.
+ *
+ * Este formulario ya NO ofrece tocar la nulabilidad
+ * (NOT NULL) - `SchemaSynchronizer::editField()` sigue recibiendo
+ * `relaxToNullable`/`requireNotNull`, pero este controlador los deja
+ * siempre en `false`: esa capacidad queda en el motor, dormida,
+ * para quien la llame directo, y nunca dispara el backfill de filas NULL
+ * desde acá. "Requerido" es la regla de negocio que la reemplaza en la
+ * UI - separada de la base de datos, la hace cumplir `RowMapper::
+ * toColumns()`, y `SchemaSynchronizer::setFieldRequired()` es quien la
+ * persiste, sin DDL de por medio.
+ *
+ * Un campo deprecated no se puede editar - se muestra la página igual,
+ * sin formulario, con el mismo criterio que SchemaAddFieldPageController
+ * usa para una entidad sin personalización habilitada.
  */
 #[AsController]
 final class SchemaEditFieldPageController
@@ -60,7 +71,7 @@ final class SchemaEditFieldPageController
                 'entity' => $entity,
                 'field' => $field,
                 'current' => $current,
-                'values' => ['default' => (string) $current['defaultValue'], 'personalData' => $current['isPersonalData'], 'relaxNullable' => false],
+                'values' => $this->valuesFromCurrent($current),
                 'error' => null,
                 'deprecated' => true,
             ]), 422);
@@ -71,7 +82,7 @@ final class SchemaEditFieldPageController
                 'entity' => $entity,
                 'field' => $field,
                 'current' => $current,
-                'values' => ['default' => (string) $current['defaultValue'], 'personalData' => $current['isPersonalData'], 'relaxNullable' => false],
+                'values' => $this->valuesFromCurrent($current),
                 'error' => null,
                 'deprecated' => false,
             ]));
@@ -84,16 +95,29 @@ final class SchemaEditFieldPageController
         $values = [
             'default' => (string) $request->request->get('default', ''),
             'personalData' => $request->request->has('personalData'),
-            'relaxNullable' => $request->request->has('relaxNullable'),
+            'required' => $request->request->has('required'),
+            'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
         ];
 
         try {
+            // relaxToNullable/requireNotNull siempre en false: este
+            // formulario ya no ofrece tocar NOT NULL - solo
+            // "Valor por defecto" (DDL, sigue existiendo tal cual estaba) y
+            // "Dato personal" pasan por editField() ahora.
             $this->synchronizer->editField(
                 $entity,
                 $field,
                 $values['default'] === '' ? null : $values['default'],
                 $values['personalData'],
-                $values['relaxNullable'],
+                relaxToNullable: false,
+                requireNotNull: false,
+            );
+
+            $this->synchronizer->setFieldRequired(
+                $entity,
+                $field,
+                $values['required'],
+                $values['requiredDefault'] === '' ? null : $values['requiredDefault'],
             );
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
@@ -107,5 +131,23 @@ final class SchemaEditFieldPageController
                 'deprecated' => false,
             ]));
         }
+    }
+
+    /**
+     * Arranca reflejando el estado actual del campo - dejar todo tal cual y
+     * guardar es un no-op, nunca un cambio accidental (mismo criterio que
+     * ya regía para 'notNull' antes de que "Requerido" lo reemplazara).
+     *
+     * @param array{defaultValue: ?string, isPersonalData: bool, required: bool, requiredDefault: ?string, ...} $current
+     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string}
+     */
+    private function valuesFromCurrent(array $current): array
+    {
+        return [
+            'default' => (string) $current['defaultValue'],
+            'personalData' => $current['isPersonalData'],
+            'required' => $current['required'],
+            'requiredDefault' => (string) ($current['requiredDefault'] ?? ''),
+        ];
     }
 }

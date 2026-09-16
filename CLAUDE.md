@@ -138,6 +138,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Contraseña y equipos de usuario desde la UI, B001 parcial (docs/41) | `Access/Contract/HumanUserGatewayInterface.php::replaceUserTeams()`, `Infrastructure/Persistence/HumanUserGateway.php`, `Http/Controller/Entity{Create,Edit}PageController.php::applyUserExtras()`, `Resources/views/entity/_user_extra_fields.html.twig` |
 | Formato de campo (Teléfono/Correo/Web, selector único de Tipo) y autocompletado de nombre lógico/columna (docs/42) | `Access/Meta/FieldFormat.php`, `Admin/SchemaSynchronizer.php::addField()`, `Access/RowMapper.php::toColumns()`/`assertFormat()`, `Access/Exception/InvalidFieldFormatException.php`, `Http/EntityFormFields.php::build()`, `Http/Controller/SchemaAddFieldPageController.php::UI_TYPES`, `Http/Controller/EntityDetailPageController.php`, `Resources/views/{admin/schema/field_new,entity/detail,entity/_form_fields}.html.twig` |
 | Catálogo de valores para campos `Enum` administrados, B007 (docs/43) | `Access/Meta/FieldEnumOption.php`, `Access/Contract/FieldEnumValueGatewayInterface.php`, `Infrastructure/Persistence/PdoFieldEnumValueGateway.php`, `Access/Exception/InvalidEnumValueException.php`, `Access/RowMapper.php::assertEnumValue()`, `Schema/DbEntityMetaProvider.php::enumOptionsByEntity()`, `Admin/SchemaSynchronizer.php::addEnumValue()`/`renameEnumValueLabel()`/`deleteEnumValue()`/`enumValuesForField()`, `Http/Controller/SchemaFieldEnumValue{s,Edit,Delete}*Controller.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
+| Marcar un campo como obligatorio también desde la edición, con backfill de filas en NULL (docs/44) — motor dormido, sin pantalla que lo exponga desde docs/45 | `Access/Contract/SchemaGatewayInterface.php::backfillNullColumn()`, `Infrastructure/Persistence/SchemaGateway.php`, `Admin/SchemaSynchronizer.php::editField()` |
+| "Requerido" como regla de negocio, separada de NOT NULL, con valor de respaldo opcional (docs/45) | `Access/Meta/FieldDefinition.php` (`$required`/`$requiredDefault`), `Access/Contract/{EntityDefinitionGatewayInterface,SchemaGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php::updateFieldRequired()`, `Access/Exception/RequiredFieldMissingException.php`, `Access/RowMapper.php::toColumns()` (`enforceMissingRequired`), `Access/DataAccess.php::create()`/`update()`, `Admin/SchemaSynchronizer.php::setFieldRequired()`, `Http/EventListener/ApiExceptionListener.php`, `Http/Controller/Schema{Add,Edit}FieldPageController.php`, `Resources/views/admin/schema/{field_new,field_edit}.html.twig` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -424,6 +426,60 @@ example" de docs/04, nunca antes conectado a nada) a filas reales de
 Account mostraba el fallback humanizado puro para cada campo aun con la
 instancia en español. Las pantallas de administración de esquema se
 conectaron después, ver docs/37.
+
+También implementado (docs/44): **marcar un campo como obligatorio también
+desde la edición, con backfill de filas en NULL**. `field_edit.html.twig`
+solo dejaba relajar NOT NULL → anulable; el sentido contrario faltaba
+porque una fila ya en `NULL` haría fallar (o, peor, MariaDB completaría en
+silencio) el `ALTER ... NOT NULL`. `SchemaSynchronizer::editField()` gana
+`bool $requireNotNull = false` y, cuando corresponde tensar el campo,
+completa primero cada fila vacía con el valor por defecto dado
+(`SchemaGatewayInterface::backfillNullColumn()`, un `UPDATE` puntual y
+síncrono — nunca el `runBackfillBatch()` async de `changeFieldType()`,
+que es para casteo de tipo, no para esto) y recién después corre el
+`MODIFY COLUMN`. `editField()` pasa de `void` a `int` (filas
+backfilleadas); `SchemaEditFieldPageController` lo usa para un flash
+`success` transparente cuando backfillea algo. De cara al formulario esto
+es UN SOLO checkbox, "Obligatorio (NOT NULL)" — refleja/cambia el estado
+final directamente, nunca dos que se turnan según el estado actual (la
+primera versión hacía eso y confundía; el controlador es quien traduce ese
+booleano único a `$requireNotNull`/`$relaxToNullable`). Un `Enum`
+administrado (docs/43) y un "Texto largo" quedan expresamente afuera del
+checkbox: ninguno puede tener un `DEFAULT` con el que un `ALTER ... NOT
+NULL` pueda confiar (el Enum porque no pasa por su catálogo, el Texto
+largo porque `TEXT` no admite `DEFAULT`) — se mantienen siempre anulables,
+igual que ya eran en la creación. **Desde docs/45, ninguna pantalla expone
+ya este checkbox** — el motor completo (`backfillNullColumn()`,
+`editField()` con `$requireNotNull`) sigue intacto para quien lo llame
+directo, pero "Requerido" lo reemplazó de cara al administrador.
+
+También implementado (docs/45): **"Requerido" como regla de NEGOCIO,
+separada de `nullable`/`NOT NULL`**. Cristian identificó que atar la
+obligatoriedad a la restricción de la columna física (docs/44) choca con
+un cambio de política de negocio futuro (`description` pasa a ser
+obligatorio, o deja de serlo) sin que la base de datos tenga por qué
+enterarse — y pidió que la integridad se resuelva en la capa de Modelo,
+para cubrir también la API externa. Dos columnas nuevas en
+`field_definition` (`required`, `required_default` — un `ALTER TABLE`
+manual pendiente), que viajan por `FieldDefinition` hasta
+`RowMapper::toColumns()`: un valor PRESENTE pero vacío en un campo
+requerido se completa con `requiredDefault` o rechaza el guardado
+(`RequiredFieldMissingException`, mapeada a 422 en la API); un valor
+AUSENTE del payload se exige en `create()`
+(`enforceMissingRequired: true`) pero nunca en `update()` (mismo criterio
+que equipos: no decir nada de un campo debe dejarlo como estaba).
+`required_default` es metadata pura — nunca pasa por
+`addColumn()`/`modifyColumn()` — así que, a diferencia del `default_value`
+ligado al DDL, funciona incluso en "Texto largo" y "Lista", que jamás
+podrían tener un `DEFAULT` real de columna. `SchemaSynchronizer::
+setFieldRequired()` es la única escritura, sin DDL de por medio;
+`field_new.html.twig`/`field_edit.html.twig` reemplazan el viejo checkbox
+"Obligatorio (NOT NULL)" por "Requerido" + "Valor de respaldo (opcional)",
+sin restricción de tipo, en las dos pantallas por igual. De paso, se
+corrigió un gap preexistente en `ApiExceptionListener`: `
+InvalidFieldFormatException`/`InvalidEnumValueException` (docs/42, docs/43)
+nunca habían llegado a mapearse a 422 para la API externa — ahora sí, las
+tres junto con `RequiredFieldMissingException`.
 
 También implementado (docs/43, B007): **catálogo de valores para campos
 `Enum` administrados**. Columna `VARCHAR(100)` de siempre, nunca un

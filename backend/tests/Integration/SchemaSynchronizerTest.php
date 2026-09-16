@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
@@ -568,7 +569,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame(FieldType::Bool, $field->type);
     }
 
-    public function test_editing_a_field_can_relax_not_null_to_nullable_but_never_back(): void
+    public function test_editing_a_field_can_relax_not_null_to_nullable(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
         $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false, defaultValue: '1');
@@ -582,11 +583,95 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame('YES', $column['IS_NULLABLE']);
         self::assertTrue($this->entities->get('Vendor')->fieldByLogicalName('active')->nullable);
 
-        // editField() no tiene forma de pedir el sentido contrario - llamar
-        // de nuevo con relaxToNullable: false no hace nada (ya se logró),
-        // nunca vuelve a NOT NULL.
+        // Sin pedir requireNotNull explícitamente, un edit posterior no
+        // vuelve a NOT NULL por sí solo - relaxToNullable: false por sí sola
+        // no alcanza (ver el siguiente test para el sentido contrario real).
         $this->synchronizer->editField('Vendor', 'active', newDefaultValue: '1', isPersonalData: false, relaxToNullable: false);
-        self::assertTrue($this->entities->get('Vendor')->fieldByLogicalName('active')->nullable, 'sigue anulable - no hay vuelta atrás');
+        self::assertTrue($this->entities->get('Vendor')->fieldByLogicalName('active')->nullable, 'sigue anulable - relaxToNullable: false no es lo mismo que pedir requireNotNull');
+    }
+
+    public function test_editing_a_field_can_require_not_null_and_backfills_existing_nulls(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+
+        // Dos filas: una con el campo cargado, otra vacía - la que importa
+        // para probar el backfill.
+        $this->connection->executeStatement(
+            'INSERT INTO xplaya_vendor (id, tax_id, created_at, modified_at, deleted) VALUES (?, ?, NOW(), NOW(), 0)',
+            ['v-1', '123'],
+        );
+        $this->connection->executeStatement(
+            'INSERT INTO xplaya_vendor (id, tax_id, created_at, modified_at, deleted) VALUES (?, NULL, NOW(), NOW(), 0)',
+            ['v-2'],
+        );
+
+        $backfilled = $this->synchronizer->editField(
+            'Vendor',
+            'taxId',
+            newDefaultValue: '(sin dato)',
+            isPersonalData: false,
+            relaxToNullable: false,
+            requireNotNull: true,
+        );
+
+        self::assertSame(1, $backfilled, 'solo la fila v-2 estaba en NULL');
+
+        $column = $this->connection->fetchAssociative(
+            "SELECT IS_NULLABLE FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor' AND column_name = 'tax_id'",
+        );
+        self::assertSame('NO', $column['IS_NULLABLE']);
+        self::assertFalse($this->entities->get('Vendor')->fieldByLogicalName('taxId')->nullable);
+
+        self::assertSame('123', $this->connection->fetchOne('SELECT tax_id FROM xplaya_vendor WHERE id = ?', ['v-1']), 'la fila que ya tenía dato no se toca');
+        self::assertSame('(sin dato)', $this->connection->fetchOne('SELECT tax_id FROM xplaya_vendor WHERE id = ?', ['v-2']), 'la fila vacía se completa con el default');
+    }
+
+    public function test_requiring_not_null_without_a_default_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->editField('Vendor', 'taxId', newDefaultValue: null, isPersonalData: false, relaxToNullable: false, requireNotNull: true);
+    }
+
+    public function test_requiring_not_null_on_a_long_text_field_is_rejected(): void
+    {
+        // "Texto largo" nunca admite valor por defecto (columnas TEXT no
+        // aceptan DEFAULT salvo NULL) - así que nunca puede satisfacer "NOT
+        // NULL con un default explícito" tampoco. Sin JS, el checkbox ya no
+        // se muestra para este tipo; esto es la defensa del lado servidor.
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'notes', 'notes', FieldType::Text, nullable: true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->editField('Vendor', 'notes', newDefaultValue: 'algo', isPersonalData: false, relaxToNullable: false, requireNotNull: true);
+    }
+
+    public function test_requiring_not_null_on_an_already_not_null_field_is_a_no_op(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false, defaultValue: '1');
+
+        $backfilled = $this->synchronizer->editField('Vendor', 'active', newDefaultValue: '1', isPersonalData: false, relaxToNullable: false, requireNotNull: true);
+
+        self::assertSame(0, $backfilled, 'ya era NOT NULL - nada para backfillear');
+        self::assertFalse($this->entities->get('Vendor')->fieldByLogicalName('active')->nullable);
+    }
+
+    public function test_requiring_not_null_on_an_enum_field_is_rejected(): void
+    {
+        // Un Enum administrado queda siempre anulable, en la creación
+        // (addField() ya lo exige) y acá: ni el DEFAULT de la columna ni el
+        // backfill pasan por RowMapper::assertEnumValue() contra su
+        // catálogo.
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->editField('Vendor', 'status', newDefaultValue: 'active', isPersonalData: false, relaxToNullable: false, requireNotNull: true);
     }
 
     public function test_editing_a_text_field_rejects_a_non_null_default(): void
@@ -611,5 +696,214 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->editField('Vendor', 'oldStatus', newDefaultValue: null, isPersonalData: false, relaxToNullable: false);
+    }
+
+    // ------------------------------------------------------------------
+    // "Requerido" - regla de negocio, separada de nullable/NOT NULL
+    // ------------------------------------------------------------------
+
+    public function test_setting_a_field_required_persists_it_without_touching_the_column(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+
+        $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, 'N/A');
+
+        $field = $this->connection->fetchAssociative('SELECT required, required_default FROM xplaya_field_definition WHERE column_name = ?', ['tax_id']);
+        self::assertSame(1, (int) $field['required']);
+        self::assertSame('N/A', $field['required_default']);
+
+        $meta = $this->entities->get('Vendor')->fieldByLogicalName('taxId');
+        self::assertTrue($meta->required);
+        self::assertSame('N/A', $meta->requiredDefault);
+
+        // La columna física no se toca en absoluto - "Requerido" es una
+        // regla de negocio, no un ALTER TABLE.
+        $column = $this->connection->fetchAssociative(
+            "SELECT IS_NULLABLE FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor' AND column_name = 'tax_id'",
+        );
+        self::assertSame('YES', $column['IS_NULLABLE'], 'setFieldRequired() nunca corre DDL');
+    }
+
+    public function test_unsetting_required_clears_it(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+        $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, 'N/A');
+
+        $this->synchronizer->setFieldRequired('Vendor', 'taxId', false, null);
+
+        $meta = $this->entities->get('Vendor')->fieldByLogicalName('taxId');
+        self::assertFalse($meta->required);
+        self::assertNull($meta->requiredDefault);
+    }
+
+    /**
+     * El motivo de fondo de toda esta arquitectura: "Requerido" funciona
+     * incluso en tipos que jamás podrían tener un DEFAULT real de columna -
+     * "Texto largo" (MySQL/MariaDB no admite DEFAULT en TEXT) y "Lista"
+     * (su valor no se valida contra ningún catálogo). required_default es
+     * metadata de negocio, nunca pasa por addColumn()/modifyColumn().
+     */
+    public function test_a_long_text_field_can_be_required_with_a_business_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'notes', 'notes', FieldType::Text, nullable: true);
+
+        $this->synchronizer->setFieldRequired('Vendor', 'notes', true, '(sin notas)');
+
+        $meta = $this->entities->get('Vendor')->fieldByLogicalName('notes');
+        self::assertTrue($meta->required);
+        self::assertSame('(sin notas)', $meta->requiredDefault);
+    }
+
+    public function test_an_enum_field_can_be_required_with_a_business_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
+
+        $this->synchronizer->setFieldRequired('Vendor', 'status', true, 'not_started');
+
+        $meta = $this->entities->get('Vendor')->fieldByLogicalName('status');
+        self::assertTrue($meta->required);
+        self::assertSame('not_started', $meta->requiredDefault);
+    }
+
+    public function test_setting_required_on_an_unknown_field_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setFieldRequired('Vendor', 'notAField', true, null);
+    }
+
+    public function test_setting_required_on_a_deprecated_field_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'oldStatus', 'old_status', FieldType::Int, nullable: true);
+        $jobId = $this->synchronizer->changeFieldType('Vendor', 'oldStatus', 'status', 'status', FieldType::Text);
+        $this->synchronizer->contractFieldTypeChange($jobId);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setFieldRequired('Vendor', 'oldStatus', true, null);
+    }
+
+    // ------------------------------------------------------------------
+    // "Requerido" hecho cumplir en tiempo de escritura - Access\RowMapper,
+    // a través de DataAccess::create()/update() (el mismo camino que la
+    // API externa, ver Http\Controller\CreateEntityController/
+    // UpdateEntityController).
+    // ------------------------------------------------------------------
+
+    public function test_create_rejects_a_missing_required_field_without_a_business_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+        $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, null);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        $this->expectException(RequiredFieldMissingException::class);
+        $this->dataAccess->create('Vendor', ['name' => 'Acme'], $camila);
+    }
+
+    public function test_create_autofills_a_missing_required_field_with_its_business_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+        $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, 'N/A');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Vendor', ['name' => 'Acme'], $camila);
+
+        $vendor = $this->dataAccess->find('Vendor', $id, $camila);
+        self::assertSame('N/A', $vendor['taxId'], 'sin dato, se completa con el valor de respaldo - nunca en silencio con NULL/vacío');
+    }
+
+    public function test_create_accepts_an_explicit_value_for_a_required_field_over_its_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+        $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, 'N/A');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Vendor', ['name' => 'Acme', 'taxId' => '76.123.456-7'], $camila);
+
+        $vendor = $this->dataAccess->find('Vendor', $id, $camila);
+        self::assertSame('76.123.456-7', $vendor['taxId'], 'un valor explícito nunca se pisa con el respaldo');
+    }
+
+    public function test_create_not_required_leaves_the_field_untouched_when_absent(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Vendor', ['name' => 'Acme'], $camila);
+
+        $vendor = $this->dataAccess->find('Vendor', $id, $camila);
+        self::assertNull($vendor['taxId'], 'sin "Requerido", un campo ausente sigue siendo un String opcional como cualquier otro');
+    }
+
+    /**
+     * El principio de resolveTeams() ("no decir nada de un campo debe
+     * dejarlo exactamente como estaba") también rige acá: update() nunca
+     * fuerza un campo "Requerido" que el caller simplemente no mencionó.
+     */
+    public function test_update_does_not_enforce_a_required_field_absent_from_the_payload(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+        $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, null);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Vendor', ['name' => 'Acme', 'taxId' => '123'], $camila);
+
+        // 'taxId' no viene en $changes - no debe explotar aunque sea
+        // requerido y no tenga valor de respaldo.
+        $this->dataAccess->update('Vendor', $id, ['name' => 'Acme Actualizado'], $camila);
+
+        $vendor = $this->dataAccess->find('Vendor', $id, $camila);
+        self::assertSame('123', $vendor['taxId'], 'ausente en el payload - queda exactamente como estaba');
+        self::assertSame('Acme Actualizado', $vendor['name']);
+    }
+
+    /**
+     * A diferencia del caso de arriba: un valor PRESENTE pero vaciado a
+     * propósito SÍ es una intención explícita, y se valida igual que en
+     * create().
+     */
+    public function test_update_rejects_emptying_a_required_field_without_a_business_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+        $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, null);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Vendor', ['name' => 'Acme', 'taxId' => '123'], $camila);
+
+        $this->expectException(RequiredFieldMissingException::class);
+        $this->dataAccess->update('Vendor', $id, ['taxId' => ''], $camila);
+    }
+
+    /**
+     * El motivo de fondo de requiredDefault como columna separada de
+     * default_value: funciona incluso en un campo Enum sin ningún valor
+     * todavía cargado en su catálogo - resolveRequiredValue() nunca pasa
+     * por RowMapper::assertEnumValue(), es un respaldo de negocio, no un
+     * dato que el cliente mandó.
+     */
+    public function test_a_required_enum_field_autofills_with_its_business_default_bypassing_the_catalog(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
+        $this->synchronizer->setFieldRequired('Vendor', 'status', true, 'not_started');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Vendor', ['name' => 'Acme'], $camila);
+
+        $vendor = $this->dataAccess->find('Vendor', $id, $camila);
+        self::assertSame('not_started', $vendor['status'], 'el catálogo sigue vacío - el respaldo se escribe igual, sin validarlo contra él');
     }
 }

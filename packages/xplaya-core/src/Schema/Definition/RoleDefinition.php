@@ -59,7 +59,10 @@ final class RoleDefinition extends EntityDefinition
     {
         return new Layout(
             listFields: ['name', 'isSynthetic', 'grantsFullEntityAccess'],
-            detailFields: ['name', 'description', 'isSynthetic', 'grantsFullEntityAccess', 'createdAt', 'modifiedAt'],
+            // createdAt/modifiedAt no van acá - la franja fija de
+            // auditoría ya los muestra arriba del detalle,
+            // repetirlos acá era un duplicado literal.
+            detailFields: ['name', 'description', 'isSynthetic', 'grantsFullEntityAccess'],
         );
     }
 }

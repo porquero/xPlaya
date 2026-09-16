@@ -763,26 +763,49 @@ final class SchemaSynchronizer
     }
 
     /**
-     * Changes the three things a field may still change after creation -
-     * default value, isPersonalData, and relaxing NOT NULL to
-     * nullable. Regla 11 (nombre lógico y tipo inmutables) is why this is
-     * everything: renaming or retyping needs changeFieldType()'s
-     * expand-and-contract, never a plain UPDATE.
+     * Changes the things a field may still change after creation - default
+     * value, isPersonalData, and nullability in either direction. Regla 11
+     * (nombre lógico y tipo inmutables) is why this is everything: renaming
+     * or retyping needs changeFieldType()'s expand-and-contract, never a
+     * plain UPDATE.
      *
-     * $relaxToNullable is one-directional on purpose: going from nullable
-     * back to NOT NULL could leave existing NULL rows violating the
-     * constraint the moment the ALTER runs, exactly the class of problem
-     * addField() already refuses to improvise around - this
-     * method has no parameter that could even ask for that direction. A
-     * field already nullable ignores $relaxToNullable silently (already
-     * achieved, not an error) - the form that calls this never even shows
-     * the checkbox once a field is nullable, so this only matters for a
-     * caller outside the UI.
+     * Nullability moves both ways, but asymmetrically:
+     * - $relaxToNullable (NOT NULL -> nullable) is always safe - no row can
+     *   ever violate a constraint that is going away - so it just runs.
+     * - $requireNotNull (nullable -> NOT NULL) is the direction that used
+     *   to not exist at all, precisely because an existing NULL row would
+     *   violate the constraint the moment the ALTER runs. Rather than let
+     *   MariaDB improvise (fail outright in strict mode, or silently coerce
+     *   NULL into an implicit '' / 0 otherwise - the same silent-coercion
+     *   failure mode addField() already refuses to allow), this backfills
+     *   every existing NULL to $newDefaultValue FIRST, explicitly, and only
+     *   then tightens the column. $newDefaultValue is therefore mandatory
+     *   whenever $requireNotNull actually has something to do.
+     * If both flags are given at once, $requireNotNull wins - going from
+     * NOT NULL to nullable and asking to require NOT NULL in the same call
+     * doesn't happen in practice (the UI only ever shows one checkbox,
+     * whichever direction the field is currently NOT already in), but
+     * "end up NOT NULL" is the least surprising resolution.
+     * A field that is already in the requested state ignores the
+     * corresponding flag silently (already achieved, not an error) - the
+     * form that calls this never even shows the checkbox for the direction
+     * a field is already in, so this only matters for a caller outside the
+     * UI.
+     *
+     * $requireNotNull is rejected outright for FieldType::Enum: neither the
+     * column's DEFAULT nor the backfill below goes through
+     * RowMapper::assertEnumValue(), so either could leave a value that
+     * isn't (and never will be) in the field's catalog. An administered
+     * Enum stays always nullable, in creation (addField()) and here alike.
      *
      * modifyColumn() only runs when nullable or the default value actually
      * change - an ALTER TABLE ... MODIFY COLUMN is not the free operation
      * addColumn()'s ALGORITHM=INSTANT is, so a no-op edit (only
      * isPersonalData changing, say) never touches the table at all.
+     *
+     * @return int How many existing NULL rows were backfilled to tighten
+     *             the column - always 0 unless this call is the one that
+     *             newly requires NOT NULL.
      */
     public function editField(
         string $entityName,
@@ -790,7 +813,8 @@ final class SchemaSynchronizer
         ?string $newDefaultValue,
         bool $isPersonalData,
         bool $relaxToNullable,
-    ): void {
+        bool $requireNotNull = false,
+    ): int {
         $entity = $this->schema->findEntityDefinitionByName($entityName)
             ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
 
@@ -814,7 +838,22 @@ final class SchemaSynchronizer
             );
         }
 
-        $nullable = $field['nullable'] || $relaxToNullable;
+        if ($type === FieldType::Enum && $field['nullable'] && $requireNotNull) {
+            // Mismo motivo que addField() ya bloquea NOT NULL/defaultValue
+            // al crear un Enum administrado: ni el DEFAULT de la
+            // columna ni el backfill de abajo pasan por
+            // RowMapper::assertEnumValue() - podrían dejar un valor que no
+            // está, ni va a estar nunca, en el catálogo. Un Enum
+            // administrado queda siempre anulable, en la creación y acá.
+            throw new \InvalidArgumentException(
+                'Un campo "Lista" no se puede marcar obligatorio: su valor por defecto no se valida '
+                . 'contra el catálogo de valores cargado, así que queda siempre anulable.',
+            );
+        }
+
+        $nullable = $field['nullable']
+            ? !$requireNotNull
+            : $relaxToNullable;
 
         if (!$nullable && $newDefaultValue === null) {
             throw new \InvalidArgumentException(
@@ -823,11 +862,57 @@ final class SchemaSynchronizer
             );
         }
 
+        $backfilled = 0;
+
+        if ($field['nullable'] && !$nullable) {
+            // $newDefaultValue no puede ser null acá - ya se rechazó arriba.
+            $backfilled = $this->schema->backfillNullColumn($entity['tableName'], $field['columnName'], $newDefaultValue);
+        }
+
         if ($nullable !== $field['nullable'] || $newDefaultValue !== $field['defaultValue']) {
             $this->schema->modifyColumn($entity['tableName'], $field['columnName'], $type, $nullable, $newDefaultValue);
         }
 
         $this->schema->updateFieldDefinition($field['id'], $newDefaultValue, $isPersonalData, $nullable);
+
+        $this->entities->invalidate();
+
+        return $backfilled;
+    }
+
+    /**
+     * Marca un campo como "Requerido" o lo desmarca, con un
+     * valor de respaldo opcional - una regla de NEGOCIO, deliberadamente
+     * separada de $nullable/editField(): no corre ALTER TABLE, no toca
+     * information_schema, y funciona sobre cualquier tipo/estado de
+     * nullable, incluidos "Texto largo" y "Lista" (que nunca podrían tener
+     * un DEFAULT real de columna - ver editField()/addField()). La hace
+     * cumplir Access\RowMapper::toColumns() al guardar, así que cubre tanto
+     * el formulario web como la API externa por igual.
+     *
+     * A propósito NO valida $requiredDefault contra FieldFormat ni contra
+     * el catálogo de un Enum - es un respaldo de negocio para cuando no
+     * llega dato, no un valor que el cliente esté mandando (mismo criterio
+     * que decidió una columna `required_default` separada del
+     * `default_value` ligado al DDL).
+     */
+    public function setFieldRequired(string $entityName, string $logicalName, bool $required, ?string $requiredDefault): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $field = $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+
+        if ($field['deprecated']) {
+            throw new \LogicException(sprintf(
+                'Field "%s" on "%s" is deprecated - it cannot be edited.',
+                $logicalName,
+                $entityName,
+            ));
+        }
+
+        $this->schema->updateFieldRequired($field['id'], $required, $requiredDefault);
 
         $this->entities->invalidate();
     }
@@ -838,7 +923,7 @@ final class SchemaSynchronizer
      * since EntityMeta/FieldDefinition never carries it (nothing in the
      * engine reads it back - see FieldDefinition's docblock).
      *
-     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string}
+     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string}
      */
     public function findFieldForEdit(string $entityName, string $logicalName): array
     {
@@ -941,7 +1026,7 @@ final class SchemaSynchronizer
     }
 
     /**
-     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string}
+     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string}
      */
     private function resolveEnumField(string $entityName, string $logicalName): array
     {

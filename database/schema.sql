@@ -335,6 +335,16 @@ CREATE TABLE xplaya_field_definition (
     format                VARCHAR(20)  NULL,
     nullable              TINYINT(1)   NOT NULL DEFAULT 1,
     default_value         VARCHAR(255) NULL,
+    -- "Requerido" es una regla de NEGOCIO, deliberadamente
+    -- separada de `nullable`/`default_value` de arriba (que describen la
+    -- columna física y el DDL). La hace cumplir Access\RowMapper -
+    -- required=1 con la columna física todavía anulable es un estado
+    -- normal y esperado, no una inconsistencia. required_default nunca
+    -- pasa por addColumn()/modifyColumn() (nunca es un DEFAULT de
+    -- columna), así que puede tener valor incluso en field_type = 'text'
+    -- o 'enum', que jamás podrían tener un default_value real.
+    required              TINYINT(1)   NOT NULL DEFAULT 0,
+    required_default      VARCHAR(255) NULL,
     is_personal_data      TINYINT(1)   NOT NULL DEFAULT 0,
     is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
     -- Fase 2: true una vez que change-field-type contrajo el

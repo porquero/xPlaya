@@ -38,8 +38,12 @@ interface EntityDefinitionGatewayInterface
      *     format: ?\Xplaya\Core\Access\Meta\FieldFormat,
      *     nullable: bool,
      *     isPersonalData: bool,
+     *     required: bool,
+     *     requiredDefault: ?string,
      * }> In creation order - that order becomes field display order via
-     *     DbEntityMetaProvider's default Layout.
+     *     DbEntityMetaProvider's default Layout. "required"/"requiredDefault"
+     *     son la regla de negocio "Requerido" - completamente separada de
+     *     "nullable", que solo describe la columna física.
      */
     public function findReadyFields(string $entityDefinitionId): array;
 }

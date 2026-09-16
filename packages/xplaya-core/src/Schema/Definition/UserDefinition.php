@@ -75,7 +75,10 @@ final class UserDefinition extends EntityDefinition
     {
         return new Layout(
             listFields: ['name', 'email', 'userType', 'isActive'],
-            detailFields: ['name', 'email', 'userType', 'isActive', 'createdAt', 'modifiedAt'],
+            // createdAt/modifiedAt no van acá - la franja fija de
+            // auditoría ya los muestra arriba del detalle,
+            // repetirlos acá era un duplicado literal.
+            detailFields: ['name', 'email', 'userType', 'isActive'],
         );
     }
 }

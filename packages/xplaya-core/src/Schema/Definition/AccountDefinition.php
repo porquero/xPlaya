@@ -68,7 +68,10 @@ final class AccountDefinition extends EntityDefinition
     {
         return new Layout(
             listFields: ['name', 'industry', 'assignedUserId'],
-            detailFields: ['name', 'industry', 'website', 'creditLimit', 'description', 'assignedUserId', 'createdAt', 'modifiedAt'],
+            // createdAt/modifiedAt no van acá - la franja fija de
+            // auditoría ya los muestra arriba del detalle,
+            // repetirlos acá era un duplicado literal.
+            detailFields: ['name', 'industry', 'website', 'creditLimit', 'description', 'assignedUserId'],
         );
     }
 }

@@ -187,7 +187,10 @@ final class DataAccess implements DataAccessInterface
             ? $this->rolesGrantingFullAccess($predicate)
             : $predicate->contributingRoleIds;
 
-        $columns = $this->mapper->toColumns($meta, $data, $this->fieldSecurity->editableFields($rolesForCreate, $entityType));
+        // enforceMissingRequired: true - un alta debe dejar resuelto todo
+        // campo "Requerido", venga o no en $data, a diferencia de
+        // update() más abajo.
+        $columns = $this->mapper->toColumns($meta, $data, $this->fieldSecurity->editableFields($rolesForCreate, $entityType), enforceMissingRequired: true);
 
         $id = $this->ids->generate();
         $columns['id'] = $id;
@@ -248,6 +251,11 @@ final class DataAccess implements DataAccessInterface
 
         [$changes, $requestedTeams] = $this->extractTeams($changes);
 
+        // enforceMissingRequired se deja en false (default): no decir nada
+        // de un campo "Requerido" en un update() debe dejarlo
+        // exactamente como estaba, mismo principio que resolveTeams() usa
+        // para equipos - solo un valor PRESENTE-pero-vacío en $changes
+        // dispara la validación, adentro del propio toColumns().
         $columns = $this->mapper->toColumns($meta, $changes, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType));
         if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;

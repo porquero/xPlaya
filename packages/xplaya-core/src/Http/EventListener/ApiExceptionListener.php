@@ -12,6 +12,9 @@ use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\FormulaException;
+use Xplaya\Core\Access\Exception\InvalidEnumValueException;
+use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
+use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 
@@ -57,7 +60,16 @@ final class ApiExceptionListener implements EventSubscriberInterface
             $e instanceof FieldNotAllowedException,
             $e instanceof AssignmentNotAllowedException,
             $e instanceof TeamOutOfScopeException,
-            $e instanceof FormulaException => 422,
+            $e instanceof FormulaException,
+            // Estas dos (Correo/Teléfono/Web con formato inválido, valor
+            // fuera del catálogo de una Lista) ya se rechazaban en
+            // RowMapper::toColumns() para el formulario web desde antes -
+            // aquí faltaba llevarlas a la API externa, donde explotaban
+            // genérico en vez de un 422 prolijo (gap encontrado al agregar
+            // RequiredFieldMissingException de al lado).
+            $e instanceof InvalidFieldFormatException,
+            $e instanceof InvalidEnumValueException,
+            $e instanceof RequiredFieldMissingException => 422,
             $e instanceof \JsonException => 400,
             // A relate() with an unknown relation name, or "teams" sent as
             // something other than an array - both DataAccess's own input

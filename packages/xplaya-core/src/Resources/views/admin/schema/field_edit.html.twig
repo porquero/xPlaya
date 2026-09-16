@@ -20,8 +20,17 @@
     {# Regla 11 de CLAUDE.md: nombre lógico y tipo son inmutables para
        siempre, ni para el administrador — se muestran de solo lectura, nunca
        en un <input> editable. Lo único que este formulario puede tocar es
-       valor por defecto, dato personal, y relajar NOT NULL a anulable
-       (nunca al revés — ver SchemaSynchronizer::editField()). #}
+       "Valor por defecto" (un ajuste de la columna en la base de datos —
+       dormido en cuanto a NOT NULL, este formulario ya no ofrece
+       tocarlo), "Dato personal", y "Requerido" (una regla de NEGOCIO
+       separada de la base de datos, con su propio valor de respaldo, que
+       Access\RowMapper hace cumplir tanto
+       para el formulario web como para la API externa). "Lista" y "Texto
+       largo" quedan afuera de "Valor por defecto" porque ninguno de los
+       dos puede tener un DEFAULT de columna validable (catálogo el
+       primero, columna TEXT el segundo) — "Requerido" no tiene esa
+       restricción, funciona igual para cualquier tipo. #}
+    {% set noDbDefault = current.type in ['enum', 'text'] %}
     <div class="card"{% if deprecated|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-body">
             <div class="row mb-3">
@@ -34,11 +43,17 @@
             <form method="post" action="{{ path('xplaya_admin_schema_field_edit', { entity: entity, field: field }) }}">
                 <div class="mb-3">
                     <label for="field-default" class="form-label">Valor por defecto</label>
-                    <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}">
-                    {% if current.nullable %}
-                        <small class="form-hint">Este campo es anulable — un valor por defecto es opcional.</small>
+                    <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}" {% if noDbDefault %}disabled{% endif %}>
+                    {% if noDbDefault %}
+                        <small class="form-hint">
+                            {% if current.type == 'enum' %}
+                                Un campo "Lista" no admite un valor por defecto de columna: no se valida contra el catálogo de valores cargado. Si necesitás un valor de respaldo, usá "Requerido" más abajo.
+                            {% else %}
+                                Un campo "Texto largo" no admite un valor por defecto de columna: MySQL/MariaDB no permite DEFAULT en columnas TEXT. Si necesitás un valor de respaldo, usá "Requerido" más abajo.
+                            {% endif %}
+                        </small>
                     {% else %}
-                        <small class="form-hint">Obligatorio: este campo es NOT NULL — no puede quedar sin valor por defecto.</small>
+                        <small class="form-hint">Es un ajuste de la columna en la base de datos, separado de "Requerido" — la mayoría de los campos no lo necesita.</small>
                     {% endif %}
                 </div>
 
@@ -49,15 +64,19 @@
                     </label>
                 </div>
 
-                {% if not current.nullable %}
-                    <div class="mb-3">
-                        <label class="form-check">
-                            <input type="checkbox" class="form-check-input" name="relaxNullable" value="1" {% if values.relaxNullable %}checked{% endif %}>
-                            <span class="form-check-label">Permitir valores nulos</span>
-                        </label>
-                        <small class="form-hint">Un solo sentido: de obligatorio a opcional. Una vez anulable, no se puede volver a NOT NULL desde acá.</small>
-                    </div>
-                {% endif %}
+                <div class="mb-3">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" id="field-required" name="required" value="1" {% if values.required %}checked{% endif %}>
+                        <span class="form-check-label">Requerido</span>
+                    </label>
+                    <small class="form-hint">Una regla de negocio, no de la base de datos: se puede activar o desactivar en cualquier momento sin tocar la columna.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="field-requiredDefault" class="form-label">Valor de respaldo (opcional)</label>
+                    <input type="text" id="field-requiredDefault" name="requiredDefault" class="form-control" value="{{ values.requiredDefault }}">
+                    <small class="form-hint">Se usa solo si el campo es "Requerido" y llega vacío (por ejemplo, desde la API externa). Sin un valor acá, guardar sin este dato se rechaza en vez de completarse en silencio.</small>
+                </div>
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_edit') }}">
 
