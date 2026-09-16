@@ -7,8 +7,6 @@ namespace Xplaya\Tests\Unit\Schema;
 use PHPUnit\Framework\TestCase;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Access\Meta\FieldVisibility;
-use Xplaya\Core\Schema\Definition\AccountDefinition;
-use Xplaya\Core\Schema\Definition\ContactDefinition;
 use Xplaya\Core\Schema\Definition\RoleDefinition;
 use Xplaya\Core\Schema\Definition\TaskDefinition;
 use Xplaya\Core\Schema\Definition\TeamDefinition;
@@ -26,6 +24,13 @@ use Xplaya\Core\Schema\EntityRegistry;
  * registro, que es exactamente lo unico que ve el motor. Si
  * manana el origen de las definiciones fuera la tabla entity_definition,
  * este test seguiria valiendo sin cambiar una linea.
+ *
+ * Antes usaba AccountDefinition/ContactDefinition como el ejemplo de
+ * entidad de código con un campo snake_case - dejaron de existir cuando
+ * Account/Contact pasaron a ser entidades de usuario (database/schema.sql,
+ * sección 5c). TaskDefinition (dateEnd/date_end) es el reemplazo: esta
+ * clase no prueba nada específico de Account, solo el mecanismo genérico
+ * de EntityRegistry, así que cualquier entidad de código sirve igual.
  */
 final class EntityRegistryTest extends TestCase
 {
@@ -37,16 +42,14 @@ final class EntityRegistryTest extends TestCase
             new UserDefinition(),
             new TeamDefinition(),
             new RoleDefinition(),
-            new AccountDefinition(),
-            new ContactDefinition(),
             new TaskDefinition(),
         ]);
     }
 
-    public function test_all_six_fixed_entities_are_registered(): void
+    public function test_all_fixed_entities_are_registered(): void
     {
         self::assertSame(
-            ['User', 'Team', 'Role', 'Account', 'Contact', 'Task'],
+            ['User', 'Team', 'Role', 'Task'],
             array_keys($this->registry->all()),
         );
     }
@@ -59,32 +62,32 @@ final class EntityRegistryTest extends TestCase
 
     public function test_two_definitions_claiming_the_same_entity_fail_loudly(): void
     {
-        $registry = new EntityRegistry([new AccountDefinition(), new AccountDefinition()]);
+        $registry = new EntityRegistry([new TaskDefinition(), new TaskDefinition()]);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessageMatches('/Duplicate entity definition for "Account"/');
+        $this->expectExceptionMessageMatches('/Duplicate entity definition for "Task"/');
         $registry->all();
     }
 
-    public function test_account_camel_case_maps_to_its_snake_case_column(): void
+    public function test_task_camel_case_maps_to_its_snake_case_column(): void
     {
-        $account = $this->registry->get('Account');
+        $task = $this->registry->get('Task');
 
-        self::assertSame('credit_limit', $account->columnFor('creditLimit'));
-        self::assertSame('creditLimit', $account->logicalNameFor('credit_limit'));
+        self::assertSame('date_end', $task->columnFor('dateEnd'));
+        self::assertSame('dateEnd', $task->logicalNameFor('date_end'));
     }
 
     public function test_unknown_field_throws_instead_of_passing_through(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->registry->get('Account')->columnFor('doesNotExist');
+        $this->registry->get('Task')->columnFor('doesNotExist');
     }
 
     public function test_securable_fields_exclude_system_and_internal_fields(): void
     {
-        $meta = $this->registry->get('Account');
+        $meta = $this->registry->get('Task');
 
-        self::assertContains('creditLimit', $meta->securableFieldNames());
+        self::assertContains('dateEnd', $meta->securableFieldNames());
         self::assertNotContains('id', $meta->securableFieldNames());
         self::assertNotContains('createdAt', $meta->securableFieldNames());
     }
@@ -136,6 +139,6 @@ final class EntityRegistryTest extends TestCase
      */
     public function test_meta_is_memoised_not_rebuilt_on_every_call(): void
     {
-        self::assertSame($this->registry->get('Account'), $this->registry->get('Account'));
+        self::assertSame($this->registry->get('Task'), $this->registry->get('Task'));
     }
 }

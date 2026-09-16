@@ -7,15 +7,25 @@ services:
         public: false
 
     # ------------------------------------------------------------------
-    # Entity definitions - the six fixed entities of the base engine.
-    # A client bundle adds its own the same way; autoconfiguration tags
-    # every EntityDefinition subclass, so nothing here needs editing.
+    # Entity definitions - the fixed entities of the base engine that are
+    # still defined in code. A client bundle adds its own the same way;
+    # autoconfiguration tags every EntityDefinition subclass, so nothing
+    # here needs editing.
+    #
+    # Account y Contact ya NO están acá - a pedido de Cristian, dejaron de
+    # ser entidades de código: la fila que hace lo mismo que esta lista
+    # hacía por ellas (contarle a EntityMetaProviderInterface qué tabla y
+    # qué columnas tienen) ahora vive en xplaya_entity_definition/
+    # xplaya_field_definition (ver database/schema.sql, sección 5c), igual
+    # que cualquier entidad creada por un administrador desde
+    # /admin/schema. isCodeDefined('Account'|'Contact') devuelve false desde
+    # este cambio - aparecen en la pestaña "Usuario" de
+    # /admin/schema/entities, no en "Sistema", y sus campos se pueden
+    # editar/borrar como los de cualquier entidad de usuario.
     # ------------------------------------------------------------------
     Xplaya\Core\Schema\Definition\UserDefinition: ~
     Xplaya\Core\Schema\Definition\TeamDefinition: ~
     Xplaya\Core\Schema\Definition\RoleDefinition: ~
-    Xplaya\Core\Schema\Definition\AccountDefinition: ~
-    Xplaya\Core\Schema\Definition\ContactDefinition: ~
     Xplaya\Core\Schema\Definition\TaskDefinition: ~
     Xplaya\Core\Schema\Definition\LabelDefinition: ~
 

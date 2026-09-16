@@ -456,8 +456,62 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_deleting_a_code_defined_entity_is_rejected(): void
     {
+        // 'Task' y no 'Account': Account dejó de estar definida en código
+        // (database/schema.sql, sección 5c) - deleteEntity('Account') hoy
+        // es una operación legítima, no la que este test cubre. 'Task'
+        // sigue siendo EntityRegistry de punta a punta, así que sigue
+        // probando exactamente lo que el nombre del test promete.
         $this->expectException(\LogicException::class);
-        $this->synchronizer->deleteEntity('Account');
+        $this->synchronizer->deleteEntity('Task');
+    }
+
+    /**
+     * Account y Contact dejaron de estar definidas en código (pasaron a ser
+     * entidades de usuario, database/schema.sql sección 5c) - este test
+     * cubre exactamente esa conversión: isCodeDefined() en false,
+     * isManaged() en true, y un campo nuevo se puede agregar donde antes
+     * (sin fila en entity_definition) ni siquiera existía la entidad para
+     * el motor de esquema.
+     */
+    public function test_account_is_no_longer_code_defined_but_is_now_a_managed_user_entity(): void
+    {
+        self::assertFalse($this->synchronizer->isCodeDefined('Account'));
+        self::assertTrue($this->synchronizer->isManaged('Account'));
+        self::assertTrue($this->synchronizer->isCustomizable('Account'));
+
+        $this->synchronizer->addField('Account', 'taxId', 'tax_id', FieldType::String, nullable: true);
+
+        $account = $this->entities->get('Account');
+        self::assertNotNull($account->fieldByLogicalName('taxId'));
+
+        $columns = $this->connection->fetchFirstColumn(
+            "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_account'",
+        );
+        self::assertContains('tax_id', $columns);
+    }
+
+    /**
+     * La relación Contact.account (BelongsTo) que ContactDefinition
+     * declaraba a mano se reconstruyó reusando la columna account_id ya
+     * existente (sin ALTER TABLE) - este test confirma que sigue
+     * resolviendo en las dos direcciones después de la conversión: como
+     * HasMany desde Account ("contacts", ahora basada en la FK, ya no en
+     * el viejo account_contact) y como BelongsTo desde Contact ("account").
+     */
+    public function test_contact_account_relation_survives_the_conversion_to_user_entities(): void
+    {
+        $account = $this->entities->get('Account');
+        $contact = $this->entities->get('Contact');
+
+        self::assertNotNull($account->relation('contacts'));
+        self::assertNotNull($contact->relation('account'));
+        self::assertSame('account_id', $contact->columnFor('accountId'));
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $contacts = $this->dataAccess->relate('Account', 'acct-andes-sur', 'contacts', new QueryCriteria(), $camila);
+
+        self::assertCount(1, $contacts->rows);
+        self::assertSame('Javiera', $contacts->rows[0]['firstName']);
     }
 
     public function test_deleting_an_unknown_entity_is_rejected(): void

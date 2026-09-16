@@ -222,14 +222,23 @@ final class EntityDetailPageController
 
     /**
      * Equipos del registro, vía entity_team - la misma relación ManyToMany
-     * que AccountDefinition/ContactDefinition/TaskDefinition ya declaran
-     * como "teams". entity_team es genérica (entity_type/entity_id/team_id),
-     * compartida por toda entidad con alcance de equipo - no una tabla
-     * puente por entidad - así que un registro puede pertenecer a más de
-     * un equipo, y mostrar esto no necesita ninguna columna nueva. null
-     * significa "esta entidad ni siquiera participa de entity_team" (User,
-     * Team) - la franja entera se omite; una lista vacía es un registro sin
-     * equipos todavía (auditInfo() la convierte en "—").
+     * que TaskDefinition ya declara como "teams". entity_team es genérica
+     * (entity_type/entity_id/team_id), compartida por toda entidad con
+     * alcance de equipo - no una tabla puente por entidad - así que un
+     * registro puede pertenecer a más de un equipo, y mostrar esto no
+     * necesita ninguna columna nueva. null significa "esta entidad ni
+     * siquiera participa de entity_team" (User, Team) - la franja entera se
+     * omite; una lista vacía es un registro sin equipos todavía
+     * (auditInfo() la convierte en "—").
+     *
+     * Account y Contact llegan también a null, pero por un motivo distinto:
+     * $meta->supportsTeamScope sigue en true para las dos (el alcance
+     * 'team' sigue exigido tal cual, ScopeResolver lo lee de forma
+     * independiente de esto), pero ninguna declara ya una relación "teams"
+     * - se perdió al convertirlas en entidades de usuario - así que
+     * relate() tira InvalidArgumentException y cae en el mismo catch. La
+     * franja "Equipos" desaparece del detalle para estas dos entidades,
+     * nada más.
      *
      * Devuelve la lista cruda (no solo la etiqueta ya unida) porque
      * también sirve para precargar los "chips" removibles del modal de

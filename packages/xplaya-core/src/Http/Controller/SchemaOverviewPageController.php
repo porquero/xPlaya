@@ -10,24 +10,34 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
  * GET /admin/schema/entities - el Entity Manager real, a
  * diferencia del CRUD de registros: lista TODAS las entidades
  * que EntityMetaProviderInterface::all() conoce hoy (escritas a mano via
- * EntityRegistry, y creadas por un administrador via SchemaSynchronizer -
- * CompositeEntityMetaProvider ya las combina, esta pantalla no distingue
- * el origen). Es exactamente lo que quedaba pendiente de que
- * existiera este módulo: "gobernar entity_definition/field_definition por
- * rol es una capa de permisos protegiendo una puerta que nadie usa" - acá
- * la puerta pasa a ser #[IsGranted('ROLE_ADMIN')], un eje aparte del motor
- * de permisos por fila/campo, nunca ese motor mismo.
+ * EntityRegistry, y creadas por un administrador via SchemaSynchronizer).
+ * Es exactamente lo que quedaba pendiente de que existiera este
+ * módulo: "gobernar entity_definition/field_definition por rol es una capa
+ * de permisos protegiendo una puerta que nadie usa" - acá la puerta pasa a
+ * ser #[IsGranted('ROLE_ADMIN')], un eje aparte del motor de permisos por
+ * fila/campo, nunca ese motor mismo.
+ *
+ * A pedido de Cristian, la lista se separa en dos pestañas por origen -
+ * "Usuario" (creadas por un administrador via createEntity(), la vista por
+ * defecto) y "Sistema" (EntityRegistry: Account, Contact, Task, User, Team,
+ * Role) - usando `SchemaSynchronizer::isCodeDefined()`, el mismo chequeo que
+ * ya usa `SchemaEntityDetailPageController` para decidir si "Borrar
+ * entidad" tiene sentido. Una entidad de código abierta a personalización
+ * (`enableCustomization()`) sigue siendo "Sistema": el origen no cambia
+ * porque tenga campos agregados encima.
  */
 #[AsController]
 final class SchemaOverviewPageController
 {
     public function __construct(
         private readonly EntityMetaProviderInterface $entities,
+        private readonly SchemaSynchronizer $synchronizer,
         private readonly Environment $twig,
     ) {
     }
@@ -39,8 +49,19 @@ final class SchemaOverviewPageController
         $entities = $this->entities->all();
         ksort($entities);
 
+        $userEntities = [];
+        $systemEntities = [];
+        foreach ($entities as $name => $meta) {
+            if ($this->synchronizer->isCodeDefined($name)) {
+                $systemEntities[$name] = $meta;
+            } else {
+                $userEntities[$name] = $meta;
+            }
+        }
+
         return new Response($this->twig->render('@XplayaCore/admin/schema/list.html.twig', [
-            'entities' => $entities,
+            'userEntities' => $userEntities,
+            'systemEntities' => $systemEntities,
         ]));
     }
 }

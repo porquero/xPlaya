@@ -140,6 +140,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Catálogo de valores para campos `Enum` administrados, B007 (docs/43) | `Access/Meta/FieldEnumOption.php`, `Access/Contract/FieldEnumValueGatewayInterface.php`, `Infrastructure/Persistence/PdoFieldEnumValueGateway.php`, `Access/Exception/InvalidEnumValueException.php`, `Access/RowMapper.php::assertEnumValue()`, `Schema/DbEntityMetaProvider.php::enumOptionsByEntity()`, `Admin/SchemaSynchronizer.php::addEnumValue()`/`renameEnumValueLabel()`/`deleteEnumValue()`/`enumValuesForField()`, `Http/Controller/SchemaFieldEnumValue{s,Edit,Delete}*Controller.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
 | Marcar un campo como obligatorio también desde la edición, con backfill de filas en NULL (docs/44) — motor dormido, sin pantalla que lo exponga desde docs/45 | `Access/Contract/SchemaGatewayInterface.php::backfillNullColumn()`, `Infrastructure/Persistence/SchemaGateway.php`, `Admin/SchemaSynchronizer.php::editField()` |
 | "Requerido" como regla de negocio, separada de NOT NULL, con valor de respaldo opcional (docs/45) | `Access/Meta/FieldDefinition.php` (`$required`/`$requiredDefault`), `Access/Contract/{EntityDefinitionGatewayInterface,SchemaGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php::updateFieldRequired()`, `Access/Exception/RequiredFieldMissingException.php`, `Access/RowMapper.php::toColumns()` (`enforceMissingRequired`), `Access/DataAccess.php::create()`/`update()`, `Admin/SchemaSynchronizer.php::setFieldRequired()`, `Http/EventListener/ApiExceptionListener.php`, `Http/Controller/Schema{Add,Edit}FieldPageController.php`, `Resources/views/admin/schema/{field_new,field_edit}.html.twig` |
+| Pestañas "Usuario"/"Sistema" en `/admin/schema/entities`, Usuario por defecto | `Http/Controller/SchemaOverviewPageController.php` (`isCodeDefined()`), `Resources/views/admin/schema/list.html.twig` |
+| Account/Contact convertidas de entidad de código a entidad de usuario (docs/46) | `database/schema.sql` §5c (`xplaya_entity_definition`/`field_definition`/`relation_definition`), `Resources/config/services.yaml` (ya no registran `AccountDefinition`/`ContactDefinition`, que se borraron) |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -480,6 +482,70 @@ corrigió un gap preexistente en `ApiExceptionListener`: `
 InvalidFieldFormatException`/`InvalidEnumValueException` (docs/42, docs/43)
 nunca habían llegado a mapearse a 422 para la API externa — ahora sí, las
 tres junto con `RequiredFieldMissingException`.
+
+También implementado, sin número de docs propio: **pestañas "Usuario"/
+"Sistema" en `/admin/schema/entities`**, Usuario por defecto. Reusa
+`SchemaSynchronizer::isCodeDefined()` — el mismo chequeo que ya decide si
+"Borrar entidad" tiene sentido — para partir `EntityMetaProviderInterface::
+all()` en dos arrays antes de pasarlos a la plantilla; el markup es
+`nav-tabs`/`tab-pane` estándar de Tabler (JS nativo de Bootstrap 5, ya
+cargado en toda la app vía los `data-bs-toggle` que usa
+`_app_layout.html.twig`), sin JS propio ni patrón previo en el proyecto. Una
+entidad de código abierta a personalización (`enableCustomization()`) sigue
+en "Sistema" — el origen no cambia porque tenga campos agregados encima.
+
+También implementado (docs/46): **Account y Contact convertidas de entidad
+de código a entidad de usuario**. Quedaban "en el limbo" desde que existe
+`isCodeDefined()`/las pestañas de arriba: tenían tabla y columnas desde el
+día uno, pero cero fila en `xplaya_entity_definition` — ni "Sistema" del
+todo (`enableCustomization()` nunca se les corrió) ni "Usuario" editable
+(sin esa fila, `addField()`/`deleteField()`/`deleteEntity()` las rechazan
+con "No entity named ... exists"). `AccountDefinition`/`ContactDefinition`
+se borraron y se sacaron de `services.yaml`; `database/schema.sql` §5c
+inserta directamente las filas de `entity_definition`/`field_definition`
+que hacen exactamente lo que `createEntity()`/`addField()` habrían dejado
+si hubieran nacido por ahí — nunca un `ALTER TABLE`, las columnas ya
+existen — con el mismo `nullable`/`is_personal_data` que las clases *Definition
+ya declaraban. Se insertan ahí (no vía consola) porque `entity_definition`/
+`field_definition` para estas dos entidades no dependen de ninguna decisión
+que un administrador tome en runtime — es metadata fija, igual que las
+filas de `xplaya_entity_type`/`role_permission`/`menu_item` que estas dos
+entidades ya tenían seedeadas desde `database/schema.sql`/`seed_demo.sql`
+desde antes de esta ronda.
+
+Además de los 8 campos de negocio que pidió Cristian (`firstName`,
+`lastName`, `email`, `phone`, `title`, `industry`, `website`,
+`creditLimit`), se migraron también `name` y `description` de Account —
+dos campos que `AccountDefinition` ya declaraba y que habrían quedado
+huérfanos (sin fila en `field_definition`) si se dejaban afuera. La
+relación `Contact.account` (`BelongsTo`) que `ContactDefinition` ya
+declaraba se reconstruyó reusando la misma columna física `account_id` -
+sin ALTER TABLE - vía una fila nueva en `xplaya_relation_definition`
+(`belongs_to_name: 'account'`, `has_many_name: 'contacts'`); del lado
+`Account.contacts` (`HasMany`, sin junction) esto activa por primera vez un
+camino que el motor ya tenía construido pero nunca ejercitado en producción
+(`DataAccess::relateViaForeignKey()`, ver docs/20/21) - Account gana un
+panel de "registros relacionados" para sus contactos que antes no existía.
+
+Pérdidas aceptadas a propósito (decisión de Cristian, ver el trade-off que
+se le presentó antes de tocar nada): `Account.contacts`/`Contact.accounts`
+(Muchos a Muchos vía `account_contact` - la tabla y sus filas quedan
+intactas, solo deja de estar declarada para el motor: no existe hoy una
+forma administrada de declarar una relación Muchos a Muchos, docs/20 §5),
+`Account.tasks`/`Contact.tasks` (relación polimórfica - tampoco existe una
+forma administrada de declarar esa forma), y la franja "Equipos" del
+detalle para estas dos entidades específicamente. Esto último es solo
+cosmético: `ScopeResolver` exige el alcance 'team' leyendo `entity_team`
+por `$meta->supportsTeamScope` (que sigue en `true` para las dos),
+totalmente independiente de si existe una relación `RelationDefinition`
+llamada "teams" - y asignar equipos al crear/editar un registro
+(`DataAccess::resolveTeams()`) usa ese mismo chequeo, no la relación -, así
+que la seguridad no cambió un bit; `EntityDetailPageController::teams()`
+simplemente no encuentra la relación, cae en su propio `catch`, y omite la
+franja, exactamente como ya hace para `User`/`Team` (que nunca tuvieron
+alcance de equipo). Sin cobertura de test para
+`relateViaParentColumns()` (PolymorphicChildren) después de esta ronda:
+Account/Contact eran las únicas dos entidades que la ejercitaban.
 
 También implementado (docs/43, B007): **catálogo de valores para campos
 `Enum` administrados**. Columna `VARCHAR(100)` de siempre, nunca un

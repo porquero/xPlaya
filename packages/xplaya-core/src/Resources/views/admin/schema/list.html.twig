@@ -1,5 +1,7 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
+{% import _self as schema_list %}
+
 {% block title %}Administración · Esquema — xPlaya{% endblock %}
 
 {% block page_title %}Esquema{% endblock %}
@@ -11,59 +13,98 @@
     </a>
 {% endblock %}
 
-{% block content %}
-    <div class="card">
-        <div class="table-responsive">
-            <table class="table table-vcenter card-table">
-                <thead>
+{#- Una sola tabla, parametrizada por el grupo de entidades a mostrar -
+   evita repetir la fila entera dos veces (Usuario/Sistema) con el único
+   riesgo real de un `{% for %}` duplicado: que las dos copias se
+   desincronicen la próxima vez que alguien le agregue una columna. #}
+{% macro entities_table(entities) %}
+    <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+            <thead>
+                <tr>
+                    <th>Entidad</th>
+                    <th>Tabla</th>
+                    <th>Alcance</th>
+                    <th>Campos</th>
+                    <th class="w-1"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, meta in entities %}
                     <tr>
-                        <th>Entidad</th>
-                        <th>Tabla</th>
-                        <th>Alcance</th>
-                        <th>Campos</th>
-                        <th class="w-1"></th>
+                        <td>
+                            {#- El nombre lleva al detalle - mismo criterio que entity/list.html.twig:
+                               la primera columna es el link, nunca un botón "Ver" aparte. La etiqueta
+                               administrable es el texto principal; el nombre técnico queda debajo
+                               porque un administrador de esquema todavía lo necesita para ubicar la
+                               entidad en el código o en otra pantalla. #}
+                            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: name }) }}"><strong>{{ label(name) }}</strong></a>
+                            <div><code class="text-secondary">{{ name }}</code></div>
+                        </td>
+                        <td><code>{{ meta.table }}</code></td>
+                        <td>
+                            {% if meta.supportsOwnScope %}<span class="badge bg-blue-lt me-1">own</span>{% endif %}
+                            {% if meta.supportsTeamScope %}<span class="badge bg-azure-lt me-1">team</span>{% endif %}
+                            {% if not meta.supportsOwnScope and not meta.supportsTeamScope %}<span class="text-secondary">—</span>{% endif %}
+                        </td>
+                        <td>{{ meta.fields|length }}</td>
+                        <td class="text-end">
+                            {#- No todas las entidades estan visibles en el menu, asi que
+                               este es el unico lugar donde un administrador que escanea el listado
+                               completo puede saltar directo a los registros sin pasar por el detalle. #}
+                            <a href="{{ path('xplaya_entity_list', { type: name }) }}" class="btn btn-sm btn-outline-secondary" title="Ver registros">
+                                <i class="ti ti-table"></i>
+                                Ver registros
+                            </a>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    {% for name, meta in entities %}
-                        <tr>
-                            <td>
-                                {#- El nombre lleva al detalle - mismo criterio que entity/list.html.twig:
-                                   la primera columna es el link, nunca un botón "Ver" aparte. La etiqueta
-                                   administrable es el texto principal; el nombre técnico queda debajo
-                                   porque un administrador de esquema todavía lo necesita para ubicar la
-                                   entidad en el código o en otra pantalla. #}
-                                <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: name }) }}"><strong>{{ label(name) }}</strong></a>
-                                <div><code class="text-secondary">{{ name }}</code></div>
-                            </td>
-                            <td><code>{{ meta.table }}</code></td>
-                            <td>
-                                {% if meta.supportsOwnScope %}<span class="badge bg-blue-lt me-1">own</span>{% endif %}
-                                {% if meta.supportsTeamScope %}<span class="badge bg-azure-lt me-1">team</span>{% endif %}
-                                {% if not meta.supportsOwnScope and not meta.supportsTeamScope %}<span class="text-secondary">—</span>{% endif %}
-                            </td>
-                            <td>{{ meta.fields|length }}</td>
-                            <td class="text-end">
-                                {#- No todas las entidades estan visibles en el menu, asi que
-                                   este es el unico lugar donde un administrador que escanea el listado
-                                   completo puede saltar directo a los registros sin pasar por el detalle. #}
-                                <a href="{{ path('xplaya_entity_list', { type: name }) }}" class="btn btn-sm btn-outline-secondary" title="Ver registros">
-                                    <i class="ti ti-table"></i>
-                                    Ver registros
-                                </a>
-                            </td>
-                        </tr>
-                    {% else %}
-                        <tr>
-                            <td colspan="5">
-                                <div class="empty">
-                                    <p class="empty-title">Sin entidades</p>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                {% else %}
+                    <tr>
+                        <td colspan="5">
+                            <div class="empty">
+                                <p class="empty-title">Sin entidades</p>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endmacro %}
+
+{% block content %}
+    {#- Separadas por pestaña a pedido de Cristian: "Usuario" (creadas por
+       un administrador via createEntity()) es la vista por defecto - es la
+       que un administrador de esquema abre esta pantalla para tocar día a día;
+       "Sistema" (Account/Contact/Task/User/Team/Role, EntityRegistry) casi
+       nunca cambia y antes se mezclaba en la misma tabla larga. Markup de
+       Tabler estándar (`nav-tabs` + `tab-pane`, JS nativo de Bootstrap 5 -
+       ya cargado en toda la app vía los `data-bs-toggle="dropdown"`/
+       `"collapse"` que usa `_app_layout.html.twig`), sin JS propio. #}
+    <div class="card">
+        <div class="card-header">
+            <ul class="nav nav-tabs card-header-tabs" data-bs-toggle="tabs">
+                <li class="nav-item">
+                    <a href="#schema-tab-user" class="nav-link active" data-bs-toggle="tab">
+                        Usuario
+                        <span class="badge bg-blue-lt ms-1">{{ userEntities|length }}</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#schema-tab-system" class="nav-link" data-bs-toggle="tab">
+                        Sistema
+                        <span class="badge bg-secondary-lt ms-1">{{ systemEntities|length }}</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <div class="tab-content">
+            <div class="tab-pane active show" id="schema-tab-user">
+                {{ schema_list.entities_table(userEntities) }}
+            </div>
+            <div class="tab-pane" id="schema-tab-system">
+                {{ schema_list.entities_table(systemEntities) }}
+            </div>
         </div>
     </div>
 {% endblock %}

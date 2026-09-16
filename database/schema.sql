@@ -450,6 +450,61 @@ CREATE TABLE xplaya_relation_definition (
     UNIQUE KEY uq_relation_definition_pair (many_entity, one_entity)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- 5c. ACCOUNT Y CONTACT COMO ENTIDADES DE USUARIO
+-- Account y Contact tenian tabla y columnas desde el dia uno (mas arriba,
+-- seccion 5) pero CERO fila en xplaya_entity_definition - ni entidad de
+-- codigo pura ni entidad administrable desde /admin/schema, "en el limbo".
+-- Estas filas describen esas columnas YA EXISTENTES exactamente como
+-- Admin\SchemaSynchronizer::createEntity()/addField() las habria dejado si
+-- Account/Contact hubieran nacido por ahi en vez de por una clase *Definition
+-- escrita a mano (que ya no existe - ver services.yaml) - mismo nullable/
+-- is_personal_data que esa clase ya declaraba, nunca un ALTER TABLE, porque
+-- la columna fisica ya esta.
+--
+-- 'name' y 'description' entran tambien, aunque son dos campos de Account
+-- que Cristian no pidio migrar explicitamente: son los dos campos de
+-- negocio que la vieja AccountDefinition ya declaraba y que quedarian
+-- huerfanos (sin fila en field_definition, invisibles para editField()/
+-- deleteField()) si se dejaran afuera de esta conversion.
+--
+-- La relacion Contact.account (BelongsTo) que ContactDefinition ya
+-- declaraba se reconstruye acá con la MISMA columna fisica account_id -
+-- de vuelta, sin ALTER TABLE. Se pierden, aceptado a proposito (decision de
+-- Cristian): Account.contacts/Contact.accounts (Muchos a Muchos via
+-- account_contact - la tabla y sus filas quedan intactas, solo deja de
+-- estar declarada para el motor), Account.tasks/Contact.tasks (relacion
+-- polimorfica - no existe hoy una forma administrada de declarar esa
+-- forma), y la franja "Equipos" del detalle para estas dos entidades (el
+-- alcance 'team' en si sigue vigente e igual de exigido: ScopeResolver lee
+-- entity_team por supportsTeamScope, independiente de esta tabla).
+-- ------------------------------------------------------------
+INSERT INTO xplaya_entity_definition
+    (id, name, table_name, supports_own_scope, supports_team_scope, is_customizable, is_ready, created_at, modified_at, deleted)
+VALUES
+    ('ed-account', 'Account', 'account', 1, 1, 1, 1, NOW(), NOW(), 0),
+    ('ed-contact', 'Contact', 'contact', 1, 1, 1, 1, NOW(), NOW(), 0);
+
+INSERT INTO xplaya_field_definition
+    (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
+VALUES
+    ('fd-acct-name',         'ed-account', 'name',        'name',         'string',  NULL, 0, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-acct-industry',     'ed-account', 'industry',    'industry',     'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-acct-website',      'ed-account', 'website',     'website',      'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-acct-credit-limit', 'ed-account', 'creditLimit', 'credit_limit', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-acct-description',  'ed-account', 'description', 'description',  'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-cont-first-name',   'ed-contact', 'firstName',   'first_name',   'string',  NULL, 0, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
+    ('fd-cont-last-name',    'ed-contact', 'lastName',    'last_name',    'string',  NULL, 0, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
+    ('fd-cont-email',        'ed-contact', 'email',       'email',        'string',  NULL, 1, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
+    ('fd-cont-phone',        'ed-contact', 'phone',       'phone',        'string',  NULL, 1, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
+    ('fd-cont-title',        'ed-contact', 'title',       'title',        'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-cont-account-id',   'ed-contact', 'accountId',   'account_id',   'id',      NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0);
+
+INSERT INTO xplaya_relation_definition
+    (id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column, created_at, modified_at, deleted)
+VALUES
+    ('rd-contact-account', 'Contact', 'Account', 'account', 'contacts', 'account_id', NOW(), NOW(), 0);
+
 CREATE TABLE xplaya_schema_job (
     id                       VARCHAR(24)  NOT NULL,
     entity_definition_id     VARCHAR(24)  NOT NULL,

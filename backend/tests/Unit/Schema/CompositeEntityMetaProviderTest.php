@@ -12,7 +12,7 @@ use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Schema\CompositeEntityMetaProvider;
 use Xplaya\Core\Schema\DbEntityMetaProvider;
-use Xplaya\Core\Schema\Definition\AccountDefinition;
+use Xplaya\Core\Schema\Definition\TaskDefinition;
 use Xplaya\Core\Schema\EntityRegistry;
 
 /**
@@ -20,6 +20,11 @@ use Xplaya\Core\Schema\EntityRegistry;
  * DbEntityMetaProvider (entity_definition rows) behind one
  * EntityMetaProviderInterface. PHP puro - same style as EntityRegistryTest
  * and DbEntityMetaProviderTest, no container and no database.
+ *
+ * Usaba AccountDefinition como el ejemplo de entidad de código - dejó de
+ * existir cuando Account pasó a ser una entidad de usuario
+ * (database/schema.sql, sección 5c). TaskDefinition la reemplaza: nada acá
+ * prueba algo específico de Account, solo el mecanismo genérico de merge.
  */
 final class CompositeEntityMetaProviderTest extends TestCase
 {
@@ -103,7 +108,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
     public function test_code_and_database_entities_both_resolve_through_the_same_interface(): void
     {
         $composite = new CompositeEntityMetaProvider(
-            new EntityRegistry([new AccountDefinition()]),
+            new EntityRegistry([new TaskDefinition()]),
             new DbEntityMetaProvider($this->fakeGateway([
                 ['id' => 'ent-1', 'name' => 'Vendor', 'tableName' => 'vendor', 'supportsOwnScope' => false, 'supportsTeamScope' => false],
             ])),
@@ -112,9 +117,9 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeLayouts(),
         );
 
-        self::assertTrue($composite->has('Account'));
+        self::assertTrue($composite->has('Task'));
         self::assertTrue($composite->has('Vendor'));
-        self::assertSame(['Account', 'Vendor'], array_keys($composite->all()));
+        self::assertSame(['Task', 'Vendor'], array_keys($composite->all()));
     }
 
     /**
@@ -133,9 +138,9 @@ final class CompositeEntityMetaProviderTest extends TestCase
     public function test_a_database_entity_reusing_a_code_entity_name_merges_extra_fields(): void
     {
         $composite = new CompositeEntityMetaProvider(
-            new EntityRegistry([new AccountDefinition()]),
+            new EntityRegistry([new TaskDefinition()]),
             new DbEntityMetaProvider($this->fakeGateway(
-                [['id' => 'ent-1', 'name' => 'Account', 'tableName' => 'account_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
+                [['id' => 'ent-1', 'name' => 'Task', 'tableName' => 'task_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
                 ['ent-1' => [
                     ['logicalName' => 'taxId', 'column' => 'tax_id', 'type' => 'string', 'nullable' => true, 'isPersonalData' => false],
                 ]],
@@ -145,20 +150,20 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeLayouts(),
         );
 
-        $account = $composite->get('Account');
+        $task = $composite->get('Task');
 
-        self::assertNotNull($account->fieldByLogicalName('name'), 'los campos de codigo no se pierden en el merge');
+        self::assertNotNull($task->fieldByLogicalName('name'), 'los campos de codigo no se pierden en el merge');
 
-        $taxId = $account->fieldByLogicalName('taxId');
+        $taxId = $task->fieldByLogicalName('taxId');
         self::assertNotNull($taxId, 'el campo agregado por enableCustomization() se fusiona sobre el EntityMeta de codigo');
-        self::assertContains('taxId', $account->layout->listFields);
-        self::assertContains('taxId', $account->layout->detailFields);
+        self::assertContains('taxId', $task->layout->listFields);
+        self::assertContains('taxId', $task->layout->detailFields);
     }
 
     public function test_an_entity_in_neither_source_is_unknown(): void
     {
         $composite = new CompositeEntityMetaProvider(
-            new EntityRegistry([new AccountDefinition()]),
+            new EntityRegistry([new TaskDefinition()]),
             new DbEntityMetaProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
@@ -172,13 +177,13 @@ final class CompositeEntityMetaProviderTest extends TestCase
     public function test_meta_is_memoised_not_rebuilt_on_every_call(): void
     {
         $composite = new CompositeEntityMetaProvider(
-            new EntityRegistry([new AccountDefinition()]),
+            new EntityRegistry([new TaskDefinition()]),
             new DbEntityMetaProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
         );
 
-        self::assertSame($composite->get('Account'), $composite->get('Account'));
+        self::assertSame($composite->get('Task'), $composite->get('Task'));
     }
 }

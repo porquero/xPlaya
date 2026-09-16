@@ -216,36 +216,43 @@ final class DataAccessTest extends KernelTestCase
     {
         // Ignacio can read every Account, but has no permission on Contact.
         // Navigating from a record he may read must not hand him the ones
-        // he may not.
+        // he may not. 'contacts' ahora resuelve via relateViaForeignKey()
+        // (Account/Contact pasaron a ser entidades de usuario, database/
+        // schema.sql sección 5c) en vez de la vieja tabla puente
+        // account_contact - la reevaluación de ACL sobre el target es la
+        // misma lógica en los dos casos, ver DataAccess::relate().
         $this->expectException(AccessDeniedException::class);
         $this->dataAccess->relate('Account', 'acct-el-pilar', 'contacts', new QueryCriteria(), $this->ignacio);
     }
 
-    public function test_relate_through_a_dedicated_junction_table(): void
+    public function test_relate_through_the_reconstructed_account_id_foreign_key(): void
     {
+        // Antes ('acct-andes-sur' <-> 'contacts') pasaba por la tabla
+        // puente account_contact (Muchos a Muchos) - Account dejó de
+        // declarar esa relación al convertirse en entidad de usuario
+        // (database/schema.sql sección 5c, "aceptar la pérdida" fue
+        // decisión de Cristian). La relación se reconstruyó como HasMany
+        // sobre la misma columna account_id que Contact ya tenía - Javiera
+        // sigue siendo la única contact de esa cuenta, ahora por esa vía.
         $contacts = $this->dataAccess->relate('Account', 'acct-andes-sur', 'contacts', new QueryCriteria(), $this->rocio);
 
         self::assertCount(1, $contacts->rows);
         self::assertSame('Javiera', $contacts->rows[0]['firstName']);
     }
 
-    public function test_relate_through_the_polymorphic_parent_columns(): void
-    {
-        // Two tasks hang off the same account; one belongs to Finance's
-        // team. Rocio sees hers, the administrator sees both.
-        $forRocio = $this->dataAccess->relate('Account', 'acct-andes-sur', 'tasks', new QueryCriteria(), $this->rocio);
-        self::assertCount(1, $forRocio->rows);
-        self::assertSame('Post-sale follow-up call', $forRocio->rows[0]['name']);
-
-        $forAdmin = $this->dataAccess->relate('Account', 'acct-andes-sur', 'tasks', new QueryCriteria(), $this->camila);
-        self::assertCount(2, $forAdmin->rows);
-    }
-
     public function test_relate_through_the_generic_entity_team_table(): void
     {
-        $teams = $this->dataAccess->relate('Account', 'acct-andes-sur', 'teams', new QueryCriteria(), $this->camila);
+        // Antes probado sobre Account ('acct-andes-sur') - Account dejó de
+        // declarar una relación "teams" al convertirse en entidad de
+        // usuario (database/schema.sql sección 5c): el alcance 'team' en
+        // sí sigue exigido igual (ScopeResolver lee entity_team por
+        // supportsTeamScope, independiente de esto), pero relate('Account',
+        // ..., 'teams', ...) ya no tiene una relación que resolver. 'Task'
+        // (que nunca se tocó) sigue probando el mismo mecanismo genérico:
+        // 'task-followup' tiene dos equipos en el fixture.
+        $teams = $this->dataAccess->relate('Task', 'task-followup', 'teams', new QueryCriteria(), $this->camila);
 
-        self::assertCount(2, $teams->rows, 'the multi-team account, via entity_team');
+        self::assertCount(2, $teams->rows, 'the multi-team task, via entity_team');
     }
 
     public function test_a_user_with_no_roles_reaches_nothing(): void

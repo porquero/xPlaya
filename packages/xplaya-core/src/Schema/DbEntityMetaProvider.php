@@ -25,7 +25,9 @@ use Xplaya\Core\Access\Meta\TableNaming;
  * and shaped for a hand-written subclass's ergonomics. Instead
  * this constructs EntityMeta/FieldDefinition/Layout directly, synthesizing
  * the same system fields every *Definition class declares by hand - see
- * AccountDefinition for the reference shape this mirrors field-for-field.
+ * TaskDefinition for the reference shape this mirrors field-for-field
+ * (Account/Contact used to be that reference shape too, until they became
+ * DB-defined themselves - ver database/schema.sql, sección 5c).
  *
  * Only entities and fields with is_ready = true are ever visible here -
  * the same gate SchemaSynchronizer flips only after verifying against
