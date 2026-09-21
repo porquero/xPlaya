@@ -29,8 +29,14 @@
             <form method="post" action="{{ path('xplaya_admin_schema_field_new', { entity: entity }) }}">
                 <div class="mb-3">
                     <label for="field-label" class="form-label">Nombre del campo</label>
-                    <input type="text" id="field-label" class="form-control" placeholder="p. ej. Dirección de correo">
-                    <small class="form-hint">Escribilo como quieras, con tildes y en tu idioma — completa "Nombre lógico" y "Columna física" abajo, que podés seguir ajustando a mano.</small>
+                    <input type="text" id="field-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Dirección de correo">
+                    <small class="form-hint">Escribilo como quieras, con tildes y en tu idioma — completa "Nombre lógico" y "Columna física" abajo, que podés seguir ajustando a mano. Además queda guardado como la etiqueta del campo — para cambiarla más adelante, hacelo desde Entidades &gt; Label.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="field-label-plural" class="form-label">Nombre del campo en plural</label>
+                    <input type="text" id="field-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="p. ej. Direcciones de correo">
+                    <small class="form-hint">Se sugiere solo a partir de "Nombre del campo" (agregando una "s"), pero es un punto de partida nomás — corregilo si el plural real es otro.</small>
                 </div>
 
                 <div class="mb-3">
@@ -86,8 +92,7 @@
     </div>
 
     {# Autocompletado de "Nombre lógico"/"Columna física" a partir de
-       "Nombre del campo" - puro cliente, sin envío al servidor (el input
-       de arriba no tiene "name"). Corre al SALIR del campo ("blur"), no en
+       "Nombre del campo". Corre al SALIR del campo ("blur"), no en
        cada tecla - evita recalcular con cada carácter mientras el usuario
        todavía está escribiendo el nombre completo. Igual SOLO pisa cada
        campo mientras esté vacío en ese momento exacto (no una bandera
@@ -95,10 +100,24 @@
        lógico o la columna, volver a salir del campo "Nombre del campo" no
        se los vuelve a pisar. Mismo estilo (var, sin arrow functions) que el
        diagrama vivo de "Nueva relación" en app.js, la única otra pantalla
-       de administración de esquema con lógica de autocompletado en vivo. #}
+       de administración de esquema con lógica de autocompletado en vivo.
+
+       "Nombre del campo" SÍ tiene `name="label"` ahora y viaja al servidor
+       - antes se descartaba (por eso el comentario original decía "sin
+       envío al servidor"), así que ningún campo nacía con una fila en
+       xplaya_label pese a que esta pantalla ya sugería que sí. Corregido
+       de una junto con el pedido de replicar lo mismo en la creación de
+       una entidad - ver SchemaSynchronizer::setLabel().
+
+       "Nombre del campo en plural" viaja como `labelPlural` y se guarda
+       como 'EntityName.fieldName.plural' - mismo mecanismo que el plural
+       de la entidad. Todavía no existe un Http\Labels::fieldPlural() que
+       lo lea (nada lo consume aún); esta pantalla solo siembra el dato en
+       xplaya_label para cuando haga falta. #}
     <script>
         (function () {
             var labelInput = document.getElementById('field-label');
+            var labelPluralInput = document.getElementById('field-label-plural');
             var fieldInput = document.getElementById('field-field');
             var columnInput = document.getElementById('field-column');
             if (!labelInput || !fieldInput || !columnInput) {
@@ -146,6 +165,12 @@
                 }
                 if (columnInput.value === '') {
                     columnInput.value = toSnakeCase(words);
+                }
+                // Sugerencia ingenua: agregar una "s" nomás (mismo criterio
+                // que entity_new.html.twig usa para el plural de la
+                // entidad) - punto de partida editable, solo si está vacío.
+                if (labelPluralInput && labelPluralInput.value === '') {
+                    labelPluralInput.value = labelInput.value + 's';
                 }
             });
         })();

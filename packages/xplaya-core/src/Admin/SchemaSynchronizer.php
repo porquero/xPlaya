@@ -10,6 +10,7 @@ use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\FieldEnumValueGatewayInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
+use Xplaya\Core\Access\Contract\LabelAdminGatewayInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
@@ -80,6 +81,8 @@ final class SchemaSynchronizer
         private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
         private readonly MenuGatewayInterface $menu,
         private readonly EntityRegistry $codeEntities,
+        private readonly LabelAdminGatewayInterface $labels,
+        private readonly string $defaultLocale,
         private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
@@ -107,6 +110,8 @@ final class SchemaSynchronizer
         string $tableName,
         bool $supportsOwnScope = true,
         bool $supportsTeamScope = true,
+        ?string $label = null,
+        ?string $labelPlural = null,
     ): void {
         // Bug fix: el chequeo contra entity_definition (la fuente de
         // verdad siempre fresca, nunca cacheada) va PRIMERO. Antes de que
@@ -167,6 +172,26 @@ final class SchemaSynchronizer
         $this->provisionField($name, 'name', 'name', FieldType::String, nullable: true, defaultValue: null, isPersonalData: false);
         $this->provisionField($name, 'detail', 'detail', FieldType::Text, nullable: true, defaultValue: null, isPersonalData: false);
 
+        // A diferencia de un campo agregado con addField() (que sí tiene
+        // un "Nombre"/"Nombre en plural" en su propio formulario, ver
+        // field_new.html.twig), 'name'/'detail' los agrega este método
+        // sin que nadie los tipee - sin esto, ninguno de los dos tenía
+        // fila en xplaya_label al crear la entidad, así que el fallback
+        // humanize() (Http\Labels::field()) los mostraba en inglés
+        // ('Name'/'Detail') hasta que un administrador creara la fila a
+        // mano desde entities/Label - exactamente el mismo problema que
+        // este trabajo (B029) vino a evitar para la entidad misma. Texto
+        // fijo en español, sembrado siempre (no depende de $label/
+        // $labelPlural): mismo mecanismo (setLabel(), upsert - revive o
+        // actualiza una fila cargada a mano antes de que la entidad
+        // existiera, nunca la duplica), editable después desde
+        // entities/Label como cualquier otro labelKey - por ejemplo para
+        // "Descripción" en vez de "Detalle" en un rubro donde ese es el
+        // término usado (ver el ejemplo en el docblock de
+        // LabelDefinition).
+        $this->setLabel($name, 'name', 'Nombre');
+        $this->setLabel($name, 'detail', 'Detalle');
+
         $this->schema->markEntityReady($id);
 
         // Sin esto, la entidad recién creada nace sin ninguna
@@ -188,6 +213,21 @@ final class SchemaSynchronizer
         // del nivel superior del menu (un administrador la puede mover a
         // un grupo o esconder despues desde /admin/menu).
         $this->menu->appendEntityItem($name);
+
+        // "Nombre" (label) es opcional a proposito - createEntity() ya
+        // andaba sin esto, y un $label vacio o ausente deja la entidad
+        // resolviendo su nombre para mostrar via el fallback de siempre
+        // (Http\Labels::humanize($name), ver DbEntityMetaProvider). Cuando
+        // SI llega, setLabel() escribe la fila base en xplaya_label - el
+        // mismo labelKey ('EntityName') que un administrador podia crear a
+        // mano desde entities/Label, ahora sin tener que adivinar como
+        // escribirlo para un nombre con espacios/tildes ("Esta si").
+        $this->setLabel($name, null, (string) $label);
+
+        // Mismo criterio para el plural ('EntityName.plural',
+        // Http\Labels::entityPlural()) - igual de opcional, igual de
+        // no-op si viene vacio.
+        $this->setLabel($name, null, (string) $labelPlural, plural: true);
 
         // Bug fix: sin esto, el has() de mas arriba (evaluado ANTES
         // de que la entidad existiera, a proposito) dejaba memoizada esa
@@ -266,6 +306,8 @@ final class SchemaSynchronizer
         ?string $defaultValue = null,
         bool $isPersonalData = false,
         ?FieldFormat $format = null,
+        ?string $label = null,
+        ?string $labelPlural = null,
     ): void {
         if (in_array($type, self::UNSUPPORTED_FIELD_TYPES, true)) {
             throw new \InvalidArgumentException(sprintf(
@@ -339,6 +381,64 @@ final class SchemaSynchronizer
         }
 
         $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format);
+
+        // Mismo "Nombre" opcional que createEntity(), mismo labelKey base
+        // ('EntityName.fieldName') que field_new.html.twig ya construia
+        // del lado del cliente solo para autocompletar "Nombre logico"/
+        // "Columna fisica" - antes se descartaba (el input no tenia
+        // `name`), asi que ningun campo nacia con una fila en xplaya_label
+        // pese a lo que field_new.html.twig sugeria. Corregido de una: si
+        // no se pasa, el fallback de siempre (humanize($logicalName)) sigue
+        // igual.
+        $this->setLabel($entityName, $logicalName, (string) $label);
+
+        // Mismo plural que createEntity() ('EntityName.fieldName.plural') -
+        // extension natural de la misma convencion, a pedido de Cristian
+        // ("estandariza"). Ningun llamador la resuelve todavia (no existe
+        // un Http\Labels::fieldPlural() - B029), asi que esto solo
+        // siembra la fila para cuando haga falta, sin romper nada hoy.
+        $this->setLabel($entityName, $logicalName, (string) $labelPlural, plural: true);
+    }
+
+    /**
+     * Siembra el labelKey BASE de una entidad ($logicalName null) o de uno
+     * de sus campos/relaciones ($logicalName con el nombre logico) al
+     * crearla, singular o plural - misma convencion que Http\Labels
+     * documenta ('EntityName' / 'EntityName.plural' / 'EntityName.field').
+     * $plural agrega el mismo sufijo '.plural' a cualquiera de los dos
+     * casos ('EntityName.plural' / 'EntityName.field.plural') - el
+     * segundo todavia sin ningun Http\Labels::fieldPlural() que lo
+     * resuelva (B029), a proposito: esto siembra la fila para
+     * cuando haga falta, sin inventar un consumidor que no existe.
+     *
+     * Interno a proposito, no un metodo de edicion: a pedido explicito de
+     * Cristian, TODO lo relacionado a etiquetas queda centralizado en la
+     * entidad Label (entities/Label) - este motor no ofrece, en ninguna
+     * otra pantalla de administracion, una forma paralela de cambiar una
+     * etiqueta ya puesta. Una vez creada la fila, modificarla es trabajo
+     * del CRUD generico de Label, como cualquier otro dato.
+     *
+     * Un $label vacio (o solo espacios) no hace nada - createEntity()/
+     * addField() lo pasan siempre, "Nombre"/"Nombre en plural" son
+     * opcionales en los dos formularios. `upsert()` (no un INSERT liso) es
+     * igual necesario acá: un labelKey puede coincidir con uno
+     * soft-deleted por separado desde Label (`uq_label_key_locale` no
+     * incluye `deleted`), y sembrar la base no debe chocar contra esa fila
+     * ni duplicarla.
+     */
+    private function setLabel(string $entityName, ?string $logicalName, string $label, bool $plural = false): void
+    {
+        $label = trim($label);
+        if ($label === '') {
+            return;
+        }
+
+        $key = $logicalName === null ? $entityName : $entityName . '.' . $logicalName;
+        if ($plural) {
+            $key .= '.plural';
+        }
+
+        $this->labels->upsert($this->ids->generate(), $key, $this->defaultLocale, $label);
     }
 
     /**

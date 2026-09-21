@@ -71,4 +71,21 @@ final class LabelDefinition extends EntityDefinition
             detailFields: ['labelKey', 'locale', 'label'],
         );
     }
+
+    /**
+     * Sobrescribe el default de EntityDefinition::searchFields()
+     * ('name'/'description'/'firstName'/'lastName') porque Label no tiene
+     * NINGUNO de esos cuatro campos - sin esto, el cuadro de busqueda de
+     * /entities/Label descartaba cualquier término en silencio (nunca
+     * comparaba contra ninguna columna real, así que devolvía todo sin
+     * filtrar) en vez de buscarlo contra lo único que tiene sentido acá:
+     * la clave (`labelKey`, para encontrar 'Vendor.taxId' a mano) y el
+     * texto (`label`, para encontrar "Proveedor").
+     *
+     * @return array<int, string>
+     */
+    public function searchFields(): array
+    {
+        return ['labelKey', 'label'];
+    }
 }

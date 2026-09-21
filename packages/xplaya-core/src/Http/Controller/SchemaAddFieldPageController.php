@@ -96,7 +96,7 @@ final class SchemaAddFieldPageController
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_new.html.twig', [
                 'entity' => $entity,
                 'typeOptions' => [],
-                'values' => ['field' => '', 'column' => '', 'type' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
+                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
                 'error' => null,
                 'unmanaged' => $customizable === null,
                 'disabled' => $customizable === false,
@@ -109,7 +109,7 @@ final class SchemaAddFieldPageController
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_new.html.twig', [
                 'entity' => $entity,
                 'typeOptions' => $typeOptions,
-                'values' => ['field' => '', 'column' => '', 'type' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
+                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
                 'error' => null,
                 'unmanaged' => false,
             ]));
@@ -120,6 +120,8 @@ final class SchemaAddFieldPageController
         }
 
         $values = [
+            'label' => trim((string) $request->request->get('label', '')),
+            'labelPlural' => trim((string) $request->request->get('labelPlural', '')),
             'field' => trim((string) $request->request->get('field', '')),
             'column' => trim((string) $request->request->get('column', '')),
             'type' => (string) $request->request->get('type', ''),
@@ -158,6 +160,8 @@ final class SchemaAddFieldPageController
                     defaultValue: null,
                     isPersonalData: $values['personalData'],
                     format: $uiType['format'],
+                    label: $values['label'] === '' ? null : $values['label'],
+                    labelPlural: $values['labelPlural'] === '' ? null : $values['labelPlural'],
                 );
 
                 $this->synchronizer->setFieldRequired(

@@ -138,6 +138,56 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
+     * 'name'/'detail' los agrega createEntity() sin que ningún formulario
+     * los pida (a diferencia de un campo agregado con addField(), que sí
+     * tiene su propio "Nombre"/"Nombre en plural") - sin esto, ninguno de
+     * los dos tenía fila en xplaya_label al crear la entidad, y el
+     * fallback humanize() los mostraba en inglés ('Name'/'Detail') hasta
+     * que alguien creara la fila a mano. Siempre se siembran, sin
+     * depender de si se pasó "Nombre"/"Nombre en plural" para la entidad
+     * misma.
+     */
+    public function test_creating_an_entity_seeds_default_labels_for_name_and_detail(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $nameLabel = $this->connection->fetchAssociative(
+            "SELECT label FROM xplaya_label WHERE label_key = 'Vendor.name' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($nameLabel);
+        self::assertSame('Nombre', $nameLabel['label']);
+
+        $detailLabel = $this->connection->fetchAssociative(
+            "SELECT label FROM xplaya_label WHERE label_key = 'Vendor.detail' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($detailLabel);
+        self::assertSame('Detalle', $detailLabel['label']);
+    }
+
+    /**
+     * Mismo `upsert()` de siempre: una fila cargada a mano para
+     * 'Vendor.name' antes de crear la entidad (por ejemplo, un
+     * administrador anticipándose desde entities/Label) se actualiza al
+     * texto por defecto, nunca se duplica - igual que ya se probaba para
+     * el labelKey base de la entidad.
+     */
+    public function test_creating_an_entity_updates_a_preexisting_name_label_instead_of_duplicating_it(): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted)
+             VALUES ('lbl-1', 'Vendor.name', 'es_ES', 'Provisorio', NOW(), NOW(), 0)",
+        );
+
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT label FROM xplaya_label WHERE label_key = 'Vendor.name' AND locale = 'es_ES'",
+        );
+        self::assertCount(1, $rows);
+        self::assertSame('Nombre', $rows[0]['label']);
+    }
+
+    /**
      * supportsOwnScope/supportsTeamScope tienen default `true` en
      * createEntity() (revisado tras la primera versión de esto, que los
      * forzaba sin excepción): quien no pasa nada obtiene la franja fija
@@ -186,6 +236,88 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->createEntity('Vendor', 'vendor_two');
     }
 
+    /**
+     * "Nombre" en entity_new.html.twig - opcional, nuevo a pedido de
+     * Cristian (verbatim en vivo: no sabía cómo nombrar el labelKey para
+     * una entidad con espacio/tilde como "Esta sí"). Cuando llega, queda
+     * en xplaya_label con el mismo labelKey que Http\Labels::entity() ya
+     * resuelve - sin esto, un administrador tenía que crear esa fila a
+     * mano desde entities/Label, adivinando la clave exacta.
+     */
+    public function test_creating_an_entity_seeds_the_base_label_when_given_one(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', label: 'Proveedor');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT label, deleted FROM xplaya_label WHERE label_key = 'Vendor' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($row);
+        self::assertSame('Proveedor', $row['label']);
+        self::assertSame(0, (int) $row['deleted']);
+    }
+
+    /**
+     * "Nombre" sigue siendo opcional - createEntity() andaba sin esto
+     * antes, y omitirlo no debe dejar ninguna fila huérfana en
+     * xplaya_label (el fallback humanize($name) de Http\Labels sigue
+     * resolviendo igual que siempre).
+     */
+    public function test_creating_an_entity_without_a_label_writes_nothing_to_the_label_table(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT 1 FROM xplaya_label WHERE label_key = 'Vendor'",
+        );
+        self::assertFalse($row);
+    }
+
+    /**
+     * "Nombre en plural" (B029, a pedido de Cristian: "estandariza ...
+     * también label plural") - mismo mecanismo que el singular de arriba,
+     * pero con el sufijo '.plural' que Http\Labels::entityPlural() ya
+     * resuelve (con fallback a $entityType . 's' cuando no hay fila).
+     */
+    public function test_creating_an_entity_seeds_the_plural_label_when_given_one(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', labelPlural: 'Proveedores');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT label, deleted FROM xplaya_label WHERE label_key = 'Vendor.plural' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($row);
+        self::assertSame('Proveedores', $row['label']);
+        self::assertSame(0, (int) $row['deleted']);
+    }
+
+    /**
+     * "Nombre en plural" es tan opcional como "Nombre" - omitirlo no debe
+     * dejar ninguna fila huérfana para el labelKey '.plural'.
+     */
+    public function test_creating_an_entity_without_a_plural_label_writes_nothing_to_the_label_table(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT 1 FROM xplaya_label WHERE label_key = 'Vendor.plural'",
+        );
+        self::assertFalse($row);
+    }
+
+    /**
+     * Singular y plural son dos filas independientes - pasar uno sin el
+     * otro no debe sembrar ni pisar el que falta.
+     */
+    public function test_creating_an_entity_with_only_a_plural_label_does_not_touch_the_singular_key(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', labelPlural: 'Proveedores');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT 1 FROM xplaya_label WHERE label_key = 'Vendor' AND locale = 'es_ES'",
+        );
+        self::assertFalse($row);
+    }
+
     public function test_adding_a_nullable_field_is_instant_and_verified(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
@@ -202,6 +334,131 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame(1, (int) $field['is_ready']);
 
         self::assertNotNull($this->entities->get('Vendor')->fieldByLogicalName('taxId'));
+    }
+
+    /**
+     * Mismo "Nombre" opcional que createEntity(), esta vez para
+     * field_new.html.twig - retrocompatibilidad corregida en la misma
+     * ronda: ese formulario ya tenía un campo "Nombre del campo" pero su
+     * <input> no tenía `name`, así que el valor se descartaba entero (ver
+     * el comentario que reemplazó en field_new.html.twig). El labelKey
+     * ('Entity.field') es el mismo que Http\Labels::field() ya resuelve.
+     */
+    public function test_adding_a_field_seeds_its_label_when_given_one(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true, label: 'CUIT');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT label FROM xplaya_label WHERE label_key = 'Vendor.taxId' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($row);
+        self::assertSame('CUIT', $row['label']);
+    }
+
+    /**
+     * Mismo plural que createEntity() (B029, "estandariza ... también
+     * label plural" en la creación de un campo) - labelKey
+     * 'Entity.field.plural'. Todavía no existe un
+     * Http\Labels::fieldPlural() que lo resuelva (nada lo consume aún) -
+     * este test solo confirma que la fila queda sembrada para cuando
+     * haga falta.
+     */
+    public function test_adding_a_field_seeds_its_plural_label_when_given_one(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true, labelPlural: 'CUITs');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT label FROM xplaya_label WHERE label_key = 'Vendor.taxId.plural' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($row);
+        self::assertSame('CUITs', $row['label']);
+    }
+
+    /**
+     * "Nombre del campo en plural" es opcional, igual que su singular -
+     * omitirlo no debe dejar ninguna fila huérfana para el labelKey
+     * '.plural'.
+     */
+    public function test_adding_a_field_without_a_plural_label_writes_nothing_to_the_label_table(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT 1 FROM xplaya_label WHERE label_key = 'Vendor.taxId.plural'",
+        );
+        self::assertFalse($row);
+    }
+
+    /**
+     * setLabel() (interno, ver su docblock - a pedido de Cristian, editar
+     * una etiqueta ya puesta es trabajo exclusivo del CRUD genérico de
+     * Label, no de esta clase) usa `upsert()`, no un INSERT liso: sembrar
+     * el labelKey base no debe chocar con una fila que YA exista con esa
+     * clave+locale (por ejemplo, cargada a mano desde entities/Label antes
+     * de que la entidad existiera) - debe actualizarla, no duplicarla.
+     */
+    public function test_creating_an_entity_updates_a_preexisting_label_row_instead_of_duplicating_it(): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted)
+             VALUES ('lbl-1', 'Vendor', 'es_ES', 'Provisorio', NOW(), NOW(), 0)",
+        );
+
+        $this->synchronizer->createEntity('Vendor', 'vendor', label: 'Proveedor');
+
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT label FROM xplaya_label WHERE label_key = 'Vendor' AND locale = 'es_ES'",
+        );
+        self::assertCount(1, $rows, 'uq_label_key_locale debe evitar una segunda fila para la misma clave+locale');
+        self::assertSame('Proveedor', $rows[0]['label']);
+    }
+
+    /**
+     * uq_label_key_locale no incluye `deleted` (database/schema.sql
+     * sección 8) - un INSERT liso chocaría contra una fila soft-deleted en
+     * vez de revivirla. Mismo patrón ya probado en otros catálogos
+     * (RolePermissionAdminGateway). Escenario real: alguien borró a mano
+     * ese labelKey desde Label antes de que la entidad existiera.
+     */
+    public function test_creating_an_entity_revives_a_soft_deleted_label_row_for_the_same_key(): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted)
+             VALUES ('lbl-1', 'Vendor', 'es_ES', 'Viejo', NOW(), NOW(), 1)",
+        );
+
+        $this->synchronizer->createEntity('Vendor', 'vendor', label: 'Proveedor (revivido)');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT label, deleted FROM xplaya_label WHERE label_key = 'Vendor' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($row);
+        self::assertSame('Proveedor (revivido)', $row['label']);
+        self::assertSame(0, (int) $row['deleted']);
+    }
+
+    /**
+     * Un "Nombre" ausente u omitido no debe tocar una fila que ya exista
+     * para ese labelKey (por ejemplo, cargada a mano desde entities/Label
+     * antes de crear la entidad) - ver el docblock de setLabel().
+     */
+    public function test_creating_an_entity_without_a_label_does_not_touch_a_preexisting_row(): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted)
+             VALUES ('lbl-1', 'Vendor', 'es_ES', 'Ya existe', NOW(), NOW(), 0)",
+        );
+
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT label FROM xplaya_label WHERE label_key = 'Vendor' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($row);
+        self::assertSame('Ya existe', $row['label']);
     }
 
     public function test_a_not_null_field_without_a_default_is_rejected_before_touching_the_database(): void

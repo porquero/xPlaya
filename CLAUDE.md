@@ -145,6 +145,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B004: escritor de junction genérico para `ManyToMany`, self-service (crea también la tabla puente), Editar-origen/Leer-destino, solo relaciones declaradas por un administrador (docs/47) | `Access/Meta/JunctionNaming.php`, `Access/Meta/RelationDefinition.php` (`$isManaged`), `Access/Contract/RelationGatewayInterface.php`/`Infrastructure/Persistence/RelationGateway.php::insertManyToMany()`, `Access/Contract/SchemaGatewayInterface.php`/`Infrastructure/Persistence/SchemaGateway.php::createJunctionTable()`, `Admin/SchemaSynchronizer.php::createManyToManyRelation()`, `Access/DataAccess.php::attachManyToMany()`/`detachManyToMany()`, `Access/Contract/EntityGatewayInterface.php`/`Infrastructure/Persistence/DbalEntityGateway.php::linkViaJunction()`/`unlinkViaJunction()`, `Http/Controller/EntityRelation{Attach,Detach}Controller.php`, `Http/Controller/EntityDetailPageController.php::relatedSections()`, `Http/Controller/SchemaAddRelationPageController.php`, `Resources/views/admin/schema/relation_new.html.twig` |
 | Usuario asignado y equipo con default `true` (con opt-out) para toda entidad de negocio (docs/48) | `Admin/SchemaSynchronizer.php::createEntity()` (`supportsOwnScope`/`supportsTeamScope` con default `true`), `Http/Controller/SchemaCreateEntityPageController.php`, `Command/CreateEntityCommand.php` (`--no-own-scope`/`--no-team-scope`), `Resources/views/admin/schema/entity_new.html.twig`, `Schema/DbEntityMetaProvider.php::toMeta()` (declara la relación `teams` cuando `supportsTeamScope`), `Resources/config/services.yaml` (`EntityAssignController`/`EntityTeamsController`) |
 | B003: ocultar "Nuevo"/"Editar"/"Eliminar" en el CRUD genérico sin el permiso correspondiente (docs/49) | `Access/Contract/DataAccessInterface.php`/`Access/DataAccess.php::canEditAny()`/`isDeletable()`, `Http/Controller/EntityListPageController.php` (`canCreate`/`canEditAny`), `Http/Controller/EntityDetailPageController.php` (`canEdit`/`canDelete`), `Resources/views/entity/list.html.twig`, `Resources/views/entity/detail.html.twig` |
+| B030: búsqueda del CRUD genérico (`?q=`) configurable por entidad, en vez de una lista fija de campos igual para todas (docs/51) | `Access/Meta/EntityMeta.php` (`$searchFields`, `DEFAULT_SEARCH_FIELDS`), `Schema/EntityDefinition.php::searchFields()`, `Schema/Definition/LabelDefinition.php::searchFields()`, `Schema/CompositeEntityMetaProvider.php` (`with*()` reenvían `searchFields`), `Access/DataAccess.php::buildSearchColumns()` |
+| B029: "Nombre" (singular y plural) en la creación de una entidad/campo, siembra automática del labelKey base — incluidos `name`/`detail`, los dos campos implícitos que `createEntity()` agrega sin formulario propio — editar una etiqueta ya puesta sigue siendo exclusivo de `entities/Label` (docs/50) | `Admin/SchemaSynchronizer.php::setLabel()` (privado, con `$plural`) y `createEntity()` (siembra fija `'name'`→"Nombre"/`'detail'`→"Detalle"), `Access/Contract/LabelAdminGatewayInterface.php`, `Infrastructure/Persistence/PdoLabelGateway.php::upsert()`, `Http/Controller/Schema{CreateEntityPage,AddFieldPage}Controller.php`, `Command/{CreateEntity,AddField}Command.php` (`--label-plural`), `Resources/views/admin/schema/{entity_new,field_new}.html.twig` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -219,6 +221,93 @@ cargado: calcula `editableFieldNames()` una sola vez en `__invoke()` (antes se
 repetía dentro de `auditInfo()`) y lo pasa como parámetro. Tests nuevos en
 `DataAccessTest`. Detalle completo, incluida la decisión de alcance, en
 docs/49.
+
+También implementado (B029, docs/50): **"Nombre" en la creación de una
+entidad/campo, con siembra automática del labelKey base** —
+`entity_new.html.twig` gana un campo "Nombre" con el mismo script de
+normalización que ya usaba `field_new.html.twig` (letra por letra) — con
+una diferencia real: el nombre lógico de una entidad se deriva en
+PascalCase (`toPascalCase()`), no camelCase, porque así ya se usaban los
+existentes (`Vendor`, `TaskDefinition`) — con "Esta sí" autocompleta a
+`EstaSi`/`esta_si`. `field_new.html.twig` tenía ya el mismo script pero su
+`<input>` no tenía `name`: el valor se descartaba entero, así que ningún
+campo nacía con una fila en `xplaya_label` pese a sugerirlo — corrección
+de premisa, corregido de una junto con el pedido. `SchemaSynchronizer`
+gana un método **privado** nuevo, `setLabel(entityName, ?logicalName,
+label)`, que `createEntity()`/`addField()` llaman opcionalmente al crear
+(un "Nombre" vacío u omitido no toca nada). Arquitectura:
+`Access/Contract/LabelAdminGatewayInterface` nuevo (solo `upsert()`,
+`INSERT ... ON DUPLICATE KEY UPDATE` sobre `uq_label_key_locale` — revive
+o actualiza una fila cargada a mano desde Label antes de que la
+entidad/campo existiera, en vez de chocar con ella, mismo patrón que
+`RolePermissionAdminGateway`), separado de `LabelGatewayInterface`
+(lectura, sin tocar — evita romper los fakes de
+`LabelResolverTest`/`EntityFormFieldsTest`/`MenuBuilderTest`). Sin tabla ni
+columna nueva: `xplaya_label` (docs/27) ya tenía la forma correcta.
+**Corrección en vivo de Cristian**, sobre una primera versión de esta
+entrega: esa versión también agregaba edición de etiqueta directo en
+`entity_detail.html.twig`/`field_edit.html.twig` — "todo lo relacionado a
+etiquetas debe quedar centralizado en la entidad Label", nunca repartido
+en otras pantallas de administración. Revertido de una:
+`SchemaSetEntityLabelController` se sacó entero (services.yaml y archivo,
+movido a `_to_delete/`), `field_edit.html.twig` volvió a mostrar
+"Etiqueta:" de solo lectura, y `setLabel()` volvió a ser privado —
+modificar una etiqueta ya puesta sigue siendo, exclusivamente, trabajo del
+CRUD genérico de `entities/Label`. Tests nuevos en `SchemaSynchronizerTest`
+(vía `createEntity()`/`addField()` únicamente, ya no llaman a `setLabel()`
+directo). **Estandarización posterior, a pedido de Cristian** ("estandariza
+... también label plural" en la creación de entidad y de campo): los dos
+formularios (`entity_new.html.twig`/`field_new.html.twig`) suman "Nombre
+en plural"/"Nombre del campo en plural" (`labelPlural`, opcional,
+autocompletado ingenuo `+ "s"` editable a mano), `createEntity()`/
+`addField()` ganan el parámetro `?string $labelPlural` y `setLabel()` gana
+`bool $plural = false` (agrega el sufijo `.plural` a la clave:
+`'Vendor.plural'`/`'Vendor.taxId.plural'`). Sin `Http\Labels::fieldPlural()`
+todavía — nada lo consume, esta vuelta solo siembra la fila.
+`--label-plural` en los dos comandos de consola. **Segundo pedido
+posterior**: "agregar por defecto en la entidad Label los labelkey, de
+una entidad que se crea, los campos name y detail" — gap real que
+quedaba: `name`/`detail` son los dos campos que `createEntity()`
+provisiona sin que ningún formulario los pida (a diferencia de un campo
+con `addField()`, que sí tiene su "Nombre" propio), así que no tenían
+labelKey y se mostraban en inglés (`humanize()` → "Name"/"Detail") hasta
+crear la fila a mano — el mismo problema que este trabajo evitaba para la
+entidad misma, sin cerrarlo para estos dos campos. `createEntity()` ahora
+siembra siempre, con texto fijo, `'Vendor.name'` = "Nombre" y
+`'Vendor.detail'` = "Detalle" (mismo `setLabel()`/`upsert()`, no depende
+de si se pasó "Nombre" para la entidad), editable después desde
+`entities/Label` como cualquier otro labelKey. Tests nuevos: siembra al
+crear, y que una fila preexistente se actualiza en vez de duplicarse.
+Detalle completo, incluida la corrección, la estandarización y este
+agregado, en docs/50.
+
+También implementado (B030, docs/51): **búsqueda del CRUD genérico
+(`/entities/{type}?q=...`) configurable por entidad** — pedido en vivo de
+Cristian, viendo que `/entities/Label?q=Onda` no encontraba nada.
+Diagnóstico: no estaba siendo estricta, no buscaba nada —
+`DataAccess::buildSearchColumns()` usaba una lista fija
+(`'name'`/`'description'`/`'firstName'`/`'lastName'`) igual para
+cualquier entidad, y `Label` (`labelKey`/`locale`/`label`) no tiene
+ninguno de esos cuatro — el cruce daba `[]`, una lista de columnas vacía
+se trata como "sin búsqueda" (ya documentado así en el propio método), y
+el término se descartaba en silencio devolviendo todo sin filtrar, sin
+ningún error visible. Presenté dos caminos (parche puntual sumando
+`labelKey`/`label` a la lista fija, vs. declarativo por entidad) y
+Cristian eligió el declarativo. `EntityDefinition` gana `searchFields()`
+(default = la lista fija de siempre, ninguna entidad existente cambia de
+comportamiento), `LabelDefinition` la sobrescribe a `['labelKey',
+'label']`, `EntityMeta` gana `$searchFields` (mismo patrón `null ->
+default` que ya usaba `$detailLayout`), y `buildSearchColumns()` itera
+`$meta->searchFields`. Los cuatro métodos de `CompositeEntityMetaProvider`
+que reconstruyen el `EntityMeta` de una entidad de código al aplicarle
+algo administrable (`withExtraFields`/`withRelations`/`withFormulas`/
+`withDetailLayout`) ahora reenvían `searchFields` explícitamente — sin
+eso, aplicar cualquiera de esos pasos sobre `Label` algún día hubiera
+reintroducido el mismo bug en silencio. Tests nuevos en `DataAccessTest`
+(busca por `label`, busca por `labelKey` exacto). Nota sin tocar: una
+entidad de negocio del Entity Manager tampoco busca por `detail` (solo
+`name`) — mismo mecanismo disponible si hace falta. Detalle completo en
+docs/51.
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el

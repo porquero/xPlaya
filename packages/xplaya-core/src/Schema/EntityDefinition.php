@@ -61,6 +61,26 @@ abstract class EntityDefinition
     abstract public function layout(): Layout;
 
     /**
+     * Nombres logicos que el cuadro de busqueda de EntityListPageController
+     * compara contra el termino (ver EntityMeta::$searchFields). Default
+     * igual al fijo que regia para TODA entidad antes de esto ser
+     * declarable - la mayoria de entidades de codigo (Account, Contact,
+     * Task, User, Team, Role) tiene 'name'/'description' o 'firstName'/
+     * 'lastName', asi que no hace falta sobrescribir nada. Una entidad SIN
+     * ninguno de esos cuatro campos (ver LabelDefinition) debe sobrescribir
+     * esto - de lo contrario buildSearchColumns() no encuentra ninguna
+     * columna real y el termino de busqueda se descarta en silencio, sin
+     * tirar ningun error: se ve como una busqueda "que no anda", nunca como
+     * una excepcion.
+     *
+     * @return array<int, string>
+     */
+    public function searchFields(): array
+    {
+        return EntityMeta::DEFAULT_SEARCH_FIELDS;
+    }
+
+    /**
      * The one and only bridge into the engine. Everything downstream sees
      * the result of this call and never this object.
      */
@@ -82,6 +102,7 @@ abstract class EntityDefinition
                 $this->relations(),
             ),
             layout: $this->layout(),
+            searchFields: $this->searchFields(),
         );
     }
 }

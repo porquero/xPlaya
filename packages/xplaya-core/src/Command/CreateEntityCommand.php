@@ -42,7 +42,9 @@ final class CreateEntityCommand extends Command
             ->addArgument('name', InputArgument::REQUIRED, 'Logical entity name, e.g. "Vendor"')
             ->addArgument('table', InputArgument::REQUIRED, 'Logical table name, unprefixed, e.g. "vendor"')
             ->addOption('own-scope', null, InputOption::VALUE_NEGATABLE, 'Adds assignedUserId and enables the ACL "own" scope', true)
-            ->addOption('team-scope', null, InputOption::VALUE_NEGATABLE, 'Enables the ACL "team" scope (entity_team)', true);
+            ->addOption('team-scope', null, InputOption::VALUE_NEGATABLE, 'Enables the ACL "team" scope (entity_team)', true)
+            ->addOption('label', null, InputOption::VALUE_REQUIRED, 'Display label seeded into xplaya_label as the base labelKey (defaults to the humanize() fallback when omitted)')
+            ->addOption('label-plural', null, InputOption::VALUE_REQUIRED, 'Plural display label seeded into xplaya_label as "EntityName.plural" (omitted entirely when not given)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -58,6 +60,8 @@ final class CreateEntityCommand extends Command
                 $table,
                 supportsOwnScope: (bool) $input->getOption('own-scope'),
                 supportsTeamScope: (bool) $input->getOption('team-scope'),
+                label: $input->getOption('label'),
+                labelPlural: $input->getOption('label-plural'),
             );
         } catch (\LogicException|\InvalidArgumentException $e) {
             $io->error($e->getMessage());

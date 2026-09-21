@@ -62,16 +62,6 @@ final class DataAccess implements DataAccessInterface
 {
     private const TEAMS_KEY = 'teams';
 
-    /**
-     * Campos por defecto para el cuadro de busqueda de
-     * EntityListPageController - fijos por ahora, iguales para cualquier
-     * entidad (el lenguaje de filtros generico, configurable por entidad,
-     * queda reservado para mas adelante). buildSearchColumns() de
-     * mas abajo descarta en silencio el que la entidad no tenga, o que este
-     * actor no pueda leer.
-     */
-    private const DEFAULT_SEARCH_FIELDS = ['name', 'description', 'firstName', 'lastName'];
-
     public function __construct(
         private readonly EntityGatewayInterface $gateway,
         private readonly ScopeResolverInterface $scopeResolver,
@@ -141,16 +131,18 @@ final class DataAccess implements DataAccessInterface
     }
 
     /**
-     * Traduce DEFAULT_SEARCH_FIELDS a columnas fisicas para $meta,
+     * Traduce $meta->searchFields (EntityMeta - antes un default fijo acá
+     * mismo, ahora declarado por cada EntityDefinition, ver su docblock y
+     * el de LabelDefinition::searchFields()) a columnas fisicas,
      * descartando en silencio la que no exista o que este actor no pueda
      * leer - a diferencia de columnForReadableField() (usado arriba para
      * $filters/$orderBy, que SI tira si el llamador pidio explicitamente un
-     * campo invalido), aca 'name'/'description' son un default aplicado a
-     * CUALQUIER entidad, asi que faltar uno de los dos no es un error de
-     * nadie - mismo espiritu que searchLabel() con una relacion inexistente
-     * Devuelve [] sin tocar la base cuando no hay termino de
-     * busqueda - fetchRows()/countRows() ya tratan una lista vacia como
-     * "sin busqueda".
+     * campo invalido), acá una entidad puede legítimamente no tener uno de
+     * sus campos declarados como buscables leíble para este actor, y eso
+     * no es un error de nadie - mismo espíritu que searchLabel() con una
+     * relación inexistente. Devuelve [] sin tocar la base cuando no hay
+     * término de búsqueda - fetchRows()/countRows() ya tratan una lista
+     * vacía como "sin búsqueda".
      *
      * @param array<int, string> $readableForFilters
      * @return array<int, string>
@@ -162,7 +154,7 @@ final class DataAccess implements DataAccessInterface
         }
 
         $columns = [];
-        foreach (self::DEFAULT_SEARCH_FIELDS as $logicalName) {
+        foreach ($meta->searchFields as $logicalName) {
             $field = $meta->fieldByLogicalName($logicalName);
             if ($field === null || $field->visibility === FieldVisibility::Internal || $field->visibility === FieldVisibility::Deprecated) {
                 continue;

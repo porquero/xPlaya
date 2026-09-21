@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Infrastructure\Persistence;
 
 use PDO;
+use Xplaya\Core\Access\Contract\LabelAdminGatewayInterface;
 use Xplaya\Core\Access\Contract\LabelGatewayInterface;
 use Xplaya\Core\Access\Meta\TableNaming;
 
@@ -20,8 +21,15 @@ use Xplaya\Core\Access\Meta\TableNaming;
  * PdoPermissionGateway's caches, so it can never go stale relative to a
  * write made in a later request (see LabelResolverInterface's docblock for
  * why that guarantee matters here specifically).
+ *
+ * Tambien implementa LabelAdminGatewayInterface (upsert()) - la unica
+ * escritura sobre esta tabla, usada por SchemaSynchronizer::setLabel().
+ * findAll() no invalida $this->cache al escribir a proposito: el mismo
+ * request que llama a upsert() nunca necesita releer esa clave en el
+ * mismo aliento (SchemaSynchronizer no resuelve etiquetas), y la
+ * siguiente request arranca con una instancia nueva.
  */
-final class PdoLabelGateway implements LabelGatewayInterface
+final class PdoLabelGateway implements LabelGatewayInterface, LabelAdminGatewayInterface
 {
     /** @var array<string, array<string, string>> */
     private array $cache = [];
@@ -52,5 +60,21 @@ final class PdoLabelGateway implements LabelGatewayInterface
         }
 
         return $this->cache[$locale] = $rows;
+    }
+
+    public function upsert(string $id, string $labelKey, string $locale, string $label): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('label')}
+                (id, label_key, locale, label, created_at, modified_at, deleted)
+             VALUES (:id, :labelKey, :locale, :label, NOW(), NOW(), 0)
+             ON DUPLICATE KEY UPDATE label = VALUES(label), deleted = 0, modified_at = NOW()"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'labelKey' => $labelKey,
+            'locale' => $locale,
+            'label' => $label,
+        ]);
     }
 }

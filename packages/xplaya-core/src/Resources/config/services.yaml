@@ -79,6 +79,11 @@ services:
     Xplaya\Core\Access\Contract\LabelGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway
 
+    # Escritura sobre la misma tabla (upsert()) - alias separado a
+    # proposito, ver el docblock de LabelAdminGatewayInterface.
+    Xplaya\Core\Access\Contract\LabelAdminGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoLabelGateway
+
     Xplaya\Core\Access\LabelResolver: ~
     Xplaya\Core\Access\Contract\LabelResolverInterface:
         alias: Xplaya\Core\Access\LabelResolver
@@ -422,7 +427,16 @@ services:
     # Admin: el unico punto de entrada autorizado de definicion a tabla
     # fisica
     # ------------------------------------------------------------------
-    Xplaya\Core\Admin\SchemaSynchronizer: ~
+    Xplaya\Core\Admin\SchemaSynchronizer:
+        arguments:
+            # Etiqueta ("Nombre") escrita al crear/editar una entidad o
+            # campo (setLabel()) - siempre en el locale default de la
+            # instancia, nunca el de sesion del actor: Admin no puede
+            # importar Http\LocaleContext (regla 13), y esta pantalla es
+            # de administracion, no de uso diario multi-idioma - un
+            # locale distinto se sigue pudiendo cargar a mano desde
+            # entities/Label.
+            $defaultLocale: '%xplaya_core.default_locale%'
     Xplaya\Core\Admin\PermissionAdministrator: ~
     Xplaya\Core\Admin\MenuAdministrator: ~
 

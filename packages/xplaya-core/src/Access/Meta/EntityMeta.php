@@ -50,8 +50,26 @@ final class EntityMeta
      *        xplaya_entity_layout. CompositeEntityMetaProvider es quien reemplaza
      *        esto por el árbol real cuando esa tabla sí tiene una fila para la
      *        entidad.
+     * @param ?array<int, string> $searchFields Nombres logicos que el cuadro de
+     *        busqueda de EntityListPageController compara contra el termino
+     *        (DataAccess::buildSearchColumns() descarta en silencio el que la
+     *        entidad no tenga, o que el actor no pueda leer). null (el default)
+     *        cae en self::DEFAULT_SEARCH_FIELDS - el mismo default fijo que regia
+     *        antes de que esto fuera configurable, asi que una entidad que nunca
+     *        declaro nada propio (EntityDefinition::searchFields(), o una entidad
+     *        de negocio creada desde el Entity Manager) sigue viendose igual.
+     *        Una entidad SIN ninguno de esos campos (Label: labelKey/locale/label,
+     *        ningun name/description/firstName/lastName) necesita declarar los
+     *        suyos - ver LabelDefinition::searchFields() - o el cuadro de busqueda
+     *        queda en silencio sin comparar contra ninguna columna real.
      */
     public readonly DetailLayout $detailLayout;
+
+    /** @var array<int, string> */
+    public readonly array $searchFields;
+
+    /** Mismo default que regia, fijo, antes de que esto fuera declarable por entidad. */
+    public const DEFAULT_SEARCH_FIELDS = ['name', 'description', 'firstName', 'lastName'];
 
     public function __construct(
         public readonly string $name,
@@ -64,8 +82,10 @@ final class EntityMeta
         public readonly ?string $formulaOnCreate = null,
         public readonly ?string $formulaOnUpdate = null,
         ?DetailLayout $detailLayout = null,
+        ?array $searchFields = null,
     ) {
         $this->detailLayout = $detailLayout ?? DetailLayout::fallbackFrom($layout);
+        $this->searchFields = $searchFields ?? self::DEFAULT_SEARCH_FIELDS;
     }
 
     public function fieldByLogicalName(string $logicalName): ?FieldDefinition

@@ -213,6 +213,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 listFields: [...$meta->layout->listFields, ...$extraNames],
                 detailFields: [...$meta->layout->detailFields, ...$extraNames],
             ),
+            searchFields: $meta->searchFields,
         );
     }
 
@@ -231,6 +232,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->layout,
             $meta->formulaOnCreate,
             $meta->formulaOnUpdate,
+            searchFields: $meta->searchFields,
         );
     }
 
@@ -247,6 +249,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->layout,
             $formulas['formulaOnCreate'],
             $formulas['formulaOnUpdate'],
+            searchFields: $meta->searchFields,
         );
     }
 
@@ -264,6 +267,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->formulaOnCreate,
             $meta->formulaOnUpdate,
             DetailLayout::fromStoredArray($tree),
+            searchFields: $meta->searchFields,
         );
     }
 }

@@ -50,7 +50,9 @@ final class AddFieldCommand extends Command
             ->addArgument('type', InputArgument::REQUIRED, sprintf('One of: %s', implode(', ', $supportedTypes)))
             ->addOption('not-null', null, InputOption::VALUE_NONE, 'Marks the field NOT NULL - requires --default')
             ->addOption('default', null, InputOption::VALUE_REQUIRED, 'Explicit default value, required with --not-null')
-            ->addOption('personal-data', null, InputOption::VALUE_NONE, 'Flags the field as holding personal data');
+            ->addOption('personal-data', null, InputOption::VALUE_NONE, 'Flags the field as holding personal data')
+            ->addOption('label', null, InputOption::VALUE_REQUIRED, 'Display label seeded into xplaya_label as "Entity.field" (defaults to the humanize() fallback when omitted)')
+            ->addOption('label-plural', null, InputOption::VALUE_REQUIRED, 'Plural display label seeded into xplaya_label as "Entity.field.plural" (omitted entirely when not given)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -77,6 +79,8 @@ final class AddFieldCommand extends Command
                 nullable: !$input->getOption('not-null'),
                 defaultValue: $input->getOption('default'),
                 isPersonalData: (bool) $input->getOption('personal-data'),
+                label: $input->getOption('label'),
+                labelPlural: $input->getOption('label-plural'),
             );
         } catch (\LogicException|\InvalidArgumentException $e) {
             $io->error($e->getMessage());

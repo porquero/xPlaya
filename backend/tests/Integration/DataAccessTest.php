@@ -110,6 +110,54 @@ final class DataAccessTest extends KernelTestCase
         $this->dataAccess->list('Account', new QueryCriteria(filters: ['creditLimit' => 1]), $this->matias);
     }
 
+    /**
+     * DataAccess::buildSearchColumns() usaba una lista fija ('name',
+     * 'description', 'firstName', 'lastName') para CUALQUIER entidad -
+     * 'Label' (labelKey/locale/label) no tiene ninguno de esos cuatro, así
+     * que un término de búsqueda contra /entities/Label se descartaba en
+     * silencio: nunca comparaba contra ninguna columna real, y devolvía
+     * todo sin filtrar (parecía "no encontrar nada" o "ignorar el
+     * término", nunca un error). Ahora es EntityMeta::$searchFields,
+     * declarado por cada EntityDefinition (LabelDefinition::searchFields()
+     * devuelve ['labelKey', 'label']) - este test prueba el caso real que
+     * lo disparó: buscar "Onda" debe encontrar la fila cuyo `label` la
+     * contiene, sin devolver la que no.
+     */
+    public function test_list_searches_an_entitys_own_declared_fields_not_just_the_generic_defaults(): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted)
+             VALUES ('lbl-onda', 'Vendor.wave', 'es_ES', 'Onda de calor', NOW(), NOW(), 0)",
+        );
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted)
+             VALUES ('lbl-otro', 'Vendor.otro', 'es_ES', 'Otro texto', NOW(), NOW(), 0)",
+        );
+
+        $result = $this->dataAccess->list('Label', new QueryCriteria(search: 'Onda'), $this->camila);
+
+        self::assertSame(1, $result->total);
+        self::assertSame('Onda de calor', $result->rows[0]['label']);
+    }
+
+    /**
+     * El termino tambien debe comparar contra `labelKey` - el otro campo
+     * que LabelDefinition declara buscable, util para encontrar una fila a
+     * partir de la clave exacta ('Vendor.taxId') sin conocer el texto.
+     */
+    public function test_list_search_on_label_also_matches_the_label_key(): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted)
+             VALUES ('lbl-taxid', 'Vendor.taxId', 'es_ES', 'CUIT', NOW(), NOW(), 0)",
+        );
+
+        $result = $this->dataAccess->list('Label', new QueryCriteria(search: 'Vendor.taxId'), $this->camila);
+
+        self::assertSame(1, $result->total);
+        self::assertSame('CUIT', $result->rows[0]['label']);
+    }
+
     public function test_create_inherits_owner_and_teams_from_the_actor(): void
     {
         $id = $this->dataAccess->create('Account', ['name' => 'Nueva cuenta', 'industry' => 'Testing'], $this->matias);

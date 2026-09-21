@@ -13,6 +13,18 @@
         <div class="card-body">
             <form method="post" action="{{ path('xplaya_admin_schema_entity_new') }}">
                 <div class="mb-3">
+                    <label for="entity-label" class="form-label">Nombre</label>
+                    <input type="text" id="entity-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Esta sí">
+                    <small class="form-hint">Escribilo como quieras, con tildes y en tu idioma — completa "Nombre lógico" y "Tabla física" abajo, que podés seguir ajustando a mano. Además queda guardado como la etiqueta de la entidad — para cambiarla más adelante, hacelo desde Entidades &gt; Label.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="entity-label-plural" class="form-label">Nombre en plural</label>
+                    <input type="text" id="entity-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="p. ej. Estas sí">
+                    <small class="form-hint">Se sugiere solo a partir de "Nombre" (agregando una "s"), pero es un punto de partida nomás — corregilo si el plural real es otro (p. ej. "Proveedores", no "Proveedors"). También queda guardado como etiqueta — para cambiarla más adelante, hacelo desde Entidades &gt; Label.</small>
+                </div>
+
+                <div class="mb-3">
                     <label for="field-name" class="form-label">Nombre lógico</label>
                     <input type="text" id="field-name" name="name" class="form-control" value="{{ values.name }}" placeholder="p. ej. Vendor" required>
                     <small class="form-hint">Así se va a llamar la entidad en todo el sistema — API, permisos, formularios.</small>
@@ -49,4 +61,75 @@
             </form>
         </div>
     </div>
+
+    {# Autocompletado de "Nombre lógico"/"Tabla física" a partir de
+       "Nombre" - mismo script, letra por letra, que field_new.html.twig
+       usa para "Nombre del campo" -> "Nombre lógico"/"Columna física" (ver
+       el comentario de ese archivo para el detalle de cada función). Única
+       diferencia real: acá "Nombre" SÍ tiene `name="label"` y viaja al
+       servidor - createEntity() lo guarda como la etiqueta base de la
+       entidad (ver SchemaSynchronizer::setLabel()), no se descarta como en
+       la creación de un campo. "Nombre en plural" viaja como `labelPlural`
+       y se guarda como 'EntityName.plural' - mismo mecanismo, solo que acá
+       la sugerencia automática es un simple "+ s" en vez de derivar del
+       nombre lógico. #}
+    <script>
+        (function () {
+            var labelInput = document.getElementById('entity-label');
+            var labelPluralInput = document.getElementById('entity-label-plural');
+            var nameInput = document.getElementById('field-name');
+            var tableInput = document.getElementById('field-table');
+            if (!labelInput || !nameInput || !tableInput) {
+                return;
+            }
+
+            function stripAccents(text) {
+                return text.normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]', 'g'), '');
+            }
+
+            function tokens(text) {
+                return stripAccents(text)
+                    .replace(/[^a-zA-Z0-9]+/g, ' ')
+                    .trim()
+                    .split(/\s+/)
+                    .filter(function (token) { return token.length > 0; });
+            }
+
+            // PascalCase, no camelCase - a diferencia de "Nombre lógico" de
+            // un CAMPO ('taxId'), el de una ENTIDAD ya se usaba siempre
+            // capitalizado ('Vendor', 'Account', 'TaskDefinition'), palabra
+            // suelta o compuesta.
+            function toPascalCase(words) {
+                return words.map(function (word) {
+                    var lower = word.toLowerCase();
+                    return lower.charAt(0).toUpperCase() + lower.slice(1);
+                }).join('');
+            }
+
+            function toSnakeCase(words) {
+                return words.map(function (word) { return word.toLowerCase(); }).join('_');
+            }
+
+            labelInput.addEventListener('blur', function () {
+                var words = tokens(labelInput.value);
+                if (words.length === 0) {
+                    return;
+                }
+
+                if (nameInput.value === '') {
+                    nameInput.value = toPascalCase(words);
+                }
+                if (tableInput.value === '') {
+                    tableInput.value = toSnakeCase(words);
+                }
+                // Sugerencia ingenua: agregar una "s". No sabe de plurales
+                // irregulares (Proveedor -> "Proveedors" en vez de
+                // "Proveedores") - es un punto de partida editable, mismo
+                // criterio que nameInput/tableInput arriba (solo si está vacío).
+                if (labelPluralInput && labelPluralInput.value === '') {
+                    labelPluralInput.value = labelInput.value + 's';
+                }
+            });
+        })();
+    </script>
 {% endblock %}
