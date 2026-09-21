@@ -343,6 +343,13 @@ services:
     Xplaya\Core\Http\Controller\EntityEditPageController: ~
     Xplaya\Core\Http\Controller\EntityDeletePageController: ~
 
+    # Franja fija de auditoría del detalle: reasignar "Usuario asignado" y
+    # reemplazar "Equipos" sin pasar por el formulario de edición completo.
+    # Bug: quedaron fuera de este archivo desde que se escribieron - fallan
+    # con "does not exist in the container" recién al usarlos de verdad.
+    Xplaya\Core\Http\Controller\EntityAssignController: ~
+    Xplaya\Core\Http\Controller\EntityTeamsController: ~
+
     # Picker/panel de registros relacionados: buscador
     # generico para el widget de seleccion y alta/baja de relaciones
     # HasMany sin tabla de junction.

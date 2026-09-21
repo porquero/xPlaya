@@ -67,7 +67,7 @@ final class FieldEnumValueTest extends KernelTestCase
 
     private function createVendorWithStatusField(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
     }
 

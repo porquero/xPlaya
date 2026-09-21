@@ -142,6 +142,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | "Requerido" como regla de negocio, separada de NOT NULL, con valor de respaldo opcional (docs/45) | `Access/Meta/FieldDefinition.php` (`$required`/`$requiredDefault`), `Access/Contract/{EntityDefinitionGatewayInterface,SchemaGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php::updateFieldRequired()`, `Access/Exception/RequiredFieldMissingException.php`, `Access/RowMapper.php::toColumns()` (`enforceMissingRequired`), `Access/DataAccess.php::create()`/`update()`, `Admin/SchemaSynchronizer.php::setFieldRequired()`, `Http/EventListener/ApiExceptionListener.php`, `Http/Controller/Schema{Add,Edit}FieldPageController.php`, `Resources/views/admin/schema/{field_new,field_edit}.html.twig` |
 | Pestañas "Usuario"/"Sistema" en `/admin/schema/entities`, Usuario por defecto | `Http/Controller/SchemaOverviewPageController.php` (`isCodeDefined()`), `Resources/views/admin/schema/list.html.twig` |
 | Account/Contact convertidas de entidad de código a entidad de usuario (docs/46) | `database/schema.sql` §5c (`xplaya_entity_definition`/`field_definition`/`relation_definition`), `Resources/config/services.yaml` (ya no registran `AccountDefinition`/`ContactDefinition`, que se borraron) |
+| B004: escritor de junction genérico para `ManyToMany`, self-service (crea también la tabla puente), Editar-origen/Leer-destino, solo relaciones declaradas por un administrador (docs/47) | `Access/Meta/JunctionNaming.php`, `Access/Meta/RelationDefinition.php` (`$isManaged`), `Access/Contract/RelationGatewayInterface.php`/`Infrastructure/Persistence/RelationGateway.php::insertManyToMany()`, `Access/Contract/SchemaGatewayInterface.php`/`Infrastructure/Persistence/SchemaGateway.php::createJunctionTable()`, `Admin/SchemaSynchronizer.php::createManyToManyRelation()`, `Access/DataAccess.php::attachManyToMany()`/`detachManyToMany()`, `Access/Contract/EntityGatewayInterface.php`/`Infrastructure/Persistence/DbalEntityGateway.php::linkViaJunction()`/`unlinkViaJunction()`, `Http/Controller/EntityRelation{Attach,Detach}Controller.php`, `Http/Controller/EntityDetailPageController.php::relatedSections()`, `Http/Controller/SchemaAddRelationPageController.php`, `Resources/views/admin/schema/relation_new.html.twig` |
+| Usuario asignado y equipo con default `true` (con opt-out) para toda entidad de negocio (docs/48) | `Admin/SchemaSynchronizer.php::createEntity()` (`supportsOwnScope`/`supportsTeamScope` con default `true`), `Http/Controller/SchemaCreateEntityPageController.php`, `Command/CreateEntityCommand.php` (`--no-own-scope`/`--no-team-scope`), `Resources/views/admin/schema/entity_new.html.twig`, `Schema/DbEntityMetaProvider.php::toMeta()` (declara la relación `teams` cuando `supportsTeamScope`), `Resources/config/services.yaml` (`EntityAssignController`/`EntityTeamsController`) |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -546,6 +548,119 @@ franja, exactamente como ya hace para `User`/`Team` (que nunca tuvieron
 alcance de equipo). Sin cobertura de test para
 `relateViaParentColumns()` (PolymorphicChildren) después de esta ronda:
 Account/Contact eran las únicas dos entidades que la ejercitaban.
+
+También implementado (docs/47, B004): **escritor de junction genérico para
+`ManyToMany`**. El lado de LECTURA (`DataAccess::relate()` ->
+`relateViaJunction()`) ya funcionaba de punta a punta desde antes — lo que
+faltaba era declarar una relación `ManyToMany` NUEVA desde el Entity Manager
+y escribir en su tabla puente (`docs/21 §5/§6` lo dejaba explícitamente
+fuera). Tres decisiones aprobadas de antemano: crear también la tabla
+puente (self-service completo, `SchemaGateway::createJunctionTable()`, misma
+forma que la histórica `account_contact` pero sin su columna `role`);
+permiso `Action::Edit` sobre el ORIGEN + `Action::Read` sobre el DESTINO
+para `attachManyToMany()`/`detachManyToMany()` (nunca `Edit` sobre el
+destino — no se modifica ningún campo suyo); y probarlo contra un par nuevo
+(`Articulo`/`Etiqueta`, solo en tests), dejando la relación de Account/
+Contact (docs/46) intacta. La pieza que evita una segunda ruta de escritura
+sobre `entity_team`/`user_team`/`user_role`: `RelationDefinition::$isManaged`
+(nuevo, default `false`, ningún call site existente cambió) — `true` solo
+para una relación que viene de una fila en `xplaya_relation_definition`;
+`Task.teams`/`User.roles`/etc. siguen siendo hardcodeadas (`isManaged:
+false`) y por lo tanto invisibles para `resolveManyToManyRelation()` (la
+única puerta que comparten los dos métodos nuevos de `DataAccess`) y para el
+panel "registros relacionados" — ya tienen su propia pantalla dentro del
+alta/edición de `User`, y esto nunca les agrega una segunda. Las dos
+columnas de una tabla puente nueva nunca las elige el administrador (a
+diferencia de `fk_column` en `createRelation()`): siguen la misma
+convención que ya usaba en privado `DataAccess::junctionColumnFor()`,
+extraída a `Access/Meta/JunctionNaming::columnFor()` y compartida ahora
+entre el lado que lee y el que escribe/declara, para que las dos mitades
+nunca puedan derivar un nombre de columna distinto para la misma entidad.
+`xplaya_relation_definition` gana `relation_type`/`via_table` (`ALTER TABLE`
+manual pendiente, ver docs/47) y `fk_column` pasa a `NULL`able. El formulario
+"Nueva relación" gana una tercera opción, "Muchos a muchos" — mismo panel
+Twig genérico de "registros relacionados" (`entity/detail.html.twig`), sin
+tocarlo: ya era agnóstico de qué relación renderiza.
+
+También implementado (docs/48): **usuario asignado y equipo siempre
+disponibles en toda entidad de negocio**. La franja fija de auditoría
+(docs/40) mostraba "Usuario asignado"/"Equipos" solo si
+`EntityMeta::$supportsOwnScope`/`$supportsTeamScope` eran `true` —
+`EntityDetailPageController::auditInfo()`/`teams()` ya leían esos flags
+genéricamente, sin cambios ahí. Alcance acotado a entidades de negocio, a
+propósito: `User`/`Team`/`Role` quedan afuera, tal como estaban, sin la
+franja. `Account`/`Contact` (docs/46) y `Task` ya declaraban los dos en
+`true` desde antes; el único camino que todavía dejaba crear una entidad
+de negocio con alguno en `false` era `SchemaSynchronizer::createEntity()`
+— dos checkboxes en `/admin/schema/entities/new` y `--own-scope`/
+`--team-scope` en `xplaya:schema:create-entity`. Primera versión: se
+sacaron del todo, `createEntity()` los forzaba sin excepción. Revisado
+después de probarlo (docs/48 §Revisión) — sacar la opción del todo
+resultaba confuso apenas hiciera falta una entidad auxiliar/técnica sin
+dueño ni equipo de verdad: los dos checkboxes vuelven, tildados por
+defecto, y `createEntity(string $name, string $tableName, bool
+$supportsOwnScope = true, bool $supportsTeamScope = true): void` acepta
+`false` explícito como opt-out; `--own-scope`/`--team-scope` en el
+comando son ahora `InputOption::VALUE_NEGATABLE` (`--no-own-scope`/
+`--no-team-scope`). Sin migración automática contra una base real: si ya
+existía otra entidad de negocio creada antes de esta ronda con algún
+checkbox destildado, sigue con `supports_own_scope`/`supports_team_scope`
+en `0` hasta un `ALTER TABLE`/`UPDATE` manual puntual — la consulta para
+detectar ese caso está en docs/48.
+
+Probando esto en vivo salieron dos bugs preexistentes de docs/40, ninguno
+de esta ronda, invisibles hasta que una entidad del Entity Manager tuvo
+`supportsTeamScope=true` por primera vez (docs/48 §"Dos bugs
+preexistentes"): (1) `EntityAssignController`/`EntityTeamsController`
+nunca se habían agregado a `Resources/config/services.yaml` — este
+proyecto registra cada controlador a mano, sin autodiscovery por carpeta
+— así que reasignar "Usuario asignado"/"Equipos" tiraba
+`InvalidArgumentException` ("does not exist in the container"); (2)
+`DbEntityMetaProvider::toMeta()` (el lado del Entity Manager de
+`EntityMetaProviderInterface`) siempre devolvía `[]` de relaciones
+propias, a diferencia de `TaskDefinition`, que declara `teams` a mano —
+`EntityDetailPageController::teams()` resuelve "Equipos" vía
+`DataAccess::relate($type, $id, 'teams', ...)`, que sin esa
+`RelationDefinition` tira una excepción capturada en silencio: la
+escritura (`EntityTeamsController` -> `replaceTeams()`, directo sobre
+`entity_team`) funcionaba, pero la franja mostraba siempre vacío pase lo
+que pase en la base. Ahora `toMeta()` agrega esa misma
+`RelationDefinition('teams', RelationType::ManyToMany, 'Team', viaTable:
+$this->naming->physical('entity_team'))` cuando `supportsTeamScope` es
+`true` — sin `isManaged` (default `false`), igual que `Task.teams`, justo
+para que `relatedSections()` (B004) NO la sume también al panel genérico
+de "registros relacionados": dos paneles escribiendo la misma tabla es
+exactamente lo que `RelationDefinition::$isManaged` existe para evitar.
+
+Ese segundo fix tenía a su vez un bug propio (docs/48 §"Corrección al
+punto 2", no de docs/40): la primera versión pasaba el `viaTable` LÓGICO
+sin convertir (`'entity_team'` a secas) en vez del FÍSICO. `DataAccess::
+relateViaJunction()` decide si una tabla puente es la genérica
+(`entity_team`, columnas fijas `entity_type`/`entity_id`/`team_id`) o una
+dedicada de B004 (columnas derivadas del nombre de la entidad vía
+`JunctionNaming::columnFor()`) comparando el `viaTable` recibido contra
+`$this->naming->physical('entity_team')` — sin physicalizar de este lado,
+esa comparación daba `false` y "teams" se resolvía como si fuera una
+tabla dedicada, derivando una columna a partir del nombre de la entidad
+tal cual. Para una entidad llamada "Esta sí" (espacio y tilde) eso
+produce un identificador SQL inválido, y el detalle de cualquier registro
+suyo tiraba `Doctrine\DBAL\Exception\SyntaxErrorException` al cargar.
+Arreglo: `$this->naming->physical('entity_team')`, el mismo patrón que
+`EntityDefinition::toMeta()` ya usa para `Task.teams`.
+`JunctionNaming::columnFor()` sigue sin sanitizar nombres con
+espacios/tildes/puntuación para una relación dedicada de verdad, pero
+`SchemaGateway::createJunctionTable()` valida el identificador antes de
+crear esa tabla — ninguna relación dedicada rota llega a existir, así que
+no era ese el camino de este crash y queda fuera de este ítem.
+
+De paso, corregido en el mismo archivo un bug preexistente sin relación
+con lo anterior: cada test de `DbEntityMetaProviderTest` instanciaba
+`DbEntityMetaProvider` con un argumento de menos — el constructor real
+pide un `FieldEnumValueGatewayInterface` obligatorio (sin default) desde
+el trabajo de enum-catalog (B007), y nada lo había notado porque
+`phpunit` no corre en este entorno. Se agregó un `fakeEnumGateway()`
+mínimo (`findAllActive()` devuelve `[]`, alcanza para estos tests) y se
+corrigieron las diez instanciaciones del archivo.
 
 También implementado (docs/43, B007): **catálogo de valores para campos
 `Enum` administrados**. Columna `VARCHAR(100)` de siempre, nunca un

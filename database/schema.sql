@@ -442,7 +442,20 @@ CREATE TABLE xplaya_relation_definition (
     -- Columna fisica agregada a la tabla de many_entity, explicita a
     -- proposito (igual que field_definition.column_name) en vez de
     -- derivada de belongs_to_name - TableNaming no hace esa conversion.
-    fk_column           VARCHAR(64)  NOT NULL,
+    -- NULL para una fila 'ManyToMany' (B004, mas abajo) - esa forma no
+    -- agrega ninguna columna FK a ningun lado.
+    fk_column           VARCHAR(64)  NULL,
+    -- B004: 'ManyToOne' (unica forma hasta acá - insert(), belongs_to_name/
+    -- has_many_name/fk_column con su significado de siempre) o 'ManyToMany'
+    -- (insertManyToMany() - fk_column queda NULL, via_table se completa,
+    -- belongs_to_name/has_many_name pasan a significar "nombre de la
+    -- relacion visto desde many_entity/one_entity", sin que ninguno de los
+    -- dos sea realmente el lado "muchos" - el par no tiene orden real).
+    relation_type       VARCHAR(20)  NOT NULL DEFAULT 'ManyToOne',
+    -- B004: nombre LOGICO (sin prefijo, igual que entity_definition.table_name)
+    -- de la tabla puente dedicada que createManyToManyRelation() creó para
+    -- esta relación - NULL para una fila 'ManyToOne'.
+    via_table           VARCHAR(64)  NULL,
     created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted             TINYINT(1)   NOT NULL DEFAULT 0,

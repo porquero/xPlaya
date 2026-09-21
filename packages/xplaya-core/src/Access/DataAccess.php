@@ -18,6 +18,8 @@ use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\JunctionNaming;
+use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Permission\Action;
@@ -652,13 +654,127 @@ final class DataAccess implements DataAccessInterface
         );
     }
 
+    /**
+     * Delegates to Access\Meta\JunctionNaming - shared with
+     * Admin\SchemaSynchronizer::createManyToManyRelation() (B004's write/
+     * declaration side) precisely so the two can never derive different
+     * column names for the same entity. See that class's docblock.
+     */
     private function junctionColumnFor(string $entityName): string
     {
-        // account_contact holds account_id / contact_id: the entity name in
-        // snake_case, plus _id. Phase 2's Entity Manager will need this to
-        // be declared on the relation rather than derived, but deriving it
-        // is honest for the one dedicated junction table that exists today.
-        return strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $entityName) ?? $entityName) . '_id';
+        return JunctionNaming::columnFor($entityName);
+    }
+
+    /**
+     * B004: links $sourceId to $targetId through a ManyToMany relation's
+     * dedicated junction table - the "Seleccionar registros relacionados"
+     * button's write path for a relation type relate() could already READ
+     * (relateViaJunction()) but nothing could ever WRITE to. Approved
+     * permission model (Q2): Action::Edit on the SOURCE record - the same
+     * boundary editing any of its own fields already requires - and only
+     * Action::Read on the TARGET, since no field of the target is actually
+     * modified (unlike EntityRelationAttachController's FK-update path for
+     * a plain HasMany, which needs Edit on the target because it is
+     * literally writing the target's own FK column).
+     *
+     * Only reaches a relation with RelationDefinition::$isManaged true - see
+     * that property's docblock for why a hardcoded ManyToMany (Task.teams,
+     * User.roles, etc.) can never reach this generic write path.
+     *
+     * Idempotent by design (EntityGatewayInterface::linkViaJunction()'s own
+     * tombstone-safe upsert): attaching an already-attached pair is a no-op,
+     * never a duplicate-key error.
+     */
+    public function attachManyToMany(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
+    {
+        $relation = $this->resolveManyToManyRelation($sourceEntityType, $relationName);
+
+        $this->requireEditAccessToRow($sourceEntityType, $sourceId, $actor);
+
+        if ($this->find($relation->targetEntity, $targetId, $actor) === null) {
+            throw new AccessDeniedException($relation->targetEntity, Action::Read, $targetId);
+        }
+
+        $this->gateway->linkViaJunction(
+            $relation->viaTable,
+            $this->junctionColumnFor($sourceEntityType),
+            $sourceId,
+            $this->junctionColumnFor($relation->targetEntity),
+            $targetId,
+        );
+    }
+
+    /** The "Quitar" button's write path for a ManyToMany relation - see attachManyToMany() for the shared permission model and scope. */
+    public function detachManyToMany(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
+    {
+        $relation = $this->resolveManyToManyRelation($sourceEntityType, $relationName);
+
+        $this->requireEditAccessToRow($sourceEntityType, $sourceId, $actor);
+
+        if ($this->find($relation->targetEntity, $targetId, $actor) === null) {
+            throw new AccessDeniedException($relation->targetEntity, Action::Read, $targetId);
+        }
+
+        $this->gateway->unlinkViaJunction(
+            $relation->viaTable,
+            $this->junctionColumnFor($sourceEntityType),
+            $sourceId,
+            $this->junctionColumnFor($relation->targetEntity),
+            $targetId,
+        );
+    }
+
+    /**
+     * Resolves $relationName on $sourceEntityType to a genuinely
+     * admin-declared, dedicated-junction ManyToMany relation, or throws -
+     * the one gate attachManyToMany()/detachManyToMany() share.
+     * $relation->isManaged rules out every hardcoded ManyToMany
+     * (Task.teams, User.roles/teams, Team.users, Role.users): those already
+     * have their own dedicated write path and UI (Access\DataAccess::
+     * replaceTeams(), HumanUserGatewayInterface::replaceUserTeams()) - this
+     * method existing at all must never open a second, competing way to
+     * write to entity_team/user_team/user_role.
+     */
+    private function resolveManyToManyRelation(string $sourceEntityType, string $relationName): RelationDefinition
+    {
+        $sourceMeta = $this->entities->get($sourceEntityType);
+        $relation = $sourceMeta->relation($relationName);
+
+        if ($relation === null || $relation->type !== RelationType::ManyToMany || $relation->viaTable === null || !$relation->isManaged) {
+            throw new \InvalidArgumentException(sprintf(
+                '"%s" has no attachable many-to-many relation "%s".',
+                $sourceEntityType,
+                $relationName,
+            ));
+        }
+
+        return $relation;
+    }
+
+    /**
+     * Same row+role resolution update() itself runs before writing, exposed
+     * here as its own check with no write attached - attachManyToMany()/
+     * detachManyToMany() need exactly this authorization (Edit on the
+     * source record) without update()'s payload-to-columns machinery, which
+     * a junction write has no use for. Deliberately duplicated rather than
+     * extracted for update() to share, same reasoning as
+     * editableFieldNames()'s own docblock: update() needs the fetched row
+     * for the write itself, this only ever needs to know whether access
+     * exists at all.
+     */
+    private function requireEditAccessToRow(string $entityType, string $id, UserContext $actor): void
+    {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
+
+        $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
+        if ($row === null) {
+            throw new AccessDeniedException($entityType, Action::Edit, $id);
+        }
+
+        if ($this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Edit, $row) === []) {
+            throw new AccessDeniedException($entityType, Action::Edit, $id);
+        }
     }
 
     /**

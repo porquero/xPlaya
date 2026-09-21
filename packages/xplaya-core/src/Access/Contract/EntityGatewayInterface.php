@@ -104,6 +104,20 @@ interface EntityGatewayInterface
     public function replaceTeams(string $entityType, string $entityId, array $teamIds): void;
 
     /**
+     * B004: links one pair through a dedicated ManyToMany junction table -
+     * the write counterpart of fetchRowsViaJunction(). Implementations must
+     * UPDATE rather than INSERT when a row already exists for the pair,
+     * even a soft-deleted one - same tombstone-safe reasoning as
+     * replaceTeams() (the unique key does not include `deleted`) - and must
+     * be a no-op (never a duplicate-key error) when the pair is already
+     * linked and not deleted.
+     */
+    public function linkViaJunction(string $junctionTable, string $sourceColumn, string $sourceId, string $targetColumn, string $targetId): void;
+
+    /** Soft-deletes the pair's row in the junction table - never a physical DELETE, same as softDelete(). */
+    public function unlinkViaJunction(string $junctionTable, string $sourceColumn, string $sourceId, string $targetColumn, string $targetId): void;
+
+    /**
      * @template T
      * @param callable(): T $operation
      * @return T

@@ -45,8 +45,12 @@ final class SchemaCreateEntityPageController
     public function __invoke(Request $request): Response
     {
         if (!$request->isMethod('POST')) {
+            // ownScope/teamScope nacen tildados: el caso común es una
+            // entidad de negocio, que SIEMPRE quiere la franja de
+            // auditoría - destildar es la excepción explícita para una
+            // entidad auxiliar/técnica, no el default.
             return new Response($this->twig->render('@XplayaCore/admin/schema/entity_new.html.twig', [
-                'values' => ['name' => '', 'table' => '', 'ownScope' => false, 'teamScope' => false],
+                'values' => ['name' => '', 'table' => '', 'ownScope' => true, 'teamScope' => true],
                 'error' => null,
             ]));
         }

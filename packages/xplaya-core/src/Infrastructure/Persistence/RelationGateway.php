@@ -24,7 +24,7 @@ final class RelationGateway implements RelationGatewayInterface
     public function findAll(): array
     {
         $stmt = $this->pdo->query(
-            "SELECT many_entity, one_entity, belongs_to_name, has_many_name, fk_column
+            "SELECT many_entity, one_entity, belongs_to_name, has_many_name, fk_column, relation_type, via_table
              FROM {$this->naming->physical('relation_definition')}
              WHERE deleted = 0"
         );
@@ -37,6 +37,8 @@ final class RelationGateway implements RelationGatewayInterface
                 'belongsToName' => $row['belongs_to_name'],
                 'hasManyName' => $row['has_many_name'],
                 'fkColumn' => $row['fk_column'],
+                'relationType' => $row['relation_type'],
+                'viaTable' => $row['via_table'],
             ];
         }
 
@@ -78,8 +80,8 @@ final class RelationGateway implements RelationGatewayInterface
     ): void {
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('relation_definition')}
-                (id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column, created_at, modified_at, deleted)
-             VALUES (:id, :manyEntity, :oneEntity, :belongsToName, :hasManyName, :fkColumn, NOW(), NOW(), 0)"
+                (id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column, relation_type, via_table, created_at, modified_at, deleted)
+             VALUES (:id, :manyEntity, :oneEntity, :belongsToName, :hasManyName, :fkColumn, 'ManyToOne', NULL, NOW(), NOW(), 0)"
         );
         $stmt->execute([
             'id' => $id,
@@ -88,6 +90,29 @@ final class RelationGateway implements RelationGatewayInterface
             'belongsToName' => $belongsToName,
             'hasManyName' => $hasManyName,
             'fkColumn' => $fkColumn,
+        ]);
+    }
+
+    public function insertManyToMany(
+        string $id,
+        string $entityA,
+        string $relationNameOnA,
+        string $entityB,
+        string $relationNameOnB,
+        string $viaTable,
+    ): void {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('relation_definition')}
+                (id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column, relation_type, via_table, created_at, modified_at, deleted)
+             VALUES (:id, :entityA, :entityB, :relationNameOnA, :relationNameOnB, NULL, 'ManyToMany', :viaTable, NOW(), NOW(), 0)"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'entityA' => $entityA,
+            'entityB' => $entityB,
+            'relationNameOnA' => $relationNameOnA,
+            'relationNameOnB' => $relationNameOnB,
+            'viaTable' => $viaTable,
         ]);
     }
 

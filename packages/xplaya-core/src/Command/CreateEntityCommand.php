@@ -19,6 +19,11 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * No UI exists yet, so this is the only door - same
  * reasoning as CreateApiCredentialCommand. Fields are added
  * afterward, one at a time, with xplaya:schema:add-field.
+ *
+ * --own-scope/--team-scope son ahora VALUE_NEGATABLE: por defecto `true`
+ * (igual que createEntity()), y `--no-own-scope`/`--no-team-scope` es el
+ * opt-out explícito para una entidad auxiliar/técnica que de verdad no
+ * necesita dueño ni equipo.
  */
 #[AsCommand(
     name: 'xplaya:schema:create-entity',
@@ -36,8 +41,8 @@ final class CreateEntityCommand extends Command
         $this
             ->addArgument('name', InputArgument::REQUIRED, 'Logical entity name, e.g. "Vendor"')
             ->addArgument('table', InputArgument::REQUIRED, 'Logical table name, unprefixed, e.g. "vendor"')
-            ->addOption('own-scope', null, InputOption::VALUE_NONE, 'Adds assignedUserId and enables the ACL "own" scope')
-            ->addOption('team-scope', null, InputOption::VALUE_NONE, 'Enables the ACL "team" scope (entity_team)');
+            ->addOption('own-scope', null, InputOption::VALUE_NEGATABLE, 'Adds assignedUserId and enables the ACL "own" scope', true)
+            ->addOption('team-scope', null, InputOption::VALUE_NEGATABLE, 'Enables the ACL "team" scope (entity_team)', true);
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int

@@ -71,7 +71,7 @@ final class FieldTypeChangeTest extends KernelTestCase
 
     private function seedVendorWithAmount(int $rows): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'amount', 'amount', FieldType::Int, nullable: true);
 
         for ($i = 1; $i <= $rows; $i++) {
@@ -154,7 +154,7 @@ final class FieldTypeChangeTest extends KernelTestCase
 
     public function test_an_unsupported_type_transition_is_rejected_before_touching_the_database(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: true);
 
         $this->expectException(\InvalidArgumentException::class);

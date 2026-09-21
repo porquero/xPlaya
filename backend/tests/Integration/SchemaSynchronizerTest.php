@@ -8,8 +8,10 @@ use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Access\Permission\UserType;
@@ -68,15 +70,16 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_creating_an_entity_produces_a_verified_ready_table(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: true, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         $definition = $this->connection->fetchAssociative(
-            'SELECT is_ready, supports_own_scope FROM xplaya_entity_definition WHERE name = ?',
+            'SELECT is_ready, supports_own_scope, supports_team_scope FROM xplaya_entity_definition WHERE name = ?',
             ['Vendor'],
         );
         self::assertNotFalse($definition);
         self::assertSame(1, (int) $definition['is_ready']);
         self::assertSame(1, (int) $definition['supports_own_scope']);
+        self::assertSame(1, (int) $definition['supports_team_scope']);
 
         $columns = $this->connection->fetchFirstColumn(
             "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
@@ -105,7 +108,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_creating_an_entity_provisions_default_name_and_detail_fields(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         $meta = $this->entities->get('Vendor');
 
@@ -134,7 +137,34 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertNotSame('', $vendorId);
     }
 
-    public function test_an_entity_without_own_scope_gets_no_assigned_user_id_column(): void
+    /**
+     * supportsOwnScope/supportsTeamScope tienen default `true` en
+     * createEntity() (revisado tras la primera versión de esto, que los
+     * forzaba sin excepción): quien no pasa nada obtiene la franja fija
+     * de auditoría de entrada, sin tener que pensarlo - el caso común es
+     * una entidad de negocio.
+     */
+    public function test_creating_an_entity_defaults_to_own_and_team_scope(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $columns = $this->connection->fetchFirstColumn(
+            "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
+        );
+        self::assertContains('assigned_user_id', $columns);
+
+        $meta = $this->entities->get('Vendor');
+        self::assertTrue($meta->supportsOwnScope);
+        self::assertTrue($meta->supportsTeamScope);
+    }
+
+    /**
+     * El opt-out explícito sigue andando - para una entidad auxiliar/
+     * técnica que de verdad no necesita dueño ni equipo (el checkbox
+     * destildado en el formulario, o `--no-own-scope`/`--no-team-scope`
+     * en el comando de consola llegan acá igual, como `false` explícito).
+     */
+    public function test_creating_an_entity_can_opt_out_of_own_and_team_scope(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
 
@@ -142,20 +172,23 @@ final class SchemaSynchronizerTest extends KernelTestCase
             "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
         );
         self::assertNotContains('assigned_user_id', $columns);
-        self::assertFalse($this->entities->get('Vendor')->supportsOwnScope);
+
+        $meta = $this->entities->get('Vendor');
+        self::assertFalse($meta->supportsOwnScope);
+        self::assertFalse($meta->supportsTeamScope);
     }
 
     public function test_creating_the_same_entity_name_twice_is_rejected(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         $this->expectException(\LogicException::class);
-        $this->synchronizer->createEntity('Vendor', 'vendor_two', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor_two');
     }
 
     public function test_adding_a_nullable_field_is_instant_and_verified(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
         $column = $this->connection->fetchAssociative(
@@ -173,7 +206,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_a_not_null_field_without_a_default_is_rejected_before_touching_the_database(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         try {
             $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false);
@@ -190,7 +223,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_a_not_null_field_with_an_explicit_default_is_instant_and_applies_to_new_rows(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false, defaultValue: '1');
 
         $this->connection->executeStatement(
@@ -202,7 +235,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_id_field_type_is_rejected(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         try {
             $this->synchronizer->addField('Vendor', 'xId', 'x_id', FieldType::Id, nullable: true);
@@ -219,7 +252,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_enum_field_is_accepted_when_nullable_without_default(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
 
         $column = $this->connection->fetchAssociative(
@@ -235,7 +268,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_enum_field_cannot_be_not_null_at_creation(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         try {
             $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: false, defaultValue: 'not_started');
@@ -252,7 +285,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_enum_field_cannot_have_a_default_at_creation(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         try {
             $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true, defaultValue: 'not_started');
@@ -270,7 +303,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_the_same_field_cannot_be_added_twice(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
@@ -286,7 +319,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_a_created_entity_is_fully_usable_through_the_real_permission_engine(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
         // No manual INSERT into xplaya_role_permission here anymore:
@@ -318,7 +351,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_creating_an_entity_grants_full_access_only_to_flagged_roles(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         $adminGrants = $this->connection->fetchAllAssociative(
             'SELECT action, access_level FROM xplaya_role_permission WHERE role_id = ? AND entity_type = ? ORDER BY action',
@@ -356,8 +389,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_search_label_excludes_records_already_pointing_at_the_given_relation_source(): void
     {
-        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
-        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Padre', 'padre');
+        $this->synchronizer->createEntity('Hijo', 'hijo');
         $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
 
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
@@ -386,8 +419,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_search_label_degrades_gracefully_when_the_exclude_relation_does_not_exist(): void
     {
-        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
-        $this->synchronizer->createEntity('Otro', 'otro', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Hijo', 'hijo');
+        $this->synchronizer->createEntity('Otro', 'otro');
 
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
         $hijoId = $this->dataAccess->create('Hijo', ['name' => 'Hijo Cualquiera'], $camila);
@@ -408,8 +441,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_search_label_only_unassigned_excludes_records_already_pointing_at_any_source(): void
     {
-        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
-        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Padre', 'padre');
+        $this->synchronizer->createEntity('Hijo', 'hijo');
         $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
 
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
@@ -435,7 +468,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_deleting_an_entity_hides_it_but_keeps_the_table_and_its_data(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
         $vendorId = $this->dataAccess->create('Vendor', ['name' => 'Acme'], $camila);
 
@@ -522,7 +555,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_deleting_a_field_hides_it_but_keeps_the_column_and_its_data(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
         $vendorId = $this->dataAccess->create('Vendor', ['name' => 'Acme', 'taxId' => '123'], $camila);
@@ -542,7 +575,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_deleting_an_unknown_field_is_rejected(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->deleteField('Vendor', 'notAField');
@@ -556,8 +589,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_deleting_a_relations_fk_field_does_not_touch_the_relation(): void
     {
-        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
-        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Padre', 'padre');
+        $this->synchronizer->createEntity('Hijo', 'hijo');
         $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
 
         $this->synchronizer->deleteField('Hijo', 'papaId');
@@ -571,8 +604,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_deleting_a_relation_leaves_its_fk_field_untouched(): void
     {
-        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
-        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Padre', 'padre');
+        $this->synchronizer->createEntity('Hijo', 'hijo');
         $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
 
         // El pedido puede llegar en cualquier orden de par - deleteRelation()
@@ -593,8 +626,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_deleting_an_unknown_relation_is_rejected(): void
     {
-        $this->synchronizer->createEntity('Padre', 'padre', supportsOwnScope: false, supportsTeamScope: false);
-        $this->synchronizer->createEntity('Hijo', 'hijo', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Padre', 'padre');
+        $this->synchronizer->createEntity('Hijo', 'hijo');
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->deleteRelation('Padre', 'Hijo');
@@ -602,7 +635,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_editing_a_field_updates_default_value_and_personal_data(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false, defaultValue: '1');
 
         $this->synchronizer->editField('Vendor', 'active', newDefaultValue: '0', isPersonalData: true, relaxToNullable: false);
@@ -625,7 +658,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_editing_a_field_can_relax_not_null_to_nullable(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false, defaultValue: '1');
 
         $this->synchronizer->editField('Vendor', 'active', newDefaultValue: '1', isPersonalData: false, relaxToNullable: true);
@@ -646,7 +679,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_editing_a_field_can_require_not_null_and_backfills_existing_nulls(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
         // Dos filas: una con el campo cargado, otra vacía - la que importa
@@ -684,7 +717,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_requiring_not_null_without_a_default_is_rejected(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -697,7 +730,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         // aceptan DEFAULT salvo NULL) - así que nunca puede satisfacer "NOT
         // NULL con un default explícito" tampoco. Sin JS, el checkbox ya no
         // se muestra para este tipo; esto es la defensa del lado servidor.
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'notes', 'notes', FieldType::Text, nullable: true);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -706,7 +739,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_requiring_not_null_on_an_already_not_null_field_is_a_no_op(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'active', 'active', FieldType::Bool, nullable: false, defaultValue: '1');
 
         $backfilled = $this->synchronizer->editField('Vendor', 'active', newDefaultValue: '1', isPersonalData: false, relaxToNullable: false, requireNotNull: true);
@@ -721,7 +754,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         // (addField() ya lo exige) y acá: ni el DEFAULT de la columna ni el
         // backfill pasan por RowMapper::assertEnumValue() contra su
         // catálogo.
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -730,7 +763,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_editing_a_text_field_rejects_a_non_null_default(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'notes', 'notes', FieldType::Text, nullable: true);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -743,7 +776,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         // es sincrónico, así que changeFieldType() ya deja el job en
         // "applied" antes de volver - sin filas que backfillear, no hace
         // falta ninguna manipulación de xplaya_schema_job.
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'oldStatus', 'old_status', FieldType::Int, nullable: true);
         $jobId = $this->synchronizer->changeFieldType('Vendor', 'oldStatus', 'status', 'status', FieldType::Text);
         $this->synchronizer->contractFieldTypeChange($jobId);
@@ -758,7 +791,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_setting_a_field_required_persists_it_without_touching_the_column(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
         $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, 'N/A');
@@ -782,7 +815,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_unsetting_required_clears_it(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
         $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, 'N/A');
 
@@ -802,7 +835,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_a_long_text_field_can_be_required_with_a_business_default(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'notes', 'notes', FieldType::Text, nullable: true);
 
         $this->synchronizer->setFieldRequired('Vendor', 'notes', true, '(sin notas)');
@@ -814,7 +847,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_an_enum_field_can_be_required_with_a_business_default(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
 
         $this->synchronizer->setFieldRequired('Vendor', 'status', true, 'not_started');
@@ -826,7 +859,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_setting_required_on_an_unknown_field_is_rejected(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->setFieldRequired('Vendor', 'notAField', true, null);
@@ -834,7 +867,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_setting_required_on_a_deprecated_field_is_rejected(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'oldStatus', 'old_status', FieldType::Int, nullable: true);
         $jobId = $this->synchronizer->changeFieldType('Vendor', 'oldStatus', 'status', 'status', FieldType::Text);
         $this->synchronizer->contractFieldTypeChange($jobId);
@@ -852,7 +885,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_create_rejects_a_missing_required_field_without_a_business_default(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
         $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, null);
 
@@ -864,7 +897,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_create_autofills_a_missing_required_field_with_its_business_default(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
         $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, 'N/A');
 
@@ -877,7 +910,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_create_accepts_an_explicit_value_for_a_required_field_over_its_default(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
         $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, 'N/A');
 
@@ -890,7 +923,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
     public function test_create_not_required_leaves_the_field_untouched_when_absent(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
 
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
@@ -907,7 +940,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_update_does_not_enforce_a_required_field_absent_from_the_payload(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
         $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, null);
 
@@ -930,7 +963,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_update_rejects_emptying_a_required_field_without_a_business_default(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'taxId', 'tax_id', FieldType::String, nullable: true);
         $this->synchronizer->setFieldRequired('Vendor', 'taxId', true, null);
 
@@ -950,7 +983,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_a_required_enum_field_autofills_with_its_business_default_bypassing_the_catalog(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'status', 'status', FieldType::Enum, nullable: true);
         $this->synchronizer->setFieldRequired('Vendor', 'status', true, 'not_started');
 
@@ -959,5 +992,211 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
         $vendor = $this->dataAccess->find('Vendor', $id, $camila);
         self::assertSame('not_started', $vendor['status'], 'el catálogo sigue vacío - el respaldo se escribe igual, sin validarlo contra él');
+    }
+
+    // ------------------------------------------------------------------
+    // B004 - Escritor de junction genérico para ManyToMany. A propósito
+    // probado contra un par de entidades nuevo (Articulo/Etiqueta), nunca
+    // contra Account/Contact - decisión explícita de Cristian de dejar esa
+    // conversión tal cual quedó.
+    // ------------------------------------------------------------------
+
+    public function test_creating_a_many_to_many_relation_creates_a_verified_junction_table(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+
+        $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'articulo_etiqueta');
+
+        $columns = $this->connection->fetchFirstColumn(
+            "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_articulo_etiqueta'",
+        );
+        self::assertEqualsCanonicalizing(['id', 'articulo_id', 'etiqueta_id', 'deleted'], $columns);
+
+        $articulo = $this->entities->get('Articulo');
+        $etiqueta = $this->entities->get('Etiqueta');
+
+        $etiquetasRelation = $articulo->relation('etiquetas');
+        self::assertNotNull($etiquetasRelation);
+        self::assertSame(RelationType::ManyToMany, $etiquetasRelation->type);
+        self::assertSame('Etiqueta', $etiquetasRelation->targetEntity);
+        self::assertTrue($etiquetasRelation->isManaged, 'B004: distingue esta relación de una hardcodeada como Task.teams');
+
+        $articulosRelation = $etiqueta->relation('articulos');
+        self::assertNotNull($articulosRelation);
+        self::assertSame(RelationType::ManyToMany, $articulosRelation->type);
+        self::assertSame('Articulo', $articulosRelation->targetEntity);
+    }
+
+    public function test_creating_a_many_to_many_relation_with_itself_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->createManyToManyRelation('Articulo', 'relacionados', 'Articulo', 'relacionadosTambien', 'articulo_articulo');
+    }
+
+    public function test_creating_a_second_relation_between_the_same_pair_is_rejected_for_many_to_many_too(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+        $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'articulo_etiqueta');
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->createManyToManyRelation('Etiqueta', 'otraVez', 'Articulo', 'otraVezTambien', 'otra_tabla');
+    }
+
+    public function test_creating_a_many_to_many_relation_rejects_the_reserved_entity_team_table_name(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'entity_team');
+    }
+
+    public function test_creating_a_many_to_many_relation_rejects_a_name_collision(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+
+        // 'name' ya existe en Articulo - createEntity() lo provisiona por
+        // defecto en toda entidad nueva.
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->createManyToManyRelation('Articulo', 'name', 'Etiqueta', 'articulos', 'articulo_etiqueta');
+    }
+
+    public function test_attach_and_detach_link_and_unlink_through_the_generic_junction_writer(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+        $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'articulo_etiqueta');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $articuloId = $this->dataAccess->create('Articulo', ['name' => 'Camisa'], $camila);
+        $etiquetaId = $this->dataAccess->create('Etiqueta', ['name' => 'Oferta'], $camila);
+
+        $this->dataAccess->attachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $camila);
+
+        $etiquetas = $this->dataAccess->relate('Articulo', $articuloId, 'etiquetas', new QueryCriteria(), $camila);
+        self::assertCount(1, $etiquetas->rows);
+        self::assertSame($etiquetaId, $etiquetas->rows[0]['id']);
+
+        $articulos = $this->dataAccess->relate('Etiqueta', $etiquetaId, 'articulos', new QueryCriteria(), $camila);
+        self::assertCount(1, $articulos->rows, 'la relación se lee igual desde el otro lado, sin escribir nada más');
+        self::assertSame($articuloId, $articulos->rows[0]['id']);
+
+        $this->dataAccess->detachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $camila);
+
+        $etiquetasDespues = $this->dataAccess->relate('Articulo', $articuloId, 'etiquetas', new QueryCriteria(), $camila);
+        self::assertCount(0, $etiquetasDespues->rows);
+    }
+
+    public function test_attaching_the_same_pair_twice_is_idempotent(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+        $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'articulo_etiqueta');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $articuloId = $this->dataAccess->create('Articulo', ['name' => 'Camisa'], $camila);
+        $etiquetaId = $this->dataAccess->create('Etiqueta', ['name' => 'Oferta'], $camila);
+
+        $this->dataAccess->attachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $camila);
+        $this->dataAccess->attachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $camila);
+
+        $count = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM xplaya_articulo_etiqueta WHERE deleted = 0');
+        self::assertSame(1, $count, 'un segundo attach del mismo par no debe duplicar la fila');
+    }
+
+    public function test_reattaching_after_a_detach_reuses_the_tombstoned_row(): void
+    {
+        // Mismo motivo que replaceTeams(): la unique key no incluye
+        // `deleted`, así que un INSERT ciego después de un detach
+        // colisionaría con la fila ya borrada lógicamente en vez de
+        // reactivarla.
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+        $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'articulo_etiqueta');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $articuloId = $this->dataAccess->create('Articulo', ['name' => 'Camisa'], $camila);
+        $etiquetaId = $this->dataAccess->create('Etiqueta', ['name' => 'Oferta'], $camila);
+
+        $this->dataAccess->attachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $camila);
+        $this->dataAccess->detachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $camila);
+        $this->dataAccess->attachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $camila);
+
+        $rows = $this->connection->fetchAllAssociative('SELECT deleted FROM xplaya_articulo_etiqueta');
+        self::assertCount(1, $rows, 'una sola fila física para el par, nunca una nueva por cada attach/detach');
+        self::assertSame(0, (int) $rows[0]['deleted']);
+    }
+
+    /**
+     * Q2, el permiso aprobado: Editar sobre el origen. Un actor que solo
+     * puede leer Articulo (y Etiqueta) no puede relacionarlos.
+     */
+    public function test_attach_requires_edit_on_the_source_record(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+        $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'articulo_etiqueta');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $articuloId = $this->dataAccess->create('Articulo', ['name' => 'Camisa'], $camila);
+        $etiquetaId = $this->dataAccess->create('Etiqueta', ['name' => 'Oferta'], $camila);
+
+        $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, is_synthetic) VALUES ('role-solo-lectura', 'Solo lectura', 0)");
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level) VALUES
+                ('role-solo-lectura', 'Articulo', 'read', 'all'),
+                ('role-solo-lectura', 'Etiqueta', 'read', 'all')",
+        );
+        $lector = new UserContext('user-lector', ['role-solo-lectura'], [], UserType::Regular);
+
+        $this->expectException(AccessDeniedException::class);
+        $this->dataAccess->attachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $lector);
+    }
+
+    /**
+     * Q2, la otra mitad: sobre el destino alcanza con Leer - Editar ahí no
+     * hace falta, porque ningún campo del destino se modifica.
+     */
+    public function test_attach_only_requires_read_not_edit_on_the_target_record(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+        $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
+        $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'articulo_etiqueta');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $articuloId = $this->dataAccess->create('Articulo', ['name' => 'Camisa'], $camila);
+        $etiquetaId = $this->dataAccess->create('Etiqueta', ['name' => 'Oferta'], $camila);
+
+        $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, is_synthetic) VALUES ('role-editor-articulo', 'Editor de artículo', 0)");
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level) VALUES
+                ('role-editor-articulo', 'Articulo', 'read', 'all'),
+                ('role-editor-articulo', 'Articulo', 'edit', 'all'),
+                ('role-editor-articulo', 'Etiqueta', 'read', 'all')",
+        );
+        $editor = new UserContext('user-editor', ['role-editor-articulo'], [], UserType::Regular);
+
+        $this->dataAccess->attachManyToMany('Articulo', $articuloId, 'etiquetas', $etiquetaId, $editor);
+
+        $etiquetas = $this->dataAccess->relate('Articulo', $articuloId, 'etiquetas', new QueryCriteria(), $camila);
+        self::assertCount(1, $etiquetas->rows, 'attach exitoso sin permiso de Editar sobre el destino - solo Leer alcanza');
+    }
+
+    /**
+     * RelationDefinition::$isManaged es la única puerta - una relación
+     * ManyToMany hardcodeada (Task.teams) nunca llega a este mecanismo
+     * genérico, tenga o no permiso el actor.
+     */
+    public function test_attach_rejects_a_hardcoded_many_to_many_relation(): void
+    {
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->dataAccess->attachManyToMany('Task', 'task-followup', 'teams', 'team-anything', $camila);
     }
 }

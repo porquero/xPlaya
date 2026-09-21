@@ -15,6 +15,7 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\Layout;
 use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Access\Meta\TableNaming;
 
 /**
  * Combines the two origins that resolved the bootstrapping cycle
@@ -47,6 +48,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         private readonly EntityFormulaGatewayInterface $entityFormulas,
         private readonly RelationGatewayInterface $relations,
         private readonly LayoutGatewayInterface $layouts,
+        private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
 
@@ -99,22 +101,52 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
 
         // Relaciones administradas: cada fila de
         // xplaya_relation_definition aporta DOS RelationDefinition, una
-        // por lado - BelongsTo en la entidad "muchos" (la que tiene la
-        // columna FK), HasMany en la entidad "uno" - igual que ya conviven
-        // las 12 relaciones hardcodeadas de EntityRegistry. isset() de
-        // sobra: createRelation() ya validó que ambas entidades existían
-        // al crearse la relación, y hoy no hay forma de borrar una
+        // por lado. Para una fila 'ManyToOne' (createRelation(), la única
+        // forma hasta B004): BelongsTo en la entidad "muchos" (la que
+        // tiene la columna FK), HasMany en la entidad "uno" - igual que ya
+        // conviven las relaciones hardcodeadas de EntityRegistry. Para una
+        // fila 'ManyToMany' (createManyToManyRelation(), B004): las dos
+        // entidades reciben una relación ManyToMany, cada una nombrada para
+        // su propio lado, compartiendo la misma tabla puente dedicada -
+        // manyEntity/oneEntity y belongsToName/hasManyName se reusan acá
+        // solo como "las dos entidades del par" y "el nombre de cada una
+        // para su propio lado" (el par no tiene un orden real). isManaged:
+        // true en los dos casos - es justo lo que distingue esta relación
+        // (declarada acá, con su propio row en la tabla) de una hardcodeada
+        // en una *Definition class; ver el docblock de RelationDefinition
+        // sobre por qué el mecanismo genérico de attach/detach de B004 solo
+        // se activa cuando esto es true. isset() de sobra: createRelation()/
+        // createManyToManyRelation() ya validaron que ambas entidades
+        // existían al crearse la relación, y hoy no hay forma de borrar una
         // entidad, pero nunca está de más no asumirlo acá.
         foreach ($this->relations->findAll() as $relation) {
+            if ($relation['relationType'] === 'ManyToMany') {
+                $viaTable = $relation['viaTable'] !== null ? $this->naming->physical($relation['viaTable']) : null;
+
+                if (isset($metaByName[$relation['manyEntity']])) {
+                    $metaByName[$relation['manyEntity']] = $this->withRelations($metaByName[$relation['manyEntity']], [
+                        new RelationDefinition($relation['belongsToName'], RelationType::ManyToMany, $relation['oneEntity'], $viaTable, isManaged: true),
+                    ]);
+                }
+
+                if (isset($metaByName[$relation['oneEntity']])) {
+                    $metaByName[$relation['oneEntity']] = $this->withRelations($metaByName[$relation['oneEntity']], [
+                        new RelationDefinition($relation['hasManyName'], RelationType::ManyToMany, $relation['manyEntity'], $viaTable, isManaged: true),
+                    ]);
+                }
+
+                continue;
+            }
+
             if (isset($metaByName[$relation['manyEntity']])) {
                 $metaByName[$relation['manyEntity']] = $this->withRelations($metaByName[$relation['manyEntity']], [
-                    new RelationDefinition($relation['belongsToName'], RelationType::BelongsTo, $relation['oneEntity']),
+                    new RelationDefinition($relation['belongsToName'], RelationType::BelongsTo, $relation['oneEntity'], isManaged: true),
                 ]);
             }
 
             if (isset($metaByName[$relation['oneEntity']])) {
                 $metaByName[$relation['oneEntity']] = $this->withRelations($metaByName[$relation['oneEntity']], [
-                    new RelationDefinition($relation['hasManyName'], RelationType::HasMany, $relation['manyEntity']),
+                    new RelationDefinition($relation['hasManyName'], RelationType::HasMany, $relation['manyEntity'], isManaged: true),
                 ]);
             }
         }

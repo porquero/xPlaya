@@ -29,6 +29,7 @@
                         <input type="checkbox" class="form-check-input" name="ownScope" value="1" {% if values.ownScope %}checked{% endif %}>
                         <span class="form-check-label">Alcance "own" (agrega assignedUserId)</span>
                     </label>
+                    <small class="form-hint">Tildado por defecto — casi toda entidad de negocio lo necesita. Destildalo solo para una entidad auxiliar/técnica que de verdad no tiene dueño.</small>
                 </div>
 
                 <div class="mb-3">
@@ -36,6 +37,7 @@
                         <input type="checkbox" class="form-check-input" name="teamScope" value="1" {% if values.teamScope %}checked{% endif %}>
                         <span class="form-check-label">Alcance "team"</span>
                     </label>
+                    <small class="form-hint">Tildado por defecto, mismo criterio que "own".</small>
                 </div>
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_create_entity') }}">

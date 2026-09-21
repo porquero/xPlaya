@@ -24,17 +24,18 @@ use Xplaya\Core\Security\UserContextFactory;
 
 /**
  * POST /entities/{type}/{id}/relations/{relationName}/detach - the
- * "Quitar" button per row of a HasMany relation's table, the
- * natural complement of EntityRelationAttachController: nulls the FK
- * field a single target record's own edit form would otherwise show as
- * empty. The FK column is always nullable (Admin\SchemaSynchronizer::
- * createRelation() -> provisionField() always creates it that way)
- * so this can never fail on a NOT NULL constraint.
+ * "Quitar" button per row of a related-records table, the natural
+ * complement of EntityRelationAttachController - same two relation shapes,
+ * same dispatch. For a HasMany relation with no junction table, nulls the
+ * FK field a single target record's own edit form would otherwise show as
+ * empty (the FK column is always nullable, Admin\SchemaSynchronizer::
+ * createRelation() -> provisionField() always creates it that way, so this
+ * can never fail on a NOT NULL constraint). For an admin-declared
+ * ManyToMany relation (B004, RelationDefinition::$isManaged), soft-deletes
+ * the pair's row in the dedicated junction table via
+ * DataAccess::detachManyToMany() instead.
  *
- * Only ever operates on the target record's own FK field through the
- * normal DataAccess::update() path - same field-security and row-scope
- * enforcement as editing that record by hand. $id (the source
- * record) is read-checked first for the same reason
+ * $id (the source record) is read-checked first for the same reason
  * EntityRelationAttachController does.
  */
 #[AsController]
@@ -67,7 +68,10 @@ final class EntityRelationDetachController
         $back = new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
 
         $relation = $meta->relation($relationName);
-        if ($relation === null || $relation->type !== RelationType::HasMany || $relation->viaTable !== null) {
+        $isForeignKeyHasMany = $relation !== null && $relation->type === RelationType::HasMany && $relation->viaTable === null;
+        $isManagedManyToMany = $relation !== null && $relation->type === RelationType::ManyToMany && $relation->viaTable !== null && $relation->isManaged;
+
+        if (!$isForeignKeyHasMany && !$isManagedManyToMany) {
             throw new NotFoundHttpException(sprintf('"%s" has no detachable relation "%s".', $type, $relationName));
         }
 
@@ -84,11 +88,13 @@ final class EntityRelationDetachController
             return $back;
         }
 
-        $targetMeta = $this->entities->get($relation->targetEntity);
-        $fkField = $this->reciprocalFkField($targetMeta, $type);
-
         try {
-            $this->dataAccess->update($relation->targetEntity, $targetId, [$fkField => null], $actor);
+            if ($isManagedManyToMany) {
+                $this->dataAccess->detachManyToMany($type, $id, $relationName, $targetId, $actor);
+            } else {
+                $fkField = $this->reciprocalFkField($this->entities->get($relation->targetEntity), $type);
+                $this->dataAccess->update($relation->targetEntity, $targetId, [$fkField => null], $actor);
+            }
             $request->getSession()->getFlashBag()->add('success', 'Relación quitada.');
         } catch (AccessException $e) {
             $request->getSession()->getFlashBag()->add('error', $e->getMessage());

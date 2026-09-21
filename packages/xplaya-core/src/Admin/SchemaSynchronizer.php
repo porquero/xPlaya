@@ -20,6 +20,7 @@ use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\JunctionNaming;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\SchemaJob;
@@ -88,12 +89,24 @@ final class SchemaSynchronizer
      * is_ready until information_schema confirms it exists. Also seeds
      * `entity_type` - the exact use that catalog table was built for
      * (database/schema.sql §1).
+     *
+     * supportsOwnScope/supportsTeamScope ahora tienen default `true`
+     * (decisión de Cristian, revisada tras probar la primera versión de
+     * esto: quitarlas del todo del formulario resultaba confuso apenas
+     * apareciera una entidad de verdad auxiliar/técnica que no necesita
+     * dueño ni equipo). Toda entidad de negocio nace CON la franja fija de
+     * auditoría salvo que quien llama pase explícitamente `false` - el
+     * checkbox del formulario nace tildado, y `xplaya:schema:create-entity`
+     * acepta `--no-own-scope`/`--no-team-scope` para el mismo opt-out.
+     * User/Team/Role siguen fuera de esto - no pasan por createEntity(),
+     * son EntityRegistry con supportsOwnScope()/supportsTeamScope()
+     * hardcodeados en false, y esa exclusión no cambia.
      */
     public function createEntity(
         string $name,
         string $tableName,
-        bool $supportsOwnScope,
-        bool $supportsTeamScope,
+        bool $supportsOwnScope = true,
+        bool $supportsTeamScope = true,
     ): void {
         // Bug fix: el chequeo contra entity_definition (la fuente de
         // verdad siempre fresca, nunca cacheada) va PRIMERO. Antes de que
@@ -540,6 +553,140 @@ final class SchemaSynchronizer
         // otra pieza de lo que all() arma - invalidar de nuevo aca es barato
         // (invalidate() es idempotente) y hace que la garantia no dependa
         // del orden interno de este metodo.
+        $this->entities->invalidate();
+    }
+
+    /**
+     * B004: declares a Many-to-Many relationship between two entities,
+     * self-service end to end - unlike createRelation() (which reuses an FK
+     * column addField()/provisionField() already knows how to provision),
+     * this also runs the CREATE TABLE for a brand-new dedicated junction
+     * table (Q1's approved scope: "crear la tabla puente también").
+     * $entityA/$relationNameOnA and $entityB/$relationNameOnB are
+     * symmetric - there is no "many"/"one" side in a ManyToMany, so each
+     * entity simply gets its own relation name pointing at the other,
+     * exactly the shape relateViaJunction() already reads for the
+     * hardcoded ManyToMany relations (Task.teams, User.roles, etc.). Those
+     * existing relations are untouched by this method: it only ever writes
+     * a NEW row, and RelationDefinition::$isManaged (set true only for a
+     * row this method or createRelation() writes) is what keeps this
+     * capability from ever reaching into a system table an existing screen
+     * already owns - see that property's docblock.
+     *
+     * Same restrictions as createRelation(), applied to the unordered pair:
+     * no self-relation, no second relation between the same two entities
+     * (existsBetween() already checks both orderings), no name collision
+     * with an existing field or relation on either side. $viaTable is
+     * always a brand-new table (there is no "declare over an existing
+     * junction table" mode in this round, per Q1) - its two columns are
+     * never admin-chosen, they follow JunctionNaming::columnFor() exactly
+     * the same way the read path (DataAccess::relate() ->
+     * relateViaJunction() -> its own private junctionColumnFor(), the same
+     * function) already derives them, so the two sides can never disagree
+     * on where a pair actually lives.
+     */
+    public function createManyToManyRelation(
+        string $entityA,
+        string $relationNameOnA,
+        string $entityB,
+        string $relationNameOnB,
+        string $viaTable,
+    ): void {
+        if ($entityA === $entityB) {
+            throw new \InvalidArgumentException(
+                'Una entidad no puede relacionarse consigo misma en esta fase - las '
+                . 'self-relations quedan fuera de alcance.',
+            );
+        }
+
+        if (!$this->entities->has($entityA)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityA));
+        }
+
+        if (!$this->entities->has($entityB)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityB));
+        }
+
+        if (trim($relationNameOnA) === '' || trim($relationNameOnB) === '') {
+            throw new \InvalidArgumentException('Los dos nombres de relación son obligatorios.');
+        }
+
+        if (trim($viaTable) === '') {
+            throw new \InvalidArgumentException('El nombre de la tabla puente es obligatorio.');
+        }
+
+        // 'entity_team' es la tabla puente generica que ya usa la relacion
+        // "teams" de cualquier entidad (entity_type/entity_id/team_id) -
+        // reservada para ese unico mecanismo, nunca disponible para una
+        // relacion Muchos a Muchos nueva. createJunctionTable() de mas
+        // abajo fallaria igual (la tabla ya existe), pero con un
+        // PDOException crudo en vez de este mensaje.
+        if ($viaTable === 'entity_team') {
+            throw new \InvalidArgumentException(
+                '"entity_team" es una tabla reservada del motor (la relación genérica "teams") - '
+                . 'elegí otro nombre para la tabla puente.',
+            );
+        }
+
+        // "Caso simple primero": una sola relación por par de
+        // entidades, sin importar la dirección - existsBetween() chequea
+        // las dos.
+        if ($this->relations->existsBetween($entityA, $entityB)) {
+            throw new \LogicException(sprintf(
+                'Ya existe una relación entre "%s" y "%s" - por ahora esta fase permite una sola '
+                . 'relación por par de entidades.',
+                $entityA,
+                $entityB,
+            ));
+        }
+
+        $metaA = $this->entities->get($entityA);
+        $metaB = $this->entities->get($entityB);
+
+        if ($metaA->relation($relationNameOnA) !== null || $metaA->fieldByLogicalName($relationNameOnA) !== null) {
+            throw new \LogicException(sprintf(
+                '"%s" ya tiene un campo o relación llamado "%s".',
+                $entityA,
+                $relationNameOnA,
+            ));
+        }
+
+        if ($metaB->relation($relationNameOnB) !== null || $metaB->fieldByLogicalName($relationNameOnB) !== null) {
+            throw new \LogicException(sprintf(
+                '"%s" ya tiene un campo o relación llamado "%s".',
+                $entityB,
+                $relationNameOnB,
+            ));
+        }
+
+        $columnA = JunctionNaming::columnFor($entityA);
+        $columnB = JunctionNaming::columnFor($entityB);
+
+        // No puede pasar salvo que $entityA === $entityB (ya rechazado
+        // arriba) - guarda igual contra un futuro cambio de
+        // JunctionNaming que hiciera colisionar dos nombres de entidad
+        // distintos sin que nadie lo note acá.
+        if ($columnA === $columnB) {
+            throw new \LogicException('Las dos columnas de la tabla puente no pueden llamarse igual.');
+        }
+
+        // DDL primero, metadata despues - mismo orden que createEntity()/
+        // provisionField() ya siguen, y por el mismo motivo: una CREATE
+        // TABLE que falla no debe dejar una fila de
+        // xplaya_relation_definition huerfana apuntando a una tabla que
+        // nunca llegó a existir.
+        $this->schema->createJunctionTable($viaTable, $columnA, $columnB);
+        $this->verifyJunctionTable($viaTable, $columnA, $columnB);
+
+        $this->relations->insertManyToMany(
+            $this->ids->generate(),
+            $entityA,
+            $relationNameOnA,
+            $entityB,
+            $relationNameOnB,
+            $viaTable,
+        );
+
         $this->entities->invalidate();
     }
 
@@ -1294,6 +1441,22 @@ final class SchemaSynchronizer
                 throw new \RuntimeException(sprintf(
                     'CREATE TABLE for "%s" did not produce the expected column "%s", verified against '
                     . 'information_schema - the definition stays not-ready.',
+                    $tableName,
+                    $column,
+                ));
+            }
+        }
+    }
+
+    private function verifyJunctionTable(string $tableName, string $columnA, string $columnB): void
+    {
+        $columns = $this->schema->describeColumns($tableName);
+
+        foreach (['id', $columnA, $columnB, 'deleted'] as $column) {
+            if (!isset($columns[$column])) {
+                throw new \RuntimeException(sprintf(
+                    'CREATE TABLE for junction table "%s" did not produce the expected column "%s", '
+                    . 'verified against information_schema.',
                     $tableName,
                     $column,
                 ));

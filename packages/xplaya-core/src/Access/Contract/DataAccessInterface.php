@@ -121,4 +121,22 @@ interface DataAccessInterface
         ?string $excludeRelatedToId = null,
         bool $onlyUnassignedTo = false,
     ): ResultCollection;
+
+    /**
+     * B004: links $sourceId to $targetId through a ManyToMany relation's
+     * dedicated junction table. Only ever reaches a relation an
+     * administrator declared through the Entity Manager
+     * (Admin\SchemaSynchronizer::createManyToManyRelation()) -
+     * throws \InvalidArgumentException for anything else, including every
+     * hardcoded ManyToMany relation (Task.teams, User.roles, etc.), which
+     * already has its own dedicated write path.
+     *
+     * Requires Action::Edit on the source record and Action::Read (only) on
+     * the target - approved permission model, see the implementation's
+     * docblock. Idempotent: attaching an already-attached pair is a no-op.
+     */
+    public function attachManyToMany(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void;
+
+    /** The "Quitar" counterpart of attachManyToMany() - same scope and permission model. */
+    public function detachManyToMany(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void;
 }

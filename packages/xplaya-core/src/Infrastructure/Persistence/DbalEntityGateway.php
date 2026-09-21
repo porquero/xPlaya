@@ -203,6 +203,35 @@ final class DbalEntityGateway implements EntityGatewayInterface
         }
     }
 
+    public function linkViaJunction(string $junctionTable, string $sourceColumn, string $sourceId, string $targetColumn, string $targetId): void
+    {
+        // UPDATE rather than INSERT when a row already exists for the pair,
+        // even a soft-deleted one - same tombstone-safe reasoning as
+        // replaceTeams() above (the unique key does not include `deleted`,
+        // so a blind insert would collide with a prior unlink's tombstone).
+        $exists = (int) $this->connection->createQueryBuilder()
+            ->select('COUNT(*)')
+            ->from($junctionTable)
+            ->where(sprintf('%s = :sourceId', $sourceColumn))
+            ->andWhere(sprintf('%s = :targetId', $targetColumn))
+            ->setParameters(['sourceId' => $sourceId, 'targetId' => $targetId])
+            ->executeQuery()
+            ->fetchOne();
+
+        if ($exists > 0) {
+            $this->connection->update($junctionTable, ['deleted' => 0], [$sourceColumn => $sourceId, $targetColumn => $targetId]);
+
+            return;
+        }
+
+        $this->connection->insert($junctionTable, [$sourceColumn => $sourceId, $targetColumn => $targetId, 'deleted' => 0]);
+    }
+
+    public function unlinkViaJunction(string $junctionTable, string $sourceColumn, string $sourceId, string $targetColumn, string $targetId): void
+    {
+        $this->connection->update($junctionTable, ['deleted' => 1], [$sourceColumn => $sourceId, $targetColumn => $targetId]);
+    }
+
     public function transactional(callable $operation): mixed
     {
         return $this->connection->transactional(static fn () => $operation());

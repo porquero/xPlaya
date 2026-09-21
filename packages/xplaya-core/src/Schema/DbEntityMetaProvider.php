@@ -14,6 +14,8 @@ use Xplaya\Core\Access\Meta\FieldEnumOption;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\Layout;
+use Xplaya\Core\Access\Meta\RelationDefinition;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\TableNaming;
 
 /**
@@ -186,13 +188,49 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
 
         $fields[] = new FieldDefinition('deleted', 'deleted', FieldType::Bool, FieldVisibility::System, nullable: false);
 
+        // Bug fix: sin esto, EntityDetailPageController::teams() -
+        // que resuelve "Equipos" de la franja fija de auditoría vía
+        // DataAccess::relate($type, $id, 'teams', ...) - nunca encontraba
+        // esta relación para una entidad del Entity Manager (acá $relations
+        // era SIEMPRE [], a diferencia de TaskDefinition, que la declara a
+        // mano). La escritura (EntityTeamsController -> replaceTeams(),
+        // directo sobre entity_team) nunca pasaba por acá y por eso
+        // funcionaba igual - la franja solo mostraba "Equipos" vacío pase
+        // lo que pase en la base. Invisible hasta ahora porque ninguna
+        // entidad del Entity Manager tenía supportsTeamScope=true antes de
+        // que ese flag pasara a tener default true. isManaged: false (el
+        // default), igual que Task.teams - a propósito, para que
+        // relatedSections() NO la sume también al panel genérico de
+        // "registros relacionados" (ver el docblock de esa relación en
+        // TaskDefinition).
+        // Bug propio de esta misma corrección (no de la franja fija de
+        // auditoría original): viaTable tiene que ser el nombre FÍSICO
+        // ('xplaya_entity_team'), no el lógico - exactamente como
+        // EntityDefinition::toMeta() ya lo hace para una relación de
+        // código (Task.teams incluida) vía $naming->physical($r->viaTable).
+        // Con el lógico sin convertir, DataAccess::relateViaJunction()'s
+        // $isGeneric (que compara contra el FÍSICO) daba false, así que
+        // resolvía "teams" como si fuera una tabla puente DEDICADA -
+        // derivando la columna del nombre de la entidad vía
+        // JunctionNaming::columnFor() en vez de usar las columnas fijas
+        // entity_type/entity_id/team_id. Para un nombre con espacio o
+        // tilde ("Esta sí") eso produce un identificador SQL inválido y
+        // explota con SyntaxErrorException al cargar el detalle; para un
+        // nombre "normal" (p. ej. "Vendor") hubiera dado el error más
+        // discreto de una columna 'vendor_id' inexistente en entity_team -
+        // roto en los dos casos, solo que uno de los dos rompe más
+        // ruidosamente.
+        $relations = $entity['supportsTeamScope']
+            ? [new RelationDefinition('teams', RelationType::ManyToMany, 'Team', viaTable: $this->naming->physical('entity_team'))]
+            : [];
+
         return new EntityMeta(
             $entity['name'],
             $this->naming->physical($entity['tableName']),
             $entity['supportsOwnScope'],
             $entity['supportsTeamScope'],
             $fields,
-            [], // No relations yet - the Entity Manager this phase precedes is what would let one be declared.
+            $relations,
             new Layout(
                 listFields: $layoutNames,
                 // createdAt/modifiedAt NO van acá: la franja fija de

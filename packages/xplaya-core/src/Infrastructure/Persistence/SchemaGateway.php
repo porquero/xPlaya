@@ -223,6 +223,45 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         $this->pdo->exec($sql);
     }
 
+    public function createJunctionTable(string $tableName, string $columnA, string $columnB): void
+    {
+        $this->assertIdentifier($tableName);
+        $this->assertIdentifier($columnA);
+        $this->assertIdentifier($columnB);
+        $physical = $this->naming->physical($tableName);
+
+        // Mismo forma fija que `account_contact` (database/schema.sql §6),
+        // sin la columna `role` - eso era especifico de esa relacion
+        // historica puntual, nunca parte del mecanismo generico. Nombres de
+        // columna concatenados, nunca bindeados - ver assertIdentifier().
+        $sql = sprintf(
+            'CREATE TABLE `%s` (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `%s` VARCHAR(24) NOT NULL,
+                `%s` VARCHAR(24) NOT NULL,
+                deleted TINYINT(1) NOT NULL DEFAULT 0,
+                PRIMARY KEY (id),
+                UNIQUE KEY `uq_%s` (`%s`, `%s`),
+                KEY `idx_%s_%s` (`%s`),
+                KEY `idx_%s_%s` (`%s`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            $physical,
+            $columnA,
+            $columnB,
+            $physical,
+            $columnA,
+            $columnB,
+            $physical,
+            $columnA,
+            $columnA,
+            $physical,
+            $columnB,
+            $columnB,
+        );
+
+        $this->pdo->exec($sql);
+    }
+
     public function describeColumns(string $tableName): array
     {
         $physical = $this->naming->physical($tableName);

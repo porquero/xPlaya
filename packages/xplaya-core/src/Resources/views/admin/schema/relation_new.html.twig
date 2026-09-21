@@ -40,6 +40,7 @@
                                 <option value="">—</option>
                                 <option value="manyToOne" {% if values.direction == 'manyToOne' %}selected{% endif %}>Muchos a uno</option>
                                 <option value="oneToMany" {% if values.direction == 'oneToMany' %}selected{% endif %}>Uno a muchos</option>
+                                <option value="manyToMany" {% if values.direction == 'manyToMany' %}selected{% endif %}>Muchos a muchos</option>
                             </select>
                         </div>
 
@@ -62,21 +63,30 @@
                        confusión (corrección tras el caso Hijo/Padre). #}
                     <div class="mb-3">
                         <label for="relation-belongsToName" class="form-label">
-                            Nombre del campo en <strong id="relation-belongsToName-owner">—</strong>, apunta a <strong id="relation-belongsToName-target">—</strong>
+                            <span id="relation-belongsToName-prefix">Nombre del campo en</span> <strong id="relation-belongsToName-owner">—</strong><span id="relation-belongsToName-suffix">, apunta a <strong id="relation-belongsToName-target">—</strong></span>
                         </label>
                         <input type="text" id="relation-belongsToName" name="belongsToName" class="form-control" value="{{ values.belongsToName }}" placeholder="p. ej. papa" required>
                     </div>
 
                     <div class="mb-3">
                         <label for="relation-hasManyName" class="form-label">
-                            Nombre de la colección en <strong id="relation-hasManyName-owner">—</strong>, agrupa los <strong id="relation-hasManyName-target">—</strong> relacionados
+                            <span id="relation-hasManyName-prefix">Nombre de la colección en</span> <strong id="relation-hasManyName-owner">—</strong><span id="relation-hasManyName-suffix">, agrupa los <strong id="relation-hasManyName-target">—</strong> relacionados</span>
                         </label>
                         <input type="text" id="relation-hasManyName" name="hasManyName" class="form-control" value="{{ values.hasManyName }}" placeholder="p. ej. hijos" required>
                     </div>
 
-                    <div class="mb-3">
+                    <div class="mb-3" id="relation-fkColumn-group">
                         <label for="relation-fkColumn" class="form-label">Columna física (clave foránea)</label>
-                        <input type="text" id="relation-fkColumn" name="fkColumn" class="form-control" value="{{ values.fkColumn }}" placeholder="p. ej. papa_id" required>
+                        <input type="text" id="relation-fkColumn" name="fkColumn" class="form-control" value="{{ values.fkColumn }}" placeholder="p. ej. papa_id">
+                    </div>
+
+                    {# Solo para "Muchos a muchos" (B004): el nombre de la tabla
+                       puente NUEVA que createManyToManyRelation() va a crear -
+                       sus dos columnas nunca se piden acá, se derivan solas
+                       (Access\Meta\JunctionNaming) del nombre de cada entidad. #}
+                    <div class="mb-3 d-none" id="relation-viaTable-group">
+                        <label for="relation-viaTable" class="form-label">Nombre de la tabla puente (nueva)</label>
+                        <input type="text" id="relation-viaTable" name="viaTable" class="form-control" value="{{ values.viaTable }}" placeholder="p. ej. account_tag">
                     </div>
 
                     <div class="alert alert-info" id="relation-preview" role="status">

@@ -27,9 +27,11 @@ use Xplaya\Core\Security\UserContextFactory;
  * that does not exist and one that exists but is out of this actor's reach
  * both 404 here, revealing nothing about which case it was.
  *
- * Also gathers the "related records" table for every
- * HasMany relation with no junction table - a relation kind whose own
- * picker/panel is left for later.
+ * Also gathers the "related records" table for every HasMany relation with
+ * no junction table, and, since B004, every admin-declared ManyToMany
+ * relation (RelationDefinition::$isManaged) - a hardcoded ManyToMany like
+ * Task.teams or User.roles is deliberately left out, since it already has
+ * its own dedicated UI elsewhere (see that property's docblock).
  */
 #[AsController]
 final class EntityDetailPageController
@@ -265,10 +267,16 @@ final class EntityDetailPageController
     }
 
     /**
-     * One entry per HasMany relation with no junction table - the only
-     * kind this round's attach/detach controllers know
-     * how to write to (ManyToMany stays out). A relation
-     * this actor cannot read at all (no access to the target entity) is
+     * One entry per HasMany relation with no junction table, plus (B004)
+     * every admin-declared ManyToMany relation with a dedicated junction
+     * table - the two shapes EntityRelationAttachController/
+     * EntityRelationDetachController know how to write to.
+     * RelationDefinition::$isManaged is what excludes a hardcoded
+     * ManyToMany (Task.teams, User.roles/teams, Team.users, Role.users):
+     * those stay read-only wherever they already surface today (the
+     * "Equipos" audit strip, a dedicated permissions/roles screen), never
+     * gaining a second, generic attach/detach panel here. A relation this
+     * actor cannot read at all (no access to the target entity) is
      * silently omitted rather than shown empty or erroring the whole page -
      * same "reveal nothing extra" instinct as find()'s 404 above.
      *
@@ -279,7 +287,10 @@ final class EntityDetailPageController
         $sections = [];
 
         foreach ($meta->relations as $relation) {
-            if ($relation->type !== RelationType::HasMany || $relation->viaTable !== null) {
+            $isForeignKeyHasMany = $relation->type === RelationType::HasMany && $relation->viaTable === null;
+            $isManagedManyToMany = $relation->type === RelationType::ManyToMany && $relation->viaTable !== null && $relation->isManaged;
+
+            if (!$isForeignKeyHasMany && !$isManagedManyToMany) {
                 continue;
             }
 

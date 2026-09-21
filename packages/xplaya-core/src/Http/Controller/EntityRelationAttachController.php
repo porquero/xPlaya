@@ -24,18 +24,22 @@ use Xplaya\Core\Security\UserContextFactory;
 
 /**
  * POST /entities/{type}/{id}/relations/{relationName}/attach - the
- * "Seleccionar registros relacionados" button on a HasMany relation's
- * table, closing a gap that was previously left open. Only HasMany
- * relations with no junction table apply - what createRelation()
- * always produces - since "attaching" here is really just editing the
- * target record's own FK field, exactly what an admin filling that field
- * by hand on the target's own edit form would do. ManyToMany (a real
- * junction table) is explicitly NOT handled by this controller in this
- * round.
+ * "Seleccionar registros relacionados" button on a related-records table.
+ * Two relation shapes reach here: a HasMany relation with no junction table
+ * (what createRelation() always produces - "attaching" is really just
+ * editing the target record's own FK field, exactly what an admin filling
+ * that field by hand on the target's own edit form would do), and, since
+ * B004, an admin-declared ManyToMany relation with a dedicated junction
+ * table (RelationDefinition::$isManaged - see its docblock for why a
+ * hardcoded ManyToMany like Task.teams or User.roles never reaches this
+ * path). The two dispatch to different DataAccess methods - update() for
+ * the first, attachManyToMany() for the second - under different
+ * permission models (Action::Edit on the target for the FK case;
+ * Action::Edit on the SOURCE plus Action::Read on the target for the
+ * junction case, Q2's approved model).
  *
- * Each selected id is a separate DataAccess::update() call, under this
- * actor's own edit permission on the TARGET entity - attaching a record
- * you cannot edit fails for that one id and leaves the others alone,
+ * Each selected id is a separate DataAccess call - attaching a record you
+ * cannot edit/read fails for that one id and leaves the others alone,
  * reported back as a flash message rather than aborting the whole batch
  * (create/update is already treated per-record everywhere else; there is
  * no transaction spanning multiple different records anywhere else in
@@ -71,7 +75,10 @@ final class EntityRelationAttachController
         $back = new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
 
         $relation = $meta->relation($relationName);
-        if ($relation === null || $relation->type !== RelationType::HasMany || $relation->viaTable !== null) {
+        $isForeignKeyHasMany = $relation !== null && $relation->type === RelationType::HasMany && $relation->viaTable === null;
+        $isManagedManyToMany = $relation !== null && $relation->type === RelationType::ManyToMany && $relation->viaTable !== null && $relation->isManaged;
+
+        if (!$isForeignKeyHasMany && !$isManagedManyToMany) {
             throw new NotFoundHttpException(sprintf('"%s" has no attachable relation "%s".', $type, $relationName));
         }
 
@@ -85,8 +92,10 @@ final class EntityRelationAttachController
             return $back;
         }
 
-        $targetMeta = $this->entities->get($relation->targetEntity);
-        $fkField = $this->reciprocalFkField($targetMeta, $type);
+        // Solo hace falta para el caso FK - resolveManyToManyRelation()
+        // (adentro de attachManyToMany()) no necesita, ni podría resolver,
+        // un BelongsTo recíproco: una relación ManyToMany no tiene ese lado.
+        $fkField = $isForeignKeyHasMany ? $this->reciprocalFkField($this->entities->get($relation->targetEntity), $type) : null;
 
         $ids = array_values(array_unique(array_map('strval', $request->request->all('ids'))));
         $attached = 0;
@@ -94,7 +103,11 @@ final class EntityRelationAttachController
 
         foreach ($ids as $targetId) {
             try {
-                $this->dataAccess->update($relation->targetEntity, $targetId, [$fkField => $id], $actor);
+                if ($isManagedManyToMany) {
+                    $this->dataAccess->attachManyToMany($type, $id, $relationName, $targetId, $actor);
+                } else {
+                    $this->dataAccess->update($relation->targetEntity, $targetId, [$fkField => $id], $actor);
+                }
                 $attached++;
             } catch (AccessException) {
                 $failed++;

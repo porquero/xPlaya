@@ -142,7 +142,7 @@ final class MenuAdministrationTest extends KernelTestCase
 
     public function test_creating_an_entity_appends_a_visible_top_level_menu_item_for_it(): void
     {
-        $this->synchronizer->createEntity('Vendor', 'vendor', supportsOwnScope: false, supportsTeamScope: false);
+        $this->synchronizer->createEntity('Vendor', 'vendor');
 
         $tree = $this->menu->findTree(includeHidden: false);
         $vendor = array_values(array_filter($tree, static fn (array $row): bool => $row['entityType'] === 'Vendor'));

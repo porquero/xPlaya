@@ -386,6 +386,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var belongsToName = document.getElementById('relation-belongsToName');
     var hasManyName = document.getElementById('relation-hasManyName');
     var fkColumn = document.getElementById('relation-fkColumn');
+    var viaTable = document.getElementById('relation-viaTable');
     var preview = document.getElementById('relation-preview');
     if (!form || !direction || !icon || !otherEntity) {
         return;
@@ -401,18 +402,28 @@ document.addEventListener('DOMContentLoaded', function () {
     var ICONS = {
         manyToOne: 'ti-arrows-join',
         oneToMany: 'ti-arrows-split',
+        manyToMany: 'ti-arrows-exchange',
         '': 'ti-help-circle',
     };
 
+    var belongsPrefix = document.getElementById('relation-belongsToName-prefix');
     var belongsOwnerLabel = document.getElementById('relation-belongsToName-owner');
+    var belongsSuffix = document.getElementById('relation-belongsToName-suffix');
     var belongsTargetLabel = document.getElementById('relation-belongsToName-target');
+    var hasManyPrefix = document.getElementById('relation-hasManyName-prefix');
     var hasManyOwnerLabel = document.getElementById('relation-hasManyName-owner');
+    var hasManySuffix = document.getElementById('relation-hasManyName-suffix');
     var hasManyTargetLabel = document.getElementById('relation-hasManyName-target');
+    var fkColumnGroup = document.getElementById('relation-fkColumn-group');
+    var viaTableGroup = document.getElementById('relation-viaTable-group');
 
     // Traduce la seleccion (relativa a "esta entidad") al mismo par
     // (many, one) que arma SchemaAddRelationPageController al procesar el
     // envio: direction=manyToOne implica que "esta entidad"
-    // es el lado "muchos"; direction=oneToMany, lo contrario.
+    // es el lado "muchos"; direction=oneToMany, lo contrario. Para
+    // manyToMany no hay lado "muchos"/"uno" real - many/one acá son solo
+    // "esta entidad"/"la otra", en el mismo orden que el controlador
+    // manda a createManyToManyRelation(entityA=esta entidad, entityB=la otra).
     function sides() {
         var selected = otherEntity.options[otherEntity.selectedIndex];
         var other = (selected && selected.value ? selected.text : '') || 'la entidad relacionada';
@@ -426,14 +437,42 @@ document.addEventListener('DOMContentLoaded', function () {
         icon.className = 'ti ' + (ICONS[direction.value] || ICONS['']) + ' fs-2';
 
         var s = sides();
+        var isManyToMany = direction.value === 'manyToMany';
+
+        if (fkColumnGroup) { fkColumnGroup.classList.toggle('d-none', isManyToMany); }
+        if (viaTableGroup) { viaTableGroup.classList.toggle('d-none', !isManyToMany); }
+        if (fkColumn) { fkColumn.required = !isManyToMany; }
+        if (viaTable) { viaTable.required = isManyToMany; }
+
+        // manyToMany no tiene "campo que apunta a"/"colección que agrupa" -
+        // solo "nombre de la relación en cada lado", así que el sufijo
+        // FK-específico ("apunta a X" / "agrupa los Y relacionados") se
+        // oculta entero en vez de mostrar un texto que no aplica.
+        if (belongsPrefix) { belongsPrefix.textContent = isManyToMany ? 'Nombre de la relación en' : 'Nombre del campo en'; }
+        if (belongsSuffix) { belongsSuffix.classList.toggle('d-none', isManyToMany); }
         if (belongsOwnerLabel) { belongsOwnerLabel.textContent = s.many; }
         if (belongsTargetLabel) { belongsTargetLabel.textContent = s.one; }
+        if (hasManyPrefix) { hasManyPrefix.textContent = isManyToMany ? 'Nombre de la relación en' : 'Nombre de la colección en'; }
+        if (hasManySuffix) { hasManySuffix.classList.toggle('d-none', isManyToMany); }
         if (hasManyOwnerLabel) { hasManyOwnerLabel.textContent = s.one; }
         if (hasManyTargetLabel) { hasManyTargetLabel.textContent = s.many; }
 
         if (!preview) {
             return;
         }
+
+        if (isManyToMany) {
+            if (!otherEntity.value || !belongsToName.value || !hasManyName.value || !viaTable.value) {
+                preview.textContent = 'Completa el formulario para ver un resumen de la relación.';
+                return;
+            }
+            preview.innerHTML = 'Se va a crear una tabla puente nueva <code>' + viaTable.value + '</code>. ' +
+                'Desde <strong>' + s.many + '</strong> vas a poder listar sus <code>' + belongsToName.value + '</code> ' +
+                '(los ' + s.one + ' relacionados), y desde <strong>' + s.one + '</strong> sus <code>' + hasManyName.value + '</code> ' +
+                '(los ' + s.many + ' relacionados).';
+            return;
+        }
+
         if (!direction.value || !otherEntity.value || !belongsToName.value || !hasManyName.value || !fkColumn.value) {
             preview.textContent = 'Completa el formulario para ver un resumen de la relación.';
             return;
@@ -444,7 +483,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '(los ' + s.many + ' relacionados).';
     }
 
-    [direction, otherEntity, belongsToName, hasManyName, fkColumn].forEach(function (el) {
+    [direction, otherEntity, belongsToName, hasManyName, fkColumn, viaTable].forEach(function (el) {
         if (el) {
             el.addEventListener('input', update);
             el.addEventListener('change', update);

@@ -71,6 +71,21 @@ interface SchemaGatewayInterface
      */
     public function createEntityTable(string $tableName, bool $supportsOwnScope): void;
 
+    /**
+     * CREATE TABLE for a brand-new dedicated ManyToMany junction table
+     * (B004, Admin\SchemaSynchronizer::createManyToManyRelation()) - a
+     * fixed shape modeled on the historical `account_contact` table
+     * (database/schema.sql §6): surrogate BIGINT id, the two entity-id
+     * columns (VARCHAR(24), named by Access\Meta\JunctionNaming::columnFor()
+     * - never admin-chosen, unlike a BelongsTo/HasMany's $fkColumn), a
+     * unique key on the pair, a plain index per side, and `deleted`.
+     * Deliberately does NOT add a descriptive extra column the way
+     * `account_contact.role` does - that was specific to that one
+     * historical relationship, never part of the generic mechanism this
+     * method exists for.
+     */
+    public function createJunctionTable(string $tableName, string $columnA, string $columnB): void;
+
     /** @return array<string, array{nullable: bool}> Keyed by physical column name - what information_schema actually has, for verification. */
     public function describeColumns(string $tableName): array;
 
