@@ -63,12 +63,21 @@ final class EntityDetailPageController
             throw new NotFoundHttpException(sprintf('%s#%s not found.', $type, $id));
         }
 
+        // B003: "Editar"/"Eliminar" ya no se muestran siempre - antes el
+        // actor recien se enteraba de que no tenia el permiso al enviar.
+        // $editableFields se calcula UNA sola vez acá y se pasa a
+        // auditInfo() (que ya lo necesitaba para canEditAssignment) en vez
+        // de que ese metodo repita la misma llamada a DataAccess.
+        $editableFields = $this->dataAccess->editableFieldNames($type, $id, $actor);
+
         return new Response($this->twig->render('@XplayaCore/entity/detail.html.twig', [
             'type' => $type,
             'id' => $id,
             'layoutRows' => $meta->detailLayout->rows,
             'row' => $row,
-            'audit' => $this->auditInfo($meta, $type, $id, $row, $actor),
+            'canEdit' => $editableFields !== [],
+            'canDelete' => $this->dataAccess->isDeletable($type, $id, $actor),
+            'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta),
@@ -150,14 +159,16 @@ final class EntityDetailPageController
      * desde siempre (assertMayAssign()/resolveTeams()) - lo único nuevo es
      * un botón que llama a ese mismo update() con un payload de un solo
      * campo, en vez de obligar a pasar por el formulario de edición
-     * completo. canEditAssignment refleja editableFieldNames() (la misma
-     * lista que ya gobierna qué campos se ven editables en
-     * entity/edit.html.twig); canEditTeams solo refleja si la entidad
-     * participa de entity_team - update() sigue siendo el único que decide
-     * a qué equipos en particular, tirando TeamOutOfScopeException si el
-     * actor pide uno fuera de su alcance.
+     * completo. canEditAssignment refleja $editableFields (B003: calculado
+     * una sola vez en __invoke() - la misma lista que ya gobierna qué
+     * campos se ven editables en entity/edit.html.twig, y ahora también
+     * "canEdit" del bloque de acciones); canEditTeams solo refleja si la
+     * entidad participa de entity_team - update() sigue siendo el único
+     * que decide a qué equipos en particular, tirando
+     * TeamOutOfScopeException si el actor pide uno fuera de su alcance.
      *
      * @param array<string, mixed> $row
+     * @param array<int, string> $editableFields
      * @return array{
      *     assignedUser: ?array{id: string, label: string},
      *     canEditAssignment: bool,
@@ -170,10 +181,9 @@ final class EntityDetailPageController
      *     canEditTeams: bool,
      * }
      */
-    private function auditInfo(EntityMeta $meta, string $type, string $id, array $row, UserContext $actor): array
+    private function auditInfo(EntityMeta $meta, string $type, string $id, array $row, UserContext $actor, array $editableFields): array
     {
         $teams = $this->teams($meta, $type, $id, $actor);
-        $editableFields = $this->dataAccess->editableFieldNames($type, $id, $actor);
 
         return [
             'assignedUser' => $this->userField($row, 'assignedUserId', $actor),

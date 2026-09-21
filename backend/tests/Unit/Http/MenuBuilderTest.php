@@ -146,6 +146,68 @@ final class MenuBuilderTest extends TestCase
         self::assertFalse($nodes[0]->children[1]->active);
     }
 
+    /**
+     * B020: antes de este fix, isActive() nunca marcaba un 'link' como
+     * activo pase lo que pase - un link interno a "/admin/permissions"
+     * se quedaba con active=false aun navegando a esa URL exacta, a
+     * diferencia de cualquier 'entity'/'route' del mismo grupo.
+     */
+    public function test_an_internal_link_is_active_when_its_url_matches_the_current_path(): void
+    {
+        $request = Request::create('/admin/permissions');
+
+        $builder = $this->builder(
+            rows: [
+                $this->linkRow('permisos', '/admin/permissions'),
+                $this->linkRow('otro', '/admin/otro'),
+            ],
+            isAdmin: false,
+            currentRequest: $request,
+        );
+
+        $nodes = $builder->build();
+
+        self::assertTrue($nodes[0]->active);
+        self::assertFalse($nodes[1]->active);
+    }
+
+    /**
+     * Un link EXTERNO nunca queda activo - no hay ninguna request de
+     * esta app contra la cual compararlo, a diferencia de uno interno.
+     */
+    public function test_an_external_link_is_never_active(): void
+    {
+        $request = Request::create('/admin/permisos-externos');
+
+        $builder = $this->builder(
+            rows: [$this->linkRow('externo', 'https://ejemplo.com/admin/permisos-externos')],
+            isAdmin: false,
+            currentRequest: $request,
+        );
+
+        self::assertFalse($builder->build()[0]->active);
+    }
+
+    /**
+     * Marcar un link interno activo hace que su grupo contenedor
+     * tambien se expanda - el mismo bug de B020 reportado en vivo, ahora
+     * a nivel de grupo, no solo del item suelto.
+     */
+    public function test_a_group_expands_when_its_internal_link_matches_the_current_path(): void
+    {
+        $request = Request::create('/admin/permissions');
+
+        $group = $this->groupRow('administracion', requiresAdmin: false, children: [
+            $this->linkRow('permisos', '/admin/permissions'),
+        ]);
+
+        $builder = $this->builder(rows: [$group], isAdmin: false, currentRequest: $request);
+        $nodes = $builder->build();
+
+        self::assertTrue($nodes[0]->active);
+        self::assertTrue($nodes[0]->children[0]->active);
+    }
+
     /** @return array<string, mixed> */
     private function routeRow(string $label, bool $requiresAdmin): array
     {
@@ -179,6 +241,27 @@ final class MenuBuilderTest extends TestCase
             'labelKey' => $label,
             'labelDefault' => $label,
             'icon' => 'building',
+            'requiresAdmin' => false,
+            'visible' => true,
+            'sortOrder' => 0,
+            'children' => [],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function linkRow(string $label, string $url): array
+    {
+        return [
+            'id' => $label,
+            'parentId' => null,
+            'kind' => 'link',
+            'entityType' => null,
+            'routeName' => null,
+            'activeRoutePrefix' => null,
+            'url' => $url,
+            'labelKey' => $label,
+            'labelDefault' => $label,
+            'icon' => 'link',
             'requiresAdmin' => false,
             'visible' => true,
             'sortOrder' => 0,

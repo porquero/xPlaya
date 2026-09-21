@@ -5,10 +5,14 @@
 {% block page_title %}{{ label(type ~ '.plural', type) }}{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_entity_new', { type: type }) }}" class="btn btn-primary">
-        <i class="ti ti-plus"></i>
-        Nuevo
-    </a>
+    {#- B003: antes este link se mostraba siempre, aun sin permiso de
+       Crear - recien se enteraba al enviar el formulario. #}
+    {% if canCreate %}
+        <a href="{{ path('xplaya_entity_new', { type: type }) }}" class="btn btn-primary">
+            <i class="ti ti-plus"></i>
+            Nuevo
+        </a>
+    {% endif %}
 {% endblock %}
 
 {% block toolbar_search %}
@@ -103,9 +107,15 @@
                                     </td>
                                 {% endfor %}
                                 <td class="text-end">
-                                    <a href="{{ path('xplaya_entity_edit', { type: type, id: row.id }) }}" class="btn btn-sm btn-ghost-secondary" title="Editar" aria-label="Editar">
-                                        <i class="ti ti-edit"></i>
-                                    </a>
+                                    {#- B003: canEditAny es a nivel de entidad, no fila por fila
+                                       (ver DataAccessInterface::canEditAny()) - una fila puntual
+                                       fuera del alcance own/team de este actor sigue avisando
+                                       recien al enviar, a proposito. #}
+                                    {% if canEditAny %}
+                                        <a href="{{ path('xplaya_entity_edit', { type: type, id: row.id }) }}" class="btn btn-sm btn-ghost-secondary" title="Editar" aria-label="Editar">
+                                            <i class="ti ti-edit"></i>
+                                        </a>
+                                    {% endif %}
                                 </td>
                             </tr>
                         {% endfor %}

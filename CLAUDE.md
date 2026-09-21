@@ -131,7 +131,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Administración de permisos: matriz, excepciones de campo, permisos globales (docs/32, B002) | `Admin/PermissionAdministrator.php`, `Access/Contract/RolePermissionAdminGatewayInterface.php`, `Infrastructure/Persistence/RolePermissionAdminGateway.php`, `Http/Controller/Permission*Controller.php`, `Resources/views/admin/permissions/*.html.twig` |
 | Campos de solo lectura y diff de cambios reales en formularios (docs/33) | `Access/DataAccess.php` (`editableFieldNames`/`creatableFieldNames`), `Http/EntityFormField.php`/`EntityFormFields.php`, `Http/Controller/EntityEditPageController.php::onlyActualChanges()`, `Resources/views/entity/{_form_fields,edit}.html.twig` |
 | Crear/borrar grupos de menú, mover items entre grupos, editar ícono/etiqueta/requires_admin (docs/34, B010) | `Admin/MenuAdministrator.php`, `Access/Contract/MenuGatewayInterface.php` (`createGroup`/`updateItem`/`delete`/`moveToGroup`), `Http/Controller/MenuAdmin{CreateGroup,EditItem,Delete,Move}Controller.php`, `Resources/views/admin/menu/{list,item_edit}.html.twig` |
-| Link personalizado en el menú, URL interna o externa (docs/35) | `Admin/MenuAdministrator.php::createLink()`, `Access/Contract/MenuGatewayInterface.php::createLink()`, `Http/Controller/MenuAdminCreateLinkController.php`, `Http/MenuBuilder.php::hrefFor()` |
+| Link personalizado en el menú, URL interna o externa; grupo se despliega si el link interno está activo (docs/35, B020) | `Admin/MenuAdministrator.php::createLink()`, `Access/Contract/MenuGatewayInterface.php::createLink()`, `Http/Controller/MenuAdminCreateLinkController.php`, `Http/MenuBuilder.php::hrefFor()`/`isActive()`/`isActiveLink()` |
 | Etiquetas administrables en las pantallas de administración de esquema, B009 (docs/37) | `Resources/views/admin/schema/*.html.twig` (todas), `backend/assets/app.js` |
 | Layouts administrables de detalle/formulario, grid de 12 unidades, B019 (docs/38, docs/39) | `Access/Meta/DetailLayout{,Row,Cell}.php`, `Access/Contract/LayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoLayoutGateway.php`, `Admin/SchemaSynchronizer.php::setDetailLayout()`, `Http/Controller/SchemaEntityLayout{Page,Save}Controller.php`, `Resources/views/{entity/detail,entity/_form_fields,admin/schema/entity_layout}.html.twig` |
 | Franja fija de auditoría en el detalle (usuario asignado, creado/modificado por y cuándo, equipos) — editable con permiso, docs/40 | `Http/Controller/EntityDetailPageController.php::auditInfo()`/`userField()`/`teams()`, `EntityAssignController.php`, `EntityTeamsController.php`, `Resources/views/entity/detail.html.twig`, `backend/assets/app.js` |
@@ -144,6 +144,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Account/Contact convertidas de entidad de código a entidad de usuario (docs/46) | `database/schema.sql` §5c (`xplaya_entity_definition`/`field_definition`/`relation_definition`), `Resources/config/services.yaml` (ya no registran `AccountDefinition`/`ContactDefinition`, que se borraron) |
 | B004: escritor de junction genérico para `ManyToMany`, self-service (crea también la tabla puente), Editar-origen/Leer-destino, solo relaciones declaradas por un administrador (docs/47) | `Access/Meta/JunctionNaming.php`, `Access/Meta/RelationDefinition.php` (`$isManaged`), `Access/Contract/RelationGatewayInterface.php`/`Infrastructure/Persistence/RelationGateway.php::insertManyToMany()`, `Access/Contract/SchemaGatewayInterface.php`/`Infrastructure/Persistence/SchemaGateway.php::createJunctionTable()`, `Admin/SchemaSynchronizer.php::createManyToManyRelation()`, `Access/DataAccess.php::attachManyToMany()`/`detachManyToMany()`, `Access/Contract/EntityGatewayInterface.php`/`Infrastructure/Persistence/DbalEntityGateway.php::linkViaJunction()`/`unlinkViaJunction()`, `Http/Controller/EntityRelation{Attach,Detach}Controller.php`, `Http/Controller/EntityDetailPageController.php::relatedSections()`, `Http/Controller/SchemaAddRelationPageController.php`, `Resources/views/admin/schema/relation_new.html.twig` |
 | Usuario asignado y equipo con default `true` (con opt-out) para toda entidad de negocio (docs/48) | `Admin/SchemaSynchronizer.php::createEntity()` (`supportsOwnScope`/`supportsTeamScope` con default `true`), `Http/Controller/SchemaCreateEntityPageController.php`, `Command/CreateEntityCommand.php` (`--no-own-scope`/`--no-team-scope`), `Resources/views/admin/schema/entity_new.html.twig`, `Schema/DbEntityMetaProvider.php::toMeta()` (declara la relación `teams` cuando `supportsTeamScope`), `Resources/config/services.yaml` (`EntityAssignController`/`EntityTeamsController`) |
+| B003: ocultar "Nuevo"/"Editar"/"Eliminar" en el CRUD genérico sin el permiso correspondiente (docs/49) | `Access/Contract/DataAccessInterface.php`/`Access/DataAccess.php::canEditAny()`/`isDeletable()`, `Http/Controller/EntityListPageController.php` (`canCreate`/`canEditAny`), `Http/Controller/EntityDetailPageController.php` (`canEdit`/`canDelete`), `Resources/views/entity/list.html.twig`, `Resources/views/entity/detail.html.twig` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -194,10 +195,30 @@ lectura de los formularios era optimista a propósito — no repetía en
 Twig la decisión de editabilidad que `DataAccess` ya tomaba al escribir,
 ver docs/14 §3 — corregido en docs/33 (ver más abajo) una vez que dejó
 de ser inofensivo. Afuera de esta ronda: relaciones (`teams`, `contacts`,
-`tasks`) sin UI, botones de acción visibles aunque el actor no tenga el
-permiso (se entera al enviar), `Enum` sin catálogo de valores en
-ningún lado del motor todavía, sin i18n de etiquetas — ver docs/14 §6
-para la lista completa.
+`tasks`) sin UI, `Enum` sin catálogo de valores en ningún lado del motor
+todavía, sin i18n de etiquetas — ver docs/14 §6 para la lista completa
+(los botones de acción visibles aunque el actor no tuviera el permiso se
+cerraron después, B003, ver más abajo).
+
+También implementado (B003, docs/49): **ocultar "Nuevo"/"Editar"/"Eliminar" sin
+permiso** en el CRUD genérico — antes se mostraban siempre, el actor recién se
+enteraba al enviar. `DataAccessInterface`/`DataAccess` ganan
+`canEditAny(entityType, actor): bool` (a nivel de ENTIDAD, sin fila — igual que
+`creatableFieldNames()` para Create) e `isDeletable(entityType, id, actor): bool`
+(a nivel de FILA, mismo costo que `editableFieldNames()`, solo de lectura).
+`EntityListPageController` pasa `canCreate`/`canEditAny` a `list.html.twig`;
+`canEditAny` es a propósito solo de entidad, no por fila — precisarlo por fila
+en una lista de N registros repetiría, N veces, el mismo tipo de N+1 que
+`DataAccess::maskRows()` ya evita explícitamente para Lectura con
+`warmRecordTeamIds()`, y no existe hoy un mecanismo equivalente para Edit. Una
+fila puntual fuera del alcance own/team de un actor sigue avisando recién al
+enviar, en la lista — el caso que sí se cierra es el más común, un rol sin
+NINGÚN permiso de edición sobre la entidad. `EntityDetailPageController` sí es
+preciso por fila para "Editar"/"Eliminar", porque ahí ya hay un solo registro
+cargado: calcula `editableFieldNames()` una sola vez en `__invoke()` (antes se
+repetía dentro de `auditInfo()`) y lo pasa como parámetro. Tests nuevos en
+`DataAccessTest`. Detalle completo, incluida la decisión de alcance, en
+docs/49.
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el
@@ -858,8 +879,18 @@ ninguna entidad ni ruta de Symfony. `Admin\MenuAdministrator::createLink()` (mis
 opcional para la URL, la única excepción al congelamiento de identidad de regla 11 en este motor —
 a diferencia de `entityType`/`routeName`, la URL de un link no apunta a código real, así que
 `MenuAdministrator` la deja editable después de creado. `Http\MenuBuilder::hrefFor()` resuelve el
-href directo desde `url` en vez de pasar por el Router, y un link nunca se marca "activo". Un link
-externo abre en pestaña nueva desde `_app_layout.html.twig`. Detalle completo en docs/35.
+href directo desde `url` en vez de pasar por el Router. Un link externo abre en pestaña nueva desde
+`_app_layout.html.twig`. Detalle completo en docs/35.
+
+**Fix B020** (reportado en vivo, docs/35 §Fix): un link nunca se marcaba "activo" en
+`Http\MenuBuilder::isActive()` — a proposito para uno EXTERNO (no hay request propia contra la
+cual compararlo), pero eso también dejaba sin marcar uno INTERNO, y por lo tanto `anyActive()`
+nunca desplegaba el grupo que lo contiene al navegar a su URL, a diferencia de cualquier
+`'entity'`/`'route'` del mismo grupo. Ahora `isActive()` delega a `isActiveLink()` para el kind
+`'link'`: uno externo sigue sin poder quedar activo, uno interno se compara por PATH exacto
+(`parse_url($row['url'], PHP_URL_PATH)` vs `$request->getPathInfo()`, sin barra final) contra la
+request actual — no por prefijo, porque un link no tiene noción de sub-rutas como sí tiene una
+ruta real con nombre. Solo toca `MenuBuilder.php`; tests nuevos en `MenuBuilderTest`.
 
 También implementado (docs/34, B010): **crear/borrar grupos de menú, mover items entre grupos,
 editar ícono/etiqueta/requires_admin** — lo que docs/28 había dejado explícitamente como "SQL a

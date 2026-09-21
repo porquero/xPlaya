@@ -151,12 +151,15 @@ detalle.
   los deja intactos. No hay UI para reasignar equipos ni para navegar
   `contacts`/`tasks` desde una cuenta — `RelationType`'s propio docblock
   ya marcaba esto como "para la futura Entity Manager UI".
-- **Chequeo de "puede crear/editar/borrar" antes de mostrar el botón**:
-  los links "Nuevo"/"Editar"/"Eliminar" se muestran siempre; si el actor
-  no tiene el permiso, se entera al enviar (mensaje de error en el
-  formulario, o flash en el caso de borrar). Una vista que oculte
-  acciones sin permiso es una mejora futura, no una brecha de seguridad
-  hoy — nada se expone que `find()`/`list()` no expusieran ya.
+- ~~Chequeo de "puede crear/editar/borrar" antes de mostrar el botón~~ —
+  hecho (B003, docs/49): "Nuevo" se oculta sin permiso de Crear; "Editar"
+  se oculta en el detalle sin permiso de Edit sobre ESA fila, y en la
+  lista sin NINGÚN permiso de Edit sobre la entidad (una fila puntual
+  fuera de alcance own/team sigue avisando recién al enviar ahí, a
+  propósito — ver docs/49 para el porqué); "Eliminar" se oculta en el
+  detalle sin permiso de Delete sobre esa fila. Nunca fue una brecha de
+  seguridad — `find()`/`list()` ya filtraban qué se exponía — era una
+  mejora de UX pendiente, ya resuelta.
 - **i18n de etiquetas**: `EntityFormFields::humanize()` es un placeholder
   mecánico (`creditLimit` → "Credit limit"), no el sistema de diccionario
   de docs/04 §7 (que sigue sin construirse).

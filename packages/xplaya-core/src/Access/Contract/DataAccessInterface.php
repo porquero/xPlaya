@@ -64,9 +64,37 @@ interface DataAccessInterface
     public function creatableFieldNames(string $entityType, UserContext $actor): array;
 
     /**
+     * Whether this actor has ANY Edit access to $entityType at all,
+     * without being scoped to one row - the same "does this role even
+     * have a foot in the door" question creatableFieldNames() answers for
+     * Create. Exists so a list view can hide the "Editar" action entirely
+     * for a role with zero edit permission on the whole entity (a
+     * read-only role, for instance), without paying for a per-row check
+     * on every row of the page. The row-scoped case (own/team access that
+     * does not reach a PARTICULAR row) keeps finding out at submit time,
+     * exactly as accepted for the CRUD UI before B003 closed part of it -
+     * closing that gap too would mean a per-row editableFieldNames() call
+     * for every row of a list, which is the N+1 maskRows() already goes
+     * out of its way to avoid for Read.
+     */
+    public function canEditAny(string $entityType, UserContext $actor): bool;
+
+    /**
      * Soft delete only - sets `deleted = 1`, never a physical DELETE.
      */
     public function delete(string $entityType, string $id, UserContext $actor): void;
+
+    /**
+     * Whether this actor may delete THIS specific row right now - the
+     * exact permission delete() itself enforces, exposed read-only so a
+     * detail page can hide the "Eliminar" button instead of letting the
+     * user submit and find out. Mirrors editableFieldNames()'s row+role
+     * resolution, but returns a bool instead of a field list: deleting
+     * has no field-level granularity to expose. False for a row that does
+     * not exist or is out of this actor's reach - same "no access" shape
+     * as editableFieldNames()'s empty array.
+     */
+    public function isDeletable(string $entityType, string $id, UserContext $actor): bool;
 
     /**
      * Navigates a relationship from a source record, re-evaluating the full

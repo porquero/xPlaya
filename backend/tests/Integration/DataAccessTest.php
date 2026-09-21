@@ -212,6 +212,47 @@ final class DataAccessTest extends KernelTestCase
         self::assertNull($this->dataAccess->find('Account', $id, $this->rocio));
     }
 
+    /**
+     * B003: canEditAny()/isDeletable() son lo que ahora oculta "Editar"/
+     * "Eliminar" en la UI en vez de dejar que el actor se entere recien al
+     * enviar.
+     */
+    public function test_can_edit_any_is_true_when_the_role_has_some_edit_access(): void
+    {
+        // Sales Rep tiene 'edit' de alcance team sobre Account
+        // (test_editable_field_names_excludes_a_field_this_role_may_not_edit
+        // ya prueba que matias puede editar 'acct-andes-sur' en concreto).
+        self::assertTrue($this->dataAccess->canEditAny('Account', $this->matias));
+    }
+
+    public function test_can_edit_any_is_false_with_no_edit_access_at_all(): void
+    {
+        // Finance Analyst tiene read-all pero cero permiso de edición sobre
+        // Account (test_read_all_does_not_imply_edit arriba).
+        self::assertFalse($this->dataAccess->canEditAny('Account', $this->ignacio));
+    }
+
+    public function test_is_deletable_true_when_the_actor_can_delete_the_row(): void
+    {
+        $id = $this->dataAccess->create('Account', ['name' => 'Para borrar'], $this->rocio);
+
+        self::assertTrue($this->dataAccess->isDeletable('Account', $id, $this->rocio));
+    }
+
+    public function test_is_deletable_false_with_no_delete_permission(): void
+    {
+        $id = $this->dataAccess->create('Account', ['name' => 'Para borrar'], $this->rocio);
+
+        // Mismo par actor/entidad que test_delete_is_logical_and_needs_its_own_permission:
+        // Sales Rep no tiene permiso de borrado sobre Account.
+        self::assertFalse($this->dataAccess->isDeletable('Account', $id, $this->matias));
+    }
+
+    public function test_is_deletable_false_for_a_row_that_does_not_exist(): void
+    {
+        self::assertFalse($this->dataAccess->isDeletable('Account', 'no-such-id', $this->camila));
+    }
+
     public function test_relate_reevaluates_the_target_acl_instead_of_inheriting_it(): void
     {
         // Ignacio can read every Account, but has no permission on Contact.

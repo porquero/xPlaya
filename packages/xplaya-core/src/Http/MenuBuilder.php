@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -26,6 +27,12 @@ use Xplaya\Core\Http\Menu\MenuNode;
  *
  * Un cuarto kind ('link') convive con 'entity'/'route':
  * ver hrefFor()/isActive() para donde se resuelve distinto.
+ *
+ * B020: un 'link' interno SI puede quedar activo (isActiveLink()) -
+ * antes de ese fix, isActive() nunca marcaba un 'link' como activo, asi
+ * que su grupo contenedor tampoco (anyActive() no encontraba ningun hijo
+ * activo) y quedaba siempre colapsado al navegar a su URL, a diferencia
+ * de cualquier otro item del mismo grupo.
  */
 final class MenuBuilder
 {
@@ -109,22 +116,27 @@ final class MenuBuilder
     }
 
     /**
-     * Un 'link' nunca queda marcado "activo": puede apuntar a
-     * cualquier URL externa, y aunque sea interna no hay ninguna ruta de
-     * Symfony asociada contra la cual comparar `_route` - a diferencia de
-     * 'route', que sí tiene ese ancla (activeRoutePrefix/routeName).
+     * Un 'link' EXTERNO (empieza con "http(s)://") sigue sin poder
+     * quedar activo - no hay ninguna request de esta app contra la cual
+     * compararlo. Uno INTERNO (empieza con "/") sí tiene una URL real
+     * dentro de esta misma app, aunque MenuAdministrator::createLink()
+     * nunca la ata a ninguna ruta de Symfony (a proposito - la URL de un
+     * 'link' es editable despues de creado, no es identidad congelada
+     * como routeName/entityType) - se compara el path contra la request
+     * actual en vez de contra `_route`, que es lo unico que sí tenemos
+     * para asegurarnos. Ver isActiveLink().
      *
      * @param array<string, mixed> $row
      */
     private function isActive(array $row): bool
     {
-        if ($row['kind'] === 'link') {
-            return false;
-        }
-
         $request = $this->requestStack->getCurrentRequest();
         if ($request === null) {
             return false;
+        }
+
+        if ($row['kind'] === 'link') {
+            return $this->isActiveLink((string) $row['url'], $request);
         }
 
         if ($row['kind'] === 'entity') {
@@ -135,6 +147,25 @@ final class MenuBuilder
         $prefix = (string) ($row['activeRoutePrefix'] ?? $row['routeName']);
 
         return $currentRoute !== '' && $prefix !== '' && str_starts_with($currentRoute, $prefix);
+    }
+
+    /**
+     * B020: comparacion por PATH exacto (sin barra final), no por
+     * prefijo como 'route' - un link no tiene la nocion de "sub-rutas"
+     * de un routeName real, es una URL suelta. Si algun dia hace falta
+     * que un link tambien quede activo en una URL "debajo" de la suya,
+     * este es el lugar para agregar esa variante (opt-in, no default,
+     * para no marcar activo de mas algo que el admin no pidio).
+     */
+    private function isActiveLink(string $url, Request $request): bool
+    {
+        if (!str_starts_with($url, '/')) {
+            return false;
+        }
+
+        $linkPath = (string) parse_url($url, PHP_URL_PATH);
+
+        return rtrim($linkPath, '/') === rtrim($request->getPathInfo(), '/');
     }
 
     /** @param list<MenuNode> $children */

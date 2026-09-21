@@ -110,3 +110,39 @@ editar un item que NO es link se ignora sin tocar la columna).
 Nada pendiente específico de esta ronda — un link personalizado cubre
 crear, editar (etiqueta/ícono/`requires_admin`/URL), mover entre grupos y
 borrar, igual que el resto de los kinds desde docs/34.
+
+## Fix (B020): un link interno ahora puede quedar activo
+
+`MenuBuilder::isActive()` nunca marcaba un `'link'` como activo, sin
+importar la URL — quedó documentado arriba como decisión consciente
+("puede apuntar a cualquier URL externa, y aun una interna no tiene
+ninguna ruta de Symfony asociada contra la cual comparar `_route`"). En
+la práctica esto rompía algo que no se había previsto: `anyActive()`
+(el grupo se despliega si algún hijo está activo) tampoco encontraba
+nunca un hijo activo ahí, así que el grupo que contiene un link
+personalizado se queda siempre colapsado al navegar a su URL — a
+diferencia de cualquier otro ítem del mismo grupo (`Task`/`Account`/una
+ruta administrada sí despliegan su grupo).
+
+La razón original seguía siendo válida para un link EXTERNO — no hay
+ninguna request de esta app contra la cual comparar una URL a otro
+dominio. Pero para uno INTERNO (empieza con `/`) sí hay algo contra qué
+comparar: el path de la request actual. No hace falta una ruta de
+Symfony asociada — a diferencia de `'route'`, que compara `_route` (el
+nombre de la ruta que matcheó) contra `activeRoutePrefix`/`routeName`,
+un link interno se compara por PATH: `parse_url($row['url'],
+PHP_URL_PATH)` contra `$request->getPathInfo()`, ambos sin barra final.
+
+Es comparación EXACTA, no por prefijo — un link es una URL suelta, sin
+la noción de "sub-rutas" que sí tiene una ruta real con nombre. Si algún
+día hace falta que un link también quede activo en una URL por debajo de
+la suya, `MenuBuilder::isActiveLink()` es el lugar para agregar esa
+variante — a propósito no se hizo por default, para no marcar activo de
+más algo que el admin no pidió.
+
+Nada de esto toca `MenuAdministrator`, `PdoMenuGateway` ni la tabla
+`xplaya_menu_item` — es lógica de lectura, contenida en
+`Http\MenuBuilder`. Tests nuevos en `MenuBuilderTest`: un link interno
+activo cuando su URL coincide con el path actual, uno externo que nunca
+lo está, y un grupo que se expande cuando el link interno que contiene
+está activo.

@@ -74,6 +74,14 @@ final class EntityListPageController
             'limit' => $limit,
             'offset' => $offset,
             'search' => $search,
+            // B003: "Nuevo"/"Editar" ya no se muestran siempre - antes el
+            // actor recien se enteraba de que no tenia el permiso al
+            // enviar. canCreate es preciso (entidad completa, sin fila de
+            // por medio, igual que creatableFieldNames()); canEditAny es
+            // a proposito solo a nivel de entidad, no fila por fila - ver
+            // el docblock de DataAccessInterface::canEditAny().
+            'canCreate' => $this->dataAccess->creatableFieldNames($type, $actor) !== [],
+            'canEditAny' => $this->dataAccess->canEditAny($type, $actor),
         ]));
     }
 }

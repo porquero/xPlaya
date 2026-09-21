@@ -326,6 +326,15 @@ final class DataAccess implements DataAccessInterface
         return $this->fieldSecurity->editableFields($rolesForCreate, $entityType);
     }
 
+    /**
+     * B003: entity-type-level only, on purpose - see the interface
+     * docblock for why this does not try to be row-scoped too.
+     */
+    public function canEditAny(string $entityType, UserContext $actor): bool
+    {
+        return !$this->scopeResolver->resolve($actor, $entityType, Action::Edit)->noAccess;
+    }
+
     public function delete(string $entityType, string $id, UserContext $actor): void
     {
         $meta = $this->entities->get($entityType);
@@ -341,6 +350,30 @@ final class DataAccess implements DataAccessInterface
         }
 
         $this->gateway->softDelete($meta->table, $id);
+    }
+
+    /**
+     * B003: deliberately duplicates delete()'s own row+role resolution
+     * above rather than extracting a shared private method between the
+     * two - same reasoning editableFieldNames()'s docblock already gives
+     * next to update(): delete() throws on "no access" and needs the
+     * fetched $row for the write itself, this only ever needs to know
+     * whether to return a bool.
+     */
+    public function isDeletable(string $entityType, string $id, UserContext $actor): bool
+    {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->scopeResolver->resolve($actor, $entityType, Action::Delete);
+        if ($predicate->noAccess) {
+            return false;
+        }
+
+        $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
+        if ($row === null) {
+            return false;
+        }
+
+        return $this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Delete, $row) !== [];
     }
 
     public function relate(
