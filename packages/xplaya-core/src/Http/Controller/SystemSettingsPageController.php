@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Http\Controller;
+
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Twig\Environment;
+use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Security\UserContextFactory;
+
+/**
+ * GET/POST /admin/settings - "Configuración general" (B036): hoy solo la
+ * moneda base, el primer valor GLOBAL del sistema. Cristian mencionó
+ * varios más para el futuro (idioma, decimales, formato de moneda, zona
+ * horaria, separadores, formato de fecha) - cada uno suma su propia fila
+ * de formulario acá y su propio find/save en SystemSettingsAdministrator/
+ * SystemSettingGatewayInterface cuando se implemente, nunca un mecanismo
+ * genérico.
+ *
+ * Un solo controlador GET+POST, form plano + redirect a sí mismo - mismo
+ * criterio que SchemaFieldEnumValuesPageController/
+ * SchemaEntityLayoutListPageController: no hay nada tan rico que perder
+ * entre POSTs como para justificar JSON/fetch.
+ *
+ * El desplegable de monedas usa el MISMO patrón que
+ * EntityCreatePageController::enumSourceOptions() (B034): hasta 200
+ * registros de Moneda, ordenados por su propio primer campo de listado
+ * (que es también la etiqueta de cada opción) - un actor sin Read sobre
+ * Moneda ve el desplegable vacío en vez de que la pantalla explote. Para
+ * cargar/editar monedas en sí, este controlador no ofrece nada propio a
+ * propósito: el link "Administrar monedas" de la plantilla manda a
+ * /entities/Moneda, el CRUD genérico del Entity Manager - "usar el manejo
+ * de entidades para añadir monedas", tal cual lo pidió Cristian.
+ */
+#[AsController]
+final class SystemSettingsPageController
+{
+    public function __construct(
+        private readonly SystemSettingsAdministrator $settings,
+        private readonly DataAccessInterface $dataAccess,
+        private readonly EntityMetaProviderInterface $entities,
+        private readonly UserContextFactory $userContexts,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly Environment $twig,
+        private readonly UrlGeneratorInterface $router,
+        private readonly CsrfTokenManagerInterface $csrfTokenManager,
+    ) {
+    }
+
+    #[Route(path: '/admin/settings', name: 'xplaya_admin_settings', methods: ['GET', 'POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function __invoke(Request $request): Response
+    {
+        $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
+
+        if (!$request->isMethod('POST')) {
+            return new Response($this->twig->render('@XplayaCore/admin/settings/index.html.twig', [
+                'baseCurrencyId' => $this->settings->getBaseCurrencyId(),
+                'currencies' => $this->currencyOptions($actor),
+                'error' => null,
+            ]));
+        }
+
+        if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_settings', (string) $request->request->get('_csrf_token')))) {
+            throw new InvalidCsrfTokenException('Invalid CSRF token.');
+        }
+
+        $baseCurrencyId = $request->request->get('baseCurrencyId');
+        $baseCurrencyId = is_string($baseCurrencyId) && $baseCurrencyId !== '' ? $baseCurrencyId : null;
+
+        try {
+            $this->settings->setBaseCurrencyId($baseCurrencyId);
+
+            return new RedirectResponse($this->router->generate('xplaya_admin_settings'));
+        } catch (\LogicException $e) {
+            return new Response($this->twig->render('@XplayaCore/admin/settings/index.html.twig', [
+                'baseCurrencyId' => $baseCurrencyId,
+                'currencies' => $this->currencyOptions($actor),
+                'error' => $e->getMessage(),
+            ]));
+        }
+    }
+
+    /**
+     * Hasta 200 monedas (mismo límite que assignableUsers()/
+     * enumSourceOptions(), B034 - pensado para un catálogo chico), value=id
+     * / label=primer campo de listado de Moneda. Un actor sin Read sobre
+     * Moneda, o sin ninguna moneda cargada todavía, deja el desplegable
+     * vacío en vez de romper la pantalla.
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function currencyOptions(UserContext $actor): array
+    {
+        if (!$this->entities->has('Moneda')) {
+            return [];
+        }
+
+        $meta = $this->entities->get('Moneda');
+        $labelField = $meta->layout->listFields[0] ?? 'id';
+
+        try {
+            $result = $this->dataAccess->list('Moneda', new QueryCriteria(limit: 200, orderBy: [$labelField => 'asc']), $actor);
+        } catch (AccessException) {
+            return [];
+        }
+
+        return array_map(
+            static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
+            $result->rows,
+        );
+    }
+}

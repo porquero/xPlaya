@@ -152,6 +152,16 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoLayoutGateway'
             => 'detail/form layout catalog reads/writes',
 
+        // Reads/writes xplaya_entity_list_layout - qué columnas muestra la
+        // vista lista de una entidad, y en qué orden (B040). Misma tabla
+        // de bootstrapping que PdoLayoutGateway justo arriba (mismo tipo
+        // de dato, otra tabla): CompositeEntityMetaProvider necesita esto
+        // para armar EntityMeta::$layout->listFields, y EntityMeta es lo
+        // que DataAccess necesita para saber cómo es una entidad - no
+        // puede pasar por DataAccess tampoco.
+        'Xplaya\Core\Infrastructure\Persistence\PdoListLayoutGateway'
+            => 'list-view column catalog reads/writes',
+
         // Reads/writes xplaya_field_enum_value - the catalog of allowed
         // values for an administered FieldType::Enum field (B007). Same
         // bootstrapping cycle as PdoLayoutGateway/EntityFormulaGateway/
@@ -161,6 +171,16 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // it cannot go through DataAccess either.
         'Xplaya\Core\Infrastructure\Persistence\PdoFieldEnumValueGateway'
             => 'Enum field value-catalog reads/writes',
+
+        // Reads/writes xplaya_system_setting - global system settings
+        // (B036), a single-row table with no EntityDefinition behind it
+        // (it is not an entity, has no ACL, does not appear in
+        // /admin/schema) - same reasoning as RolePermissionAdminGateway
+        // above: nothing else can write this table, and
+        // #[IsGranted('ROLE_ADMIN')] on SystemSettingsPageController is
+        // the only gate.
+        'Xplaya\Core\Infrastructure\Persistence\PdoSystemSettingGateway'
+            => 'global system-settings singleton row reads/writes',
     ];
 
     /** Service ids that represent a database handle. */

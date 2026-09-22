@@ -307,3 +307,42 @@ VALUES
     ('menu-admin-labels',   'menu-admin',  'entity', 'Label',    NULL,                        NULL,                   'Label.plural',    'Etiquetas',       'tags',          1, 1, 2),
     ('menu-admin-menu',     'menu-admin',  'route',  NULL,       'xplaya_admin_menu_list',    NULL,                   'Admin.menu',      'Menú',            'menu-2',        1, 1, 3),
     ('menu-admin-perms',    'menu-admin',  'route',  NULL,       'xplaya_admin_permissions_list', 'xplaya_admin_permissions', 'Admin.permissions', 'Permisos',    'lock',          1, 1, 4);
+
+-- ------------------------------------------------------------
+-- MONEDAS Y CONFIGURACION GENERAL (B036)
+--
+-- Un default razonable para que la instalacion arranque funcional sin que
+-- Cristian tenga que cargar una moneda a mano antes de nada: Peso Chileno,
+-- puesta como moneda base desde el primer momento (Playa SPA opera en
+-- Chile). tasa_conversion=1.00 porque, siendo la moneda base, 1 unidad de
+-- ella equivale a 1 unidad de si misma - todo lo que se agregue despues
+-- se carga desde /entities/Moneda (CRUD generico, sin pantalla propia:
+-- "usar el manejo de entidades para anadir monedas") y se compara contra
+-- esta.
+-- ------------------------------------------------------------
+INSERT INTO xplaya_moneda (id, name, detail, codigo, tasa_conversion, created_at, modified_at, deleted) VALUES
+    ('moneda-clp', 'Peso Chileno', NULL, 'CLP', 1.00, NOW(), NOW(), 0);
+
+INSERT INTO xplaya_system_setting (id, base_currency_id, created_at, modified_at) VALUES
+    (1, 'moneda-clp', NOW(), NOW());
+
+-- Alta automatica de permisos que SchemaSynchronizer::createEntity()
+-- dispara para todo rol con grants_full_entity_access=1
+-- (DefaultRolePermissionGateway::grantFullEntityAccess()) - Moneda se
+-- sembro directo en database/schema.sql en vez de por ese metodo (ver el
+-- docblock de la seccion 5d de ese archivo), asi que este alta manual la
+-- reemplaza a mano: sin esto, Moneda quedaria sembrada pero INACCESIBLE
+-- para cualquier actor, el motor de permisos por fila/campo es
+-- independiente de ROLE_ADMIN (Symfony). 'role-admin' es, hoy, el unico
+-- rol con ese flag (ver el INSERT INTO xplaya_role de arriba).
+INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted)
+VALUES
+    ('role-admin', 'Moneda', 'create', 'all', NOW(), NOW(), 0),
+    ('role-admin', 'Moneda', 'read',   'all', NOW(), NOW(), 0),
+    ('role-admin', 'Moneda', 'edit',   'all', NOW(), NOW(), 0),
+    ('role-admin', 'Moneda', 'delete', 'all', NOW(), NOW(), 0);
+
+INSERT INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
+VALUES
+    ('menu-admin-settings', 'menu-admin', 'route', NULL, 'xplaya_admin_settings', NULL, 'Admin.settings', 'Configuración general', 'settings-2', 1, 1, 5);

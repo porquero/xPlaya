@@ -151,7 +151,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Crear/borrar grupos de menú, mover items entre grupos, editar ícono/etiqueta/requires_admin (docs/34, B010) | `Admin/MenuAdministrator.php`, `Access/Contract/MenuGatewayInterface.php` (`createGroup`/`updateItem`/`delete`/`moveToGroup`), `Http/Controller/MenuAdmin{CreateGroup,EditItem,Delete,Move}Controller.php`, `Resources/views/admin/menu/{list,item_edit}.html.twig` |
 | Link personalizado en el menú, URL interna o externa; grupo se despliega si el link interno está activo (docs/35, B020) | `Admin/MenuAdministrator.php::createLink()`, `Access/Contract/MenuGatewayInterface.php::createLink()`, `Http/Controller/MenuAdminCreateLinkController.php`, `Http/MenuBuilder.php::hrefFor()`/`isActive()`/`isActiveLink()` |
 | Etiquetas administrables en las pantallas de administración de esquema, B009 (docs/37) | `Resources/views/admin/schema/*.html.twig` (todas), `backend/assets/app.js` |
-| Layouts administrables de detalle/formulario, grid de 12 unidades, B019 (docs/38, docs/39) | `Access/Meta/DetailLayout{,Row,Cell}.php`, `Access/Contract/LayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoLayoutGateway.php`, `Admin/SchemaSynchronizer.php::setDetailLayout()`, `Http/Controller/SchemaEntityLayout{Page,Save}Controller.php`, `Resources/views/{entity/detail,entity/_form_fields,admin/schema/entity_layout}.html.twig` |
+| Layouts administrables de detalle/formulario, grid de 12 unidades, B019 (docs/38, docs/39) | `Access/Meta/DetailLayout{,Row,Cell}.php`, `Access/Contract/LayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoLayoutGateway.php`, `Admin/SchemaSynchronizer.php::setDetailLayout()`, `Http/Controller/SchemaEntityLayoutHubPageController.php`, `Http/Controller/SchemaEntityLayoutDetail{Page,Save}Controller.php`, `Resources/views/{entity/detail,entity/_form_fields,admin/schema/entity_layout_hub,admin/schema/entity_layout_detail}.html.twig` |
 | Franja fija de auditoría en el detalle (usuario asignado, creado/modificado por y cuándo, equipos) — editable con permiso, docs/40 | `Http/Controller/EntityDetailPageController.php::auditInfo()`/`userField()`/`teams()`, `EntityAssignController.php`, `EntityTeamsController.php`, `Resources/views/entity/detail.html.twig`, `backend/assets/app.js` |
 | Contraseña y equipos de usuario desde la UI, B001 parcial (docs/41) | `Access/Contract/HumanUserGatewayInterface.php::replaceUserTeams()`, `Infrastructure/Persistence/HumanUserGateway.php`, `Http/Controller/Entity{Create,Edit}PageController.php::applyUserExtras()`, `Resources/views/entity/_user_extra_fields.html.twig` |
 | Formato de campo (Teléfono/Correo/Web, selector único de Tipo) y autocompletado de nombre lógico/columna (docs/42) | `Access/Meta/FieldFormat.php`, `Admin/SchemaSynchronizer.php::addField()`, `Access/RowMapper.php::toColumns()`/`assertFormat()`, `Access/Exception/InvalidFieldFormatException.php`, `Http/EntityFormFields.php::build()`, `Http/Controller/SchemaAddFieldPageController.php::UI_TYPES`, `Http/Controller/EntityDetailPageController.php`, `Resources/views/{admin/schema/field_new,entity/detail,entity/_form_fields}.html.twig` |
@@ -165,6 +165,8 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B003: ocultar "Nuevo"/"Editar"/"Eliminar" en el CRUD genérico sin el permiso correspondiente (docs/49) | `Access/Contract/DataAccessInterface.php`/`Access/DataAccess.php::canEditAny()`/`isDeletable()`, `Http/Controller/EntityListPageController.php` (`canCreate`/`canEditAny`), `Http/Controller/EntityDetailPageController.php` (`canEdit`/`canDelete`), `Resources/views/entity/list.html.twig`, `Resources/views/entity/detail.html.twig` |
 | B033: acciones masivas - "Ejecutar fórmula" sobre los seleccionados, segunda acción del dropdown de B031 (docs/54) | `Http/Controller/EntityBulkRunFormulaPageController.php` (`update($type, $id, [], $actor)` con `$changes` vacío), `Http/Controller/EntityListPageController.php` (`canRunFormula`), `Resources/views/entity/list.html.twig` (`formaction` + `_csrf_token` por botón) |
 | B034: campo Lista - opción de referenciar una entidad para poblar las opciones EN VIVO, en vez del catálogo estático de B007 (docs/55) | `Access/Meta/FieldDefinition.php` (`$enumSourceEntity`, al final del constructor a propósito), `Admin/SchemaSynchronizer.php::setFieldEnumSource()`, `Http/Controller/{EntityCreatePage,EntityEditPage}Controller.php::enumSourceOptions()`, `Http/EntityFormFields.php`, `Http/Controller/EntityDetailPageController.php::enumSourceLabels()`, `Http/Controller/SchemaFieldEnumSourceController.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
+| B040: "Layout" pasa a ser un hub que agrupa Detalle y Lista; elegir qué campos muestra la vista lista de una entidad, y en qué orden (docs/56) | `Access/Contract/ListLayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoListLayoutGateway.php`, `Schema/CompositeEntityMetaProvider.php::withListColumns()`, `Admin/SchemaSynchronizer.php::setListColumns()`, `Http/Controller/SchemaEntityLayoutHubPageController.php`, `Http/Controller/SchemaEntityLayoutListPageController.php`, `Resources/views/admin/schema/{entity_layout_hub,entity_layout_list,entity_detail}.html.twig` |
+| B036 (fundacion): entidad `Moneda` (catalogo + tasa de conversion) sembrada como entidad de usuario, y `/admin/settings` ("Configuracion general") con la moneda base como primer valor global - el `FieldType::Currency` con conversion por registro del texto original de B036 queda para una fase posterior (docs/57) | `database/schema.sql` §5d/§5e (`xplaya_moneda`, `xplaya_entity_type`/`entity_definition`/`field_definition` para Moneda con `created_at` escalonado para que `name` quede como `listFields[0]`, `xplaya_role_permission` para `role-admin`, `xplaya_system_setting`), `Access/Contract/SystemSettingGatewayInterface.php`, `Infrastructure/Persistence/PdoSystemSettingGateway.php`, `Admin/SystemSettingsAdministrator.php`, `Http/Controller/SystemSettingsPageController.php`, `Resources/views/admin/settings/index.html.twig`, `DependencyInjection/CompilerPass/ConnectionIsolationPass.php` (`PdoSystemSettingGateway` en `ALLOWED`) |
 | B032: fórmulas - un solo script por entidad, corre al crear Y al guardar (antes había uno por evento) (docs/53) | `Access/Meta/EntityMeta.php` (`$formula`, antes `$formulaOnCreate`/`$formulaOnUpdate`), `Access/DataAccess.php::applyComputedFields()` (ya no recibe `$onCreate`), `Admin/SchemaSynchronizer.php::setEntityFormula()`, `Access/Contract/EntityFormulaGatewayInterface.php`, `Infrastructure/Persistence/EntityFormulaGateway.php`, `Resources/views/admin/schema/entity_formula.html.twig` |
 | B031: acciones masivas en la lista - casilla por registro, dropdown de acción, primera acción: borrado masivo (docs/52) | `Access/Contract/DataAccessInterface.php::canDeleteAny()`, `Access/DataAccess.php::canDeleteAny()`, `Http/Controller/EntityBulkDeletePageController.php`, `Http/Controller/EntityListPageController.php` (`canDeleteAny` al render), `Resources/views/entity/list.html.twig` |
 | B030: búsqueda del CRUD genérico (`?q=`) configurable por entidad, en vez de una lista fija de campos igual para todas (docs/51) | `Access/Meta/EntityMeta.php` (`$searchFields`, `DEFAULT_SEARCH_FIELDS`), `Schema/EntityDefinition.php::searchFields()`, `Schema/Definition/LabelDefinition.php::searchFields()`, `Schema/CompositeEntityMetaProvider.php` (`with*()` reenvían `searchFields`), `Access/DataAccess.php::buildSearchColumns()` |
@@ -420,6 +422,126 @@ mismo `VARCHAR(100)` de siempre). **Requiere `ALTER TABLE` manual en tu
 base real** - el `ALTER TABLE ADD COLUMN` exacto está en
 `database/migraciones/55-lista-referenciando-entidad.sql`. Tests nuevos
 en `SchemaSynchronizerTest` y `EntityFormFieldsTest`.
+
+También implementado (B040, docs/56): **columnas configurables de la
+vista lista** — pedido en vivo de Cristian: hoy `Access/Meta/Layout::
+$listFields` decide qué campos pinta la vista lista de una entidad, pero
+nace fijo (curado a mano en el código para una entidad de código, o "todos
+los campos no deprecados" para una del Entity Manager) y no era
+administrable desde `/admin/schema`. Mecanismo nuevo, mucho más simple que
+el layout de detalle/formulario de B019 (ese es un grid de filas/celdas
+con ancho; esto es apenas un array plano y ordenado de nombres de campo,
+sin filas ni anchos): tabla propia `xplaya_entity_list_layout`
+(`entity_name` PK, `columns JSON`), `ListLayoutGatewayInterface`/
+`PdoListLayoutGateway` mismo patrón que `LayoutGatewayInterface`/
+`PdoLayoutGateway`. `CompositeEntityMetaProvider` gana el parámetro
+`$listLayouts` (insertado posicionalmente después de `$layouts` — a
+diferencia de `FieldDefinition::$enumSourceEntity` en B034, este
+constructor tiene pocos call sites, todos en un test, así que no hace
+falta ponerlo al final) y `withListColumns()` REEMPLAZA entero
+`listFields` (a diferencia de `withExtraFields()`, que solo agrega) —
+`detailFields` queda intacto. `SchemaSynchronizer::setListColumns()`:
+`$columns === []` vuelve al conjunto por defecto, valida nombres de campo
+conocidos y sin repetidos, sin restringir por `FieldVisibility` (el layout
+nunca otorga acceso). Pantalla nueva de dos listas con
+subir/bajar/quitar/agregar — vainilla JS, sin ninguna librería de
+drag&drop, porque mover una fila entre dos `<ul>` alcanza. **Ojo**:
+`listFields[0]` ya se usaba, desde antes de B040, como "campo etiqueta" en
+varios lugares (`relationLabels()` de B004, `enumSourceOptions()`/
+`enumSourceLabels()` de B034, el buscador de relaciones) — reordenar las
+columnas de una entidad que participa como fuente de alguna de esas cosas
+cambia también cuál es esa etiqueta, como efecto colateral de la misma
+convención de siempre, ahora editable sin querer. Ver docs/56 para el
+detalle completo. Requiere `CREATE TABLE` manual en tu base real — el SQL
+exacto está en `database/migraciones/56-columnas-vista-lista.sql`. Tests
+nuevos en `SchemaSynchronizerTest` y `CompositeEntityMetaProviderTest`.
+
+**Corrección en vivo de Cristian sobre la primera versión de esta
+entrega**: la primera versión ponía "Columnas de la lista" como un botón
+más, al lado de "Layout", en el detalle de entidad. Cristian pidió que
+viviera DENTRO de "Layout" en cambio: "esta agrupará todo lo relacionado
+a las vistas de registros de entidades, ahora Detalle y Lista, en el
+futuro otros como Detalle Móvil, Lista Móvil". "Layout" pasa de ser una
+sola pantalla a ser un HUB (`SchemaEntityLayoutHubPageController` nuevo,
+`/admin/schema/entities/{entity}/layout`, mismo route name de siempre -
+el botón del detalle de entidad no cambió) que lista las vistas
+administrables de esa entidad como cards - hoy Detalle y Lista, sumar una
+más el día de mañana es agregar un ítem a `SECTIONS`, nunca una pantalla
+ni un botón nuevo en el detalle de entidad. El editor de detalle/
+formulario de B019 se renombra en el proceso -
+`SchemaEntityLayoutPageController`/`SchemaEntityLayoutSaveController` ->
+`SchemaEntityLayoutDetailPageController`/`SchemaEntityLayoutDetailSaveController`,
+ruta `.../layout/detail`, plantilla `entity_layout_detail.html.twig`
+(antes `entity_layout.html.twig`) - y la pantalla de B040 de esta misma
+entrega también - `SchemaEntityListColumnsPageController` ->
+`SchemaEntityLayoutListPageController`, ruta `.../layout/list`, plantilla
+`entity_layout_list.html.twig` (antes `entity_list_columns.html.twig`,
+antes en `.../list-columns` como ruta de primer nivel). "Cancelar" de
+Detalle y el redirect al guardar Lista ahora vuelven al hub, no
+directo al detalle de entidad - consistente con que "Layout" ya es un
+nivel intermedio en el breadcrumb (`Entidad / Layout / Detalle`,
+`Entidad / Layout / Lista`). Puro renombre de rutas/clases/plantillas,
+ningún cambio de comportamiento en sí (el editor de grid sigue igual, el
+editor de columnas de lista sigue igual) - `ConnectionIsolationPass::ALLOWED`
+también necesitó una entrada nueva para `PdoListLayoutGateway` (se había
+quedado afuera al escribir B040, el compilador de contenedor lo detectó
+en el primer intento de arrancar la app).
+
+También implementado (B036, docs/57): **módulo de monedas +
+"Configuración general del sistema"** — pedido de Cristian: "un módulo
+para definir la moneda base y añadir otras monedas y valor de conversión
+en relación a la moneda base... usar el manejo de entidades para añadir
+monedas e iniciar con la vista de configuración general del sistema...
+como en este caso la moneda base. Otros como lenguaje, número de
+decimales a mostrar, formato de moneda, zona horaria, separador de
+decimales y miles, formato de fecha a mostrar, entre otros se irán
+agregando en el futuro". El texto original de B036 en el backlog ("Campo
+tipo Moneda — conversión al cambiar de tipo/moneda") es una fase
+POSTERIOR que esta entrega no toca — lo que se implementó ahora es solo la
+base. `Moneda` nace sembrada directo en SQL (`database/schema.sql` §5d)
+con la misma forma exacta que `SchemaSynchronizer::createEntity()` habría
+dejado — mismo criterio que Account/Contact en §5c —, `is_custom = 1` (a
+diferencia de esas dos), `supportsOwnScope`/`supportsTeamScope` en
+`false` (mismo criterio que `Label`), campos `codigo`/`tasaConversion`
+además de `name`/`detail`. Sin ninguna pantalla bespoke: alta/edición de
+monedas es el CRUD genérico de siempre, `/entities/Moneda`. `created_at`
+de los cuatro `field_definition` se sembró escalonado un segundo por fila
+a propósito — sembrarlos todos con el mismo `NOW()` habría dejado el
+desempate de `SchemaGateway::findReadyFields()` (`ORDER BY created_at ASC,
+id ASC`) en manos del `id`, y los ids elegidos (`fd-mon-codigo` <
+`fd-mon-detail` < `fd-mon-name` < `fd-mon-tasa`, alfabético) habrían
+puesto `codigo` como `listFields[0]` en vez de `name`, rompiendo la
+convención de "etiqueta de un registro" de B004/B034/B040 sin que nadie
+lo hubiera decidido. También se agregó a mano el alta de
+`xplaya_role_permission` para `role-admin` sobre `Moneda` — al no pasar
+por `SchemaSynchronizer::createEntity()`, el alta automática de
+`DefaultRolePermissionGateway` nunca corrió, y sin esa fila la entidad
+habría quedado sembrada pero inaccesible para cualquier actor.
+
+"Configuración general del sistema" es una tabla nueva e independiente,
+`xplaya_system_setting` (§5e) — una sola fila (`id` fijo en 1), sin
+`EntityDefinition` detrás a propósito (no es una entidad, no tiene ACL, no
+aparece en `/admin/schema`), con `base_currency_id` como su primera
+columna (sin FK, regla 8, igual que `Contact.accountId`) y las demás
+columnas futuras (idioma, decimales, formato de moneda, zona horaria,
+separadores, formato de fecha) sumándose de a una, con su propio `ALTER
+TABLE`, nunca como blob JSON genérico. `SystemSettingGatewayInterface`/
+`PdoSystemSettingGateway` (PDO directo, en `ConnectionIsolationPass::
+ALLOWED` con la misma justificación que `RolePermissionAdminGateway` —
+ninguna otra cosa puede escribir esta tabla) por debajo de un facade
+delgado, `Admin/SystemSettingsAdministrator` — se consideró saltearlo
+(`MenuAdminReorderController` ya inyecta `MenuGatewayInterface` directo,
+sin facade, para operaciones sin validación real) pero se optó por
+tenerlo desde el primer valor global, para no repartir entre controlador y
+gateway la validación que los valores futuros probablemente necesiten.
+`SystemSettingsPageController` (`/admin/settings`, un solo GET+POST, form
+plano) arma el `<select>` de monedas con el mismo patrón que
+`enumSourceOptions()` de B034. Los datos por defecto (Peso Chileno como
+moneda base) se duplicaron en `schema.sql`, `seed_demo.sql` Y
+`database/migraciones/57-moneda-y-configuracion-general.sql` porque no
+quedó claro si `seed_demo.sql` corre también sobre una instalación real —
+mismo tipo de ambigüedad sin resolver que ya apareció antes. Tests nuevos
+en `SystemSettingsTest`.
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el

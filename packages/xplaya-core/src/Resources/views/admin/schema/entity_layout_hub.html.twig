@@ -1,0 +1,31 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
+    / Layout
+{% endblock %}
+
+{% block content %}
+    <p class="text-secondary">
+        Todo lo relacionado a cómo se ven los registros de <strong>{{ label(meta.name) }}</strong> - hoy Detalle y
+        Lista, más adelante otras vistas (por ejemplo, versiones para celular).
+    </p>
+
+    <div class="row row-cards">
+        {% for section in sections %}
+            <div class="col-12 col-md-6 col-lg-4">
+                <a href="{{ path(section.route, { entity: meta.name }) }}" class="card text-reset text-decoration-none h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="{{ section.icon }} fs-2 text-primary me-2"></i>
+                            <h3 class="card-title mb-0">{{ section.label }}</h3>
+                        </div>
+                        <p class="text-secondary mb-0">{{ section.description }}</p>
+                    </div>
+                </a>
+            </div>
+        {% endfor %}
+    </div>
+{% endblock %}

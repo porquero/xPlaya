@@ -1,0 +1,214 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Lista · Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
+    / <a href="{{ path('xplaya_admin_schema_entity_layout', { entity: meta.name }) }}" class="text-secondary">Layout</a>
+    / Lista
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <p class="text-secondary">
+        Elegí qué campos muestra la vista lista de <strong>{{ label(meta.name) }}</strong> y en qué orden -
+        independiente de la pantalla "Detalle" del layout. Una entidad sin nada guardado acá sigue viendo el
+        conjunto que ya tenía.
+    </p>
+
+    <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_list', { entity: meta.name }) }}" id="list-columns-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_list') }}">
+        <div id="hidden-columns"></div>
+
+        <div class="row row-cards">
+            <div class="col-md-6">
+                <div class="card mb-3">
+                    <div class="card-header"><h3 class="card-title">Columnas de la lista</h3></div>
+                    <ul class="list-group list-group-flush" id="shown-list">
+                        {% for name in shown %}
+                            <li class="list-group-item d-flex align-items-center justify-content-between" data-field="{{ name }}">
+                                <span>{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
+                                <span class="btn-list">
+                                    <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="Subir"><i class="ti ti-arrow-up"></i></button>
+                                    <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-down" title="Bajar"><i class="ti ti-arrow-down"></i></button>
+                                    <button type="button" class="btn btn-icon btn-sm btn-outline-danger remove-field" title="Quitar"><i class="ti ti-x"></i></button>
+                                </span>
+                            </li>
+                        {% else %}
+                            <li class="list-group-item text-secondary" id="shown-empty">Sin columnas elegidas - la lista queda vacía hasta que agregues alguna de la derecha.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card mb-3">
+                    <div class="card-header"><h3 class="card-title">Campos disponibles</h3></div>
+                    <ul class="list-group list-group-flush" id="available-list">
+                        {% for name in available %}
+                            <li class="list-group-item d-flex align-items-center justify-content-between" data-field="{{ name }}">
+                                <span>{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
+                                <button type="button" class="btn btn-icon btn-sm btn-outline-primary add-field" title="Agregar"><i class="ti ti-plus"></i></button>
+                            </li>
+                        {% else %}
+                            <li class="list-group-item text-secondary" id="available-empty">No quedan campos disponibles - ya están todos en la lista.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-footer">
+            <button type="submit" class="btn btn-primary">Guardar</button>
+            <a href="{{ path('xplaya_admin_schema_entity_layout', { entity: meta.name }) }}" class="btn btn-link">Cancelar</a>
+        </div>
+    </form>
+
+    <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_list', { entity: meta.name }) }}" class="mt-2" onsubmit="return confirm('¿Volver al conjunto de columnas por defecto?');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_list') }}">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Restablecer al valor por defecto</button>
+    </form>
+
+    {# Sin librería de drag&drop (ni Sortable ni GridStack) - a diferencia
+       del layout de detalle/formulario, acá alcanza con mover filas entre
+       dos <ul>, así que dos botones (subir/bajar) y un tercero para
+       pasar de una lista a la otra son más simples y más accesibles que
+       arrastrar. Todo vanilla JS, delegación de eventos, misma línea que
+       el resto de /admin/schema (field_enum_values.html.twig). #}
+    <script>
+        (function () {
+            var shownList = document.getElementById('shown-list');
+            var availableList = document.getElementById('available-list');
+            var hiddenContainer = document.getElementById('hidden-columns');
+            var form = document.getElementById('list-columns-form');
+
+            function emptyRow(id, text) {
+                var li = document.createElement('li');
+                li.className = 'list-group-item text-secondary';
+                li.id = id;
+                li.textContent = text;
+                return li;
+            }
+
+            function refreshEmptyState() {
+                var shownEmpty = document.getElementById('shown-empty');
+                if (shownList.querySelectorAll('li[data-field]').length === 0) {
+                    if (!shownEmpty) {
+                        shownList.appendChild(emptyRow('shown-empty', 'Sin columnas elegidas - la lista queda vacía hasta que agregues alguna de la derecha.'));
+                    }
+                } else if (shownEmpty) {
+                    shownEmpty.remove();
+                }
+
+                var availableEmpty = document.getElementById('available-empty');
+                if (availableList.querySelectorAll('li[data-field]').length === 0) {
+                    if (!availableEmpty) {
+                        availableList.appendChild(emptyRow('available-empty', 'No quedan campos disponibles - ya están todos en la lista.'));
+                    }
+                } else if (availableEmpty) {
+                    availableEmpty.remove();
+                }
+            }
+
+            function fieldLabel(row) {
+                return row.querySelector('span').innerHTML;
+            }
+
+            function makeAvailableRow(name, labelHtml) {
+                var li = document.createElement('li');
+                li.className = 'list-group-item d-flex align-items-center justify-content-between';
+                li.dataset.field = name;
+                li.innerHTML = '<span>' + labelHtml + '</span>' +
+                    '<button type="button" class="btn btn-icon btn-sm btn-outline-primary add-field" title="Agregar"><i class="ti ti-plus"></i></button>';
+                return li;
+            }
+
+            function makeShownRow(name, labelHtml) {
+                var li = document.createElement('li');
+                li.className = 'list-group-item d-flex align-items-center justify-content-between';
+                li.dataset.field = name;
+                li.innerHTML = '<span>' + labelHtml + '</span>' +
+                    '<span class="btn-list">' +
+                    '<button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="Subir"><i class="ti ti-arrow-up"></i></button>' +
+                    '<button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-down" title="Bajar"><i class="ti ti-arrow-down"></i></button>' +
+                    '<button type="button" class="btn btn-icon btn-sm btn-outline-danger remove-field" title="Quitar"><i class="ti ti-x"></i></button>' +
+                    '</span>';
+                return li;
+            }
+
+            shownList.addEventListener('click', function (event) {
+                var button = event.target.closest('button');
+                if (!button) {
+                    return;
+                }
+                var row = button.closest('li[data-field]');
+                if (!row) {
+                    return;
+                }
+
+                if (button.classList.contains('move-up')) {
+                    var prev = row.previousElementSibling;
+                    if (prev && prev.hasAttribute('data-field')) {
+                        shownList.insertBefore(row, prev);
+                    }
+                    return;
+                }
+
+                if (button.classList.contains('move-down')) {
+                    var next = row.nextElementSibling;
+                    if (next && next.hasAttribute('data-field')) {
+                        shownList.insertBefore(next, row);
+                    }
+                    return;
+                }
+
+                if (button.classList.contains('remove-field')) {
+                    var availableEmptyRow = document.getElementById('available-empty');
+                    if (availableEmptyRow) {
+                        availableEmptyRow.remove();
+                    }
+                    availableList.appendChild(makeAvailableRow(row.dataset.field, fieldLabel(row)));
+                    row.remove();
+                    refreshEmptyState();
+                }
+            });
+
+            availableList.addEventListener('click', function (event) {
+                var button = event.target.closest('button.add-field');
+                if (!button) {
+                    return;
+                }
+                var row = button.closest('li[data-field]');
+                if (!row) {
+                    return;
+                }
+
+                var shownEmptyRow = document.getElementById('shown-empty');
+                if (shownEmptyRow) {
+                    shownEmptyRow.remove();
+                }
+                shownList.appendChild(makeShownRow(row.dataset.field, fieldLabel(row)));
+                row.remove();
+                refreshEmptyState();
+            });
+
+            // Recién al enviar se arman los <input type="hidden" name="columns[]">
+            // en el orden final de #shown-list - nunca antes, para no mandar nada
+            // a medio mover mientras el administrador todavía está moviendo filas
+            // de una lista a la otra.
+            form.addEventListener('submit', function () {
+                hiddenContainer.innerHTML = '';
+                shownList.querySelectorAll('li[data-field]').forEach(function (row) {
+                    var input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'columns[]';
+                    input.value = row.dataset.field;
+                    hiddenContainer.appendChild(input);
+                });
+            });
+        })();
+    </script>
+{% endblock %}

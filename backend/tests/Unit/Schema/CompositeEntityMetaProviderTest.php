@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Schema\CompositeEntityMetaProvider;
@@ -79,6 +80,30 @@ final class CompositeEntityMetaProviderTest extends TestCase
         };
     }
 
+    /**
+     * Columnas configurables de la vista lista (B040) - vacío salvo que un
+     * test pase $columnsByEntity, mismo criterio que fakeGateway().
+     *
+     * @param array<string, array<int, string>> $columnsByEntity
+     */
+    private function fakeListLayouts(array $columnsByEntity = []): ListLayoutGatewayInterface
+    {
+        return new class($columnsByEntity) implements ListLayoutGatewayInterface {
+            public function __construct(private readonly array $columnsByEntity)
+            {
+            }
+
+            public function findAll(): array
+            {
+                return $this->columnsByEntity;
+            }
+
+            public function save(string $entityName, array $columns): void
+            {
+            }
+        };
+    }
+
     /** Nunca declara relaciones en estos tests - siempre vacío. */
     private function fakeRelations(): RelationGatewayInterface
     {
@@ -115,6 +140,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
+            $this->fakeListLayouts(),
         );
 
         self::assertTrue($composite->has('Task'));
@@ -148,6 +174,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
+            $this->fakeListLayouts(),
         );
 
         $task = $composite->get('Task');
@@ -168,6 +195,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
+            $this->fakeListLayouts(),
         );
 
         $this->expectException(UnknownEntityException::class);
@@ -182,8 +210,51 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
+            $this->fakeListLayouts(),
         );
 
         self::assertSame($composite->get('Task'), $composite->get('Task'));
+    
+}
+
+    /**
+     * B040: una fila en xplaya_entity_list_layout reemplaza ENTERO el
+     * listFields que la entidad ya traía (a diferencia de withExtraFields(),
+     * que solo agrega) - detailFields queda intacto, porque son
+     * independientes (Access\Meta\Layout).
+     */
+    public function test_list_layout_columns_replace_list_fields_entirely(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $this->fakeListLayouts(['Task' => ['name', 'assignedUserId']]),
+        );
+
+        $task = $composite->get('Task');
+
+        self::assertSame(['name', 'assignedUserId'], $task->layout->listFields);
+        self::assertNotSame($task->layout->listFields, $task->layout->detailFields);
+    }
+
+    /** Una entidad sin fila en xplaya_entity_list_layout sigue viendo su listFields de siempre. */
+    public function test_an_entity_without_a_list_layout_row_keeps_its_own_list_fields(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $this->fakeListLayouts(['OtherEntity' => ['x']]),
+        );
+
+        $task = $composite->get('Task');
+
+        self::assertSame(['name', 'status', 'dateEnd', 'assignedUserId'], $task->layout->listFields);
     }
 }
+

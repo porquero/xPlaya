@@ -57,7 +57,7 @@ html:not([data-bs-theme="dark"]) .theme-icon-to-light {
     display: none;
 }
 
-/* Editor de layout de detalle/formulario (admin/schema/entity_layout.html.twig,
+/* Editor de layout de detalle/formulario (admin/schema/entity_layout_detail.html.twig,
    GridStack sobre assets/vendor/gridstack): cada celda es un
    .grid-stack-item de GridStack, con este contenido adentro. Ancho/alto
    los resuelve GridStack mismo (grid de 12 columnas) - esto es solo la

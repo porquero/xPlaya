@@ -12,6 +12,7 @@ use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\LabelAdminGatewayInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
@@ -76,6 +77,7 @@ final class SchemaSynchronizer
         private readonly FormulaEvaluatorInterface $formulas,
         private readonly EntityFormulaGatewayInterface $entityFormulas,
         private readonly LayoutGatewayInterface $layouts,
+        private readonly ListLayoutGatewayInterface $listLayouts,
         private readonly RelationGatewayInterface $relations,
         private readonly FieldEnumValueGatewayInterface $enumValues,
         private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
@@ -1522,6 +1524,74 @@ final class SchemaSynchronizer
             if ($widthSum > 12) {
                 throw new \LogicException('El ancho total de una fila del layout no puede superar 12.');
             }
+        }
+    }
+
+    /**
+     * Guarda que campos muestra la VISTA LISTA de $entityName y en que
+     * orden (B040) - independiente de setDetailLayout() de arriba (ese es
+     * el layout de detalle/formulario) y de xplaya_entity_definition,
+     * porque xplaya_entity_list_layout es una tabla propia: alcanza por
+     * igual a cualquier entidad que EntityMetaProviderInterface reconozca,
+     * de codigo o de base.
+     *
+     * $columns === [] no es un error - es la forma de volver al conjunto
+     * por defecto: borra la fila guardada (ListLayoutGatewayInterface::save()
+     * con un array vacio) y la proxima lectura recae en el $listFields que
+     * la propia entidad ya traia (el curado a mano de su *Definition de
+     * codigo, o el conjunto fijo de Schema\DbEntityMetaProvider para una
+     * entidad del Entity Manager).
+     *
+     * Valida la lista completa ANTES de persistir nada - un nombre de
+     * campo que no existe en esta entidad, o repetido dos veces, se
+     * rechaza entera en vez de guardar una lista a medias. Igual que
+     * assertValidDetailLayout(), no restringe por FieldVisibility: un
+     * nombre de campo que exista en la entidad alcanza, porque el layout
+     * nunca otorga acceso (Access\Meta\Layout, docblock de la clase) - un
+     * actor sin permiso de lectura sobre ese campo simplemente no lo ve
+     * renderizado en la lista, FieldSecurity decide eso en tiempo de
+     * request, no esta validacion.
+     *
+     * @param array<int, string> $columns
+     */
+    public function setListColumns(string $entityName, array $columns): void
+    {
+        if (!$this->entities->has($entityName)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+        }
+
+        $meta = $this->entities->get($entityName);
+        $this->assertValidListColumns($columns, $meta);
+
+        $this->listLayouts->save($entityName, $columns);
+
+        // Mismo bug fix que setDetailLayout(): $listFields viaja dentro de
+        // EntityMeta (CompositeEntityMetaProvider::withListColumns()) - sin
+        // invalidar, un get() posterior en el mismo request/test seguiria
+        // viendo la lista vieja.
+        $this->entities->invalidate();
+    }
+
+    /**
+     * @param array<int, mixed> $columns
+     */
+    private function assertValidListColumns(array $columns, EntityMeta $meta): void
+    {
+        $knownFieldNames = array_map(
+            static fn (FieldDefinition $f): string => $f->logicalName,
+            $meta->fields,
+        );
+        $seenFieldNames = [];
+
+        foreach ($columns as $name) {
+            if (!is_string($name) || $name === '' || !in_array($name, $knownFieldNames, true)) {
+                throw new \LogicException(sprintf('Campo desconocido en la vista lista de "%s": "%s".', $meta->name, is_string($name) ? $name : gettype($name)));
+            }
+
+            if (isset($seenFieldNames[$name])) {
+                throw new \LogicException(sprintf('El campo "%s" aparece más de una vez en la vista lista.', $name));
+            }
+            $seenFieldNames[$name] = true;
         }
     }
 

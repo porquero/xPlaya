@@ -7,6 +7,7 @@ namespace Xplaya\Core\Schema;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Access\Meta\DetailLayout;
@@ -48,6 +49,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         private readonly EntityFormulaGatewayInterface $entityFormulas,
         private readonly RelationGatewayInterface $relations,
         private readonly LayoutGatewayInterface $layouts,
+        private readonly ListLayoutGatewayInterface $listLayouts,
         private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
@@ -167,6 +169,23 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             }
         }
 
+        // Columnas configurables de la vista lista (B040): igual que el
+        // detalle de arriba, xplaya_entity_list_layout es independiente de
+        // xplaya_entity_definition, asi que esto alcanza por igual a una
+        // entidad de codigo, una personalizada, y una creada desde cero.
+        // A diferencia del detalle, aca SI hace falta pisar
+        // $meta->layout->listFields entero (no solo agregarle algo) - una
+        // entidad sin fila aca simplemente no entra a este loop y se queda
+        // con el $listFields que ya traia (el curado a mano de su
+        // *Definition de codigo, o el conjunto fijo que
+        // Schema\DbEntityMetaProvider arma para una entidad del Entity
+        // Manager).
+        foreach ($this->listLayouts->findAll() as $name => $columns) {
+            if (isset($metaByName[$name]) && $columns !== []) {
+                $metaByName[$name] = $this->withListColumns($metaByName[$name], $columns);
+            }
+        }
+
         return $this->metaByName = $metaByName;
     }
 
@@ -263,6 +282,26 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->layout,
             $meta->formula,
             DetailLayout::fromStoredArray($tree),
+            searchFields: $meta->searchFields,
+        );
+    }
+
+    /** @param array<int, string> $columns */
+    private function withListColumns(EntityMeta $meta, array $columns): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            new Layout(
+                listFields: $columns,
+                detailFields: $meta->layout->detailFields,
+            ),
+            $meta->formula,
+            $meta->detailLayout,
             searchFields: $meta->searchFields,
         );
     }

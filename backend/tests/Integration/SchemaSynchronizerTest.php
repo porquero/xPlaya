@@ -1304,6 +1304,47 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     // ------------------------------------------------------------------
+    // B040 - Configuración de layout: elegir qué campos muestra la vista
+    // LISTA de una entidad, y en qué orden.
+    // ------------------------------------------------------------------
+
+    public function test_set_list_columns_rejects_an_unknown_field(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setListColumns('Vendor', ['name', 'noExiste']);
+    }
+
+    public function test_set_list_columns_rejects_a_duplicate_field(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setListColumns('Vendor', ['name', 'name']);
+    }
+
+    public function test_set_list_columns_is_reflected_in_entity_meta_and_clearing_it_restores_the_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        $defaultColumns = $this->entities->get('Vendor')->layout->listFields;
+        self::assertSame(['name', 'industry'], $defaultColumns, 'sin fila en xplaya_entity_list_layout, DbEntityMetaProvider arma el conjunto fijo de siempre');
+
+        $this->synchronizer->setListColumns('Vendor', ['industry', 'name']);
+
+        self::assertSame(['industry', 'name'], $this->entities->get('Vendor')->layout->listFields);
+
+        $this->synchronizer->setListColumns('Vendor', []);
+
+        self::assertSame($defaultColumns, $this->entities->get('Vendor')->layout->listFields, 'un array vacío vuelve al conjunto por defecto, no lo deja vacío');
+    }
+
+    // ------------------------------------------------------------------
     // B004 - Escritor de junction genérico para ManyToMany. A propósito
     // probado contra un par de entidades nuevo (Articulo/Etiqueta), nunca
     // contra Account/Contact - decisión explícita de Cristian de dejar esa

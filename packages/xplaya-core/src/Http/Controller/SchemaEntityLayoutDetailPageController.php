@@ -15,12 +15,17 @@ use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 
 /**
- * GET /admin/schema/entities/{entity}/layout - la pantalla "Layout" del
- * detalle de entidad: arrastrar campos para organizarlos en filas y
- * columnas (grid de 12 unidades, separadores como celda de ancho
- * completo). El guardado real es SchemaEntityLayoutSaveController, un
- * endpoint JSON aparte - esta pantalla solo arma el estado inicial para
- * que el JS (GridStack) lo pinte.
+ * GET /admin/schema/entities/{entity}/layout/detail - la pantalla
+ * "Detalle" del hub "Layout" (SchemaEntityLayoutHubPageController): arrastrar
+ * campos para organizarlos en filas y columnas (grid de 12 unidades,
+ * separadores como celda de ancho completo). Antes de que "Layout" se
+ * convirtiera en hub (pedido de Cristian, B040) esta era la pantalla que
+ * el botón "Layout" del detalle de entidad abría directo - el nombre de
+ * clase/ruta cambió, el mecanismo no.
+ *
+ * El guardado real es SchemaEntityLayoutDetailSaveController, un endpoint
+ * JSON aparte - esta pantalla solo arma el estado inicial para que el JS
+ * (GridStack) lo pinte.
  *
  * Funciona para cualquier entidad que EntityMetaProviderInterface
  * reconozca - de código o de base, gestionada o no - mismo criterio que
@@ -28,7 +33,7 @@ use Xplaya\Core\Access\Meta\FieldVisibility;
  * independiente de xplaya_entity_definition.
  */
 #[AsController]
-final class SchemaEntityLayoutPageController
+final class SchemaEntityLayoutDetailPageController
 {
     public function __construct(
         private readonly EntityMetaProviderInterface $entities,
@@ -36,7 +41,7 @@ final class SchemaEntityLayoutPageController
     ) {
     }
 
-    #[Route(path: '/admin/schema/entities/{entity}/layout', name: 'xplaya_admin_schema_entity_layout', methods: ['GET'])]
+    #[Route(path: '/admin/schema/entities/{entity}/layout/detail', name: 'xplaya_admin_schema_entity_layout_detail', methods: ['GET'])]
     #[IsGranted('ROLE_ADMIN')]
     public function __invoke(string $entity): Response
     {
@@ -46,7 +51,7 @@ final class SchemaEntityLayoutPageController
 
         $meta = $this->entities->get($entity);
 
-        return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout.html.twig', [
+        return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout_detail.html.twig', [
             'meta' => $meta,
             'placedItems' => $this->placedItems($meta),
             'availableFields' => $this->availableFields($meta),

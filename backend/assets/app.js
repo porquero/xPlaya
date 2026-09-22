@@ -20,7 +20,7 @@ import '@tabler/core/dist/js/tabler.min.js';
 import Sortable from 'sortablejs';
 
 // Editor de layout de detalle/formulario
-// (admin/schema/entity_layout.html.twig) - arrastrar Y redimensionar
+// (admin/schema/entity_layout_detail.html.twig) - arrastrar Y redimensionar
 // celdas en una grilla de 12 columnas es lo que SortableJS no resuelve
 // (solo reordena listas); GridStack.js sí, con el mismo mecanismo de
 // instalacion que el resto (`bin/console importmap:require gridstack` +
@@ -543,7 +543,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // Editor de layout de detalle/formulario
-// (admin/schema/entity_layout.html.twig) - GridStack sobre una grilla de
+// (admin/schema/entity_layout_detail.html.twig) - GridStack sobre una grilla de
 // 12 columnas mapea 1 a 1 con Access\Meta\DetailLayout: cada celda es un
 // widget con (x, y, w) - "y" es el índice de fila, "x" la posición
 // horizontal, "w" el ancho en doceavos. Guardar vuelve a leer ESE estado

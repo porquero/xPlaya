@@ -532,6 +532,105 @@ INSERT INTO xplaya_relation_definition
 VALUES
     ('rd-contact-account', 'Contact', 'Account', 'account', 'contacts', 'account_id', NOW(), NOW(), 0);
 
+-- ------------------------------------------------------------
+-- 5d. MONEDA - catalogo de monedas (B036)
+-- Entidad de negocio NUEVA, sembrada directo aca (nunca por consola/UI)
+-- con la MISMA forma exacta que Admin\SchemaSynchronizer::createEntity()
+-- habria dejado si un administrador la hubiera creado desde
+-- /admin/schema - mismo criterio que Account/Contact en la seccion 5c de
+-- arriba, salvo que esta nunca existio como clase *Definition escrita a
+-- mano: nace ya como entidad del Entity Manager. is_custom=1 en
+-- xplaya_entity_type (a diferencia de Account/Contact/Task, que quedan en
+-- 0 por ser del set fijo original) porque asi es exactamente como
+-- SchemaGateway::insertEntityTypeCatalogRow() marca una entidad creada por
+-- el Entity Manager - Moneda es una en todo sentido, simplemente ya viene
+-- puesta de fabrica en vez de requerir que Cristian la cree a mano.
+--
+-- supports_own_scope=0, supports_team_scope=0: un catalogo de referencia
+-- compartido, no un registro de negocio con dueno/equipo - mismo criterio
+-- que Label (Schema/Definition/LabelDefinition::supportsOwnScope()/
+-- supportsTeamScope(), las dos false).
+--
+-- Campos de negocio, ademas de name/detail (que todo createEntity()
+-- siembra siempre, ver el docblock de ese metodo):
+--   - codigo: codigo ISO 4217 u otro identificador corto ('CLP', 'USD').
+--   - tasaConversion: cuantas unidades de la MONEDA BASE (la que
+--     xplaya_system_setting.base_currency_id senale en cada momento)
+--     equivalen a 1 unidad de ESTA moneda. Para la moneda que hoy es la
+--     base, el valor de referencia es 1 - nada en el motor lo fuerza
+--     (regla 8, sin CHECK/trigger), es una convencion que el
+--     administrador mantiene a mano por ahora.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_moneda (
+    id               VARCHAR(24)   NOT NULL,
+    name             VARCHAR(255)  NULL,
+    detail           TEXT          NULL,
+    codigo           VARCHAR(255)  NULL,
+    tasa_conversion  DECIMAL(14,2) NULL,
+    created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by_id    VARCHAR(24)   NULL,
+    modified_by_id   VARCHAR(24)   NULL,
+    deleted          TINYINT(1)    NOT NULL DEFAULT 0,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO xplaya_entity_type (name, is_custom) VALUES ('Moneda', 1);
+
+INSERT INTO xplaya_entity_definition
+    (id, name, table_name, supports_own_scope, supports_team_scope, is_customizable, is_ready, created_at, modified_at, deleted)
+VALUES
+    ('ed-moneda', 'Moneda', 'moneda', 0, 0, 1, 1, NOW(), NOW(), 0);
+
+-- created_at escalonado a proposito, un segundo por fila: SchemaGateway::
+-- findReadyFields() ordena "ORDER BY created_at ASC, id ASC", y con las
+-- cuatro filas en el mismo NOW() el desempate quedaria en manos del id
+-- (alfabetico: codigo, detail, name, tasa) - name dejaria de ser
+-- listFields[0], rompiendo la convencion que relationLabels()/
+-- enumSourceOptions()/EntityPickerSearchController ya asumen en todo el
+-- motor (la etiqueta de un registro es SIEMPRE su primer campo de
+-- listado). Escalonar el timestamp deja el orden de alta explicito, igual
+-- que si un administrador hubiera creado estos cuatro campos uno detras
+-- del otro desde /admin/schema.
+INSERT INTO xplaya_field_definition
+    (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
+VALUES
+    ('fd-mon-name',   'ed-moneda', 'name',           'name',            'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-mon-detail', 'ed-moneda', 'detail',         'detail',          'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
+    ('fd-mon-codigo', 'ed-moneda', 'codigo',         'codigo',          'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
+    ('fd-mon-tasa',   'ed-moneda', 'tasaConversion', 'tasa_conversion', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
+
+-- ------------------------------------------------------------
+-- 5e. CONFIGURACION GENERAL DEL SISTEMA (B036)
+-- Fila UNICA (id fijo en 1, nunca una por instalacion multi-tenant: este
+-- proyecto no es multi-tenant) de valores GLOBALES del sistema,
+-- independiente de xplaya_entity_definition a proposito (esto no es una
+-- entidad, no tiene ACL, no aparece en /admin/schema) - Admin\
+-- SystemSettingsAdministrator es el unico punto de lectura/escritura,
+-- expuesto por SystemSettingsPageController en /admin/settings
+-- ("Configuracion general").
+--
+-- base_currency_id: la moneda base del sistema - una referencia (sin FK,
+-- regla 8) a xplaya_moneda.id. NULL es un estado valido ("todavia no se
+-- configuro ninguna") - PdoSystemSettingGateway::findBaseCurrencyId()
+-- devuelve null en ese caso, nunca inventa un default en el motor.
+--
+-- Una sola columna hoy: idioma, cantidad de decimales, formato de moneda,
+-- zona horaria, separador de miles/decimales, formato de fecha - lo que
+-- Cristian menciono para mas adelante - se suman como columnas nuevas de
+-- a una, cada una con su propio ALTER TABLE (regla 15) cuando se
+-- implementen, nunca como un blob JSON generico: mismo criterio que el
+-- resto del motor (FieldDefinition, DetailLayout) de columnas tipadas
+-- explicitas en vez de una bolsa de claves/valores sin forma.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_system_setting (
+    id                TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    base_currency_id  VARCHAR(24) NULL,
+    created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE xplaya_schema_job (
     id                       VARCHAR(24)  NOT NULL,
     entity_definition_id     VARCHAR(24)  NOT NULL,
@@ -741,6 +840,30 @@ CREATE TABLE xplaya_menu_item (
 CREATE TABLE xplaya_entity_layout (
     entity_name  VARCHAR(100) NOT NULL,
     layout       JSON         NOT NULL,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- B040: que columnas muestra la VISTA LISTA de una entidad, en que orden -
+-- independiente de xplaya_entity_layout de arriba (ese es el layout de
+-- DETALLE/formulario, un grid de 12 unidades; esto es apenas un array
+-- ordenado de nombres de campo, sin ancho ni filas) e independiente de
+-- xplaya_entity_definition, mismo criterio que entity_formula/
+-- entity_layout - alcanza por igual a una entidad de codigo y a una
+-- creada por el usuario (Access/Contract/ListLayoutGatewayInterface).
+-- Una entidad sin fila aca sigue viendo la lista que ya tenia -
+-- Access/Meta/Layout::$listFields tal cual la definio su *Definition de
+-- codigo, o el conjunto fijo (todos los campos no deprecados) que
+-- Schema/DbEntityMetaProvider arma para una entidad del Entity Manager -
+-- el fallback lo arma Schema/CompositeEntityMetaProvider (no reemplazar
+-- $listFields cuando esta tabla no tiene fila), nunca esta tabla ni
+-- ninguna plantilla.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_entity_list_layout (
+    entity_name  VARCHAR(100) NOT NULL,
+    columns      JSON         NOT NULL,
     created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (entity_name)

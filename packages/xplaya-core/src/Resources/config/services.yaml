@@ -248,6 +248,14 @@ services:
     Xplaya\Core\Access\Contract\LayoutGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoLayoutGateway
 
+    # Columnas configurables de la vista lista (B040) - mismo patron que
+    # PdoLayoutGateway de arriba.
+    Xplaya\Core\Infrastructure\Persistence\PdoListLayoutGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ListLayoutGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoListLayoutGateway
+
     # Catalogo de valores de un campo Enum administrado (B007) - mismo
     # patron que PdoLayoutGateway de arriba.
     Xplaya\Core\Infrastructure\Persistence\PdoFieldEnumValueGateway:
@@ -279,6 +287,17 @@ services:
             $pdo: '@xplaya.pdo'
     Xplaya\Core\Access\Contract\RolePermissionAdminGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\RolePermissionAdminGateway
+
+    # Configuracion general del sistema (B036): fila unica de valores
+    # globales, empezando por la moneda base - independiente de
+    # xplaya_entity_definition a proposito (no es una entidad, no tiene
+    # ACL), mismo motivo de PDO directo que RolePermissionAdminGateway de
+    # arriba: ninguna otra cosa puede escribir esta tabla.
+    Xplaya\Core\Infrastructure\Persistence\PdoSystemSettingGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\SystemSettingGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoSystemSettingGateway
 
     # #[AsMessageHandler] ya lo etiqueta via autoconfigure - se declara
     # igual, explicito, porque es el unico consumidor de un mensaje de
@@ -369,8 +388,10 @@ services:
     Xplaya\Core\Http\Controller\SchemaOverviewPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaCreateEntityPageController: ~
-    Xplaya\Core\Http\Controller\SchemaEntityLayoutPageController: ~
-    Xplaya\Core\Http\Controller\SchemaEntityLayoutSaveController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutHubPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailSaveController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutListPageController: ~
     Xplaya\Core\Http\Controller\SchemaAddFieldPageController: ~
     Xplaya\Core\Http\Controller\SchemaEnableCustomizationController: ~
     Xplaya\Core\Http\Controller\SchemaToggleCustomizableController: ~
@@ -415,6 +436,12 @@ services:
     Xplaya\Core\Http\Controller\MenuAdminDeleteController: ~
     Xplaya\Core\Http\Controller\MenuAdminMoveController: ~
 
+    # Configuracion general del sistema (B036) - "/admin/settings":
+    # hoy solo la moneda base, mas valores globales se van a ir sumando.
+    # Pasa por Admin\SystemSettingsAdministrator, gateado por ROLE_ADMIN
+    # igual que el resto de Admin: [Access, Schema] arriba.
+    Xplaya\Core\Http\Controller\SystemSettingsPageController: ~
+
     # Administracion de permisos (B002): matriz entidad x accion x
     # alcance por rol, excepciones de campo, permisos globales - gateado
     # por ROLE_ADMIN igual que el resto de Admin: [Access, Schema] arriba.
@@ -442,6 +469,7 @@ services:
             $defaultLocale: '%xplaya_core.default_locale%'
     Xplaya\Core\Admin\PermissionAdministrator: ~
     Xplaya\Core\Admin\MenuAdministrator: ~
+    Xplaya\Core\Admin\SystemSettingsAdministrator: ~
 
     # ------------------------------------------------------------------
     # Comandos de consola

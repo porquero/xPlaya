@@ -1,0 +1,54 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Configuración general — xPlaya{% endblock %}
+
+{% block page_title %}Configuración general{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title">Moneda base</h3></div>
+        <div class="card-body">
+            <form method="post" action="{{ path('xplaya_admin_settings') }}" class="row g-2 align-items-end">
+                <div class="col-auto" style="min-width: 260px;">
+                    <label for="base-currency-id" class="form-label">Moneda base del sistema</label>
+                    <select id="base-currency-id" name="baseCurrencyId" class="form-select"{% if currencies is empty %} disabled{% endif %}>
+                        <option value="" {% if baseCurrencyId is empty %}selected{% endif %}>— Sin configurar —</option>
+                        {% for currency in currencies %}
+                            <option value="{{ currency.value }}" {% if currency.value == baseCurrencyId %}selected{% endif %}>{{ currency.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_settings') }}">
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary"{% if currencies is empty %} disabled{% endif %}>Guardar</button>
+                </div>
+            </form>
+            {% if currencies is empty %}
+                <small class="form-hint d-block mt-2">
+                    Todavía no hay ninguna moneda cargada — agregá la primera desde
+                    <a href="{{ path('xplaya_entity_list', { type: 'Moneda' }) }}">Monedas</a> y volvé acá para elegirla como base.
+                </small>
+            {% else %}
+                <small class="form-hint d-block mt-2">
+                    Cada moneda define, además, cuántas unidades de esta moneda base equivalen a 1 unidad
+                    de ella — se carga y edita desde <a href="{{ path('xplaya_entity_list', { type: 'Moneda' }) }}">Monedas</a>,
+                    junto con el resto de sus datos.
+                </small>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Próximamente</h3></div>
+        <div class="card-body">
+            <p class="mb-0 text-secondary">
+                Otros valores globales — idioma, cantidad de decimales, formato de moneda, zona horaria,
+                separador de miles/decimales, formato de fecha — se van a ir agregando acá a medida que se implementen.
+            </p>
+        </div>
+    </div>
+{% endblock %}

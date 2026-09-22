@@ -17,9 +17,9 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
- * POST /admin/schema/entities/{entity}/layout - lo que dispara el botón
- * "Guardar" de entity_layout.html.twig al leer el estado de GridStack
- * (grid.save()). JSON en vez de form+redirect, mismo motivo que
+ * POST /admin/schema/entities/{entity}/layout/detail - lo que dispara el
+ * botón "Guardar" de entity_layout_detail.html.twig al leer el estado de
+ * GridStack (grid.save()). JSON en vez de form+redirect, mismo motivo que
  * MenuAdminReorderController: perder el estado del editor visual en cada
  * guardado no tendría sentido.
  *
@@ -28,7 +28,7 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * solo decodifica el payload y traduce su LogicException a un 422.
  */
 #[AsController]
-final class SchemaEntityLayoutSaveController
+final class SchemaEntityLayoutDetailSaveController
 {
     public function __construct(
         private readonly SchemaSynchronizer $synchronizer,
@@ -37,7 +37,7 @@ final class SchemaEntityLayoutSaveController
     ) {
     }
 
-    #[Route(path: '/admin/schema/entities/{entity}/layout', name: 'xplaya_admin_schema_entity_layout_save', methods: ['POST'])]
+    #[Route(path: '/admin/schema/entities/{entity}/layout/detail', name: 'xplaya_admin_schema_entity_layout_detail_save', methods: ['POST'])]
     #[IsGranted('ROLE_ADMIN')]
     public function __invoke(string $entity, Request $request): JsonResponse
     {
@@ -50,7 +50,7 @@ final class SchemaEntityLayoutSaveController
             return new JsonResponse(['error' => 'Payload inválido.'], 400);
         }
 
-        if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_schema_entity_layout', (string) ($payload['_csrf_token'] ?? '')))) {
+        if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_schema_entity_layout_detail', (string) ($payload['_csrf_token'] ?? '')))) {
             throw new InvalidCsrfTokenException('Invalid CSRF token.');
         }
 

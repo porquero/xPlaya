@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Infrastructure\Persistence;
+
+use PDO;
+use Xplaya\Core\Access\Contract\SystemSettingGatewayInterface;
+use Xplaya\Core\Access\Meta\TableNaming;
+
+/**
+ * Plain PDO sobre xplaya_system_setting, misma razon que
+ * PdoLayoutGateway/PdoLabelGateway: tabla chica, de forma fija, sin
+ * necesidad de Doctrine DBAL. A diferencia de esas dos, esta tabla tiene
+ * una UNICA fila (id fijo en 1) en vez de una por entidad - saveBaseCurrencyId()
+ * hace upsert siempre contra ese mismo id, nunca inserta una fila
+ * distinta.
+ */
+final class PdoSystemSettingGateway implements SystemSettingGatewayInterface
+{
+    private const SINGLETON_ID = 1;
+
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly TableNaming $naming = new TableNaming(),
+    ) {
+    }
+
+    public function findBaseCurrencyId(): ?string
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT base_currency_id
+             FROM {$this->naming->physical('system_setting')}
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => self::SINGLETON_ID]);
+        $value = $stmt->fetchColumn();
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    public function saveBaseCurrencyId(?string $currencyId): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('system_setting')}
+                (id, base_currency_id, created_at, modified_at)
+             VALUES (:id, :baseCurrencyId, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE
+                base_currency_id = VALUES(base_currency_id),
+                modified_at = NOW()"
+        );
+        $stmt->execute([
+            'id' => self::SINGLETON_ID,
+            'baseCurrencyId' => $currencyId,
+        ]);
+    }
+}
