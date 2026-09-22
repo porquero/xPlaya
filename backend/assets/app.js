@@ -124,6 +124,22 @@ document.addEventListener('DOMContentLoaded', function () {
                 input.focus();
                 runSearch(input, resultsEl, '');
             });
+        } else {
+            // B023: un picker de este mismo componente que NO vive dentro
+            // de un modal (hoy solo "Equipos" en el formulario de edición
+            // de User, entity/_user_extra_fields.html.twig - cualquier uso
+            // futuro fuera de un modal comparte el mismo arreglo) nunca
+            // tenía el equivalente de shown.bs.modal de arriba: el único
+            // listener era 'input', así que hacía falta escribir algo
+            // para ver CUALQUIER resultado - clickear/enfocar el campo
+            // vacío no mostraba nada. Se lista una sola vez (`once`), al
+            // primer foco, sin filtro - repetirlo en cada re-foco
+            // posterior sería un fetch de más sin ganancia, ya que el
+            // listener 'input' de arriba ya mantiene los resultados al
+            // día mientras el usuario escribe.
+            input.addEventListener('focus', function () {
+                runSearch(input, resultsEl, input.value);
+            }, { once: true });
         }
 
         if (confirmBtn) {
@@ -564,6 +580,31 @@ document.addEventListener('DOMContentLoaded', function () {
     var backUrl = root.getAttribute('data-back-url');
     var feedback = document.getElementById('layout-save-feedback');
     var availableFieldsList = document.getElementById('layout-available-fields');
+    var availableFieldsFilter = document.getElementById('layout-available-fields-filter');
+    var availableFieldsEmpty = document.getElementById('layout-available-fields-empty');
+
+    // Compartido por el filtro de "Campos disponibles" y por el campo que
+    // vuelve a esa lista al sacarlo de la grilla (este último tiene que
+    // respetar un filtro ya tipeado, si no reaparecería igual aunque no
+    // matchee - ver ambos usos más abajo).
+    function normalize(text) {
+        return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+
+    function matchesAvailableFieldsFilter(item) {
+        if (!availableFieldsFilter) {
+            return true;
+        }
+        var term = normalize(availableFieldsFilter.value.trim());
+        if (term === '') {
+            return true;
+        }
+        var haystack = normalize(
+            (item.getAttribute('data-field-label') || '') + ' ' + (item.getAttribute('data-field-name') || '')
+        );
+
+        return haystack.indexOf(term) !== -1;
+    }
 
     function widgetContentHtml(cellType, label) {
         var isSeparator = cellType === 'separator';
@@ -655,18 +696,50 @@ document.addEventListener('DOMContentLoaded', function () {
         var fieldName = widgetEl.getAttribute('data-field-name');
         var fieldLabel = widgetEl.querySelector('.layout-grid-item-label');
         if (fieldName && availableFieldsList) {
+            var restoredLabel = fieldLabel ? fieldLabel.textContent : fieldName;
             var restored = document.createElement('div');
-            restored.className = 'list-group-item layout-available-field';
+            // Mismo markup que entity_layout_detail.html.twig arma en el
+            // servidor para cada fila inicial - si difieren, un campo
+            // restaurado pierde el botón "+" (o el filtro de abajo, que
+            // busca por estos mismos atributos) hasta recargar la página.
+            restored.className = 'list-group-item layout-available-field d-flex align-items-center gap-2';
             restored.setAttribute('data-field-name', fieldName);
-            restored.setAttribute('data-field-label', fieldLabel ? fieldLabel.textContent : fieldName);
-            restored.innerHTML = '<i class="ti ti-grip-vertical text-secondary"></i> '
-                + (fieldLabel ? fieldLabel.textContent : fieldName)
-                + ' <code class="text-secondary ms-1">' + fieldName + '</code>';
+            restored.setAttribute('data-field-label', restoredLabel);
+            var restoredTitle = restoredLabel + ' (' + fieldName + ')';
+            restored.innerHTML = '<i class="ti ti-grip-vertical text-secondary"></i>'
+                // Misma clase que entity_layout_detail.html.twig arma en el
+                // servidor (min-width:0 + ellipsis, ver app.css) - si
+                // difieren, un campo restaurado vuelve a desbordar la fila
+                // y a correr el botón "+" de nuevo, el bug que esto arregló.
+                + '<span class="layout-available-field-label" title="' + restoredTitle + '">' + restoredLabel + ' <code class="text-secondary ms-1">' + fieldName + '</code></span>'
+                + '<button type="button" class="btn btn-icon btn-sm layout-available-field-add" title="Agregar a la grilla"><i class="ti ti-plus"></i></button>';
+            restored.classList.toggle('d-none', !matchesAvailableFieldsFilter(restored));
             availableFieldsList.appendChild(restored);
+            if (availableFieldsEmpty && matchesAvailableFieldsFilter(restored)) {
+                availableFieldsEmpty.classList.add('d-none');
+            }
         }
 
         grid.removeWidget(widgetEl);
     });
+
+    // Agrega un campo "disponible" a la grilla y lo saca de esa lista - lo
+    // comparten el drop de GridStack y el botón "+" de abajo (pedido de
+    // Cristian: con muchos campos, arrastrar uno que quedó lejos de la
+    // grilla - la lista de "disponibles" no tiene techo de altura propio,
+    // así que crece con la página entera - no siempre se puede "alcanzar"
+    // arrastrando. El botón resuelve el caso sin arrastre; el filtro de
+    // abajo lo complementa acortando la lista visible).
+    function placeAvailableField(fieldName, fieldLabel, position) {
+        addLayoutWidget(grid, position, 'field', fieldName, fieldLabel);
+
+        var sourceListItem = availableFieldsList
+            ? availableFieldsList.querySelector('.layout-available-field[data-field-name="' + fieldName + '"]')
+            : null;
+        if (sourceListItem) {
+            sourceListItem.remove();
+        }
+    }
 
     // Arrastrar un campo "disponible" hacia la grilla.
     GridStack.setupDragIn('.layout-available-field', { appendTo: 'body', helper: 'clone' });
@@ -680,23 +753,66 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // El elemento que soltó GridStack es el clon arrastrado desde la
         // lista de disponibles, sin el contenido de celda real todavía -
-        // se reemplaza por un widget propio y se saca de "disponibles".
+        // se reemplaza por un widget propio.
         grid.removeWidget(sourceEl, true);
-        addLayoutWidget(
-            grid,
-            { x: newWidget.x, y: newWidget.y, w: newWidget.w || 6 },
-            'field',
-            fieldName,
-            fieldLabel,
-        );
-
-        var sourceListItem = availableFieldsList
-            ? availableFieldsList.querySelector('.layout-available-field[data-field-name="' + fieldName + '"]')
-            : null;
-        if (sourceListItem) {
-            sourceListItem.remove();
-        }
+        placeAvailableField(fieldName, fieldLabel, { x: newWidget.x, y: newWidget.y, w: newWidget.w || 6 });
     });
+
+    // Agregar un campo "disponible" con un click, sin arrastrar - mismo
+    // resultado que soltarlo en la grilla, como fila nueva de ancho 6 al
+    // final (float: true ya deja cada celda donde cae, así que esto nunca
+    // reacomoda nada existente). El usuario lo reordena/redimensiona
+    // después arrastrando DENTRO de la grilla, un trayecto corto que nunca
+    // tiene el problema de "no llegar" que sí tiene la lista larga de
+    // disponibles.
+    if (availableFieldsList) {
+        availableFieldsList.addEventListener('click', function (event) {
+            var button = event.target.closest('.layout-available-field-add');
+            if (!button) {
+                return;
+            }
+            var item = button.closest('.layout-available-field');
+            if (!item) {
+                return;
+            }
+            var fieldName = item.getAttribute('data-field-name');
+            var fieldLabel = item.getAttribute('data-field-label');
+            if (!fieldName) {
+                return;
+            }
+
+            placeAvailableField(fieldName, fieldLabel, { x: 0, y: grid.getRow(), w: 6 });
+        });
+    }
+
+    // Filtro de "Campos disponibles" - mismo problema de arriba, otro
+    // ángulo: con muchos campos, acortar la lista visible (por etiqueta O
+    // por nombre lógico) deja a mano, sin scroll, el que se busca. Nunca
+    // toca la grilla ni el estado de GridStack, solo esconde/muestra filas
+    // de la lista de origen. Sin stripAccents compartido con el autocompletado
+    // de field_new.html.twig a propósito (ese vive en su propio closure,
+    // sin nada exportado) - mismo criterio de duplicación que ya rige en
+    // los controladores de este proyecto.
+    if (availableFieldsFilter && availableFieldsList) {
+        availableFieldsFilter.addEventListener('input', function () {
+            var visibleCount = 0;
+
+            Array.prototype.forEach.call(
+                availableFieldsList.querySelectorAll('.layout-available-field'),
+                function (item) {
+                    var matches = matchesAvailableFieldsFilter(item);
+                    item.classList.toggle('d-none', !matches);
+                    if (matches) {
+                        visibleCount += 1;
+                    }
+                }
+            );
+
+            if (availableFieldsEmpty) {
+                availableFieldsEmpty.classList.toggle('d-none', visibleCount !== 0);
+            }
+        });
+    }
 
     var addSeparatorButton = document.getElementById('layout-add-separator');
     if (addSeparatorButton) {

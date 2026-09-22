@@ -880,3 +880,17 @@ CREATE TABLE xplaya_entity_list_layout (
     PRIMARY KEY (entity_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Moneda: "codigo" (CLP, USD, ...) pasa a ser listFields[0] en vez de
+-- "name" (Peso Chileno, Dolar estadounidense, ...) - pedido explicito de
+-- Cristian, "usa el codigo para mostrar en las opciones". listFields[0]
+-- es, desde B040, el campo que representa un registro en cualquier otro
+-- lado que necesite una etiqueta corta (el selector de moneda de un
+-- Campo tipo Moneda, B034; el <select> de moneda base en "Configuracion
+-- general"; cualquier futura relacion BelongsTo a Moneda) - reordenar acá
+-- cambia esa etiqueta en TODOS esos lugares a la vez, no solo en la vista
+-- lista de /entities/Moneda. "detail" (texto libre) queda fuera de la
+-- lista, mismo criterio que AccountDefinition excluye "description" de la
+-- suya.
+INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
+    ('Moneda', '["codigo","name","tasaConversion"]', NOW(), NOW());
+

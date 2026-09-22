@@ -121,9 +121,50 @@ final class SystemSettingsPageController
             return [];
         }
 
-        return array_map(
+        $options = array_map(
             static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
             $result->rows,
         );
+
+        return $this->withBaseCurrencyFirst($options);
+    }
+
+    /**
+     * B036 (ajuste, pedido de Cristian: "la lista para tipo de moneda
+     * siempre debe iniciar con la moneda base del sistema") - mismo
+     * mecanismo que EntityCreatePageController/EntityEditPageController
+     * usan para el selector de moneda de un Campo tipo Moneda (copia
+     * propia, mismo criterio de duplicación que ya rige entre esos dos:
+     * ver el docblock de EntityEditPageController::enumSourceOptions()).
+     * Acá, a diferencia de esos dos, $this->settings YA es
+     * SystemSettingsAdministrator (inyectado desde el principio de esta
+     * clase), así que no hace falta agregar ninguna dependencia nueva.
+     *
+     * @param array<int, array{value: string, label: string}> $options
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function withBaseCurrencyFirst(array $options): array
+    {
+        $baseCurrencyId = $this->settings->getBaseCurrencyId();
+        if ($baseCurrencyId === null) {
+            return $options;
+        }
+
+        $baseIndex = null;
+        foreach ($options as $index => $option) {
+            if ($option['value'] === $baseCurrencyId) {
+                $baseIndex = $index;
+                break;
+            }
+        }
+
+        if ($baseIndex === null || $baseIndex === 0) {
+            return $options;
+        }
+
+        $base = $options[$baseIndex];
+        unset($options[$baseIndex]);
+
+        return array_merge([$base], array_values($options));
     }
 }

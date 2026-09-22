@@ -502,9 +502,13 @@ final class SchemaSynchronizer
             labelPlural: $labelPlural,
         );
 
-        if ($required) {
-            $this->setFieldRequired($entityName, $baseLogicalName, true, $requiredDefault);
-        }
+        // Sin el `if ($required)` que tenia antes: setFieldRequired() se
+        // llama SIEMPRE, igual que SchemaAddFieldPageController hace para
+        // un campo comun (no-Moneda) - antes, si el administrador cargaba
+        // "Valor por defecto" pero dejaba "Requerido" sin marcar, la
+        // llamada entera se saltaba y el valor jamas llegaba a
+        // updateFieldRequired()/la base de datos, sin ningun aviso.
+        $this->setFieldRequired($entityName, $baseLogicalName, $required, $requiredDefault);
 
         $this->addField(
             $entityName,

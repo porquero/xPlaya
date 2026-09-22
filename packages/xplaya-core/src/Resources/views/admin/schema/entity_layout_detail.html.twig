@@ -45,28 +45,48 @@
     <div id="layout-save-feedback" class="alert alert-danger d-none" role="alert"></div>
 
     <div class="row">
-        <div class="col-12 col-lg-3">
+        <div class="col-12 col-lg-4">
             <div class="card">
                 <div class="card-header">
                     <h3 class="card-title">Campos disponibles</h3>
                 </div>
                 <div class="card-body">
-                    <p class="text-secondary">Arrastrá un campo a la grilla de la derecha para agregarlo.</p>
+                    <p class="text-secondary">
+                        Arrastrá un campo a la grilla de la derecha, o usá
+                        <i class="ti ti-plus"></i> para agregarlo sin arrastrar
+                        - más cómodo cuando hay muchos y el que buscás quedó
+                        lejos de la grilla.
+                    </p>
+                    {% if availableFieldsWithLabels|length > 0 %}
+                        <input
+                            type="text"
+                            id="layout-available-fields-filter"
+                            class="form-control form-control-sm mb-2"
+                            placeholder="Filtrar campos..."
+                            autocomplete="off"
+                        >
+                    {% endif %}
                     <div id="layout-available-fields" class="list-group">
                         {% for f in availableFieldsWithLabels %}
-                            <div class="list-group-item layout-available-field" data-field-name="{{ f.name }}" data-field-label="{{ f.label|e('html_attr') }}">
+                            <div class="list-group-item layout-available-field d-flex align-items-center gap-2" data-field-name="{{ f.name }}" data-field-label="{{ f.label|e('html_attr') }}">
                                 <i class="ti ti-grip-vertical text-secondary"></i>
-                                {{ f.label }}
-                                <code class="text-secondary ms-1">{{ f.name }}</code>
+                                <span class="layout-available-field-label" title="{{ (f.label ~ ' (' ~ f.name ~ ')')|e('html_attr') }}">
+                                    {{ f.label }}
+                                    <code class="text-secondary ms-1">{{ f.name }}</code>
+                                </span>
+                                <button type="button" class="btn btn-icon btn-sm layout-available-field-add" title="Agregar a la grilla">
+                                    <i class="ti ti-plus"></i>
+                                </button>
                             </div>
                         {% else %}
                             <p class="text-secondary mb-0">Todos los campos ya están en el layout.</p>
                         {% endfor %}
+                        <p id="layout-available-fields-empty" class="text-secondary mb-0 d-none">Ningún campo coincide con el filtro.</p>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-12 col-lg-9">
+        <div class="col-12 col-lg-8">
             <div class="card">
                 <div class="card-body">
                     <p class="text-secondary">

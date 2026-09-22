@@ -30,6 +30,7 @@ use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\EntityFormFields;
 use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
@@ -72,6 +73,7 @@ final class EntityCreatePageController
         private readonly HumanUserGatewayInterface $humanUsers,
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
+        private readonly SystemSettingsAdministrator $systemSettings,
     ) {
     }
 
@@ -123,7 +125,7 @@ final class EntityCreatePageController
         }
 
         $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
-        $fields = $this->formFields->build($meta, [], $this->assignableUsers($meta, $actor), editableFields: $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
+        $fields = $this->formFields->build($meta, $this->defaultValues($meta), $this->assignableUsers($meta, $actor), editableFields: $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
 
         return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
             'type' => $type,
@@ -132,6 +134,39 @@ final class EntityCreatePageController
             'layoutRows' => $meta->detailLayout->rows,
             'error' => null,
         ]));
+    }
+
+    /**
+     * Precarga, SOLO en el formulario de alta EN BLANCO (el re-render tras
+     * un error unas líneas más arriba ya trae, en $data, lo que el actor
+     * tipeó - nunca hay que pisarlo con el valor de fábrica), el valor de
+     * negocio por defecto de todo campo que lo tenga configurado
+     * (Admin\SchemaSynchronizer::setFieldRequired()'s $requiredDefault,
+     * Access\Meta\FieldDefinition::$requiredDefault) - pedido explícito de
+     * Cristian: "para todos los campos, al crear un registro precargar
+     * campo con valor por defecto". Deliberadamente para CUALQUIER campo
+     * que tenga uno guardado, no solo uno "Requerido" ahora mismo - $required
+     * únicamente decide si guardar vacío se rechaza o se completa en
+     * silencio (Access\RowMapper::resolveRequiredValue()), nunca si el
+     * formulario debe mostrarlo de entrada.
+     *
+     * $currentValues cumple acá el mismo rol que ya cumple en el
+     * re-render de error: EntityFormFields::build() no necesitó ningún
+     * cambio para saber leer un valor de ahí.
+     *
+     * @return array<string, string>
+     */
+    private function defaultValues(EntityMeta $meta): array
+    {
+        $values = [];
+
+        foreach ($meta->fields as $field) {
+            if ($field->visibility === FieldVisibility::Standard && $field->requiredDefault !== null) {
+                $values[$field->logicalName] = $field->requiredDefault;
+            }
+        }
+
+        return $values;
     }
 
     /** @return array<string, mixed> */
@@ -277,10 +312,57 @@ final class EntityCreatePageController
                 static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
                 $result->rows,
             );
+
+            if ($field->enumSourceEntity === 'Moneda') {
+                $options[$field->logicalName] = $this->withBaseCurrencyFirst($options[$field->logicalName]);
+            }
         }
 
         return $options;
     }
+
+    /**
+     * B036 (ajuste, pedido de Cristian: "la lista para tipo de moneda
+     * siempre debe iniciar con la moneda base del sistema"): mueve la
+     * moneda base configurada en "Configuración general"
+     * (Admin\SystemSettingsAdministrator::getBaseCurrencyId()) al
+     * principio de las opciones de un campo Lista con entidad fuente
+     * 'Moneda' (B034) - el orden alfabético normal (hoy por "codigo", el
+     * campo etiqueta configurado para Moneda) sigue rigiendo para el
+     * resto, esto solo reubica UNA fila.
+     * Nunca cambia qué id termina seleccionado, solo el orden en que se
+     * listan. Sin moneda base configurada todavía (null), o si esa moneda
+     * no aparece entre las opciones (por ejemplo, un actor sin Read sobre
+     * ella), la lista queda exactamente como venía.
+     *
+     * @param array<int, array{value: string, label: string}> $options
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function withBaseCurrencyFirst(array $options): array
+    {
+        $baseCurrencyId = $this->systemSettings->getBaseCurrencyId();
+        if ($baseCurrencyId === null) {
+            return $options;
+        }
+
+        $baseIndex = null;
+        foreach ($options as $index => $option) {
+            if ($option['value'] === $baseCurrencyId) {
+                $baseIndex = $index;
+                break;
+            }
+        }
+
+        if ($baseIndex === null || $baseIndex === 0) {
+            return $options;
+        }
+
+        $base = $options[$baseIndex];
+        unset($options[$baseIndex]);
+
+        return array_merge([$base], array_values($options));
+    }
+
 
     /**
      * Same as EntityEditPageController::applyUserExtras() - kept as its own

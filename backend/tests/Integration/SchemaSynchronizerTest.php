@@ -1807,8 +1807,56 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
         $meta = $this->entities->get('Factura');
         self::assertTrue($meta->fieldByLogicalName('monto')->required);
+        self::assertSame('0', $meta->fieldByLogicalName('monto')->requiredDefault, 'el valor de respaldo tiene que sobrevivir el mismo camino que "required" - antes solo se probaba required, no requiredDefault');
         self::assertFalse($meta->fieldByLogicalName('montoMonedaId')->required);
         self::assertFalse($meta->fieldByLogicalName('montoConvertido')->required);
+    }
+
+    /**
+     * Cristian reportó en vivo, tras probar "Agregar campo" > "Moneda" con
+     * "Requerido" + "Valor por defecto" tildados, que el valor no quedaba
+     * guardado. Con "Requerido" tildado (como acá) el camino ya
+     * funcionaba - este test lo confirma end-to-end contra
+     * DataAccess::create() (mismo patrón que
+     * test_create_autofills_a_missing_required_field_with_its_business_default).
+     * El bug real, encontrado después con un reporte más preciso de
+     * Cristian (campo valorCuota, default 10000, SIN marcar "Requerido"),
+     * era otro: ver test_add_currency_field_saves_the_business_default_even_when_not_marked_required()
+     * de abajo.
+     */
+    public function test_add_currency_field_autofills_the_amount_with_its_business_default_when_created_empty(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto', required: true, requiredDefault: '0');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Factura', [], $camila);
+
+        $factura = $this->dataAccess->find('Factura', $id, $camila);
+        self::assertSame('0', $factura['monto'], 'sin dato, el monto se completa con el valor de respaldo configurado - nunca en silencio con NULL');
+    }
+
+    /**
+     * El bug real: Cristian reportó "creé el campo valorCuota con valor
+     * por defecto 10000, el cual no se guardó" - esta vez SIN marcar
+     * "Requerido". addCurrencyField() envolvía la llamada a
+     * setFieldRequired() en `if ($required) { ... }`, así que con
+     * "Requerido" sin marcar la llamada entera se saltaba entera y
+     * requiredDefault nunca llegaba a
+     * SchemaGateway::updateFieldRequired()/la base de datos - sin ningún
+     * aviso. A diferencia de un campo común
+     * (SchemaAddFieldPageController::__invoke(), rama no-'currency'), que
+     * siempre llama a setFieldRequired() sin ningún condicional.
+     * Corregido quitando el `if` - ver addCurrencyField().
+     */
+    public function test_add_currency_field_saves_the_business_default_even_when_not_marked_required(): void
+    {
+        $this->synchronizer->createEntity('SimulacionCredito', 'simulacion_credito');
+        $this->synchronizer->addCurrencyField('SimulacionCredito', 'valorCuota', 'valor_cuota', required: false, requiredDefault: '10000');
+
+        $meta = $this->entities->get('SimulacionCredito');
+        self::assertFalse($meta->fieldByLogicalName('valorCuota')->required);
+        self::assertSame('10000', $meta->fieldByLogicalName('valorCuota')->requiredDefault, 'un valor de respaldo cargado sin marcar "Requerido" tiene que sobrevivir igual - antes se perdia por completo, porque el `if ($required)` envolvia toda la llamada a setFieldRequired()');
     }
 
     /**

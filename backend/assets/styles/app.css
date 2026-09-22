@@ -88,6 +88,52 @@ html:not([data-bs-theme="dark"]) .theme-icon-to-light {
     cursor: grab;
 }
 
+/* Ancho ESTÁNDAR para la etiqueta/código de cada campo, sin importar cuán
+   largo sea su nombre (reportado en vivo por Cristian: con nombres de
+   distinto largo el botón "+" quedaba "desordenado", sin seguir una
+   misma línea vertical). La causa: `flex-fill` (bootstrap) por sí solo NO
+   alcanza para achicar un item flex por debajo del ancho de su propio
+   contenido - un nombre largo, sin espacios donde cortar, empujaba la
+   fila entera más ancha que la lista, corriendo el botón "+" un poco más
+   a la derecha en cada fila según cuánto texto tuviera. `min-width: 0`
+   es lo que le permite a este `<span>` angostarse hasta el ancho
+   disponible real - recién ahí `text-overflow: ellipsis` puede recortar
+   el sobrante en vez de desbordarlo. El resultado: toda fila mide
+   exactamente el ancho de la lista, así que el botón "+" cae siempre en
+   la misma columna vertical. El nombre completo (etiqueta + nombre
+   lógico) sigue disponible entero en el atributo `title` (tooltip nativo
+   al pasar el mouse) - truncar acá es solo visual, nunca pierde
+   información. */
+.layout-available-field-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.layout-available-field-add {
+    flex: 0 0 auto;
+}
+
+/* Techo de altura con scroll propio - antes esta lista crecía con la
+   página entera junto a cada campo disponible, así que con una entidad de
+   muchos campos el que se quería arrastrar podía quedar bien lejos de la
+   grilla de destino (reportado en vivo por Cristian: "no se alcanzan a
+   arrastrar hasta arriba los que están más abajo"). Con esto, más el
+   filtro y el botón "+" de agregar sin arrastrar (ambos en
+   entity_layout_detail.html.twig/app.js), la lista se mantiene corta y
+   visible sin importar cuántos campos tenga la entidad. `overflow-x:
+   hidden` es a propósito, no solo un descuido - pedido explícito de
+   Cristian de no resolver el desborde horizontal con una barra de scroll
+   (la fila truncada de arriba ya no debería desbordar nunca, esto es el
+   cinturón de seguridad). */
+#layout-available-fields {
+    max-height: 480px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
 /* Regla numerada (1-12) arriba de la grilla del editor - guía visual contra
    el ancho variable de las celdas, pedida tras probar el editor en vivo
    ("se siente muy líquido sin una referencia fija"). CSS Grid de 12

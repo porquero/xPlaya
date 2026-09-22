@@ -167,6 +167,10 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B034: campo Lista - opción de referenciar una entidad para poblar las opciones EN VIVO, en vez del catálogo estático de B007 (docs/55) | `Access/Meta/FieldDefinition.php` (`$enumSourceEntity`, al final del constructor a propósito), `Admin/SchemaSynchronizer.php::setFieldEnumSource()`, `Http/Controller/{EntityCreatePage,EntityEditPage}Controller.php::enumSourceOptions()`, `Http/EntityFormFields.php`, `Http/Controller/EntityDetailPageController.php::enumSourceLabels()`, `Http/Controller/SchemaFieldEnumSourceController.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
 | B040: "Layout" pasa a ser un hub que agrupa Detalle y Lista; elegir qué campos muestra la vista lista de una entidad, y en qué orden (docs/56) | `Access/Contract/ListLayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoListLayoutGateway.php`, `Schema/CompositeEntityMetaProvider.php::withListColumns()`, `Admin/SchemaSynchronizer.php::setListColumns()`, `Http/Controller/SchemaEntityLayoutHubPageController.php`, `Http/Controller/SchemaEntityLayoutListPageController.php`, `Resources/views/admin/schema/{entity_layout_hub,entity_layout_list,entity_detail}.html.twig` |
 | B036 (fundacion): entidad `Moneda` (catalogo + tasa de conversion) sembrada como entidad de usuario, y `/admin/settings` ("Configuracion general") con la moneda base como primer valor global - el `FieldType::Currency` con conversion por registro del texto original de B036 queda para una fase posterior (docs/57) | `database/schema.sql` §5d/§5e (`xplaya_moneda`, `xplaya_entity_type`/`entity_definition`/`field_definition` para Moneda con `created_at` escalonado para que `name` quede como `listFields[0]`, `xplaya_role_permission` para `role-admin`, `xplaya_system_setting`), `Access/Contract/SystemSettingGatewayInterface.php`, `Infrastructure/Persistence/PdoSystemSettingGateway.php`, `Admin/SystemSettingsAdministrator.php`, `Http/Controller/SystemSettingsPageController.php`, `Resources/views/admin/settings/index.html.twig`, `DependencyInjection/CompilerPass/ConnectionIsolationPass.php` (`PdoSystemSettingGateway` en `ALLOWED`) |
+| Editor de Layout de Detalle (GridStack): filtro de texto + botón "+" para agregar un campo sin arrastrar + techo de altura con scroll propio en "Campos disponibles", para cuando hay muchos campos y no se alcanza a arrastrar uno lejano hasta la grilla; ancho estándar por fila (elipsis + `min-width: 0`) para que el botón "+" quede siempre alineado sin importar el largo del nombre, sin scroll horizontal (docs/61) | `Resources/views/admin/schema/entity_layout_detail.html.twig` (input de filtro, botón "+" por campo, `col-lg-4`), `backend/assets/app.js` (`placeAvailableField()`, `matchesAvailableFieldsFilter()`, `normalize()`), `backend/assets/styles/app.css` (`#layout-available-fields` con `max-height`/`overflow-y`/`overflow-x: hidden`, `.layout-available-field-label` con `min-width: 0`/`text-overflow: ellipsis`) |
+| B023: picker "Equipos" del edit de User no listaba nada al hacer click, solo al escribir (docs/41 documenta la feature; el bug era del componente JS compartido) | `backend/assets/app.js` (rama `else` nueva junto al `if (modal) { shown.bs.modal ... }` ya existente - listener de `focus` con `{ once: true }` para todo picker fuera de un modal) |
+| B036 (fase 2, ajuste, docs/60): 3 pedidos en un mensaje - (1) bug real: `addCurrencyField()` solo guardaba `requiredDefault` si "Requerido" estaba tildado (`if ($required) { setFieldRequired(...) }`) - corregido; (2) precargar `requiredDefault` en el alta de un registro, para todo campo, no solo Moneda; (3) moneda base siempre primera en cualquier `<select>` de Moneda | (1) `Admin/SchemaSynchronizer.php::addCurrencyField()` (sacado el `if`), `backend/tests/Integration/SchemaSynchronizerTest.php` (test nuevo con "Requerido" sin marcar); (2) `Http/Controller/EntityCreatePageController.php::defaultValues()`; (3) `Http/Controller/{EntityCreatePageController,EntityEditPageController,SystemSettingsPageController}.php::withBaseCurrencyFirst()` |
+| B036 (fase 2, ajuste): entidad `Moneda` pasa a usar `codigo` como `listFields[0]` (en vez de `name`) via B040 (`setListColumns()`), asi que el selector de moneda de un Campo tipo Moneda y el `<select>` de moneda base en "Configuracion general" muestran el codigo ("CLP") en vez del nombre completo (docs/59) | `database/schema.sql`/`database/seed_demo.sql` (fila nueva en `xplaya_entity_list_layout`), `database/migraciones/59-moneda-listado-usa-codigo.sql` - sin cambio de codigo, el mecanismo ya existia (B040) |
 | B036 (fase 2): "Campo tipo Moneda" - una opcion en "Agregar campo" que provisiona 3 campos comunes (monto Decimal + `{base}MonedaId` Enum-con-fuente B034 + `{base}Convertido` Decimal `$computed`) y una linea de formula, en vez de un `FieldType` nuevo (docs/58) | `Access/Meta/FieldDefinition.php` (`$computed`, al final del constructor), `Access/FieldSecurity.php::editableFields()` (filtra `$computed`), `Access/Contract/{EntityDefinitionGatewayInterface,SchemaGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php` (`is_computed`, `markFieldComputed()`), `Schema/DbEntityMetaProvider.php::businessFields()`, `Admin/SchemaSynchronizer.php::addCurrencyField()` (tambien: `addField()` ahora devuelve el id del campo, antes `void`), `Infrastructure/Formula/SymfonyFormulaEvaluator.php::resolveRelated()` (`related()` generalizado para resolver tambien un campo B034, no solo una relacion declarada), `Http/Controller/SchemaAddFieldPageController.php` (opcion 'currency' en `UI_TYPES`); ajuste de visualizacion pedido despues de probarlo (label fijo "Moneda" y "$" en modo vista, ver parrafo aparte mas abajo): `Admin/SchemaSynchronizer.php::addCurrencyField()` (`setLabel()` incondicional), `Http/Controller/EntityDetailPageController.php::moneyFields()`, `Resources/views/entity/detail.html.twig` |
 | B032: fórmulas - un solo script por entidad, corre al crear Y al guardar (antes había uno por evento) (docs/53) | `Access/Meta/EntityMeta.php` (`$formula`, antes `$formulaOnCreate`/`$formulaOnUpdate`), `Access/DataAccess.php::applyComputedFields()` (ya no recibe `$onCreate`), `Admin/SchemaSynchronizer.php::setEntityFormula()`, `Access/Contract/EntityFormulaGatewayInterface.php`, `Infrastructure/Persistence/EntityFormulaGateway.php`, `Resources/views/admin/schema/entity_formula.html.twig` |
 | B031: acciones masivas en la lista - casilla por registro, dropdown de acción, primera acción: borrado masivo (docs/52) | `Access/Contract/DataAccessInterface.php::canDeleteAny()`, `Access/DataAccess.php::canDeleteAny()`, `Http/Controller/EntityBulkDeletePageController.php`, `Http/Controller/EntityListPageController.php` (`canDeleteAny` al render), `Resources/views/entity/list.html.twig` |
@@ -601,6 +605,113 @@ convención de nombre (un Decimal "X"/"XConvertido" con un hermano
 "XMonedaId" Enum-con-fuente-Moneda), sin ninguna metadata nueva en
 `FieldDefinition`, instrucción explícita de Cristian. Test nuevo en
 `SchemaSynchronizerTest` para el label fijo.
+
+También implementado (B036, ajuste, docs/59): Cristian, tras ver los
+selectores de moneda mostrando el nombre completo ("Peso Chileno"), pidió
+"cambia el listado del campo moneda y usa el código para mostrar en las
+opciones". `listFields[0]` de `Moneda` era `name` (el orden por defecto
+del Entity Manager, ver docs/57); desde B040 (docs/56) ese campo es
+también la etiqueta que usa CUALQUIER `<select>`/relación que apunte a
+Moneda (el selector de un Campo tipo Moneda, la "Configuración general"
+del sistema, una futura relación `BelongsTo`), no solo la vista lista de
+`/entities/Moneda`. Cero código nuevo — B040 ya construyó
+`SchemaSynchronizer::setListColumns()` para exactamente esto — el cambio
+es 100% dato: una fila en `xplaya_entity_list_layout` para `Moneda` con
+`['codigo', 'name', 'tasaConversion']` (`detail`, texto libre, queda
+fuera, mismo criterio que `AccountDefinition` excluye `description`).
+Sembrada en `schema.sql`/`seed_demo.sql` y en
+`database/migraciones/59-moneda-listado-usa-codigo.sql` para una base
+existente, ya que no hay comando de consola para `setListColumns()` ni
+acceso directo a la base real desde acá.
+
+También implementado (B023, deuda técnica pendiente desde antes de esta
+sesión, sin doc propio - la feature en sí es docs/41): el picker
+"Equipos" de `/entities/User/{id}/edit` no mostraba ningún resultado al
+hacer click - había que escribir algo primero. El buscador compartido
+(`relation-picker-search`, `backend/assets/app.js`) solo disparaba
+`runSearch()` en el evento `input`; un picker DENTRO de un modal (el de
+un campo `BelongsTo`, o los de la franja de auditoría del detalle) ya
+tenía `shown.bs.modal` listando sin filtro al abrirse, pero "Equipos" en
+el formulario de edición de User (`entity/_user_extra_fields.html.twig`)
+es un picker INLINE, sin modal, así que nunca disparaba nada hasta el
+primer caracter tipeado. Agregada la rama `else` del mismo `if (modal)`
+que ya existía: un listener de `focus` (`{ once: true }`, para no
+repetir el fetch en cada re-foco después del primero) que lista sin
+filtro - alcanza a cualquier picker futuro fuera de un modal, no
+hardcodeado a Equipos.
+
+También implementado (B036, ajuste, docs/60): Cristian mandó tres
+pedidos en un mismo mensaje. (1) "Al crear un campo tipo moneda no se
+guarda el valor por defecto establecido" - primera pasada: se rastreó
+`SchemaAddFieldPageController` -> `addCurrencyField()` ->
+`setFieldRequired()` -> `SchemaGateway::updateFieldRequired()` completo,
+probando siempre con "Requerido" tildado, y no apareció ningún bug -
+conclusión errónea, corregida abajo. (2) "Para todos los
+campos: al crear un registro precargar campo con valor por defecto" -
+`EntityCreatePageController` pasaba `$currentValues = []` siempre en la
+rama GET; ahora `defaultValues($meta)` arma ese array desde
+`FieldDefinition::$requiredDefault` de cualquier campo que lo tenga
+configurado (no solo uno "Requerido"), y `EntityFormFields::build()` no
+necesitó ningún cambio para precargarlo - mismo mecanismo que ya usa el
+re-render de un error de validación. (3) "La lista para tipo de moneda
+siempre debe iniciar con la moneda base del sistema" -
+`withBaseCurrencyFirst()` (tres copias propias, mismo criterio de
+duplicación que ya rige entre `EntityCreatePageController`/
+`EntityEditPageController`) reordena las opciones de cualquier `<select>`
+de Moneda (el picker de un Campo tipo Moneda en alta/edición, y el propio
+selector de moneda base de "Configuración general") para que la moneda
+base configurada (`SystemSettingsAdministrator::getBaseCurrencyId()`)
+aparezca siempre primera, sin tocar el resto del orden ni forzar ninguna
+selección.
+
+También implementado (B036, ajuste #2, docs/60): el bug real del punto
+(1) de arriba, encontrado con un reporte más preciso de Cristian - "creé
+el campo `valorCuota` con valor por defecto `10000`, el cual no se
+guardó" en `SimulacionCredito`, esta vez SIN marcar "Requerido".
+`addCurrencyField()` envolvía la llamada a `setFieldRequired()` (el ÚNICO
+lugar que persiste `requiredDefault`) en `if ($required) { ... }`, así
+que con "Requerido" sin marcar la llamada se saltaba entera y el valor
+jamás llegaba a la base de datos, sin ningún aviso - a diferencia de la
+rama NO-moneda del mismo controlador, que llama a `setFieldRequired()`
+siempre. Corregido sacando ese `if`, más un test nuevo
+(`test_add_currency_field_saves_the_business_default_even_when_not_marked_required`,
+el repro exacto de Cristian) que lo cubre de ahora en más.
+
+También implementado (docs/61): Cristian, verbatim, tras probar el
+editor de Layout de Detalle en vivo: "Agrega un filtro, o una solución
+funcional, de campos en la configuración del layout/detail ya que cuando
+son muchos no se alcanzan a arrastrar hasta arriba los que están más
+abajo" - `entity_layout_detail.html.twig` (GridStack, docs/19) no le
+ponía techo de altura a "Campos disponibles", así que esa lista crecía
+con la página entera; GridStack no hace auto-scroll de la página durante
+un arrastre, y un campo lejos en esa lista podía quedar imposible de
+arrastrar hasta la grilla. Tres cambios que se complementan: (1) filtro
+de texto en vivo (etiqueta o nombre lógico, insensible a
+tildes/mayúsculas); (2) botón "+" por campo que lo agrega directo a la
+grilla como fila nueva SIN arrastrar (mismo mecanismo que ya usa "Agregar
+separador") - el usuario después lo reordena arrastrando DENTRO de la
+grilla, un trayecto corto que nunca tiene el problema original; (3)
+`#layout-available-fields` gana `max-height`/`overflow-y: auto` propio en
+vez de estirar la página. `placeAvailableField()` nuevo en `app.js`
+unifica la lógica que agrega un campo a la grilla y lo saca de
+"disponibles", compartida ahora entre el drop de GridStack y el click del
+botón "+" (antes solo vivía en el handler de `dropped`). El markup que un
+campo restaurado arma al sacarlo de la grilla ("Quitar") se actualizó
+para que coincida con el de una fila inicial (mismo botón "+", mismos
+atributos) y respete un filtro ya tipeado. Documentado en docs/61. **Ajuste pedido tras probarlo**: con nombres de campo de
+distinto largo, el botón "+" no seguía una misma línea vertical - causa
+real, `flex-fill` (Bootstrap) no achica un item flex por debajo del
+ancho de su propio contenido, así que un nombre largo sin espacios
+empujaba esa fila más ancha que las demás, corriendo el botón. Corregido
+con `.layout-available-field-label` (clase nueva, reemplaza `flex-fill`)
+sumando `min-width: 0` + `text-overflow: ellipsis` - toda fila mide
+ahora EXACTAMENTE el ancho de la lista sin importar el largo del nombre
+("ancho estándar", como pidió Cristian), con el nombre completo
+disponible en `title` (tooltip). De yapa: la columna de "Campos
+disponibles" pasa de `col-lg-3` a `col-lg-4` (más aire), y
+`#layout-available-fields` suma `overflow-x: hidden` explícito - nunca
+resolver esto con una barra de scroll horizontal, pedido también
+explícito.
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el

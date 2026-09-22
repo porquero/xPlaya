@@ -326,6 +326,11 @@ INSERT INTO xplaya_moneda (id, name, detail, codigo, tasa_conversion, created_at
 INSERT INTO xplaya_system_setting (id, base_currency_id, created_at, modified_at) VALUES
     (1, 'moneda-clp', NOW(), NOW());
 
+-- "codigo" como listFields[0] de Moneda (en vez de "name") - ver el
+-- comentario de la misma fila en database/schema.sql para el porque.
+INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
+    ('Moneda', '["codigo","name","tasaConversion"]', NOW(), NOW());
+
 -- Alta automatica de permisos que SchemaSynchronizer::createEntity()
 -- dispara para todo rol con grants_full_entity_access=1
 -- (DefaultRolePermissionGateway::grantFullEntityAccess()) - Moneda se

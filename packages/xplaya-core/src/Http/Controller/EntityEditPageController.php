@@ -30,6 +30,7 @@ use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\EntityFormFields;
 use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
@@ -90,6 +91,7 @@ final class EntityEditPageController
         private readonly HumanUserGatewayInterface $humanUsers,
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
+        private readonly SystemSettingsAdministrator $systemSettings,
     ) {
     }
 
@@ -423,8 +425,55 @@ final class EntityEditPageController
                 static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
                 $result->rows,
             );
+
+            if ($field->enumSourceEntity === 'Moneda') {
+                $options[$field->logicalName] = $this->withBaseCurrencyFirst($options[$field->logicalName]);
+            }
         }
 
         return $options;
     }
+
+    /**
+     * B036 (ajuste, pedido de Cristian: "la lista para tipo de moneda
+     * siempre debe iniciar con la moneda base del sistema"): mueve la
+     * moneda base configurada en "Configuración general"
+     * (Admin\SystemSettingsAdministrator::getBaseCurrencyId()) al
+     * principio de las opciones de un campo Lista con entidad fuente
+     * 'Moneda' (B034) - el orden alfabético normal (hoy por "codigo", el
+     * campo etiqueta configurado para Moneda) sigue rigiendo para el
+     * resto, esto solo reubica UNA fila.
+     * Nunca cambia qué id termina seleccionado, solo el orden en que se
+     * listan. Sin moneda base configurada todavía (null), o si esa moneda
+     * no aparece entre las opciones (por ejemplo, un actor sin Read sobre
+     * ella), la lista queda exactamente como venía.
+     *
+     * @param array<int, array{value: string, label: string}> $options
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function withBaseCurrencyFirst(array $options): array
+    {
+        $baseCurrencyId = $this->systemSettings->getBaseCurrencyId();
+        if ($baseCurrencyId === null) {
+            return $options;
+        }
+
+        $baseIndex = null;
+        foreach ($options as $index => $option) {
+            if ($option['value'] === $baseCurrencyId) {
+                $baseIndex = $index;
+                break;
+            }
+        }
+
+        if ($baseIndex === null || $baseIndex === 0) {
+            return $options;
+        }
+
+        $base = $options[$baseIndex];
+        unset($options[$baseIndex]);
+
+        return array_merge([$base], array_values($options));
+    }
+
 }
