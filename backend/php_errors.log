@@ -1,1 +1,0 @@
-[31-Aug-2026 21:42:42 UTC] [critical] Error thrown while running command "debug:container --show-private". Message: "The "--show-private" option does not exist."
