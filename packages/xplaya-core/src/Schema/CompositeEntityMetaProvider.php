@@ -93,9 +93,9 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         // por igual a una entidad de código nunca personalizada, una
         // personalizada, y una creada desde cero.
         $formulasByName = $this->entityFormulas->findAll();
-        foreach ($formulasByName as $name => $formulas) {
+        foreach ($formulasByName as $name => $formula) {
             if (isset($metaByName[$name])) {
-                $metaByName[$name] = $this->withFormulas($metaByName[$name], $formulas);
+                $metaByName[$name] = $this->withFormulas($metaByName[$name], $formula);
             }
         }
 
@@ -230,14 +230,12 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->fields,
             [...$meta->relations, ...$extraRelations],
             $meta->layout,
-            $meta->formulaOnCreate,
-            $meta->formulaOnUpdate,
+            $meta->formula,
             searchFields: $meta->searchFields,
         );
     }
 
-    /** @param array{formulaOnCreate: ?string, formulaOnUpdate: ?string} $formulas */
-    private function withFormulas(EntityMeta $meta, array $formulas): EntityMeta
+    private function withFormulas(EntityMeta $meta, ?string $formula): EntityMeta
     {
         return new EntityMeta(
             $meta->name,
@@ -247,8 +245,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->fields,
             $meta->relations,
             $meta->layout,
-            $formulas['formulaOnCreate'],
-            $formulas['formulaOnUpdate'],
+            $formula,
             searchFields: $meta->searchFields,
         );
     }
@@ -264,8 +261,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->fields,
             $meta->relations,
             $meta->layout,
-            $meta->formulaOnCreate,
-            $meta->formulaOnUpdate,
+            $meta->formula,
             DetailLayout::fromStoredArray($tree),
             searchFields: $meta->searchFields,
         );

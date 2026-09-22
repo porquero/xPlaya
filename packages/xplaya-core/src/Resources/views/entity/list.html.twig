@@ -66,77 +66,192 @@
             </div>
         </div>
     {% else %}
-        <div class="card">
-            <div class="table-responsive">
-                <table class="table table-vcenter card-table">
-                    <thead>
-                        <tr>
-                            {% for column in columns %}
-                                <th>{{ label(type ~ '.' ~ column) }}</th>
-                            {% endfor %}
-                            <th class="w-1"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in rows %}
+        {#- B031/B033: acciones masivas. Todo el card queda envuelto en un
+           unico <form> que puede postear a MAS DE UN endpoint - cada
+           boton de accion trae su propio formaction + su propio
+           _csrf_token (name="_csrf_token" en el boton, no un hidden
+           compartido: solo el boton clickeado manda su name/value, asi
+           que el token que llega es siempre el del endpoint correcto,
+           sin duplicar el par de casillas en dos <form> distintos). Los
+           <a> de "Editar" y paginacion adentro no se ven afectados (solo
+           un submit real dispara el POST), y los tres hidden de abajo
+           (limit/offset/q) son lo que le permite a cualquiera de los dos
+           controllers volver a la MISMA pagina/busqueda de la que partio
+           en vez de resetear a la lista sin filtrar - justo lo que
+           Cristian pidio explicitamente para el borrado masivo ("la
+           seleccion de registros debe funcionar luego de realizar una
+           busqueda tambien"), y que aplica igual de bien a cualquier
+           accion masiva nueva. Sin JS, la barra de acciones nunca se
+           muestra (nace con d-none y solo se le saca via JS al tildar
+           algo) - degradacion tranquila: no hay ids sueltos que puedan
+           llegar a ningun controller sin que el usuario haya tildado
+           nada. #}
+        <form method="post" action="{{ path(canDeleteAny ? 'xplaya_entity_bulk_delete' : 'xplaya_entity_bulk_run_formula', { type: type }) }}" id="bulk-actions-form">
+            <input type="hidden" name="limit" value="{{ limit }}">
+            <input type="hidden" name="offset" value="{{ offset }}">
+            <input type="hidden" name="q" value="{{ search }}">
+            <div class="card">
+                {% if canDeleteAny or canRunFormula %}
+                    {#- Oculta por defecto - updateBulkToolbar() del script de
+                       mas abajo la muestra apenas hay 1+ casilla tildada. #}
+                    <div class="card-header d-none align-items-center gap-2" id="bulk-actions-bar">
+                        <span class="text-muted" id="bulk-selected-count"></span>
+                        <div class="dropdown ms-auto">
+                            <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                Acción masiva
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                {% if canRunFormula %}
+                                    <li>
+                                        <button type="submit" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
+                                            <i class="ti ti-calculator"></i>
+                                            Ejecutar fórmula
+                                        </button>
+                                    </li>
+                                {% endif %}
+                                {% if canDeleteAny %}
+                                    <li>
+                                        <button type="submit" class="dropdown-item text-danger" formaction="{{ path('xplaya_entity_bulk_delete', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_delete') }}" onclick="return confirm('¿Eliminar los registros seleccionados? Esta acción no se puede deshacer.');">
+                                            <i class="ti ti-trash"></i>
+                                            Eliminar seleccionados
+                                        </button>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    </div>
+                {% endif %}
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table">
+                        <thead>
                             <tr>
+                                {% if canDeleteAny or canRunFormula %}
+                                    <th class="w-1">
+                                        <input type="checkbox" class="form-check-input" id="bulk-select-all" aria-label="Seleccionar todos">
+                                    </th>
+                                {% endif %}
                                 {% for column in columns %}
-                                    <td>
-                                        {%- set value = row[column] ?? null -%}
-                                        {%- if loop.first -%}
-                                            {#- La primera columna de listFields es siempre el campo
-                                               identificador del registro (name, firstName, etc. - ver
-                                               Schema/Definition/*.php) - el link a detalle vive ahi en
-                                               vez de en un "Ver" aparte. #}
-                                            <a href="{{ path('xplaya_entity_detail', { type: type, id: row.id }) }}">
-                                                {%- if value is null or value == '' -%}
-                                                    <span class="text-muted">—</span>
-                                                {%- else -%}
-                                                    {{ value }}
-                                                {%- endif -%}
-                                            </a>
-                                        {%- elseif value is same as(true) -%}
-                                            <span class="badge bg-green-lt">Sí</span>
-                                        {%- elseif value is same as(false) -%}
-                                            <span class="badge bg-red-lt">No</span>
-                                        {%- elseif value is null or value == '' -%}
-                                            <span class="text-muted">—</span>
-                                        {%- else -%}
-                                            {{ value }}
-                                        {%- endif -%}
-                                    </td>
+                                    <th>{{ label(type ~ '.' ~ column) }}</th>
                                 {% endfor %}
-                                <td class="text-end">
-                                    {#- B003: canEditAny es a nivel de entidad, no fila por fila
-                                       (ver DataAccessInterface::canEditAny()) - una fila puntual
-                                       fuera del alcance own/team de este actor sigue avisando
-                                       recien al enviar, a proposito. #}
-                                    {% if canEditAny %}
-                                        <a href="{{ path('xplaya_entity_edit', { type: type, id: row.id }) }}" class="btn btn-sm btn-ghost-secondary" title="Editar" aria-label="Editar">
-                                            <i class="ti ti-edit"></i>
-                                        </a>
-                                    {% endif %}
-                                </td>
+                                <th class="w-1"></th>
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {% for row in rows %}
+                                <tr>
+                                    {% if canDeleteAny or canRunFormula %}
+                                        <td class="w-1">
+                                            <input type="checkbox" class="form-check-input bulk-row-check" name="ids[]" value="{{ row.id }}" aria-label="Seleccionar registro">
+                                        </td>
+                                    {% endif %}
+                                    {% for column in columns %}
+                                        <td>
+                                            {%- set value = row[column] ?? null -%}
+                                            {%- if loop.first -%}
+                                                {#- La primera columna de listFields es siempre el campo
+                                                   identificador del registro (name, firstName, etc. - ver
+                                                   Schema/Definition/*.php) - el link a detalle vive ahi en
+                                                   vez de en un "Ver" aparte. #}
+                                                <a href="{{ path('xplaya_entity_detail', { type: type, id: row.id }) }}">
+                                                    {%- if value is null or value == '' -%}
+                                                        <span class="text-muted">—</span>
+                                                    {%- else -%}
+                                                        {{ value }}
+                                                    {%- endif -%}
+                                                </a>
+                                            {%- elseif value is same as(true) -%}
+                                                <span class="badge bg-green-lt">Sí</span>
+                                            {%- elseif value is same as(false) -%}
+                                                <span class="badge bg-red-lt">No</span>
+                                            {%- elseif value is null or value == '' -%}
+                                                <span class="text-muted">—</span>
+                                            {%- else -%}
+                                                {{ value }}
+                                            {%- endif -%}
+                                        </td>
+                                    {% endfor %}
+                                    <td class="text-end">
+                                        {#- B003: canEditAny es a nivel de entidad, no fila por fila
+                                           (ver DataAccessInterface::canEditAny()) - una fila puntual
+                                           fuera del alcance own/team de este actor sigue avisando
+                                           recien al enviar, a proposito. #}
+                                        {% if canEditAny %}
+                                            <a href="{{ path('xplaya_entity_edit', { type: type, id: row.id }) }}" class="btn btn-sm btn-ghost-secondary" title="Editar" aria-label="Editar">
+                                                <i class="ti ti-edit"></i>
+                                            </a>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer d-flex align-items-center">
+                    <p class="m-0 text-muted">{{ offset + 1 }}–{{ offset + rows|length }} de {{ total }}</p>
+                    <ul class="pagination m-0 ms-auto">
+                        <li class="page-item {% if offset <= 0 %}disabled{% endif %}">
+                            <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: max(0, offset - limit), q: search }) }}">
+                                <i class="ti ti-chevron-left"></i> Anterior
+                            </a>
+                        </li>
+                        <li class="page-item {% if offset + limit >= total %}disabled{% endif %}">
+                            <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: offset + limit, q: search }) }}">
+                                Siguiente <i class="ti ti-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </div>
-            <div class="card-footer d-flex align-items-center">
-                <p class="m-0 text-muted">{{ offset + 1 }}–{{ offset + rows|length }} de {{ total }}</p>
-                <ul class="pagination m-0 ms-auto">
-                    <li class="page-item {% if offset <= 0 %}disabled{% endif %}">
-                        <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: max(0, offset - limit), q: search }) }}">
-                            <i class="ti ti-chevron-left"></i> Anterior
-                        </a>
-                    </li>
-                    <li class="page-item {% if offset + limit >= total %}disabled{% endif %}">
-                        <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: offset + limit, q: search }) }}">
-                            Siguiente <i class="ti ti-chevron-right"></i>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        </div>
+        </form>
+
+        {% if canDeleteAny or canRunFormula %}
+            {#- Seleccionar todo/destildar + mostrar/ocultar la barra de
+               accion masiva segun cuantas casillas de ESTA pagina (ya
+               filtrada por 'q' si venis de buscar) esten tildadas. A
+               proposito solo la pagina actual - "seleccionar todo lo que
+               matchea la busqueda" en TODAS las paginas queda fuera de
+               esta primera version (ver el docblock de
+               EntityBulkDeletePageController). #}
+            <script>
+                (function () {
+                    var selectAll = document.getElementById('bulk-select-all');
+                    var checks = Array.prototype.slice.call(document.querySelectorAll('.bulk-row-check'));
+                    var bar = document.getElementById('bulk-actions-bar');
+                    var countLabel = document.getElementById('bulk-selected-count');
+                    if (!bar || checks.length === 0) {
+                        return;
+                    }
+
+                    function updateBulkToolbar() {
+                        var checked = checks.filter(function (c) { return c.checked; });
+
+                        if (checked.length > 0) {
+                            bar.classList.remove('d-none');
+                            bar.classList.add('d-flex');
+                        } else {
+                            bar.classList.add('d-none');
+                            bar.classList.remove('d-flex');
+                        }
+                        countLabel.textContent = checked.length + ' seleccionado' + (checked.length === 1 ? '' : 's');
+
+                        if (selectAll) {
+                            selectAll.checked = checked.length > 0 && checked.length === checks.length;
+                            selectAll.indeterminate = checked.length > 0 && checked.length < checks.length;
+                        }
+                    }
+
+                    checks.forEach(function (c) {
+                        c.addEventListener('change', updateBulkToolbar);
+                    });
+
+                    if (selectAll) {
+                        selectAll.addEventListener('change', function () {
+                            checks.forEach(function (c) { c.checked = selectAll.checked; });
+                            updateBulkToolbar();
+                        });
+                    }
+                })();
+            </script>
+        {% endif %}
     {% endif %}
 {% endblock %}

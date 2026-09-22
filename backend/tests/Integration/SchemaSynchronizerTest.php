@@ -9,6 +9,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
+use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\RelationType;
@@ -1455,5 +1456,134 @@ final class SchemaSynchronizerTest extends KernelTestCase
 
         $this->expectException(\InvalidArgumentException::class);
         $this->dataAccess->attachManyToMany('Task', 'task-followup', 'teams', 'team-anything', $camila);
+    }
+
+    /**
+     * B032: pedido en vivo de Cristian - sacar la opción "Al crear" de la
+     * pantalla de fórmulas (antes había un script por evento,
+     * setEntityFormulas($entityName, $formulaOnCreate, $formulaOnUpdate))
+     * y que el único script que queda corra siempre, en create() y en
+     * update() por igual, sin tener que duplicarlo en dos cajas. Este test
+     * es la prueba directa de ese pedido: UN solo setEntityFormula(),
+     * evaluado en los dos eventos sobre el mismo campo derivado.
+     */
+    public function test_a_single_formula_runs_on_both_create_and_update(): void
+    {
+        $this->synchronizer->setEntityFormula('Account', "description: 'Cuenta: ' ~ name");
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Account', ['name' => 'Acme'], $camila);
+        self::assertSame(
+            'Cuenta: Acme',
+            (string) $this->connection->fetchOne('SELECT description FROM xplaya_account WHERE id = ?', [$id]),
+            'la fórmula corre en create() aunque nunca hubo un script "al crear" separado',
+        );
+
+        $this->dataAccess->update('Account', $id, ['name' => 'Acme Corp'], $camila);
+        self::assertSame(
+            'Cuenta: Acme Corp',
+            (string) $this->connection->fetchOne('SELECT description FROM xplaya_account WHERE id = ?', [$id]),
+            'el MISMO script vuelve a correr en update(), sin configurarlo aparte',
+        );
+    }
+
+    public function test_set_entity_formula_can_be_cleared(): void
+    {
+        $this->synchronizer->setEntityFormula('Account', "description: 'Cuenta: ' ~ name");
+        $this->synchronizer->setEntityFormula('Account', null);
+
+        self::assertNull($this->entities->get('Account')->formula);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Account', ['name' => 'Acme', 'description' => 'a mano'], $camila);
+        self::assertSame('a mano', (string) $this->connection->fetchOne('SELECT description FROM xplaya_account WHERE id = ?', [$id]));
+    }
+
+    public function test_set_entity_formula_rejects_an_invalid_script_without_persisting_anything(): void
+    {
+        try {
+            $this->synchronizer->setEntityFormula('Account', 'noExiste: 1 + 1');
+            self::fail('se esperaba FormulaException para un campo que no existe');
+        } catch (FormulaException) {
+            // esperado
+        }
+
+        self::assertNull($this->entities->get('Account')->formula, 'un script inválido no debe persistir nada');
+    }
+
+    /**
+     * B033: la acción masiva "Ejecutar fórmula" (EntityBulkRunFormulaPageController)
+     * llama a update($type, $id, [], $actor) - SIN ningún cambio real -
+     * para recalcular los campos derivados de un registro ya existente.
+     * Este test prueba exactamente ese mecanismo, con el caso real que lo
+     * motiva: una fórmula configurada DESPUÉS de crear el registro ("ya
+     * tengo datos cargados, ahora quiero aplicarles la fórmula nueva") no
+     * toca esos registros solos - recién se aplica cuando alguien llama
+     * update() sobre ellos, aunque sea sin cambiar nada más.
+     */
+    public function test_an_empty_update_recomputes_a_formula_added_after_the_record_existed(): void
+    {
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Account', ['name' => 'Acme'], $camila);
+
+        self::assertNull(
+            $this->connection->fetchOne('SELECT description FROM xplaya_account WHERE id = ?', [$id]),
+            'sin fórmula configurada todavía, description queda como vino (null)',
+        );
+
+        $this->synchronizer->setEntityFormula('Account', "description: 'Cuenta: ' ~ name");
+
+        $this->dataAccess->update('Account', $id, [], $camila);
+
+        self::assertSame(
+            'Cuenta: Acme',
+            (string) $this->connection->fetchOne('SELECT description FROM xplaya_account WHERE id = ?', [$id]),
+            'update() con $changes vacío igual recalcula la fórmula sobre la fila existente',
+        );
+    }
+
+    /**
+     * B033: mismo criterio de lote que
+     * DataAccessTest::test_deleting_multiple_ids_continues_past_a_denied_one_instead_of_stopping()
+     * ya prueba para el borrado masivo (B031) - EntityBulkRunFormulaPageController
+     * recorre los ids uno por uno, atrapa AccessException de cada uno por
+     * separado y sigue con el resto del lote. Reproducido acá con el
+     * mismo bucle porque este proyecto no tiene tests de controlador (ver
+     * el docblock de la clase) - lo que hace falta probar es que
+     * DataAccess::update() sigue evaluando permiso FILA POR FILA dentro
+     * de un lote, no una sola vez para todo el lote.
+     */
+    public function test_running_a_formula_on_multiple_ids_continues_past_a_denied_one(): void
+    {
+        $this->synchronizer->setEntityFormula('Account', "description: 'Cuenta: ' ~ name");
+
+        $rocio = new UserContext('user-rocio', ['role-sales-rep', 'role-acct-mgr'], ['team-sales', 'team-actmgmt'], UserType::Regular);
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        $ownTeamId = $this->dataAccess->create('Account', ['name' => 'Del equipo de rocio'], $rocio);
+        $otherTeamId = $this->dataAccess->create(
+            'Account',
+            ['name' => 'De otro equipo', 'teams' => ['team-finance']],
+            $camila,
+        );
+
+        $updated = 0;
+        $failed = 0;
+        foreach ([$ownTeamId, $otherTeamId] as $id) {
+            try {
+                $this->dataAccess->update('Account', $id, [], $rocio);
+                ++$updated;
+            } catch (AccessDeniedException) {
+                ++$failed;
+            }
+        }
+
+        self::assertSame(1, $updated);
+        self::assertSame(1, $failed);
+        self::assertSame(
+            'Cuenta: Del equipo de rocio',
+            (string) $this->connection->fetchOne('SELECT description FROM xplaya_account WHERE id = ?', [$ownTeamId]),
+        );
+        self::assertNull($this->connection->fetchOne('SELECT description FROM xplaya_account WHERE id = ?', [$otherTeamId]));
     }
 }

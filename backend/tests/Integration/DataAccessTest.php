@@ -280,6 +280,62 @@ final class DataAccessTest extends KernelTestCase
         self::assertFalse($this->dataAccess->canEditAny('Account', $this->ignacio));
     }
 
+    /**
+     * B031: mismo gate que canEditAny(), para Delete - lo que oculta la
+     * columna de casillas y la acción masiva "Eliminar" en la lista
+     * cuando este rol no tiene NINGÚN acceso de borrado a la entidad.
+     */
+    public function test_can_delete_any_is_true_when_the_role_has_some_delete_access(): void
+    {
+        // Account Manager (uno de los dos roles de rocio) sí tiene 'delete'
+        // sobre Account - test_delete_is_logical_and_needs_its_own_permission
+        // ya prueba que rocio puede borrar un registro concreto.
+        self::assertTrue($this->dataAccess->canDeleteAny('Account', $this->rocio));
+    }
+
+    public function test_can_delete_any_is_false_with_no_delete_access_at_all(): void
+    {
+        // Sales Rep (matias) no tiene permiso de borrado sobre Account -
+        // mismo par actor/entidad que test_delete_is_logical_and_needs_its_own_permission.
+        self::assertFalse($this->dataAccess->canDeleteAny('Account', $this->matias));
+    }
+
+    /**
+     * B031 (borrado masivo): EntityBulkDeletePageController borra id por
+     * id, atrapando AccessException de cada uno por separado y
+     * SIGUIENDO con el resto del lote - nunca aborta todo el lote por un
+     * solo id fuera de alcance. Reproducido acá con el mismo bucle,
+     * porque este proyecto no tiene tests de controlador (ver el
+     * docblock de la clase) - lo que de verdad hace falta probar es que
+     * DataAccess::delete() sigue evaluando permiso FILA POR FILA dentro
+     * de un lote, no una sola vez para todo el lote.
+     */
+    public function test_deleting_multiple_ids_continues_past_a_denied_one_instead_of_stopping(): void
+    {
+        $ownTeamId = $this->dataAccess->create('Account', ['name' => 'Del equipo de rocio'], $this->rocio);
+        $otherTeamId = $this->dataAccess->create(
+            'Account',
+            ['name' => 'De otro equipo', 'teams' => ['team-finance']],
+            $this->camila,
+        );
+
+        $deleted = 0;
+        $failed = 0;
+        foreach ([$ownTeamId, $otherTeamId] as $id) {
+            try {
+                $this->dataAccess->delete('Account', $id, $this->rocio);
+                ++$deleted;
+            } catch (AccessDeniedException) {
+                ++$failed;
+            }
+        }
+
+        self::assertSame(1, $deleted);
+        self::assertSame(1, $failed);
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT deleted FROM xplaya_account WHERE id = ?', [$ownTeamId]));
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT deleted FROM xplaya_account WHERE id = ?', [$otherTeamId]));
+    }
+
     public function test_is_deletable_true_when_the_actor_can_delete_the_row(): void
     {
         $id = $this->dataAccess->create('Account', ['name' => 'Para borrar'], $this->rocio);

@@ -80,6 +80,19 @@ interface DataAccessInterface
     public function canEditAny(string $entityType, UserContext $actor): bool;
 
     /**
+     * Misma idea que canEditAny() de arriba, para Delete: si este actor
+     * tiene ALGUN acceso de borrado a $entityType, sin escopar a una fila
+     * puntual. Existe para que una lista pueda mostrar la casilla de
+     * seleccion y la accion masiva "Eliminar" solo cuando tiene sentido
+     * (un rol de solo lectura no ve ni la columna), sin pagar un
+     * isDeletable() por fila en toda la pagina - el caso de una fila
+     * puntual fuera del alcance own/team de este actor sigue avisando
+     * recien al enviar (delete() la rechaza igual, fila por fila), mismo
+     * criterio que canEditAny() ya acepta para "Editar".
+     */
+    public function canDeleteAny(string $entityType, UserContext $actor): bool;
+
+    /**
      * Soft delete only - sets `deleted = 1`, never a physical DELETE.
      */
     public function delete(string $entityType, string $id, UserContext $actor): void;

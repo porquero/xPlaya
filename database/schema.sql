@@ -407,18 +407,21 @@ CREATE TABLE xplaya_field_enum_value (
 -- en PHP, no en un CHECK de MySQL.
 -- ------------------------------------------------------------
 -- ------------------------------------------------------------
--- Campos calculados: un script por entidad por evento
--- (creado/actualizado), independiente de xplaya_entity_definition a
--- proposito - alcanza a CUALQUIER entidad que EntityMetaProviderInterface
--- reconozca, de codigo o de base, gestionada o no. Cada linea
--- no vacia del script es "campoLogico: expresion" - la expresion la evalua
+-- Campos calculados: un solo script por entidad, independiente de
+-- xplaya_entity_definition a proposito - alcanza a CUALQUIER entidad que
+-- EntityMetaProviderInterface reconozca, de codigo o de base, gestionada
+-- o no. Se evalua TANTO al crear como al guardar (B032) - antes habia dos
+-- scripts separados (formula_on_create/formula_on_update), pedido en vivo
+-- de Cristian: eliminar la opcion "al crear" y correr siempre el mismo
+-- script en cualquiera de los dos eventos, para no tener que duplicar la
+-- misma formula en dos cajas. Cada linea no vacia del script es
+-- "campoLogico: expresion" - la expresion la evalua
 -- Access/Contract/FormulaEvaluatorInterface (Symfony ExpressionLanguage
 -- restringido, nunca PHP libre).
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_entity_formula (
     entity_name        VARCHAR(100) NOT NULL,
-    formula_on_create  TEXT         NULL,
-    formula_on_update  TEXT         NULL,
+    formula             TEXT         NULL,
     created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (entity_name)

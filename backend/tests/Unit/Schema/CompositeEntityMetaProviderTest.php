@@ -58,7 +58,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
                 return [];
             }
 
-            public function setFormulas(string $entityName, ?string $formulaOnCreate, ?string $formulaOnUpdate): void
+            public function setFormula(string $entityName, ?string $formula): void
             {
             }
         };

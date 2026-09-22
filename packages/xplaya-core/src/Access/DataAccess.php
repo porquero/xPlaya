@@ -215,7 +215,7 @@ final class DataAccess implements DataAccessInterface
         // que una formula rota aborte la escritura entera sin tocar la
         // base (fail closed, misma logica que toColumns() siendo todo-o-
         // nada).
-        $columns = $this->applyComputedFields($meta, $columns, $columns, onCreate: true);
+        $columns = $this->applyComputedFields($meta, $columns, $columns);
 
         return $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id): string {
             $this->gateway->insert($meta->table, $columns);
@@ -264,7 +264,7 @@ final class DataAccess implements DataAccessInterface
         // campos que cambiaron - para que una formula pueda depender de
         // un campo que esta llamada no toco. Solo $columns (los cambios,
         // mas lo que la formula agregue) llega a gateway->update().
-        $columns = $this->applyComputedFields($meta, $columns, [...$row, ...$columns], onCreate: false);
+        $columns = $this->applyComputedFields($meta, $columns, [...$row, ...$columns]);
 
         $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType): void {
             $this->gateway->update($meta->table, $id, $columns);
@@ -325,6 +325,11 @@ final class DataAccess implements DataAccessInterface
     public function canEditAny(string $entityType, UserContext $actor): bool
     {
         return !$this->scopeResolver->resolve($actor, $entityType, Action::Edit)->noAccess;
+    }
+
+    public function canDeleteAny(string $entityType, UserContext $actor): bool
+    {
+        return !$this->scopeResolver->resolve($actor, $entityType, Action::Delete)->noAccess;
     }
 
     public function delete(string $entityType, string $id, UserContext $actor): void
@@ -982,12 +987,15 @@ final class DataAccess implements DataAccessInterface
     }
 
     /**
-     * Runs the entity's whole computed-field script for this event
-     * (EntityMeta::$formulaOnCreate/$formulaOnUpdate) - one
-     * script sets as many fields as it wants, not one expression per
+     * Runs the entity's whole computed-field script (EntityMeta::$formula)
+     * - one script sets as many fields as it wants, not one expression per
      * field (Cristian's own correction to the first cut of this feature:
      * a form per field does not stay maintainable as an entity grows).
-     * Overwrites, in $columns, every field the script assigned -
+     * The SAME script runs for both create() and update() (B032) - hasta
+     * entonces habia un script separado por evento
+     * (formulaOnCreate/formulaOnUpdate); Cristian pidio sacar la opcion
+     * "al crear" y que una formula corra siempre, sin duplicarla en dos
+     * cajas. Overwrites, in $columns, every field the script assigned -
      * unconditionally: whatever a client sent for that field (if
      * anything, and if its role even let it through toColumns()) never
      * survives this call. $recordSource is read-only context for the
@@ -998,9 +1006,9 @@ final class DataAccess implements DataAccessInterface
      * @param array<string, mixed> $recordSource Physical column => value, the fullest known view of the row for this event
      * @return array<string, mixed>
      */
-    private function applyComputedFields(EntityMeta $meta, array $columns, array $recordSource, bool $onCreate): array
+    private function applyComputedFields(EntityMeta $meta, array $columns, array $recordSource): array
     {
-        $script = $onCreate ? $meta->formulaOnCreate : $meta->formulaOnUpdate;
+        $script = $meta->formula;
         if ($script === null) {
             return $columns;
         }

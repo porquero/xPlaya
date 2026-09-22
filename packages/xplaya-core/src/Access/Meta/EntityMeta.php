@@ -34,14 +34,15 @@ final class EntityMeta
      * @param bool $supportsTeamScope Whether the entity participates in entity_team (ACL 'team')
      * @param array<int, FieldDefinition> $fields
      * @param array<int, RelationDefinition> $relations
-     * @param ?string $formulaOnCreate One script, evaluated by
-     *        FormulaEvaluatorInterface before a create() writes this
-     *        entity - one "campo: expresión" per line, null when nothing
-     *        is configured. Populated by
-     *        CompositeEntityMetaProvider from xplaya_entity_formula,
-     *        never by EntityDefinition::toMeta() or DbEntityMetaProvider
-     *        directly - see that class for why.
-     * @param ?string $formulaOnUpdate Same as $formulaOnCreate, for update().
+     * @param ?string $formula One script, evaluated by
+     *        FormulaEvaluatorInterface before BOTH a create() and an
+     *        update() write this entity - one "campo: expresión" per
+     *        line, null when nothing is configured. Hasta B032 había un
+     *        script separado por evento (formulaOnCreate/formulaOnUpdate);
+     *        ahora es uno solo, corre siempre, sin importar el evento.
+     *        Populated by CompositeEntityMetaProvider from
+     *        xplaya_entity_formula, never by EntityDefinition::toMeta() or
+     *        DbEntityMetaProvider directly - see that class for why.
      * @param ?DetailLayout $detailLayout El árbol de filas/celdas que la vista de
      *        detalle y el formulario comparten. Casi nunca se pasa acá directamente:
      *        null (el default) hace que el constructor arme el fallback trivial a
@@ -79,8 +80,7 @@ final class EntityMeta
         public readonly array $fields,
         public readonly array $relations,
         public readonly Layout $layout,
-        public readonly ?string $formulaOnCreate = null,
-        public readonly ?string $formulaOnUpdate = null,
+        public readonly ?string $formula = null,
         ?DetailLayout $detailLayout = null,
         ?array $searchFields = null,
     ) {

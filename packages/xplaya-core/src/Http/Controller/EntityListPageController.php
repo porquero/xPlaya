@@ -82,6 +82,25 @@ final class EntityListPageController
             // el docblock de DataAccessInterface::canEditAny().
             'canCreate' => $this->dataAccess->creatableFieldNames($type, $actor) !== [],
             'canEditAny' => $this->dataAccess->canEditAny($type, $actor),
+            // B031: gate de la columna de casillas + accion masiva
+            // "Eliminar" en list.html.twig - mismo criterio que canEditAny
+            // ya usa para "Editar" (a nivel de ENTIDAD, sin fila por
+            // fila): un rol sin NINGUN acceso de borrado a $type no ve ni
+            // la casilla. El borrado real sigue yendo fila por fila a
+            // traves de DataAccess::delete() (EntityBulkDeletePageController),
+            // que es quien de verdad aplica el alcance own/team por
+            // registro - esto solo evita mostrar una UI que terminaria
+            // rechazando todo al enviar.
+            'canDeleteAny' => $this->dataAccess->canDeleteAny($type, $actor),
+            // B033: gate de la acción masiva "Ejecutar fórmula" -
+            // reusa canEditAny (misma idea que canDeleteAny arriba: a
+            // nivel de ENTIDAD, sin fila por fila) porque la acción real
+            // pasa por DataAccess::update() (EntityBulkRunFormulaPageController),
+            // que es quien aplica el alcance own/team por registro. La
+            // otra mitad del gate es la propia entidad: sin ninguna
+            // fórmula configurada (EntityMeta::$formula === null,
+            // B032) no hay nada que ejecutar, así que ni se ofrece.
+            'canRunFormula' => $meta->formula !== null && $this->dataAccess->canEditAny($type, $actor),
         ]));
     }
 }

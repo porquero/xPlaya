@@ -1230,7 +1230,7 @@ final class SchemaSynchronizer
 
         $this->enumValues->insertValue($this->ids->generate(), $field['id'], $value, $label, count($existing));
 
-        // Bug fix (mismo patrón que setEntityFormulas()/setDetailLayout()):
+        // Bug fix (mismo patrón que setEntityFormula()/setDetailLayout()):
         // FieldDefinition::$enumOptions viaja dentro de EntityMeta - sin
         // invalidar, un get() posterior en el mismo request/test seguiría
         // sin ver el valor recién agregado.
@@ -1353,21 +1353,24 @@ final class SchemaSynchronizer
     }
 
     /**
-     * Sets, replaces or clears an entity's computed-field script(s), one
-     * event at a time or both together. Unlike field-level
-     * schema changes, this works for ANY entity EntityMetaProviderInterface
-     * recognizes - code-defined or DB-defined, managed/customizable or
-     * not (xplaya_entity_formula is deliberately independent of
-     * xplaya_entity_definition) - because a computed-field
+     * Sets, replaces or clears an entity's computed-field script. Un
+     * solo script, evaluado TANTO al crear como al guardar (B032) - hasta
+     * entonces esto guardaba dos scripts independientes, uno por evento
+     * (formulaOnCreate/formulaOnUpdate); Cristian pidio en vivo sacar la
+     * opcion "al crear" y correr siempre el mismo, sin duplicarlo en dos
+     * cajas. Unlike field-level schema changes, this works for ANY entity
+     * EntityMetaProviderInterface recognizes - code-defined or DB-defined,
+     * managed/customizable or not (xplaya_entity_formula is deliberately
+     * independent of xplaya_entity_definition) - because a computed-field
      * script only ever touches fields that already exist, it never adds
      * one.
      *
-     * Each non-null script is validated in full (FormulaEvaluatorInterface::
+     * A non-null script is validated in full (FormulaEvaluatorInterface::
      * validate() - every "campo: expresión" line) BEFORE anything is
      * persisted, so a typo or a bad field reference is caught the moment
      * an administrator saves, not the first time a record triggers it.
      */
-    public function setEntityFormulas(string $entityName, ?string $formulaOnCreate, ?string $formulaOnUpdate): void
+    public function setEntityFormula(string $entityName, ?string $formula): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -1375,19 +1378,16 @@ final class SchemaSynchronizer
 
         $meta = $this->entities->get($entityName);
 
-        if ($formulaOnCreate !== null) {
-            $this->formulas->validate($formulaOnCreate, $meta);
-        }
-        if ($formulaOnUpdate !== null) {
-            $this->formulas->validate($formulaOnUpdate, $meta);
+        if ($formula !== null) {
+            $this->formulas->validate($formula, $meta);
         }
 
-        $this->entityFormulas->setFormulas($entityName, $formulaOnCreate, $formulaOnUpdate);
+        $this->entityFormulas->setFormula($entityName, $formula);
 
-        // Bug fix: formulaOnCreate/formulaOnUpdate viajan dentro de
-        // EntityMeta (CompositeEntityMetaProvider::withFormulas()) - sin
-        // invalidar, un get() posterior en el mismo request/test seguia sin
-        // ver la formula recien guardada.
+        // Bug fix: $formula viaja dentro de EntityMeta
+        // (CompositeEntityMetaProvider::withFormulas()) - sin invalidar,
+        // un get() posterior en el mismo request/test seguia sin ver la
+        // formula recien guardada.
         $this->entities->invalidate();
     }
 
@@ -1395,7 +1395,7 @@ final class SchemaSynchronizer
      * Guarda el árbol de filas/celdas del layout de detalle/formulario de
      * $entityName - un layout único, compartido entre la vista de detalle
      * y el formulario de alta/edición (nunca dos independientes). Igual
-     * que setEntityFormulas(), funciona para cualquier entidad que
+     * que setEntityFormula(), funciona para cualquier entidad que
      * EntityMetaProviderInterface reconozca, de código o de base, porque
      * xplaya_entity_layout es independiente de xplaya_entity_definition.
      *
@@ -1422,7 +1422,7 @@ final class SchemaSynchronizer
 
         $this->layouts->save($entityName, $rows);
 
-        // Mismo bug fix que setEntityFormulas(): $detailLayout viaja
+        // Mismo bug fix que setEntityFormula(): $detailLayout viaja
         // dentro de EntityMeta (CompositeEntityMetaProvider::withDetailLayout()) -
         // sin invalidar, un get() posterior en el mismo request/test
         // seguiría viendo el árbol viejo.

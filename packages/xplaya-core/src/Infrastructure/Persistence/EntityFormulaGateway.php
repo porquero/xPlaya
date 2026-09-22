@@ -24,22 +24,19 @@ final class EntityFormulaGateway implements EntityFormulaGatewayInterface
     public function findAll(): array
     {
         $stmt = $this->pdo->query(
-            "SELECT entity_name, formula_on_create, formula_on_update
+            "SELECT entity_name, formula
              FROM {$this->naming->physical('entity_formula')}"
         );
 
         $rows = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $rows[$row['entity_name']] = [
-                'formulaOnCreate' => $row['formula_on_create'],
-                'formulaOnUpdate' => $row['formula_on_update'],
-            ];
+            $rows[$row['entity_name']] = $row['formula'];
         }
 
         return $rows;
     }
 
-    public function setFormulas(string $entityName, ?string $formulaOnCreate, ?string $formulaOnUpdate): void
+    public function setFormula(string $entityName, ?string $formula): void
     {
         // Upsert: la primera vez que se configura una entidad no hay fila
         // que actualizar - a diferencia de entity_definition/field_definition,
@@ -47,17 +44,15 @@ final class EntityFormulaGateway implements EntityFormulaGatewayInterface
         // independiente de is_customizable/is_ready a propósito).
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('entity_formula')}
-                (entity_name, formula_on_create, formula_on_update, created_at, modified_at)
-             VALUES (:entityName, :formulaOnCreate, :formulaOnUpdate, NOW(), NOW())
+                (entity_name, formula, created_at, modified_at)
+             VALUES (:entityName, :formula, NOW(), NOW())
              ON DUPLICATE KEY UPDATE
-                formula_on_create = VALUES(formula_on_create),
-                formula_on_update = VALUES(formula_on_update),
+                formula = VALUES(formula),
                 modified_at = NOW()"
         );
         $stmt->execute([
             'entityName' => $entityName,
-            'formulaOnCreate' => $formulaOnCreate,
-            'formulaOnUpdate' => $formulaOnUpdate,
+            'formula' => $formula,
         ]);
     }
 }

@@ -20,7 +20,7 @@
     <a href="{{ path('xplaya_admin_schema_entity_formula', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-function"></i>
         Fórmulas
-        {% if meta.formulaOnCreate or meta.formulaOnUpdate %}<span class="badge bg-blue-lt ms-1">configuradas</span>{% endif %}
+        {% if meta.formula %}<span class="badge bg-blue-lt ms-1">configurada</span>{% endif %}
     </a>
     <a href="{{ path('xplaya_admin_schema_entity_layout', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-layout-grid"></i>

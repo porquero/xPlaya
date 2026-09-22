@@ -23,11 +23,16 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 /**
  * GET/POST /admin/schema/entities/{entity}/formula - la pantalla "Fórmulas"
  * del detalle de entidad, sobre
- * SchemaSynchronizer::setEntityFormulas(). Es UNA pantalla por entidad, no
- * una por campo: cada evento es un solo textarea de ancho completo con un
- * script de líneas "campo: expresión" - la corrección de Cristian al primer
- * corte de esto, que era un formulario por campo y no era mantenible a
- * medida que una entidad crece.
+ * SchemaSynchronizer::setEntityFormula(). Es UNA pantalla por entidad, no
+ * una por campo: un solo textarea de ancho completo con un script de
+ * líneas "campo: expresión" - la corrección de Cristian al primer corte de
+ * esto, que era un formulario por campo y no era mantenible a medida que
+ * una entidad crece.
+ *
+ * Hasta B032 había DOS textareas, una por evento ("Al crear"/"Al
+ * actualizar") - Cristian pidió sacar la opción "Al crear" y que el único
+ * script que queda corra siempre, en cualquiera de los dos eventos, para
+ * no tener que duplicar la misma fórmula en dos cajas.
  *
  * Funciona para cualquier entidad que EntityMetaProviderInterface reconozca
  * - de código o de base, gestionada o no - porque
@@ -59,8 +64,7 @@ final class SchemaEntityFormulaPageController
             return new Response($this->twig->render('@XplayaCore/admin/schema/entity_formula.html.twig', [
                 'entity' => $entity,
                 'values' => [
-                    'formulaOnCreate' => $meta->formulaOnCreate ?? '',
-                    'formulaOnUpdate' => $meta->formulaOnUpdate ?? '',
+                    'formula' => $meta->formula ?? '',
                 ],
                 'error' => null,
             ]));
@@ -71,15 +75,13 @@ final class SchemaEntityFormulaPageController
         }
 
         $values = [
-            'formulaOnCreate' => trim((string) $request->request->get('formulaOnCreate', '')),
-            'formulaOnUpdate' => trim((string) $request->request->get('formulaOnUpdate', '')),
+            'formula' => trim((string) $request->request->get('formula', '')),
         ];
 
         try {
-            $this->synchronizer->setEntityFormulas(
+            $this->synchronizer->setEntityFormula(
                 $entity,
-                $values['formulaOnCreate'] === '' ? null : $values['formulaOnCreate'],
-                $values['formulaOnUpdate'] === '' ? null : $values['formulaOnUpdate'],
+                $values['formula'] === '' ? null : $values['formula'],
             );
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));

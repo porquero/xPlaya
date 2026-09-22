@@ -15,8 +15,9 @@ use Xplaya\Core\Access\Meta\EntityMeta;
  * through this contract and never import Symfony's ExpressionLanguage
  * themselves.
  *
- * A "script" here is one text blob, one per entity per event
- * (EntityMeta::$formulaOnCreate/$formulaOnUpdate) - NOT one expression per
+ * A "script" here is one text blob, one per entity, evaluated on BOTH
+ * create() and update() (EntityMeta::$formula, B032 - hasta entonces
+ * había un script separado por evento) - NOT one expression per
  * field. Each non-blank, non-comment (`#`) line is "campoLógico:
  * expresión"; a script can set as many of the entity's fields as it wants
  * in one place, evaluated top to bottom, each line seeing the results of

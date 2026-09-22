@@ -145,6 +145,9 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B004: escritor de junction genérico para `ManyToMany`, self-service (crea también la tabla puente), Editar-origen/Leer-destino, solo relaciones declaradas por un administrador (docs/47) | `Access/Meta/JunctionNaming.php`, `Access/Meta/RelationDefinition.php` (`$isManaged`), `Access/Contract/RelationGatewayInterface.php`/`Infrastructure/Persistence/RelationGateway.php::insertManyToMany()`, `Access/Contract/SchemaGatewayInterface.php`/`Infrastructure/Persistence/SchemaGateway.php::createJunctionTable()`, `Admin/SchemaSynchronizer.php::createManyToManyRelation()`, `Access/DataAccess.php::attachManyToMany()`/`detachManyToMany()`, `Access/Contract/EntityGatewayInterface.php`/`Infrastructure/Persistence/DbalEntityGateway.php::linkViaJunction()`/`unlinkViaJunction()`, `Http/Controller/EntityRelation{Attach,Detach}Controller.php`, `Http/Controller/EntityDetailPageController.php::relatedSections()`, `Http/Controller/SchemaAddRelationPageController.php`, `Resources/views/admin/schema/relation_new.html.twig` |
 | Usuario asignado y equipo con default `true` (con opt-out) para toda entidad de negocio (docs/48) | `Admin/SchemaSynchronizer.php::createEntity()` (`supportsOwnScope`/`supportsTeamScope` con default `true`), `Http/Controller/SchemaCreateEntityPageController.php`, `Command/CreateEntityCommand.php` (`--no-own-scope`/`--no-team-scope`), `Resources/views/admin/schema/entity_new.html.twig`, `Schema/DbEntityMetaProvider.php::toMeta()` (declara la relación `teams` cuando `supportsTeamScope`), `Resources/config/services.yaml` (`EntityAssignController`/`EntityTeamsController`) |
 | B003: ocultar "Nuevo"/"Editar"/"Eliminar" en el CRUD genérico sin el permiso correspondiente (docs/49) | `Access/Contract/DataAccessInterface.php`/`Access/DataAccess.php::canEditAny()`/`isDeletable()`, `Http/Controller/EntityListPageController.php` (`canCreate`/`canEditAny`), `Http/Controller/EntityDetailPageController.php` (`canEdit`/`canDelete`), `Resources/views/entity/list.html.twig`, `Resources/views/entity/detail.html.twig` |
+| B033: acciones masivas - "Ejecutar fórmula" sobre los seleccionados, segunda acción del dropdown de B031 (docs/54) | `Http/Controller/EntityBulkRunFormulaPageController.php` (`update($type, $id, [], $actor)` con `$changes` vacío), `Http/Controller/EntityListPageController.php` (`canRunFormula`), `Resources/views/entity/list.html.twig` (`formaction` + `_csrf_token` por botón) |
+| B032: fórmulas - un solo script por entidad, corre al crear Y al guardar (antes había uno por evento) (docs/53) | `Access/Meta/EntityMeta.php` (`$formula`, antes `$formulaOnCreate`/`$formulaOnUpdate`), `Access/DataAccess.php::applyComputedFields()` (ya no recibe `$onCreate`), `Admin/SchemaSynchronizer.php::setEntityFormula()`, `Access/Contract/EntityFormulaGatewayInterface.php`, `Infrastructure/Persistence/EntityFormulaGateway.php`, `Resources/views/admin/schema/entity_formula.html.twig` |
+| B031: acciones masivas en la lista - casilla por registro, dropdown de acción, primera acción: borrado masivo (docs/52) | `Access/Contract/DataAccessInterface.php::canDeleteAny()`, `Access/DataAccess.php::canDeleteAny()`, `Http/Controller/EntityBulkDeletePageController.php`, `Http/Controller/EntityListPageController.php` (`canDeleteAny` al render), `Resources/views/entity/list.html.twig` |
 | B030: búsqueda del CRUD genérico (`?q=`) configurable por entidad, en vez de una lista fija de campos igual para todas (docs/51) | `Access/Meta/EntityMeta.php` (`$searchFields`, `DEFAULT_SEARCH_FIELDS`), `Schema/EntityDefinition.php::searchFields()`, `Schema/Definition/LabelDefinition.php::searchFields()`, `Schema/CompositeEntityMetaProvider.php` (`with*()` reenvían `searchFields`), `Access/DataAccess.php::buildSearchColumns()` |
 | B029: "Nombre" (singular y plural) en la creación de una entidad/campo, siembra automática del labelKey base — incluidos `name`/`detail`, los dos campos implícitos que `createEntity()` agrega sin formulario propio — editar una etiqueta ya puesta sigue siendo exclusivo de `entities/Label` (docs/50) | `Admin/SchemaSynchronizer.php::setLabel()` (privado, con `$plural`) y `createEntity()` (siembra fija `'name'`→"Nombre"/`'detail'`→"Detalle"), `Access/Contract/LabelAdminGatewayInterface.php`, `Infrastructure/Persistence/PdoLabelGateway.php::upsert()`, `Http/Controller/Schema{CreateEntityPage,AddFieldPage}Controller.php`, `Command/{CreateEntity,AddField}Command.php` (`--label-plural`), `Resources/views/admin/schema/{entity_new,field_new}.html.twig` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
@@ -309,6 +312,69 @@ entidad de negocio del Entity Manager tampoco busca por `detail` (solo
 `name`) — mismo mecanismo disponible si hace falta. Detalle completo en
 docs/51.
 
+También implementado (B031, docs/52): **acciones masivas en la vista
+lista, primera acción: borrado**. Pedido de Cristian: casilla por
+registro, dropdown de acción al seleccionar 1+, empezar por borrado
+masivo, y que la selección funcione también después de buscar.
+`DataAccessInterface::canDeleteAny()` nuevo — mismo gate que
+`canEditAny()` (B003) ahora para "Eliminar" (a nivel de ENTIDAD, sin
+fila — oculta la columna de casillas para un rol sin ningún acceso de
+borrado). `list.html.twig`: toda la tabla queda envuelta en un `<form>`
+que postea a `/entities/{type}/bulk-delete`, con `limit`/`offset`/`q`
+como hidden — así el controlador vuelve a la MISMA página/búsqueda de la
+que partió; la selección "funciona tras buscar" porque las casillas
+tildadas ya son, literalmente, las de las filas que la búsqueda dejó en
+pantalla, nunca todo lo que matchea en TODAS las páginas (deliberadamente
+fuera de esta primera versión). Barra de acción oculta por defecto,
+mostrada por un script vainilla al tildar 1+ casilla; dropdown con un
+solo ítem hoy ("Eliminar seleccionados", con `confirm()`), armado para
+sumar más acciones sin rehacer el toggle de selección.
+`EntityBulkDeletePageController` nuevo: recorre los ids uno por uno,
+mismo `DataAccess::delete()` que el borrado individual, atrapando
+`AccessException` de cada uno por separado y siguiendo con el resto del
+lote — nunca un `DELETE`/`UPDATE` masivo directo, nunca aborta el lote
+por un solo id fuera de alcance. Flash informa "N eliminados"/"M no se
+pudieron" por separado. Tests nuevos en `DataAccessTest`: `canDeleteAny`
+con/sin acceso, y que un lote con un id alcanzable y otro fuera de
+alcance borra el primero sin que el segundo frene nada. Detalle completo
+en docs/52.
+
+También implementado (B032, docs/53): **fórmulas: un solo script, corre
+al crear Y al guardar** — pedido en vivo de Cristian: sacar la opción "Al
+crear" de la pantalla de fórmulas y que el único script que queda corra
+siempre, sin duplicarlo en dos cajas. Hasta esta ronda había dos scripts
+independientes por entidad (`formula_on_create`/`formula_on_update`,
+ver docs/19); ahora `xplaya_entity_formula` tiene una sola columna
+(`formula`), `EntityMeta::$formula` reemplaza a los dos campos viejos, y
+`DataAccess::applyComputedFields()` ya no elige script según el evento -
+siempre usa el mismo, tanto en `create()` como en `update()`.
+`SchemaSynchronizer::setEntityFormula()` reemplaza a `setEntityFormulas()`
+(un solo parámetro en vez de dos). **Requiere `ALTER TABLE` manual en tu
+base real** - `formula_on_create` se renombra a `formula` y
+`formula_on_update` se descarta después de rescatar su contenido para las
+filas que no tenían nada en "Al crear" (el `ALTER TABLE` exacto, más la
+consulta para detectar el único caso ambiguo - una entidad con las dos
+cajas cargadas y distintas - están en docs/53). Tests nuevos en
+`SchemaSynchronizerTest`.
+
+También implementado (B033, docs/54): **acciones masivas - "Ejecutar
+fórmula"** — pedido en vivo de Cristian: agregar al dropdown de acciones
+masivas (B031) la opción de correr la fórmula de la entidad sobre los
+registros tildados. `EntityBulkRunFormulaPageController` nuevo, calcado
+de `EntityBulkDeletePageController`, pero en vez de `delete()` llama a
+`DataAccess::update($type, $id, [], $actor)` con `$changes` vacío a
+propósito - no cambia ningún campo de negocio, pero
+`applyComputedFields()` (B032) igual recalcula lo que la fórmula deriva
+sobre la fila ya existente; el caso real que esto habilita es aplicar
+retroactivamente una fórmula recién configurada a registros que ya
+existían. `EntityListPageController::canRunFormula` combina
+`meta.formula !== null` con el `canEditAny()` que ya existía (B003) - sin
+agregar ningún método nuevo a `DataAccess`. `list.html.twig`: el `<form>`
+de acciones masivas pasa a soportar MÁS DE UN endpoint - cada botón trae
+su propio `formaction` y su propio `_csrf_token` como `name`/`value` del
+`<button>` en vez de un hidden compartido (solo el botón clickeado manda
+su par, así que el token que llega siempre es el del endpoint correcto).
+
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el
 CRUD humano de registros de docs/14. Traída sin Node vía `bin/console
@@ -368,25 +434,27 @@ porque `createEntity()` ahora rechaza de entrada un nombre que
 `enableCustomization()`, nunca de un accidente.
 
 También implementado (docs/19): **campos calculados** — un script por
-entidad por evento (crear y/o actualizar), no uno por campo: cada línea
-es `campo: expresión`, evaluadas en orden por una expresión restringida
-(`Symfony\Component\ExpressionLanguage`, no PHP libre — se descartó
-explícitamente por RCE), aplicadas por `DataAccess::create()`/`update()`
-antes de escribir. La implementación real vive en
-`Infrastructure/Formula/SymfonyFormulaEvaluator` detrás de
+entidad (desde B032, docs/53: UN solo script, corre tanto al crear como
+al actualizar - originalmente eran dos, uno por evento), no uno por
+campo: cada línea es `campo: expresión`, evaluadas en orden por una
+expresión restringida (`Symfony\Component\ExpressionLanguage`, no PHP
+libre — se descartó explícitamente por RCE), aplicadas por
+`DataAccess::create()`/`update()` antes de escribir. La implementación
+real vive en `Infrastructure/Formula/SymfonyFormulaEvaluator` detrás de
 `Access/Contract/FormulaEvaluatorInterface` (regla 13: `Access`/`Schema`/
 `Admin` no importan Symfony). `related(relationName)` lee una relación
 `belongsTo`/`linkParent` con acceso elevado, deliberado y documentado
 (mismo tipo de bypass acotado que `DataPrivacy::viewPersonalData()`,
 docs/08 §2) — el resultado de un campo calculado no depende de quién
-dispara el evento. Los scripts se guardan por entidad en la tabla nueva
+dispara el evento. El script se guarda por entidad en la tabla
 `xplaya_entity_formula` (independiente de `field_definition` — alcanza a
 cualquier entidad, gestionada o no por el Entity Manager), vía
-`SchemaSynchronizer::setEntityFormulas()`, configurable desde
+`SchemaSynchronizer::setEntityFormula()`, configurable desde
 `/admin/schema/entities/{entity}/formula`. Requiere
 `composer require symfony/expression-language` y el
 `CREATE TABLE xplaya_entity_formula` de docs/19 §2.1 en una base ya
-existente.
+existente (con la columna única `formula` de docs/53, no las dos
+columnas por evento originales).
 
 También implementado (docs/20): **relaciones administradas entre
 entidades** — Entity Manager (docs/17) para relaciones, no solo campos:

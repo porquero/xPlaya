@@ -14,24 +14,19 @@
     <div class="card">
         <div class="card-body">
             <p class="text-secondary">
-                Un script por evento — una línea por campo, formato
-                <code>campo: expresión</code>. Las líneas vacías y las que
-                empiezan con <code>#</code> se ignoran. Cada campo se puede
-                usar en la línea de otro que venga después (se evalúan en
-                orden, de arriba hacia abajo). <code>related('relación')</code>
-                lee con acceso elevado — el resultado no depende de quién
-                crea o edita el registro.
+                Un solo script, evaluado tanto al crear como al guardar —
+                una línea por campo, formato <code>campo: expresión</code>.
+                Las líneas vacías y las que empiezan con <code>#</code> se
+                ignoran. Cada campo se puede usar en la línea de otro que
+                venga después (se evalúan en orden, de arriba hacia abajo).
+                <code>related('relación')</code> lee con acceso elevado — el
+                resultado no depende de quién crea o edita el registro.
             </p>
 
             <form method="post" action="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}">
                 <div class="mb-3">
-                    <label for="formula-on-create" class="form-label">Al crear</label>
-                    <textarea id="formula-on-create" name="formulaOnCreate" class="form-control" rows="8" style="font-family: monospace;" placeholder="nombreCompleto: firstName ~ ' ' ~ lastName&#10;montoConImpuesto: monto * 1.19">{{ values.formulaOnCreate }}</textarea>
-                </div>
-
-                <div class="mb-3">
-                    <label for="formula-on-update" class="form-label">Al actualizar</label>
-                    <textarea id="formula-on-update" name="formulaOnUpdate" class="form-control" rows="8" style="font-family: monospace;" placeholder="montoConImpuesto: monto * 1.19">{{ values.formulaOnUpdate }}</textarea>
+                    <label for="formula" class="form-label">Fórmula (al crear o guardar)</label>
+                    <textarea id="formula" name="formula" class="form-control" rows="8" style="font-family: monospace;" placeholder="nombreCompleto: firstName ~ ' ' ~ lastName&#10;montoConImpuesto: monto * 1.19">{{ values.formula }}</textarea>
                 </div>
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_formula') }}">
