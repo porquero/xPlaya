@@ -1678,4 +1678,179 @@ final class SchemaSynchronizerTest extends KernelTestCase
         );
         self::assertNull($this->connection->fetchOne('SELECT description FROM xplaya_account WHERE id = ?', [$otherTeamId]));
     }
+
+    // ------------------------------------------------------------------
+    // B036 - "Campo tipo Moneda": SchemaSynchronizer::addCurrencyField()
+    // provisiona 3 campos comunes (monto Decimal, {base}MonedaId Enum con
+    // fuente 'Moneda', {base}Convertido Decimal $computed) y una linea de
+    // formula, en vez de un FieldType nuevo. Ver el docblock del metodo
+    // para el analisis completo.
+    // ------------------------------------------------------------------
+
+    public function test_add_currency_field_provisions_three_fields_and_a_computed_formula(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto');
+
+        $meta = $this->entities->get('Factura');
+
+        $monto = $meta->fieldByLogicalName('monto');
+        self::assertNotNull($monto);
+        self::assertSame(FieldType::Decimal, $monto->type);
+        self::assertFalse($monto->computed);
+
+        $monedaId = $meta->fieldByLogicalName('montoMonedaId');
+        self::assertNotNull($monedaId, 'el selector de moneda se deriva del nombre base');
+        self::assertSame(FieldType::Enum, $monedaId->type);
+        self::assertSame('Moneda', $monedaId->enumSourceEntity, 'B034: fuente en vivo, no catalogo estatico');
+        self::assertFalse($monedaId->computed);
+
+        $convertido = $meta->fieldByLogicalName('montoConvertido');
+        self::assertNotNull($convertido, 'el calculado tambien se deriva del nombre base');
+        self::assertSame(FieldType::Decimal, $convertido->type);
+        self::assertTrue($convertido->computed, 'B036: el tercer campo del bundle SIEMPRE nace computed');
+
+        self::assertSame(
+            "montoConvertido: related(\"montoMonedaId\") ? monto * related(\"montoMonedaId\")['tasaConversion'] : null",
+            $meta->formula,
+        );
+    }
+
+    /**
+     * Tarea A (Cristian, verbatim): "en el caso de CAMPOMonedaId, usar
+     * siempre el label 'Moneda'" - sin importar el $label que el
+     * administrador haya dado para el MONTO, el selector nace con esta
+     * etiqueta fija (setLabel() incondicional en addCurrencyField(), ver
+     * su docblock).
+     */
+    public function test_add_currency_field_always_labels_the_currency_picker_moneda(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto', label: 'Monto de la factura');
+
+        $row = $this->connection->fetchAssociative(
+            "SELECT label, deleted FROM xplaya_label WHERE label_key = 'Factura.montoMonedaId' AND locale = 'es_ES'",
+        );
+        self::assertNotFalse($row);
+        self::assertSame('Moneda', $row['label']);
+        self::assertSame(0, (int) $row['deleted']);
+    }
+
+    /**
+     * El ejemplo exacto que dio Cristian al pedir la funcionalidad: 2 USD a
+     * una tasa de 1000 se guardan como 2000; si despues se cambia la
+     * moneda del registro a la moneda base (CLP, tasa 1), la conversion
+     * respeta la tasa - nunca reinterpreta el monto ya guardado - y da 2,
+     * no 2000 ni ningun otro numero "reescalado".
+     */
+    public function test_add_currency_field_recomputes_conversion_when_the_records_currency_changes(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $usdId = $this->dataAccess->create('Moneda', ['name' => 'Dolar', 'codigo' => 'USD', 'tasaConversion' => '1000.00'], $camila);
+
+        $facturaId = $this->dataAccess->create('Factura', ['monto' => '2', 'montoMonedaId' => $usdId], $camila);
+        self::assertSame(
+            '2000.00',
+            (string) $this->connection->fetchOne('SELECT monto_convertido FROM xplaya_factura WHERE id = ?', [$facturaId]),
+        );
+
+        // 'moneda-clp' (tasa 1.00) ya viene sembrada en seed_demo.sql - es
+        // la moneda base del sistema (xplaya_system_setting).
+        $this->dataAccess->update('Factura', $facturaId, ['montoMonedaId' => 'moneda-clp'], $camila);
+        self::assertSame(
+            '2.00',
+            (string) $this->connection->fetchOne('SELECT monto_convertido FROM xplaya_factura WHERE id = ?', [$facturaId]),
+            'la tasa de la NUEVA moneda se aplica al mismo monto guardado (2), nunca se reescala el monto',
+        );
+    }
+
+    /**
+     * Regresion directa del bug encontrado al verificar esta
+     * implementacion contra el parser/evaluator reales de
+     * Symfony\Component\ExpressionLanguage: sin el guard `related(...) ?
+     * ... : null` que antepone la formula generada, guardar un registro
+     * ANTES de elegir moneda (el selector queda vacio a proposito - esta
+     * version no autocompleta la moneda base, ver el docblock de
+     * addCurrencyField()) revienta con RuntimeException en cuanto la
+     * formula intenta indexar el resultado null de related(). Este test
+     * prueba que el guard sigue en su lugar: guardar sin moneda no debe
+     * tirar nada, y el calculado debe quedar en null, no en 0 ni en un
+     * error.
+     */
+    public function test_add_currency_field_saves_cleanly_without_throwing_when_no_currency_is_selected_yet(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $facturaId = $this->dataAccess->create('Factura', ['monto' => '2'], $camila);
+
+        self::assertNull(
+            $this->connection->fetchOne('SELECT monto_convertido FROM xplaya_factura WHERE id = ?', [$facturaId]),
+            'sin moneda seleccionada, el calculado queda en null - nunca revienta el guardado',
+        );
+    }
+
+    /**
+     * "Requerido"/"Datos personales" aplican SOLO al monto - decision
+     * explicita documentada en el docblock de addCurrencyField(): no
+     * tendria sentido pedir el selector de moneda o el calculado
+     * "requeridos" por separado.
+     */
+    public function test_add_currency_field_applies_required_only_to_the_base_amount_field(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto', required: true, requiredDefault: '0');
+
+        $meta = $this->entities->get('Factura');
+        self::assertTrue($meta->fieldByLogicalName('monto')->required);
+        self::assertFalse($meta->fieldByLogicalName('montoMonedaId')->required);
+        self::assertFalse($meta->fieldByLogicalName('montoConvertido')->required);
+    }
+
+    /**
+     * Access\FieldSecurity::editableFields() es quien hace cumplir
+     * $computed - probado acá contra el motor real (DataAccess::create()),
+     * no contra FieldSecurity aislado: un payload que intenta poner
+     * montoConvertido a mano se rechaza entero, igual que cualquier otro
+     * campo fuera de lo editable (Access\RowMapper::toColumns() "todo o
+     * nada").
+     */
+    public function test_add_currency_field_rejects_a_direct_write_to_the_computed_field(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        $this->expectException(\Xplaya\Core\Access\Exception\FieldNotAllowedException::class);
+        $this->dataAccess->create('Factura', ['monto' => '2', 'montoConvertido' => '999999'], $camila);
+    }
+
+    /**
+     * setEntityFormula() ya validado/persistido antes de addCurrencyField()
+     * nunca se pisa - la nueva linea se AGREGA, misma decision que el
+     * docblock de addCurrencyField() documenta.
+     */
+    public function test_add_currency_field_merges_with_a_preexisting_formula_instead_of_replacing_it(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addField('Factura', 'folio', 'folio', FieldType::Int, nullable: true);
+        $this->synchronizer->setEntityFormula('Factura', 'folio: 1');
+
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto');
+
+        $formula = $this->entities->get('Factura')->formula;
+        self::assertStringContainsString('folio: 1', $formula, 'la linea preexistente sigue ahi');
+        self::assertStringContainsString('montoConvertido: related(', $formula, 'la linea nueva se agrego, no reemplazo la anterior');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $facturaId = $this->dataAccess->create('Factura', ['monto' => '2', 'montoMonedaId' => 'moneda-clp'], $camila);
+
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT folio FROM xplaya_factura WHERE id = ?', [$facturaId]));
+        self::assertSame('2.00', (string) $this->connection->fetchOne('SELECT monto_convertido FROM xplaya_factura WHERE id = ?', [$facturaId]));
+    }
 }

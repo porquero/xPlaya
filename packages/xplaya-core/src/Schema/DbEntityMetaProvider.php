@@ -164,6 +164,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $row['required'] ?? false,
                 $row['requiredDefault'] ?? null,
                 $enumSourceEntity,
+                $row['computed'] ?? false,
             );
         }
 

@@ -193,6 +193,8 @@
                                                 <span class="badge bg-red-lt">No</span>
                                             {%- elseif value is null or value == '' -%}
                                                 <span class="text-muted">—</span>
+                                            {%- elseif moneyFields[cell.name] is defined -%}
+                                                ${{ value }}
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'phone' -%}
                                                 <a href="tel:{{ value }}">{{ value }}</a>
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'email' -%}

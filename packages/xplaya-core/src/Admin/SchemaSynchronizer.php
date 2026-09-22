@@ -298,6 +298,11 @@ final class SchemaSynchronizer
      * Adds a field, only when it classifies as instant:
      * nullable, or NOT NULL with an explicit default. Anything else is
      * rejected outright - there is no queue in this phase to send it to.
+     *
+     * @return string The new field's id (B036: addCurrencyField() necesita
+     *     el id del tercer campo del bundle para marcarlo computed - antes
+     *     de eso, ningún llamador leía este valor, así que devolverlo
+     *     recién ahora es seguro).
      */
     public function addField(
         string $entityName,
@@ -310,7 +315,7 @@ final class SchemaSynchronizer
         ?FieldFormat $format = null,
         ?string $label = null,
         ?string $labelPlural = null,
-    ): void {
+    ): string {
         if (in_array($type, self::UNSUPPORTED_FIELD_TYPES, true)) {
             throw new \InvalidArgumentException(sprintf(
                 'FieldType::%s is not supported by this phase of SchemaSynchronizer.',
@@ -382,7 +387,7 @@ final class SchemaSynchronizer
             );
         }
 
-        $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format);
+        $fieldId = $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format);
 
         // Mismo "Nombre" opcional que createEntity(), mismo labelKey base
         // ('EntityName.fieldName') que field_new.html.twig ya construia
@@ -400,6 +405,158 @@ final class SchemaSynchronizer
         // un Http\Labels::fieldPlural() - B029), asi que esto solo
         // siembra la fila para cuando haga falta, sin romper nada hoy.
         $this->setLabel($entityName, $logicalName, (string) $labelPlural, plural: true);
+
+        return $fieldId;
+    }
+
+    /**
+     * "Campo tipo Moneda" (B036): UNA opción en la pantalla "Agregar
+     * campo" que por dentro provisiona TRES campos comunes y una línea de
+     * fórmula - deliberadamente NO un FieldType nuevo, que hubiera exigido
+     * tocar RowMapper, Infrastructure\Persistence\SchemaGateway,
+     * Http\EntityFormFields y cada plantilla que asume "un campo lógico,
+     * una columna física" (ver el docblock de
+     * Infrastructure\Formula\SymfonyFormulaEvaluator, sección B036, para
+     * la mecánica exacta de related() sobre un campo B034).
+     *
+     * Provisiona, en este orden:
+     *   1. "{$baseLogicalName}" (Decimal) - el monto, tal cual lo escribe
+     *      el usuario. "Requerido"/"Datos personales" aplican SOLO acá,
+     *      nunca a los otros dos campos - no tendría sentido pedir el
+     *      selector de moneda o el calculado "requeridos" por separado.
+     *   2. "{$baseLogicalName}MonedaId" (Enum con entidad fuente 'Moneda',
+     *      B034) - el selector de moneda. Siempre anulable: misma
+     *      restricción que ya aplica addField() a cualquier campo Lista
+     *      recién creado (su catálogo - acá, los registros de Moneda - se
+     *      resuelve en vivo, nunca al crear el campo). Su label se fija
+     *      SIEMPRE en "Moneda" (setLabel() más abajo, incondicional, sin
+     *      importar $label/$labelPlural del monto) - pedido explícito de
+     *      Cristian: a diferencia del monto y su calculado, este selector
+     *      nunca necesita un nombre propio por entidad.
+     *   3. "{$baseLogicalName}Convertido" (Decimal, $computed = true) - el
+     *      resultado, jamás editable a mano
+     *      (Access\FieldSecurity::editableFields()).
+     * y agrega, al script de fórmula que ya tenga $entityName (o lo crea
+     * si no tenía ninguno), la línea:
+     *   "{base}Convertido: related("{base}MonedaId") ? {base} * related("{base}MonedaId")['tasaConversion'] : null"
+     * reusando setEntityFormula(), que ya valida y persiste - así que un
+     * script de fórmula previo en esta entidad nunca se pisa, solo se le
+     * agrega una línea más.
+     *
+     * related() se llama DOS VECES a propósito en esa misma línea: una vez
+     * como guarda (¿hay moneda seleccionada?) y otra para leer
+     * tasaConversion. Verificado contra el parser/evaluator reales de
+     * Symfony\Component\ExpressionLanguage: `related(...)['clave']` sin
+     * guarda revienta con RuntimeException ("Unable to get an item of
+     * non-array") en cuanto el picker de moneda está vacío - el estado
+     * normal de un registro nuevo antes de que el usuario elija moneda,
+     * ya que esta versión (a propósito, ver el docblock de este método)
+     * NO autocompleta la moneda a la base del sistema. `?? null` sobre el
+     * resultado NO alcanza para evitarlo: NullCoalesceNode solo propaga
+     * "is_null_coalesce" cuando el nodo a su izquierda ES directamente el
+     * GetAttrNode del acceso `[...]`, y acá ese acceso queda anidado
+     * dentro de una multiplicación, no en la raíz - de ahí el ternario en
+     * vez de `??`. El costo es un SELECT de más por PK cuando SÍ hay
+     * moneda (2 en vez de 1) - aceptable: sigue siendo O(1) por línea de
+     * fórmula, nunca una consulta dentro de un loop. No hay forma de
+     * evaluar related() una sola vez y reusar el resultado: cada línea del
+     * script es una única expresión de ExpressionLanguage sin variables
+     * intermedias (ver el docblock de la clase).
+     *
+     * Los nombres de columna de los campos 2 y 3 se derivan del nombre
+     * lógico (mismo patrón snake_case que el motor usa en todos lados -
+     * creditLimit/credit_limit, tasaConversion/tasa_conversion - nunca
+     * elegido por el administrador): a diferencia de un campo común, acá
+     * no tiene sentido pedirle tres pares nombre-lógico/columna-física
+     * para una sola opción de "Tipo".
+     *
+     * Sin atomicidad entre los tres ALTER TABLE y el UPDATE de fórmula: el
+     * DDL de MySQL/MariaDB hace commit por sentencia de todas formas, así
+     * que una atomicidad real entre columnas nunca fue posible aunque este
+     * método la simulara - se apoya en la atomicidad POR CAMPO que
+     * provisionField() ya documenta (DDL primero, metadata después, todo o
+     * nada por campo), no en una garantía más fuerte de la que la base de
+     * datos puede dar.
+     */
+    public function addCurrencyField(
+        string $entityName,
+        string $baseLogicalName,
+        string $baseColumnName,
+        ?string $label = null,
+        ?string $labelPlural = null,
+        bool $required = false,
+        ?string $requiredDefault = null,
+        bool $isPersonalData = false,
+    ): void {
+        $monedaLogicalName = $baseLogicalName . 'MonedaId';
+        $convertidoLogicalName = $baseLogicalName . 'Convertido';
+
+        $this->addField(
+            $entityName,
+            $baseLogicalName,
+            $baseColumnName,
+            FieldType::Decimal,
+            nullable: true,
+            isPersonalData: $isPersonalData,
+            label: $label,
+            labelPlural: $labelPlural,
+        );
+
+        if ($required) {
+            $this->setFieldRequired($entityName, $baseLogicalName, true, $requiredDefault);
+        }
+
+        $this->addField(
+            $entityName,
+            $monedaLogicalName,
+            self::snakeCase($monedaLogicalName),
+            FieldType::Enum,
+            nullable: true,
+        );
+        $this->setFieldEnumSource($entityName, $monedaLogicalName, 'Moneda');
+        // Label fijo, incondicional - ver el docblock de este método. No
+        // depende de $label/$labelPlural (esos son del monto, nunca del
+        // selector).
+        $this->setLabel($entityName, $monedaLogicalName, 'Moneda');
+
+        $convertidoFieldId = $this->addField(
+            $entityName,
+            $convertidoLogicalName,
+            self::snakeCase($convertidoLogicalName),
+            FieldType::Decimal,
+            nullable: true,
+        );
+        $this->schema->markFieldComputed($convertidoFieldId);
+        $this->entities->invalidate();
+
+        $meta = $this->entities->get($entityName);
+        $formulaLine = sprintf(
+            '%s: related("%s") ? %s * related("%s")[\'tasaConversion\'] : null',
+            $convertidoLogicalName,
+            $monedaLogicalName,
+            $baseLogicalName,
+            $monedaLogicalName,
+        );
+
+        $existingFormula = $meta->formula;
+        $mergedFormula = ($existingFormula === null || trim($existingFormula) === '')
+            ? $formulaLine
+            : rtrim($existingFormula) . "\n" . $formulaLine;
+
+        $this->setEntityFormula($entityName, $mergedFormula);
+    }
+
+    /**
+     * camelCase -> snake_case para los nombres de columna que
+     * addCurrencyField() deriva sin preguntarle al administrador (ver su
+     * docblock) - mismo patrón que ya usa el resto del motor
+     * (creditLimit/credit_limit, tasaConversion/tasa_conversion), nunca
+     * antes escrito como función porque en cualquier otro lado el
+     * administrador tipea la columna a mano.
+     */
+    private static function snakeCase(string $camel): string
+    {
+        return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $camel));
     }
 
     /**

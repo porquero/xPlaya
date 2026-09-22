@@ -167,6 +167,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B034: campo Lista - opción de referenciar una entidad para poblar las opciones EN VIVO, en vez del catálogo estático de B007 (docs/55) | `Access/Meta/FieldDefinition.php` (`$enumSourceEntity`, al final del constructor a propósito), `Admin/SchemaSynchronizer.php::setFieldEnumSource()`, `Http/Controller/{EntityCreatePage,EntityEditPage}Controller.php::enumSourceOptions()`, `Http/EntityFormFields.php`, `Http/Controller/EntityDetailPageController.php::enumSourceLabels()`, `Http/Controller/SchemaFieldEnumSourceController.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
 | B040: "Layout" pasa a ser un hub que agrupa Detalle y Lista; elegir qué campos muestra la vista lista de una entidad, y en qué orden (docs/56) | `Access/Contract/ListLayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoListLayoutGateway.php`, `Schema/CompositeEntityMetaProvider.php::withListColumns()`, `Admin/SchemaSynchronizer.php::setListColumns()`, `Http/Controller/SchemaEntityLayoutHubPageController.php`, `Http/Controller/SchemaEntityLayoutListPageController.php`, `Resources/views/admin/schema/{entity_layout_hub,entity_layout_list,entity_detail}.html.twig` |
 | B036 (fundacion): entidad `Moneda` (catalogo + tasa de conversion) sembrada como entidad de usuario, y `/admin/settings` ("Configuracion general") con la moneda base como primer valor global - el `FieldType::Currency` con conversion por registro del texto original de B036 queda para una fase posterior (docs/57) | `database/schema.sql` §5d/§5e (`xplaya_moneda`, `xplaya_entity_type`/`entity_definition`/`field_definition` para Moneda con `created_at` escalonado para que `name` quede como `listFields[0]`, `xplaya_role_permission` para `role-admin`, `xplaya_system_setting`), `Access/Contract/SystemSettingGatewayInterface.php`, `Infrastructure/Persistence/PdoSystemSettingGateway.php`, `Admin/SystemSettingsAdministrator.php`, `Http/Controller/SystemSettingsPageController.php`, `Resources/views/admin/settings/index.html.twig`, `DependencyInjection/CompilerPass/ConnectionIsolationPass.php` (`PdoSystemSettingGateway` en `ALLOWED`) |
+| B036 (fase 2): "Campo tipo Moneda" - una opcion en "Agregar campo" que provisiona 3 campos comunes (monto Decimal + `{base}MonedaId` Enum-con-fuente B034 + `{base}Convertido` Decimal `$computed`) y una linea de formula, en vez de un `FieldType` nuevo (docs/58) | `Access/Meta/FieldDefinition.php` (`$computed`, al final del constructor), `Access/FieldSecurity.php::editableFields()` (filtra `$computed`), `Access/Contract/{EntityDefinitionGatewayInterface,SchemaGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php` (`is_computed`, `markFieldComputed()`), `Schema/DbEntityMetaProvider.php::businessFields()`, `Admin/SchemaSynchronizer.php::addCurrencyField()` (tambien: `addField()` ahora devuelve el id del campo, antes `void`), `Infrastructure/Formula/SymfonyFormulaEvaluator.php::resolveRelated()` (`related()` generalizado para resolver tambien un campo B034, no solo una relacion declarada), `Http/Controller/SchemaAddFieldPageController.php` (opcion 'currency' en `UI_TYPES`); ajuste de visualizacion pedido despues de probarlo (label fijo "Moneda" y "$" en modo vista, ver parrafo aparte mas abajo): `Admin/SchemaSynchronizer.php::addCurrencyField()` (`setLabel()` incondicional), `Http/Controller/EntityDetailPageController.php::moneyFields()`, `Resources/views/entity/detail.html.twig` |
 | B032: fórmulas - un solo script por entidad, corre al crear Y al guardar (antes había uno por evento) (docs/53) | `Access/Meta/EntityMeta.php` (`$formula`, antes `$formulaOnCreate`/`$formulaOnUpdate`), `Access/DataAccess.php::applyComputedFields()` (ya no recibe `$onCreate`), `Admin/SchemaSynchronizer.php::setEntityFormula()`, `Access/Contract/EntityFormulaGatewayInterface.php`, `Infrastructure/Persistence/EntityFormulaGateway.php`, `Resources/views/admin/schema/entity_formula.html.twig` |
 | B031: acciones masivas en la lista - casilla por registro, dropdown de acción, primera acción: borrado masivo (docs/52) | `Access/Contract/DataAccessInterface.php::canDeleteAny()`, `Access/DataAccess.php::canDeleteAny()`, `Http/Controller/EntityBulkDeletePageController.php`, `Http/Controller/EntityListPageController.php` (`canDeleteAny` al render), `Resources/views/entity/list.html.twig` |
 | B030: búsqueda del CRUD genérico (`?q=`) configurable por entidad, en vez de una lista fija de campos igual para todas (docs/51) | `Access/Meta/EntityMeta.php` (`$searchFields`, `DEFAULT_SEARCH_FIELDS`), `Schema/EntityDefinition.php::searchFields()`, `Schema/Definition/LabelDefinition.php::searchFields()`, `Schema/CompositeEntityMetaProvider.php` (`with*()` reenvían `searchFields`), `Access/DataAccess.php::buildSearchColumns()` |
@@ -542,6 +543,64 @@ moneda base) se duplicaron en `schema.sql`, `seed_demo.sql` Y
 quedó claro si `seed_demo.sql` corre también sobre una instalación real —
 mismo tipo de ambigüedad sin resolver que ya apareció antes. Tests nuevos
 en `SystemSettingsTest`.
+
+También implementado (B036, fase 2, docs/58): **"Campo tipo Moneda"** —
+pedido de Cristian: elegir con qué moneda se guarda un monto y recalcular
+la conversión a la moneda base si después cambia la moneda del registro,
+"siempre respetando la tasa de conversión" (ejemplo suyo: 2 USD a 1000
+CLP da 2000; cambiar el mismo registro a CLP da 2, no 2000 reescalado).
+NO es un `FieldType::Currency` nuevo — el motor entero (`RowMapper`,
+`SchemaGateway`, `addField()`, cada plantilla) asume un campo lógico = una
+columna física, y tocar ese invariante para un solo pedido era demasiada
+cirugía. En cambio, se investigaron dos piezas ya existentes — B032
+(fórmulas, `related()`) y B034 (Lista con entidad fuente) — y se
+presentaron a Cristian tres caminos con su análisis de costo/riesgo; eligió
+un "híbrido": `Admin/SchemaSynchronizer::addCurrencyField()` provisiona,
+bajo una única opción "Moneda" en "Agregar campo", tres campos comunes —
+`{base}` (Decimal, el monto), `{base}MonedaId` (Enum con
+`enumSourceEntity = 'Moneda'`, B034) y `{base}Convertido` (Decimal,
+`FieldDefinition::$computed = true`, nunca editable a mano) — más una
+línea de fórmula generada:
+`{base}Convertido: related("{base}MonedaId") ? {base} * related("{base}MonedaId")['tasaConversion'] : null`.
+`SymfonyFormulaEvaluator::resolveRelated()` se generalizó para resolver
+`related()` también sobre un campo B034 (antes solo relaciones
+declaradas) — la diferencia mecánica es que una relación real vive en
+`{nombre}Id` mientras que un campo B034 YA ES el id, sin sufijo.
+`FieldDefinition::$computed` es un eje nuevo y genérico (no exclusivo de
+Moneda): `Access/FieldSecurity::editableFields()` es el único lugar que lo
+lee, sacando el campo de lo editable sin tocar `readableFields()` —
+`DataAccess::applyComputedFields()` sigue escribiéndolo igual que
+cualquier otro campo de fórmula, porque ese camino nunca pasa por
+`editableFields()`. Bug real encontrado y corregido al verificar la
+fórmula generada contra el parser/evaluador reales de
+`symfony/expression-language` (bajados y ejecutados aparte, ya que este
+entorno no puede levantar el stack completo de Symfony): la primera
+versión, sin el ternario de guarda, revienta con `RuntimeException` en
+cuanto `related()` devuelve `null` — el estado normal de un registro nuevo
+antes de elegir moneda, dado que esta versión deliberadamente NO
+autocompleta la moneda a la base del sistema; un `?? null` liso tampoco
+alcanza, porque `NullCoalesceNode` sólo protege un acceso `[...]` cuando
+es la raíz de la expresión, no cuando queda anidado dentro de una
+multiplicación. Efecto colateral: `addField()` pasó de `void` a devolver
+el id del campo (nadie lo leía, cambio seguro) porque `addCurrencyField()`
+necesita ese id para marcar el tercer campo `computed`. Tests nuevos en
+`SchemaSynchronizerTest` (sección B036), incluida una regresión directa
+del bug de arriba (guardar sin moneda seleccionada no debe reventar).
+
+Ajuste posterior (mismo docs/58, pedido explícito de Cristian tras probar
+la feature en vivo, "detente y haz lo siguiente... omite todo lo demás que
+hemos hablado"): dos cambios de presentación, ninguno toca
+`Http/EntityFormFields` ni el formulario de edición. (1) El selector de
+moneda de cualquier campo de este bundle muestra siempre el label fijo
+"Moneda" — `addCurrencyField()` llama a `setLabel()` de forma
+incondicional, nunca depende de `$label`/`$labelPlural` (esos son del
+monto). (2) El monto y su calculado llevan "$" delante SOLO en modo vista
+(`EntityDetailPageController::moneyFields()`, nuevo, mismo patrón que
+`fieldFormats()`/`enumLabels()` ya existentes ahí) — detectado por
+convención de nombre (un Decimal "X"/"XConvertido" con un hermano
+"XMonedaId" Enum-con-fuente-Moneda), sin ninguna metadata nueva en
+`FieldDefinition`, instrucción explícita de Cristian. Test nuevo en
+`SchemaSynchronizerTest` para el label fijo.
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el

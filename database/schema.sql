@@ -356,6 +356,17 @@ CREATE TABLE xplaya_field_definition (
     -- o 'enum', que jamás podrían tener un default_value real.
     required              TINYINT(1)   NOT NULL DEFAULT 0,
     required_default      VARCHAR(255) NULL,
+    -- B036 ("Campo tipo Moneda"): true marca un campo cuyo valor SIEMPRE
+    -- lo recalcula la formula de la entidad al guardar (xplaya_entity_formula,
+    -- B032) - nunca un dato que el propio usuario tipea. No es exclusivo de
+    -- Moneda: es un flag generico (Access\Meta\FieldDefinition::$computed)
+    -- que Admin\SchemaSynchronizer::addCurrencyField() usa para el tercer
+    -- campo del bundle ({base}Convertido), pero cualquier campo futuro
+    -- calculado por formula puede marcarse asi. Sin CHECK ni FK a proposito
+    -- (regla 8) - Access\FieldSecurity::editableFields() es quien lo hace
+    -- cumplir, sacando el campo de la lista de editables sin tocar su
+    -- legibilidad.
+    is_computed           TINYINT(1)   NOT NULL DEFAULT 0,
     is_personal_data      TINYINT(1)   NOT NULL DEFAULT 0,
     is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
     -- Fase 2: true una vez que change-field-type contrajo el

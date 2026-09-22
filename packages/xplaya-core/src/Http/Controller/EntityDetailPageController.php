@@ -81,6 +81,7 @@ final class EntityDetailPageController
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
+            'moneyFields' => $this->moneyFields($meta),
         ]));
     }
 
@@ -104,6 +105,50 @@ final class EntityDetailPageController
         }
 
         return $formats;
+    }
+
+    /**
+     * Nombre lógico => true para cada campo Decimal que forma parte de un
+     * bundle de moneda (B036, Admin\SchemaSynchronizer::addCurrencyField()):
+     * el monto en sí ({base}) y su calculado ({base}Convertido) - nunca el
+     * selector ({base}MonedaId) en sí mismo. entity/detail.html.twig lo usa
+     * para anteponer "$" al valor, solo en modo vista (nunca en el
+     * formulario de edición) - pedido explícito de Cristian ("a los dos
+     * montos").
+     *
+     * Detectado por convención de nombre, sin ninguna metadata nueva en
+     * FieldDefinition (instrucción explícita de Cristian: "con lo que está
+     * ahora... es suficiente"): un campo Decimal "X" (o "XConvertido") es
+     * un monto cuando existe un campo hermano "XMonedaId" que sea Enum con
+     * enumSourceEntity === 'Moneda' - exactamente el trío que
+     * addCurrencyField() siempre provisiona junto. Es pura metadata de
+     * $meta (no I/O, no depende de $row) - un campo hermano MonedaId
+     * inalcanzable para este actor no cambia nada acá, distinto de
+     * enumSourceLabels() de más abajo.
+     *
+     * @return array<string, true>
+     */
+    private function moneyFields(EntityMeta $meta): array
+    {
+        $fields = [];
+
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Decimal) {
+                continue;
+            }
+
+            $base = str_ends_with($field->logicalName, 'Convertido')
+                ? substr($field->logicalName, 0, -strlen('Convertido'))
+                : $field->logicalName;
+
+            $monedaField = $meta->fieldByLogicalName($base . 'MonedaId');
+
+            if ($monedaField !== null && $monedaField->type === FieldType::Enum && $monedaField->enumSourceEntity === 'Moneda') {
+                $fields[$field->logicalName] = true;
+            }
+        }
+
+        return $fields;
     }
 
     /**

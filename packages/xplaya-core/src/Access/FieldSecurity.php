@@ -51,9 +51,30 @@ final class FieldSecurity implements FieldSecurityInterface
         return $this->fieldsWhere($rolesWithAccessToThisRow, $entityType, 'can_read');
     }
 
+    /**
+     * B036: un campo $computed (Access\Meta\FieldDefinition::$computed) se
+     * saca de la lista de editables SIEMPRE, sin importar rol ni
+     * role_permission_field - su valor lo pone la formula de la entidad
+     * (Infrastructure\Formula\SymfonyFormulaEvaluator vía
+     * DataAccess::applyComputedFields()), nunca el usuario. Se filtra ACA y
+     * no en fieldsWhere() a proposito: readableFields() comparte ese mismo
+     * helper y un campo calculado tiene que seguir siendo legible
+     * normalmente, solo no editable.
+     */
     public function editableFields(array $rolesWithAccessToThisRow, string $entityType): array
     {
-        return $this->fieldsWhere($rolesWithAccessToThisRow, $entityType, 'can_edit');
+        $allowed = $this->fieldsWhere($rolesWithAccessToThisRow, $entityType, 'can_edit');
+
+        if ($allowed === []) {
+            return $allowed;
+        }
+
+        $meta = $this->entities->get($entityType);
+
+        return array_values(array_filter(
+            $allowed,
+            static fn (string $logicalName): bool => $meta->fieldByLogicalName($logicalName)?->computed !== true,
+        ));
     }
 
     /**

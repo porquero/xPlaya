@@ -60,7 +60,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, format, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default
+            "SELECT logical_name, column_name, field_type, format, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, is_computed
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -80,6 +80,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'required' => (bool) $row['required'],
                 'requiredDefault' => $row['required_default'],
                 'enumSourceEntity' => $row['enum_source_entity'],
+                'computed' => (bool) $row['is_computed'],
             ];
         }
 
@@ -431,6 +432,16 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         $stmt = $this->pdo->prepare(
             "UPDATE {$this->naming->physical('field_definition')}
              SET is_ready = 1, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id]);
+    }
+
+    public function markFieldComputed(string $id): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET is_computed = 1, modified_at = NOW()
              WHERE id = :id"
         );
         $stmt->execute(['id' => $id]);

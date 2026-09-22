@@ -41,12 +41,14 @@ interface EntityDefinitionGatewayInterface
      *     required: bool,
      *     requiredDefault: ?string,
      *     enumSourceEntity: ?string,
+     *     computed: bool,
      * }> In creation order - that order becomes field display order via
      *     DbEntityMetaProvider's default Layout. "required"/"requiredDefault"
      *     son la regla de negocio "Requerido" - completamente separada de
      *     "nullable", que solo describe la columna física. "enumSourceEntity"
      *     (B034) solo tiene contenido real cuando type === 'enum' - ver
-     *     FieldDefinition::$enumSourceEntity.
+     *     FieldDefinition::$enumSourceEntity. "computed" (B036) - ver
+     *     FieldDefinition::$computed.
      */
     public function findReadyFields(string $entityDefinitionId): array;
 }

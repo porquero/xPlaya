@@ -12,6 +12,7 @@ use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\RowMapper;
@@ -53,6 +54,22 @@ use Xplaya\Core\Access\RowMapper;
  * PolymorphicChildren are the reverse direction (a collection on the
  * OTHER side) and cannot be resolved from a single record's own columns -
  * a documented limitation, not a bug.
+ *
+ * B036: related($fieldName) ALSO resolves a campo Lista con entidad
+ * fuente (B034, FieldDefinition::$enumSourceEntity) when $fieldName does
+ * not match any declared RelationDefinition - conceptually it is the same
+ * thing ("una referencia a otro registro"), just a different mechanism
+ * (B034 fue creado a proposito para EVITAR el buscador modal de B004 en un
+ * catalogo chico como Moneda). La diferencia mecanica: una relacion real
+ * vive en `{relationName}Id`, mientras que un campo Lista-con-fuente YA ES
+ * el id - no hay ninguna columna "Id" aparte que lo acompañe, asi que acá
+ * se lee `record[$fieldName]` directo, sin sufijo. Este camino es lo que
+ * permite que un "campo tipo Moneda" (B036) sea, por dentro, tres campos
+ * comunes y una linea de formula -
+ * `montoConvertido: related("montoMonedaId") ? monto * related("montoMonedaId")['tasaConversion'] : null`
+ * (el ternario es obligatorio, no cosmetico - ver el docblock de
+ * Admin\SchemaSynchronizer::addCurrencyField() para por que un `?? null`
+ * liso no alcanza) - en vez de un FieldType nuevo con columnas propias.
  */
 final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface
 {
@@ -210,26 +227,41 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface
      */
     private function resolveRelated(EntityMeta $meta, array $record, string $relationName): ?array
     {
-        $relation = $meta->relation($relationName)
-            ?? throw new FormulaException(sprintf(
-                'related("%s"): "%s" no tiene una relación con ese nombre.',
-                $relationName,
-                $meta->name,
-            ));
+        $relation = $meta->relation($relationName);
 
-        $targetEntityName = match ($relation->type) {
-            RelationType::BelongsTo => $relation->targetEntity,
-            RelationType::LinkParent => $record[$relationName . self::RELATION_TYPE_SUFFIX] ?? null,
-            default => throw new FormulaException(sprintf(
-                'related("%s"): la relación es de tipo "%s" - solo belongsTo y linkParent se pueden leer '
-                . 'desde una fórmula, porque son las únicas que resuelven por una columna que el '
-                . 'registro ya trae al momento de escribirse.',
-                $relationName,
-                $relation->type->value,
-            )),
-        };
+        if ($relation !== null) {
+            $targetEntityName = match ($relation->type) {
+                RelationType::BelongsTo => $relation->targetEntity,
+                RelationType::LinkParent => $record[$relationName . self::RELATION_TYPE_SUFFIX] ?? null,
+                default => throw new FormulaException(sprintf(
+                    'related("%s"): la relación es de tipo "%s" - solo belongsTo y linkParent se pueden leer '
+                    . 'desde una fórmula, porque son las únicas que resuelven por una columna que el '
+                    . 'registro ya trae al momento de escribirse.',
+                    $relationName,
+                    $relation->type->value,
+                )),
+            };
 
-        $targetId = $record[$relationName . self::RELATION_ID_SUFFIX] ?? null;
+            $targetId = $record[$relationName . self::RELATION_ID_SUFFIX] ?? null;
+        } else {
+            // B036: sin relación declarada con ese nombre, ¿es un campo
+            // Lista con entidad fuente (B034)? Ver el docblock de la clase
+            // para la diferencia mecánica con el caso de arriba - acá el
+            // propio campo YA es el id, sin sufijo "Id".
+            $field = $meta->fieldByLogicalName($relationName);
+            if ($field === null || $field->type !== FieldType::Enum || $field->enumSourceEntity === null) {
+                throw new FormulaException(sprintf(
+                    'related("%s"): "%s" no es una relación ni un campo Lista con entidad fuente de "%s".',
+                    $relationName,
+                    $relationName,
+                    $meta->name,
+                ));
+            }
+
+            $targetEntityName = $field->enumSourceEntity;
+            $targetId = $record[$relationName] ?? null;
+        }
+
         if ($targetId === null || $targetEntityName === null || $targetEntityName === '') {
             return null;
         }

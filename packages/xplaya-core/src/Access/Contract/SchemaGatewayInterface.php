@@ -123,6 +123,18 @@ interface SchemaGatewayInterface
 
     public function markFieldReady(string $id): void;
 
+    /**
+     * B036: marca is_computed = 1 - metadata pura, igual que
+     * updateFieldRequired()/updateFieldEnumSourceEntity(): nunca corre
+     * ALTER TABLE ni toca information_schema. Escribe una direccion sola
+     * (false -> true); no existe el camino inverso porque
+     * Admin\SchemaSynchronizer::addCurrencyField() es el unico llamador,
+     * y siempre sobre un campo recien creado por el mismo metodo -
+     * "des-computar" un campo existente no es un caso que este modulo
+     * necesite resolver todavia.
+     */
+    public function markFieldComputed(string $id): void;
+
     /** The old field's column and data stay - it just stops being served. */
     public function markFieldDeprecated(string $fieldDefinitionId): void;
 

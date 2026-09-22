@@ -48,7 +48,13 @@ final class SchemaAddFieldPageController
      * el resto ("entre otros") al final - no el orden de declaración de
      * FieldType::cases().
      *
-     * @var array<string, array{type: FieldType, format: ?FieldFormat, label: string}>
+     * B036: 'currency' es un sentinel sin FieldType propio - no
+     * corresponde a UN campo sino al bundle de tres que
+     * SchemaSynchronizer::addCurrencyField() provisiona (ver su docblock).
+     * Por eso 'type' es ?FieldType (null solo para esta entrada) en vez
+     * del FieldType siempre-presente que valía hasta B036.
+     *
+     * @var array<string, array{type: ?FieldType, format: ?FieldFormat, label: string}>
      */
     private const UI_TYPES = [
         'string' => ['type' => FieldType::String, 'format' => null, 'label' => 'Texto corto'],
@@ -66,6 +72,12 @@ final class SchemaAddFieldPageController
         // metadata de negocio (setFieldRequired()), nunca un DEFAULT de
         // columna, así que no depende del catálogo.
         'enum' => ['type' => FieldType::Enum, 'format' => null, 'label' => 'Lista'],
+        // B036: no es un FieldType nuevo - ver el docblock de UI_TYPES y
+        // de SchemaSynchronizer::addCurrencyField(). 'Requerido'/'Datos
+        // personales' del formulario (si se marcan) aplican solo al monto,
+        // nunca al selector de moneda ni al calculado - ver el branch
+        // dedicado en __invoke() de abajo.
+        'currency' => ['type' => null, 'format' => null, 'label' => 'Moneda'],
     ];
 
     public function __construct(
@@ -145,6 +157,29 @@ final class SchemaAddFieldPageController
 
         if ($error === null) {
             try {
+                if ($values['type'] === 'currency') {
+                    // B036: un único campo lógico/columna en el formulario
+                    // (el mismo par $values['field']/$values['column'] de
+                    // siempre) nombra el MONTO - los otros dos campos del
+                    // bundle ({field}MonedaId, {field}Convertido) los
+                    // deriva addCurrencyField() por su cuenta (ver su
+                    // docblock). "Requerido"/"Datos personales" aplican
+                    // solo al monto, nunca al selector de moneda ni al
+                    // calculado.
+                    $this->synchronizer->addCurrencyField(
+                        $entity,
+                        $values['field'],
+                        $values['column'],
+                        label: $values['label'] === '' ? null : $values['label'],
+                        labelPlural: $values['labelPlural'] === '' ? null : $values['labelPlural'],
+                        required: $values['required'],
+                        requiredDefault: $values['requiredDefault'] === '' ? null : $values['requiredDefault'],
+                        isPersonalData: $values['personalData'],
+                    );
+
+                    return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
+                }
+
                 // Un campo nuevo nace siempre anulable a nivel de base de
                 // datos - "Requerido" (setFieldRequired() abajo) es quien
                 // decide, como regla de NEGOCIO y sin tocar el DDL, si hace
