@@ -17,6 +17,37 @@
     {% endif %}
 
     <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title">Origen de las opciones</h3></div>
+        <div class="card-body">
+            {% if deprecated %}
+                <p class="mb-0">{{ current.enumSourceEntity is not empty ? ('Toma sus opciones en vivo de "' ~ label(current.enumSourceEntity) ~ '".') : 'Catálogo manual (ver abajo).' }}</p>
+            {% else %}
+                <form method="post" action="{{ path('xplaya_admin_schema_field_enum_source', { entity: entity, field: field }) }}" class="row g-2 align-items-end">
+                    <div class="col-auto" style="min-width: 260px;">
+                        <label for="enum-source-entity" class="form-label">Poblar la lista desde</label>
+                        <select id="enum-source-entity" name="sourceEntity" class="form-select">
+                            <option value="" {% if current.enumSourceEntity is empty %}selected{% endif %}>— Catálogo manual (valores cargados abajo) —</option>
+                            {% for name in otherEntities %}
+                                <option value="{{ name }}" {% if name == current.enumSourceEntity %}selected{% endif %}>{{ label(name) }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_source') }}">
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-primary">Guardar</button>
+                    </div>
+                </form>
+                <small class="form-hint d-block mt-2">
+                    Con una entidad elegida acá, el desplegable de este campo se llena en vivo con SUS registros
+                    (hasta 200, igual que "Usuario asignado") en vez del catálogo manual de abajo — no hace falta
+                    cargar nada a mano, y un registro nuevo de esa entidad aparece solo. Volver a "Catálogo manual"
+                    no borra nada: si ya tenías valores cargados, siguen ahí tal cual.
+                </small>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card mb-3"{% if current.enumSourceEntity is not empty %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-header"><h3 class="card-title">Valores cargados</h3></div>
         <div class="table-responsive">
             <table class="table table-vcenter card-table">
@@ -62,7 +93,7 @@
     </div>
 
     {% if not deprecated %}
-        <div class="card">
+        <div class="card"{% if current.enumSourceEntity is not empty %} style="opacity: .5; pointer-events: none;"{% endif %}>
             <div class="card-header"><h3 class="card-title">Agregar valor</h3></div>
             <div class="card-body">
                 <form method="post" action="{{ path('xplaya_admin_schema_field_enum_values', { entity: entity, field: field }) }}">

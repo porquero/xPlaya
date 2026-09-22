@@ -71,6 +71,7 @@ final class SchemaFieldEnumValuesPageController
                 'newValue' => ['value' => '', 'label' => ''],
                 'error' => null,
                 'deprecated' => $current['deprecated'],
+                'otherEntities' => $this->otherEntities($entity),
             ]));
         }
 
@@ -96,7 +97,30 @@ final class SchemaFieldEnumValuesPageController
                 'newValue' => $newValue,
                 'error' => $e->getMessage(),
                 'deprecated' => $current['deprecated'],
+                'otherEntities' => $this->otherEntities($entity),
             ]));
         }
+    }
+
+    /**
+     * Candidatas para "Origen de las opciones" (B034) - mismo criterio que
+     * SchemaAddRelationPageController: cualquier entidad reconocida menos
+     * $entity misma, alfabético. Excluir la propia entidad es una decisión
+     * deliberada de consistencia con esa pantalla hermana, no una
+     * limitación técnica real - nada impediría un lookup contra la misma
+     * entidad (p. ej. una "Categoría padre"), pero eso queda para cuando
+     * alguien lo pida.
+     *
+     * @return array<int, string>
+     */
+    private function otherEntities(string $entity): array
+    {
+        $names = array_values(array_filter(
+            array_keys($this->entities->all()),
+            static fn (string $name): bool => $name !== $entity,
+        ));
+        sort($names);
+
+        return $names;
     }
 }

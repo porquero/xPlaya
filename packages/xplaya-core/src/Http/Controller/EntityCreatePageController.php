@@ -110,7 +110,7 @@ final class EntityCreatePageController
                 return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
             } catch (AccessException $e) {
                 $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
-                $fields = $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $data, $actor), $creatableFields, recordExists: false);
+                $fields = $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $data, $actor), $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
 
                 return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
                     'type' => $type,
@@ -123,7 +123,7 @@ final class EntityCreatePageController
         }
 
         $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
-        $fields = $this->formFields->build($meta, [], $this->assignableUsers($meta, $actor), editableFields: $creatableFields, recordExists: false);
+        $fields = $this->formFields->build($meta, [], $this->assignableUsers($meta, $actor), editableFields: $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
 
         return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
             'type' => $type,
@@ -235,6 +235,51 @@ final class EntityCreatePageController
         }
 
         return $labels;
+    }
+
+    /**
+     * Opciones EN VIVO para todo campo Lista con entidad fuente
+     * configurada (B034, FieldDefinition::$enumSourceEntity) - mismo
+     * patrón que assignableUsers() de arriba, generalizado a cualquier
+     * campo Lista en vez de solo assignedUserId: hasta 200 registros de
+     * la entidad fuente, ordenados por su propio primer campo de listado
+     * (mismo campo que relationLabels() ya usa para la etiqueta de un
+     * BelongsTo), value=id / label=ese campo. Un actor sin Read sobre la
+     * entidad fuente, o una entidad fuente sin ningún registro todavía,
+     * deja ese campo sin ninguna opción - EntityFormFields cae al mismo
+     * texto libre que un Enum con catálogo estático vacío.
+     *
+     * @return array<string, array<int, array{value: string, label: string}>>
+     */
+    private function enumSourceOptions(EntityMeta $meta, UserContext $actor): array
+    {
+        $options = [];
+
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Enum || $field->enumSourceEntity === null) {
+                continue;
+            }
+
+            if (!$this->entities->has($field->enumSourceEntity)) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($field->enumSourceEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? 'id';
+
+            try {
+                $result = $this->dataAccess->list($field->enumSourceEntity, new QueryCriteria(limit: 200, orderBy: [$labelField => 'asc']), $actor);
+            } catch (AccessException) {
+                continue;
+            }
+
+            $options[$field->logicalName] = array_map(
+                static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
+                $result->rows,
+            );
+        }
+
+        return $options;
     }
 
     /**

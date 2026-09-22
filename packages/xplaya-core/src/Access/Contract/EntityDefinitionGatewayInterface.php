@@ -40,10 +40,13 @@ interface EntityDefinitionGatewayInterface
      *     isPersonalData: bool,
      *     required: bool,
      *     requiredDefault: ?string,
+     *     enumSourceEntity: ?string,
      * }> In creation order - that order becomes field display order via
      *     DbEntityMetaProvider's default Layout. "required"/"requiredDefault"
      *     son la regla de negocio "Requerido" - completamente separada de
-     *     "nullable", que solo describe la columna física.
+     *     "nullable", que solo describe la columna física. "enumSourceEntity"
+     *     (B034) solo tiene contenido real cuando type === 'enum' - ver
+     *     FieldDefinition::$enumSourceEntity.
      */
     public function findReadyFields(string $entityDefinitionId): array;
 }

@@ -333,6 +333,17 @@ CREATE TABLE xplaya_field_definition (
     -- otro String, solo afecta widget/render/validacion fuera de esta
     -- tabla.
     format                VARCHAR(20)  NULL,
+    -- B034: nombre de OTRA entidad de la que este campo Lista saca sus
+    -- opciones en vivo (lookup dinamico contra sus registros), en vez del
+    -- catalogo estatico de xplaya_field_enum_value. NULL en la inmensa
+    -- mayoria de los campos, y solo tiene sentido cuando field_type =
+    -- 'enum' - Admin\SchemaSynchronizer::setFieldEnumSource() lo valida,
+    -- esta columna no lo impone (sin CHECK ni FK, regla 8). Mutuamente
+    -- excluyente con el catalogo estatico: Schema\DbEntityMetaProvider
+    -- ignora las filas de xplaya_field_enum_value de un campo que tenga
+    -- esto seteado, en vez de borrarlas - asi que apagar la fuente (volver
+    -- a NULL) revive el catalogo manual tal cual estaba, sin perder nada.
+    enum_source_entity    VARCHAR(60)  NULL,
     nullable              TINYINT(1)   NOT NULL DEFAULT 1,
     default_value         VARCHAR(255) NULL,
     -- "Requerido" es una regla de NEGOCIO, deliberadamente

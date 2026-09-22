@@ -92,6 +92,23 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
     comentario puede seguir explicando el *por qué* de una decisión puntual, solo
     que sin nombrar el archivo de docs de donde salió. Ver docs/36.
 
+15. **Todo cambio que exija modificar el esquema físico** (`ALTER TABLE`,
+    `CREATE TABLE`, o un `UPDATE`/backfill de una sola vez sobre datos ya
+    cargados) **se guarda como un `.sql` propio en `database/migraciones/`,
+    nunca solo como texto dentro de la prosa de un `docs/NN`.** Mismo
+    número y mismo nombre que su `docs/NN` cuando lo tiene (`docs/53-formula-unica-al-crear-y-guardar.md`
+    → `database/migraciones/53-formula-unica-al-crear-y-guardar.sql`); si el
+    cambio no tiene doc propio, el nombre sale del ID `B0XX`. `database/schema.sql`
+    sigue siendo la foto completa para una instalación NUEVA (se actualiza
+    en el mismo cambio, con la forma ya final); `database/migraciones/` es
+    la secuencia para traer una base YA EXISTENTE al día, un archivo por
+    cambio, sin tener que releer un `docs/NN` entero para extraer el SQL a
+    mano. Motivo: Cristian prueba compatibilidad en un servidor externo y
+    necesita el SQL exacto en un lugar fijo, no repartido en prosa. Un
+    `.sql` de este tipo casi nunca es idempotente (un `ALTER TABLE` que
+    cambia o borra una columna falla si se corre dos veces) — decilo en un
+    comentario arriba del archivo en vez de intentar que lo sea.
+
 ## Dónde va cada cosa
 
 | Quiero... | Va en |
@@ -104,6 +121,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Una interfaz que el motor necesita que otro cumpla | `packages/xplaya-core/src/Access/Contract/` |
 | Cómo se producen las definiciones de entidad | `packages/xplaya-core/src/Schema/` |
 | SQL | `packages/xplaya-core/src/Infrastructure/Persistence/` y en ningún otro lugar |
+| El SQL exacto de un cambio de esquema (`ALTER TABLE`/`CREATE TABLE`/backfill) que un cambio de código requiere en una base ya existente (regla 15) | `database/migraciones/<mismo número y nombre que su docs/NN>.sql` |
 | Etiquetas visibles para el usuario | `packages/xplaya-core/src/Resources/i18n/{locale}/` |
 | Un endpoint HTTP del motor | `packages/xplaya-core/src/Http/Controller/` (controlador invocable, uno por caso de uso - docs/12) |
 | Autenticación / credenciales de servicio | `packages/xplaya-core/src/Security/ServiceCredential/` |
@@ -146,6 +164,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Usuario asignado y equipo con default `true` (con opt-out) para toda entidad de negocio (docs/48) | `Admin/SchemaSynchronizer.php::createEntity()` (`supportsOwnScope`/`supportsTeamScope` con default `true`), `Http/Controller/SchemaCreateEntityPageController.php`, `Command/CreateEntityCommand.php` (`--no-own-scope`/`--no-team-scope`), `Resources/views/admin/schema/entity_new.html.twig`, `Schema/DbEntityMetaProvider.php::toMeta()` (declara la relación `teams` cuando `supportsTeamScope`), `Resources/config/services.yaml` (`EntityAssignController`/`EntityTeamsController`) |
 | B003: ocultar "Nuevo"/"Editar"/"Eliminar" en el CRUD genérico sin el permiso correspondiente (docs/49) | `Access/Contract/DataAccessInterface.php`/`Access/DataAccess.php::canEditAny()`/`isDeletable()`, `Http/Controller/EntityListPageController.php` (`canCreate`/`canEditAny`), `Http/Controller/EntityDetailPageController.php` (`canEdit`/`canDelete`), `Resources/views/entity/list.html.twig`, `Resources/views/entity/detail.html.twig` |
 | B033: acciones masivas - "Ejecutar fórmula" sobre los seleccionados, segunda acción del dropdown de B031 (docs/54) | `Http/Controller/EntityBulkRunFormulaPageController.php` (`update($type, $id, [], $actor)` con `$changes` vacío), `Http/Controller/EntityListPageController.php` (`canRunFormula`), `Resources/views/entity/list.html.twig` (`formaction` + `_csrf_token` por botón) |
+| B034: campo Lista - opción de referenciar una entidad para poblar las opciones EN VIVO, en vez del catálogo estático de B007 (docs/55) | `Access/Meta/FieldDefinition.php` (`$enumSourceEntity`, al final del constructor a propósito), `Admin/SchemaSynchronizer.php::setFieldEnumSource()`, `Http/Controller/{EntityCreatePage,EntityEditPage}Controller.php::enumSourceOptions()`, `Http/EntityFormFields.php`, `Http/Controller/EntityDetailPageController.php::enumSourceLabels()`, `Http/Controller/SchemaFieldEnumSourceController.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
 | B032: fórmulas - un solo script por entidad, corre al crear Y al guardar (antes había uno por evento) (docs/53) | `Access/Meta/EntityMeta.php` (`$formula`, antes `$formulaOnCreate`/`$formulaOnUpdate`), `Access/DataAccess.php::applyComputedFields()` (ya no recibe `$onCreate`), `Admin/SchemaSynchronizer.php::setEntityFormula()`, `Access/Contract/EntityFormulaGatewayInterface.php`, `Infrastructure/Persistence/EntityFormulaGateway.php`, `Resources/views/admin/schema/entity_formula.html.twig` |
 | B031: acciones masivas en la lista - casilla por registro, dropdown de acción, primera acción: borrado masivo (docs/52) | `Access/Contract/DataAccessInterface.php::canDeleteAny()`, `Access/DataAccess.php::canDeleteAny()`, `Http/Controller/EntityBulkDeletePageController.php`, `Http/Controller/EntityListPageController.php` (`canDeleteAny` al render), `Resources/views/entity/list.html.twig` |
 | B030: búsqueda del CRUD genérico (`?q=`) configurable por entidad, en vez de una lista fija de campos igual para todas (docs/51) | `Access/Meta/EntityMeta.php` (`$searchFields`, `DEFAULT_SEARCH_FIELDS`), `Schema/EntityDefinition.php::searchFields()`, `Schema/Definition/LabelDefinition.php::searchFields()`, `Schema/CompositeEntityMetaProvider.php` (`with*()` reenvían `searchFields`), `Access/DataAccess.php::buildSearchColumns()` |
@@ -374,6 +393,33 @@ de acciones masivas pasa a soportar MÁS DE UN endpoint - cada botón trae
 su propio `formaction` y su propio `_csrf_token` como `name`/`value` del
 `<button>` en vez de un hidden compartido (solo el botón clickeado manda
 su par, así que el token que llega siempre es el del endpoint correcto).
+
+También implementado (B034, docs/55): **campo Lista - referenciar una
+entidad para poblar las opciones** — pedido en vivo de Cristian: en vez
+del catálogo estático manual de B007, que el `<select>` de un campo Lista
+se llene EN VIVO con los registros de otra entidad (útil para un catálogo
+chico que ya existe como entidad propia - "Sucursal", "Oficina" - en vez
+de duplicarlo a mano). Generaliza el patrón que `assignedUserId` ya usaba
+como caso especial: `EntityFormFields` sigue sin hacer I/O propio, las
+opciones las resuelve el controlador (`EntityCreatePageController`/
+`EntityEditPageController::enumSourceOptions()`, hasta 200 registros,
+mismo límite que `assignableUsers()`) contra el actor real y se las pasa
+ya armadas. `FieldDefinition::$enumSourceEntity` es mutuamente excluyente
+con `$enumOptions` (nunca los dos a la vez para el mismo campo) y va al
+FINAL del constructor, no junto a `$enumOptions` - todo `*Definition` de
+código y `DbEntityMetaProvider` construyen `FieldDefinition`
+posicionalmente, así que un parámetro nuevo en el medio habría corrido
+`$required`/`$requiredDefault` un lugar en cada uno de esos call sites sin
+que nada lo avisara. La pantalla "Valores" (B007) suma una card "Origen
+de las opciones" arriba del catálogo manual - elegir una entidad no borra
+ningún valor ya cargado, solo lo atenúa mientras la fuente esté activa;
+volver a "Catálogo manual" lo revive tal cual estaba.
+`enum_source_entity VARCHAR(60) NULL` en `xplaya_field_definition` -
+metadata pura, nunca toca la columna física del campo (sigue siendo el
+mismo `VARCHAR(100)` de siempre). **Requiere `ALTER TABLE` manual en tu
+base real** - el `ALTER TABLE ADD COLUMN` exacto está en
+`database/migraciones/55-lista-referenciando-entidad.sql`. Tests nuevos
+en `SchemaSynchronizerTest` y `EntityFormFieldsTest`.
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el

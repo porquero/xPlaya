@@ -132,7 +132,7 @@ final class EntityEditPageController
             }
 
             if ($changes === [] && $userNotices === []) {
-                $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true);
+                $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
 
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                     'type' => $type,
@@ -151,7 +151,7 @@ final class EntityEditPageController
                     $this->dataAccess->update($type, $id, $changes, $actor);
                 } catch (AccessException $e) {
                     $mergedValues = [...$currentRow, ...$changes];
-                    $fields = $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true);
+                    $fields = $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
 
                     return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                         'type' => $type,
@@ -173,7 +173,7 @@ final class EntityEditPageController
             return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
         }
 
-        $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true);
+        $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
 
         return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
             'type' => $type,
@@ -387,5 +387,44 @@ final class EntityEditPageController
         }
 
         return $labels;
+    }
+
+    /**
+     * Same as EntityCreatePageController::enumSourceOptions() (B034) - kept
+     * as its own private copy rather than a shared service, matching how
+     * assignableUsers()/relationLabels() above are already duplicated
+     * between the two controllers.
+     *
+     * @return array<string, array<int, array{value: string, label: string}>>
+     */
+    private function enumSourceOptions(EntityMeta $meta, UserContext $actor): array
+    {
+        $options = [];
+
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Enum || $field->enumSourceEntity === null) {
+                continue;
+            }
+
+            if (!$this->entities->has($field->enumSourceEntity)) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($field->enumSourceEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? 'id';
+
+            try {
+                $result = $this->dataAccess->list($field->enumSourceEntity, new QueryCriteria(limit: 200, orderBy: [$labelField => 'asc']), $actor);
+            } catch (AccessException) {
+                continue;
+            }
+
+            $options[$field->logicalName] = array_map(
+                static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
+                $result->rows,
+            );
+        }
+
+        return $options;
     }
 }

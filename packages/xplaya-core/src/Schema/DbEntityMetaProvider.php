@@ -135,8 +135,18 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
             $type = FieldType::from($row['type']);
             $deprecated = $row['deprecated'] ?? false;
 
+            // B034: enumSourceEntity y el catalogo estatico son
+            // mutuamente excluyentes - si el campo tiene una entidad
+            // fuente configurada, el catalogo de xplaya_field_enum_value
+            // (si por lo que sea todavia tiene filas) se ignora del todo
+            // acá en vez de en cada consumidor de $enumOptions. Apagar
+            // la fuente (SchemaSynchronizer::setFieldEnumSource(..., null))
+            // hace que este mismo `if` vuelva a poblarlo desde el
+            // catalogo, sin que nada se haya borrado mientras tanto.
+            $enumSourceEntity = $type === FieldType::Enum ? ($row['enumSourceEntity'] ?? null) : null;
+
             $enumOptions = [];
-            if ($type === FieldType::Enum) {
+            if ($type === FieldType::Enum && $enumSourceEntity === null) {
                 foreach ($enumOptionsByField[$row['logicalName']] ?? [] as $option) {
                     $enumOptions[] = new FieldEnumOption($option['value'], $option['label']);
                 }
@@ -153,6 +163,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $enumOptions,
                 $row['required'] ?? false,
                 $row['requiredDefault'] ?? null,
+                $enumSourceEntity,
             );
         }
 

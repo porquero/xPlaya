@@ -86,6 +86,32 @@ final class FieldDefinition
          * payload vacío se rechaza en vez de completarse en silencio.
          */
         public readonly ?string $requiredDefault = null,
+        /**
+         * Nombre de OTRA entidad de la que este campo `Enum` saca sus
+         * opciones EN VIVO (B034, lookup dinámico contra sus registros) -
+         * mutuamente excluyente con $enumOptions de arriba:
+         * Schema\DbEntityMetaProvider nunca puebla los dos a la vez para el
+         * mismo campo, así que un consumidor que ya chequea
+         * `$enumOptions !== []` para el catálogo estático no necesita
+         * chequear esto también para saber que no hay catálogo cargado.
+         * Solo tiene sentido cuando $type === FieldType::Enum, igual que
+         * $enumOptions - y, como ese, vacío para un Enum hardcodeado en
+         * código.
+         *
+         * A diferencia del catálogo estático, esta clase no resuelve
+         * ninguna opción por su cuenta (sigue sin hacer I/O, ver el
+         * docblock de Http\EntityFormFields) - el controlador de turno
+         * (EntityCreatePageController/EntityEditPageController) es quien
+         * consulta esto y arma las opciones en vivo, con el actor real,
+         * mismo patrón que ya usan para assignedUserId/$assignableUsers.
+         * Va al final del constructor (como $requiredDefault) en vez de
+         * junto a $enumOptions, a propósito - todo *Definition de código
+         * (AccountDefinition, TaskDefinition, etc.) y DbEntityMetaProvider
+         * llaman a este constructor posicionalmente, así que insertar un
+         * parámetro nuevo en el medio correría $required/$requiredDefault
+         * un lugar sin que ningún error lo avise.
+         */
+        public readonly ?string $enumSourceEntity = null,
     ) {
     }
 }

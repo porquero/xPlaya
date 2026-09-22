@@ -91,7 +91,7 @@ interface SchemaGatewayInterface
 
     public function fieldExists(string $entityDefinitionId, string $logicalName): bool;
 
-    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string}|null */
+    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string}|null */
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array;
 
     /** @return array<int, string> Logical names of every non-deleted field_definition row for this entity - the schema-managed fields editField()/deleteField() can act on, as opposed to a field hardcoded in a *Definition class or a system column, neither of which ever has a field_definition row. */
@@ -167,6 +167,17 @@ interface SchemaGatewayInterface
      * podrían tener un DEFAULT real (Texto largo, Lista).
      */
     public function updateFieldRequired(string $id, bool $required, ?string $requiredDefault): void;
+
+    /**
+     * Escribe el nombre de la entidad fuente de un campo Lista (B034,
+     * FieldDefinition::$enumSourceEntity) - metadata pura, igual que
+     * updateFieldRequired(): nunca corre ALTER TABLE ni toca
+     * information_schema, la columna del campo sigue siendo el mismo
+     * VARCHAR(100) de siempre para FieldType::Enum. null vuelve al
+     * catálogo estático de xplaya_field_enum_value (ver el comentario de
+     * esa columna en database/schema.sql).
+     */
+    public function updateFieldEnumSourceEntity(string $id, ?string $sourceEntity): void;
 
     /**
      * ALTER TABLE ... MODIFY COLUMN - restates the column's full

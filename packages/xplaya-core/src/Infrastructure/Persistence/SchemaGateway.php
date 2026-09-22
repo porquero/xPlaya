@@ -60,7 +60,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, format, nullable, is_personal_data, deprecated, required, required_default
+            "SELECT logical_name, column_name, field_type, format, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -79,6 +79,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'deprecated' => (bool) $row['deprecated'],
                 'required' => (bool) $row['required'],
                 'requiredDefault' => $row['required_default'],
+                'enumSourceEntity' => $row['enum_source_entity'],
             ];
         }
 
@@ -296,7 +297,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default
+            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
         );
@@ -318,6 +319,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'defaultValue' => $row['default_value'],
             'required' => (bool) $row['required'],
             'requiredDefault' => $row['required_default'],
+            'enumSourceEntity' => $row['enum_source_entity'],
         ];
     }
 
@@ -484,6 +486,19 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'id' => $id,
             'required' => $required ? 1 : 0,
             'requiredDefault' => $requiredDefault,
+        ]);
+    }
+
+    public function updateFieldEnumSourceEntity(string $id, ?string $sourceEntity): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET enum_source_entity = :sourceEntity, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'sourceEntity' => $sourceEntity,
         ]);
     }
 

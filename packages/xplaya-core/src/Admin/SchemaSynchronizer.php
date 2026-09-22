@@ -1273,6 +1273,44 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Fija (o borra, con null) la entidad de la que un campo Lista saca
+     * sus opciones EN VIVO (B034) - alternativa al catálogo estático
+     * manual de arriba (addEnumValue()/renameEnumValueLabel()/
+     * deleteEnumValue()), nunca las dos cosas a la vez para el mismo campo
+     * (ver el comentario de Schema\DbEntityMetaProvider::businessFields()
+     * y de la columna en database/schema.sql). No borra ni toca ningún
+     * valor cargado en el catálogo manual - apagar la fuente (pasando
+     * null de nuevo) hace que ese catálogo, si tenía algo, vuelva a
+     * usarse tal cual estaba.
+     *
+     * A propósito no exige "readable"/"editable" del actor sobre
+     * $sourceEntity acá: esta es una decisión de esquema, tomada por un
+     * administrador (ROLE_ADMIN en el controlador), no una lectura en
+     * nombre de un actor de negocio en particular - la resolución
+     * fila-por-fila SÍ se hace por actor real más adelante (Http\
+     * EntityCreatePageController/EntityEditPageController, mismo criterio
+     * que ya usan assignableUsers()/relationLabels() para el catálogo de
+     * assignedUserId y los BelongsTo).
+     */
+    public function setFieldEnumSource(string $entityName, string $logicalName, ?string $sourceEntity): void
+    {
+        $field = $this->resolveEnumField($entityName, $logicalName);
+        $this->assertEnumFieldEditable($field, $logicalName);
+
+        if ($sourceEntity !== null && !$this->entities->has($sourceEntity)) {
+            throw new \LogicException(sprintf('No existe ninguna entidad llamada "%s".', $sourceEntity));
+        }
+
+        $this->schema->updateFieldEnumSourceEntity($field['id'], $sourceEntity);
+
+        // Mismo bug fix que setEntityFormula()/addEnumValue(): FieldDefinition::
+        // $enumSourceEntity viaja dentro de EntityMeta - sin invalidar, un
+        // get() posterior en el mismo request/test seguiría viendo la
+        // foto vieja.
+        $this->entities->invalidate();
+    }
+
+    /**
      * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string}
      */
     private function resolveEnumField(string $entityName, string $logicalName): array

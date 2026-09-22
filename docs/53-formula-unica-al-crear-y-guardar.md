@@ -54,36 +54,27 @@ guardado por entidad en vez de dos.
 ## Migración de datos — acción manual requerida en tu base real
 
 Esto SÍ requiere `ALTER TABLE` a mano, porque cambia columnas de una
-tabla existente. Antes de tocar nada, revisá si alguna entidad tiene los
-DOS scripts cargados y con contenido DISTINTO entre sí — es el único caso
-donde hace falta decidir a mano cuál te queda, porque la migración de
-abajo se queda con el de "Al crear" cuando los dos existen:
+tabla existente. El SQL exacto, listo para correr, vive en
+`database/migraciones/53-formula-unica-al-crear-y-guardar.sql` (regla
+15 de `CLAUDE.md` — todo cambio de esquema tiene su `.sql` propio ahí, no
+solo prosa acá). Resumen de lo que hace, en orden:
 
-```sql
-SELECT entity_name, formula_on_create, formula_on_update
-FROM xplaya_entity_formula
-WHERE formula_on_create IS NOT NULL
-  AND formula_on_update IS NOT NULL
-  AND formula_on_create <> formula_on_update;
-```
+1. Un `SELECT` de verificación (no escribe nada): si alguna entidad tiene
+   los DOS scripts cargados con contenido DISTINTO entre sí, es el único
+   caso donde hace falta decidir a mano cuál conservar, porque el paso 2
+   se queda con el de "Al crear" para esos casos.
+2. `ALTER TABLE ... CHANGE COLUMN formula_on_create formula` — renombra,
+   conserva el contenido tal cual.
+3. Un `UPDATE` que rescata `formula_on_update` SOLO para las filas que no
+   tenían nada en "Al crear" (para no perder una entidad que solo usaba
+   "Al actualizar").
+4. `ALTER TABLE ... DROP COLUMN formula_on_update` — la columna vieja ya
+   no hace falta.
 
-Si esa consulta no devuelve filas (el caso esperado: casi seguro tenías
-como mucho una de las dos cajas cargada por entidad), aplicá:
-
-```sql
-ALTER TABLE xplaya_entity_formula CHANGE COLUMN formula_on_create formula TEXT NULL;
-UPDATE xplaya_entity_formula SET formula = formula_on_update WHERE formula IS NULL AND formula_on_update IS NOT NULL;
-ALTER TABLE xplaya_entity_formula DROP COLUMN formula_on_update;
-```
-
-Esto renombra `formula_on_create` a `formula` (conserva su contenido tal
-cual), después rescata `formula_on_update` únicamente para las filas que
-NO tenían nada en "Al crear" (para no perder una entidad que solo usaba
-"Al actualizar"), y por último borra la columna que ya sobra. Si la
-primera consulta sí te devolvió filas, resolvé esas a mano después de
-correr el `ALTER TABLE`/`UPDATE` (con un `UPDATE ... SET formula = '...'
-WHERE entity_name = '...'` puntual) antes de asumir que la migración
-quedó completa.
+Si el paso 1 devolvió filas, resolvé esas a mano después (un
+`UPDATE ... SET formula = '...' WHERE entity_name = '...'` puntual,
+comentado al final del `.sql`) antes de asumir que la migración quedó
+completa.
 
 ## Qué NO se tocó (fuera de alcance)
 

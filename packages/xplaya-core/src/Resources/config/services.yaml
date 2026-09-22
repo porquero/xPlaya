@@ -394,6 +394,7 @@ services:
     # Catalogo de valores de un campo Enum administrado (B007) -
     # pantalla "Valores": listar/cargar, renombrar etiqueta, borrar.
     Xplaya\Core\Http\Controller\SchemaFieldEnumValuesPageController: ~
+    Xplaya\Core\Http\Controller\SchemaFieldEnumSourceController: ~
     Xplaya\Core\Http\Controller\SchemaFieldEnumValueEditController: ~
     Xplaya\Core\Http\Controller\SchemaFieldEnumValueDeleteController: ~
 

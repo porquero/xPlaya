@@ -80,7 +80,7 @@ final class EntityDetailPageController
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
             'fieldFormats' => $this->fieldFormats($meta),
-            'enumLabels' => $this->enumLabels($meta),
+            'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
         ]));
     }
 
@@ -130,6 +130,57 @@ final class EntityDetailPageController
             foreach ($field->enumOptions as $option) {
                 $labels[$field->logicalName][$option->value] = $option->label;
             }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * Mismo mapa que enumLabels() (logicalName => valor crudo => etiqueta),
+     * pero para un campo Lista con entidad fuente configurada (B034,
+     * FieldDefinition::$enumSourceEntity) en vez de catálogo estático -
+     * los dos son mutuamente excluyentes por campo (ver ese docblock), así
+     * que sumar los dos mapas con "+" nunca pisa una clave con la otra.
+     * A diferencia de enumLabels(), esta SÍ hace I/O - a lo sumo un
+     * find() por campo con entidad fuente que $row realmente tenga un
+     * valor (nunca uno por fila de una lista, solo hay UNA fila acá) -
+     * mismo costo y mismo criterio que relationLabels() en
+     * EntityCreatePageController/EntityEditPageController: un valor que
+     * el actor no puede leer (o que ya no existe) simplemente no se
+     * resuelve, la plantilla cae al valor crudo.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, array<string, string>>
+     */
+    private function enumSourceLabels(EntityMeta $meta, array $row, UserContext $actor): array
+    {
+        $labels = [];
+
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Enum || $field->enumSourceEntity === null) {
+                continue;
+            }
+
+            $value = $row[$field->logicalName] ?? null;
+            if ($value === null || $value === '' || !$this->entities->has($field->enumSourceEntity)) {
+                continue;
+            }
+
+            try {
+                $targetRow = $this->dataAccess->find($field->enumSourceEntity, (string) $value, $actor);
+            } catch (AccessException) {
+                continue;
+            }
+
+            if ($targetRow === null) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($field->enumSourceEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? null;
+            $labels[$field->logicalName][(string) $value] = $labelField !== null && isset($targetRow[$labelField])
+                ? (string) $targetRow[$labelField]
+                : (string) $value;
         }
 
         return $labels;

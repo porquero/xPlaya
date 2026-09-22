@@ -1253,6 +1253,57 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     // ------------------------------------------------------------------
+    // B034 - Campo Lista: referenciar una entidad para poblar las
+    // opciones en vivo, en vez del catálogo estático de B007.
+    // ------------------------------------------------------------------
+
+    public function test_set_field_enum_source_rejects_an_unknown_entity(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'office', 'office', FieldType::Enum, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setFieldEnumSource('Vendor', 'office', 'NoExiste');
+    }
+
+    public function test_set_field_enum_source_rejects_a_non_enum_field(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->createEntity('Office', 'office_entity');
+        $this->synchronizer->addField('Vendor', 'notes', 'notes', FieldType::Text, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setFieldEnumSource('Vendor', 'notes', 'Office');
+    }
+
+    public function test_set_field_enum_source_is_reflected_in_entity_meta_and_clearing_it_restores_the_static_catalog(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->createEntity('Office', 'office_entity');
+        $this->synchronizer->addField('Vendor', 'office', 'office', FieldType::Enum, nullable: true);
+
+        // El campo ya tenía un catálogo manual cargado ANTES de apuntar a
+        // una entidad fuente - debe seguir ahí, intacto, cuando se apague
+        // la fuente más abajo.
+        $this->synchronizer->addEnumValue('Vendor', 'office', 'central', 'Casa central');
+
+        self::assertNull($this->entities->get('Vendor')->fieldByLogicalName('office')->enumSourceEntity);
+        self::assertCount(1, $this->entities->get('Vendor')->fieldByLogicalName('office')->enumOptions);
+
+        $this->synchronizer->setFieldEnumSource('Vendor', 'office', 'Office');
+
+        $field = $this->entities->get('Vendor')->fieldByLogicalName('office');
+        self::assertSame('Office', $field->enumSourceEntity);
+        self::assertSame([], $field->enumOptions, 'con entidad fuente configurada, el catálogo estático se ignora en vez de sumarse');
+
+        $this->synchronizer->setFieldEnumSource('Vendor', 'office', null);
+
+        $field = $this->entities->get('Vendor')->fieldByLogicalName('office');
+        self::assertNull($field->enumSourceEntity);
+        self::assertCount(1, $field->enumOptions, 'apagar la fuente revive el catálogo manual tal cual estaba, sin haberlo borrado');
+    }
+
+    // ------------------------------------------------------------------
     // B004 - Escritor de junction genérico para ManyToMany. A propósito
     // probado contra un par de entidades nuevo (Articulo/Etiqueta), nunca
     // contra Account/Contact - decisión explícita de Cristian de dejar esa

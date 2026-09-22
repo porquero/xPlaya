@@ -27,8 +27,8 @@
         Esto arranca un <em>expand and contract</em>: se crea un campo nuevo, se copian
         los datos en segundo plano, y recién cuando confirmes el campo viejo pasa a
         <span class="badge bg-yellow-lt">deprecated</span> — su columna y sus datos nunca se borran.
-        El nombre lógico y el tipo de <strong>{{ field }}</strong> quedan como están para siempre
-        (regla 11); esta es la única puerta para llegar a un tipo distinto. El nombre lógico y la
+        El nombre lógico y el tipo de <strong>{{ field }}</strong> quedan como están para siempre;
+        esta es la única puerta para llegar a un tipo distinto. El nombre lógico y la
         columna del campo nuevo se generan solos, combinando <code>{{ field }}</code> con el tipo que
         elijas (por ejemplo, a <code>Decimal</code> daría <code>{{ field }}Decimal</code> / columna
         <code>{{ current.columnName }}_decimal</code>) — lo único que elegís acá es el tipo.

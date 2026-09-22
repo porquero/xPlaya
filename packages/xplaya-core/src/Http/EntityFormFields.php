@@ -49,6 +49,7 @@ final class EntityFormFields
      * @param array<string, string> $relationLabels FK field logical name => pre-resolved display text for its current value - see EntityFormField's docblock
      * @param array<int, string> $editableFields From DataAccess::editableFieldNames()/creatableFieldNames() - a field not in here renders read-only
      * @param bool $recordExists false for the blank create form, where an absent $currentValues key means "nothing typed yet", not "cannot read"
+     * @param array<string, array<int, array{value: string, label: string}>> $enumSourceOptions Field logical name => live options (B034, FieldDefinition::$enumSourceEntity), pre-resolved by the controller against the current actor - same reasoning as $assignableUsers; a field not in here (or mapped to []) falls back to a plain text input, same degradation as an Enum with an empty static catalog
      * @return array<int, EntityFormField>
      */
     public function build(
@@ -58,6 +59,7 @@ final class EntityFormFields
         array $relationLabels = [],
         array $editableFields = [],
         bool $recordExists = false,
+        array $enumSourceOptions = [],
     ): array {
         $fields = [];
         $belongsToTargetsByFkField = $this->belongsToTargetsByFkField($meta);
@@ -134,6 +136,23 @@ final class EntityFormFields
                     FieldFormat::Url => 'url',
                 };
                 $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable);
+                continue;
+            }
+
+            // Un Enum con entidad fuente configurada (B034,
+            // FieldDefinition::$enumSourceEntity) se resuelve ANTES que el
+            // catálogo estático de abajo - los dos son mutuamente
+            // excluyentes (ver ese docblock), así que en la práctica nunca
+            // compiten por el mismo campo, pero el orden importa igual si
+            // alguna vez dejan de serlo. $enumSourceOptions ya viene
+            // resuelto por el controlador (mismo patrón que
+            // $assignableUsers) - esta clase sigue sin hacer ningún I/O
+            // propio. Sin ninguna opción todavía (actor sin Read sobre la
+            // entidad fuente, o esa entidad sin registros) cae al mismo
+            // `match` de abajo que cualquier otro Enum sin catálogo -
+            // degradación idéntica a assignedUserId sin candidatos.
+            if ($field->type === FieldType::Enum && $field->enumSourceEntity !== null && ($enumSourceOptions[$logicalName] ?? []) !== []) {
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $enumSourceOptions[$logicalName], editable: $editable);
                 continue;
             }
 

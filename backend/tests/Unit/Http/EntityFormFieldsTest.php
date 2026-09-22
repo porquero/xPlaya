@@ -128,6 +128,72 @@ final class EntityFormFieldsTest extends TestCase
         self::assertSame('Cuenta matriz', $byName['parentId']->relationLabel);
     }
 
+    /**
+     * B034: un campo Lista con entidad fuente (FieldDefinition::
+     * $enumSourceEntity) usa las opciones YA RESUELTAS que le llegan en
+     * $enumSourceOptions - EntityFormFields sigue sin hacer ningún I/O
+     * propio, mismo criterio que assignedUserId/$assignableUsers.
+     */
+    public function test_the_enum_source_select_widget_uses_the_pre_resolved_options(): void
+    {
+        $fields = $this->build()->build(
+            $this->vendorMetaWithEnumSource(),
+            currentValues: ['name' => 'Acme', 'office' => 'off-1'],
+            assignableUsers: [],
+            editableFields: ['name', 'office'],
+            recordExists: true,
+            enumSourceOptions: ['office' => [['value' => 'off-1', 'label' => 'Casa central'], ['value' => 'off-2', 'label' => 'Sucursal norte']]],
+        );
+        $byName = array_column($fields, null, 'name');
+
+        self::assertSame('select', $byName['office']->widget);
+        self::assertSame('off-1', $byName['office']->value);
+        self::assertSame(
+            [['value' => 'off-1', 'label' => 'Casa central'], ['value' => 'off-2', 'label' => 'Sucursal norte']],
+            $byName['office']->options,
+        );
+    }
+
+    /**
+     * Sin ninguna opción resuelta todavía (actor sin Read sobre la
+     * entidad fuente, o esa entidad sin registros) degrada a texto libre
+     * - misma degradación que un Enum con catálogo estático vacío.
+     */
+    public function test_the_enum_source_select_widget_falls_back_to_free_text_without_any_option(): void
+    {
+        $fields = $this->build()->build(
+            $this->vendorMetaWithEnumSource(),
+            currentValues: ['name' => 'Acme', 'office' => null],
+            assignableUsers: [],
+            editableFields: ['name', 'office'],
+            recordExists: true,
+            enumSourceOptions: [],
+        );
+        $byName = array_column($fields, null, 'name');
+
+        self::assertSame('text', $byName['office']->widget);
+    }
+
+    private function vendorMetaWithEnumSource(): EntityMeta
+    {
+        return new EntityMeta(
+            name: 'Vendor',
+            table: 'vendor',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: [
+                new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+                new FieldDefinition('name', 'name', FieldType::String, FieldVisibility::Standard, nullable: false),
+                new FieldDefinition('office', 'office', FieldType::Enum, FieldVisibility::Standard, enumSourceEntity: 'Office'),
+            ],
+            relations: [],
+            layout: new Layout(
+                listFields: ['name'],
+                detailFields: ['name', 'office'],
+            ),
+        );
+    }
+
     private function accountMeta(): EntityMeta
     {
         return new EntityMeta(
