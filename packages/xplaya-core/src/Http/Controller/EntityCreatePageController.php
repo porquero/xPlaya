@@ -166,6 +166,26 @@ final class EntityCreatePageController
             }
         }
 
+        // Bug real reportado por Cristian: "en el listado IdMoneda de los
+        // campos, en ninguno está cargando la moneda global". El selector
+        // de moneda de un Campo tipo Moneda (B036) es un Lista con entidad
+        // fuente 'Moneda' (B034) - NUNCA tiene $requiredDefault, así que el
+        // bucle de arriba no lo toca. withBaseCurrencyFirst() (ver
+        // enumSourceOptions() más abajo) solo reordena las OPCIONES del
+        // <select>; _form_fields.html.twig antepone su propio
+        // <option value="">—</option> de placeholder ANTES de esas
+        // opciones, sin importar el orden - sin un valor explícito acá, ese
+        // placeholder es lo que el navegador muestra seleccionado por
+        // defecto, no la primera opción real.
+        $baseCurrencyId = $this->systemSettings->getBaseCurrencyId();
+        if ($baseCurrencyId !== null) {
+            foreach ($meta->fields as $field) {
+                if ($field->type === FieldType::Enum && $field->enumSourceEntity === 'Moneda') {
+                    $values[$field->logicalName] = $baseCurrencyId;
+                }
+            }
+        }
+
         return $values;
     }
 

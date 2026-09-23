@@ -197,6 +197,25 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        // Loader pedido por Cristian, verbatim: "Agregar un loader en los
+        // modals que se usan para seleccionar registros foraneos o
+        // relacionados" - runSearch() es el UNICO punto de entrada de la
+        // busqueda para los cuatro ejemplos que dio (el modal multi
+        // "Seleccionar registros relacionados", #teams-modal, #assign-modal
+        // y el picker BelongsTo de _form_fields.html.twig): los cuatro
+        // comparten .relation-picker-search/.relation-picker-results, asi
+        // que un solo cambio aca cubre los cuatro. Se pinta ANTES del
+        // fetch, no despues - la fila de "Buscando..." reemplaza cualquier
+        // resultado previo (o el "Sin resultados."/error de la busqueda
+        // anterior) apenas arranca esta, y renderResults()/el .catch() de
+        // mas abajo la reemplazan a su vez apenas la respuesta llega, con
+        // el mismo resultsEl.innerHTML = '' que ya tenian los dos.
+        resultsEl.innerHTML = '';
+        var loading = document.createElement('div');
+        loading.className = 'list-group-item text-muted';
+        loading.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Buscando…';
+        resultsEl.appendChild(loading);
+
         var url = '/entities/' + encodeURIComponent(entity) + '/picker?q=' + encodeURIComponent(term);
 
         // El modal multi ("Seleccionar registros relacionados")

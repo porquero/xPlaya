@@ -168,6 +168,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B040: "Layout" pasa a ser un hub que agrupa Detalle y Lista; elegir qué campos muestra la vista lista de una entidad, y en qué orden (docs/56) | `Access/Contract/ListLayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoListLayoutGateway.php`, `Schema/CompositeEntityMetaProvider.php::withListColumns()`, `Admin/SchemaSynchronizer.php::setListColumns()`, `Http/Controller/SchemaEntityLayoutHubPageController.php`, `Http/Controller/SchemaEntityLayoutListPageController.php`, `Resources/views/admin/schema/{entity_layout_hub,entity_layout_list,entity_detail}.html.twig` |
 | B036 (fundacion): entidad `Moneda` (catalogo + tasa de conversion) sembrada como entidad de usuario, y `/admin/settings` ("Configuracion general") con la moneda base como primer valor global - el `FieldType::Currency` con conversion por registro del texto original de B036 queda para una fase posterior (docs/57) | `database/schema.sql` §5d/§5e (`xplaya_moneda`, `xplaya_entity_type`/`entity_definition`/`field_definition` para Moneda con `created_at` escalonado para que `name` quede como `listFields[0]`, `xplaya_role_permission` para `role-admin`, `xplaya_system_setting`), `Access/Contract/SystemSettingGatewayInterface.php`, `Infrastructure/Persistence/PdoSystemSettingGateway.php`, `Admin/SystemSettingsAdministrator.php`, `Http/Controller/SystemSettingsPageController.php`, `Resources/views/admin/settings/index.html.twig`, `DependencyInjection/CompilerPass/ConnectionIsolationPass.php` (`PdoSystemSettingGateway` en `ALLOWED`) |
 | Editor de Layout de Detalle (GridStack): filtro de texto + botón "+" para agregar un campo sin arrastrar + techo de altura con scroll propio en "Campos disponibles", para cuando hay muchos campos y no se alcanza a arrastrar uno lejano hasta la grilla; ancho estándar por fila (elipsis + `min-width: 0`) para que el botón "+" quede siempre alineado sin importar el largo del nombre, sin scroll horizontal (docs/61) | `Resources/views/admin/schema/entity_layout_detail.html.twig` (input de filtro, botón "+" por campo, `col-lg-4`), `backend/assets/app.js` (`placeAvailableField()`, `matchesAvailableFieldsFilter()`, `normalize()`), `backend/assets/styles/app.css` (`#layout-available-fields` con `max-height`/`overflow-y`/`overflow-x: hidden`, `.layout-available-field-label` con `min-width: 0`/`text-overflow: ellipsis`) |
+| Relación `BelongsTo` resuelta a su etiqueta en el detalle (antes mostraba el id crudo, ej. "Cliente id"); listado con las mismas tres resoluciones que el detalle (`enumLabels` B007, `enumSourceLabels` B034, `relationLabels` BelongsTo — antes mostraba SIEMPRE el valor crudo, ej. "campana_digital" en vez de "Campaña digital"); campos tipo Link clickeables también en el listado; loader ("Buscando…") en los cuatro modals de selección de registro relacionado/foráneo (docs/62) | `Http/Controller/EntityDetailPageController.php` (`relationLabels()` nuevo), `Http/Controller/EntityListPageController.php` (`fieldFormats()`/`enumLabels()`/`enumSourceLabels()`/`relationLabels()` nuevos, los dos últimos deduplicados por valor único entre filas), `Resources/views/entity/detail.html.twig`/`list.html.twig` (ramas nuevas en la cadena de celda), `backend/assets/app.js` (`runSearch()`) |
 | B023: picker "Equipos" del edit de User no listaba nada al hacer click, solo al escribir (docs/41 documenta la feature; el bug era del componente JS compartido) | `backend/assets/app.js` (rama `else` nueva junto al `if (modal) { shown.bs.modal ... }` ya existente - listener de `focus` con `{ once: true }` para todo picker fuera de un modal) |
 | B036 (fase 2, ajuste, docs/60): 3 pedidos en un mensaje - (1) bug real: `addCurrencyField()` solo guardaba `requiredDefault` si "Requerido" estaba tildado (`if ($required) { setFieldRequired(...) }`) - corregido; (2) precargar `requiredDefault` en el alta de un registro, para todo campo, no solo Moneda; (3) moneda base siempre primera en cualquier `<select>` de Moneda | (1) `Admin/SchemaSynchronizer.php::addCurrencyField()` (sacado el `if`), `backend/tests/Integration/SchemaSynchronizerTest.php` (test nuevo con "Requerido" sin marcar); (2) `Http/Controller/EntityCreatePageController.php::defaultValues()`; (3) `Http/Controller/{EntityCreatePageController,EntityEditPageController,SystemSettingsPageController}.php::withBaseCurrencyFirst()` |
 | B036 (fase 2, ajuste): entidad `Moneda` pasa a usar `codigo` como `listFields[0]` (en vez de `name`) via B040 (`setListColumns()`), asi que el selector de moneda de un Campo tipo Moneda y el `<select>` de moneda base en "Configuracion general" muestran el codigo ("CLP") en vez del nombre completo (docs/59) | `database/schema.sql`/`database/seed_demo.sql` (fila nueva en `xplaya_entity_list_layout`), `database/migraciones/59-moneda-listado-usa-codigo.sql` - sin cambio de codigo, el mecanismo ya existia (B040) |
@@ -712,6 +713,56 @@ disponibles" pasa de `col-lg-3` a `col-lg-4` (más aire), y
 `#layout-available-fields` suma `overflow-x: hidden` explícito - nunca
 resolver esto con una barra de scroll horizontal, pedido también
 explícito.
+
+También implementado (docs/62): Cristian, verbatim, cuatro ajustes UX en
+un mismo mensaje. (1) "Cliente id" mostraba el id crudo en el detalle de
+`SimulacionCredito` en vez del nombre - `EntityDetailPageController` no
+tenia ningun metodo que resolviera una relacion `BelongsTo` a su etiqueta
+(a diferencia de `EntityCreatePageController`/`EntityEditPageController`,
+que si tienen su propio `relationLabels()`); se agrego el mismo metodo
+aca, nueva variable de plantilla `relationLabels`, nueva rama en
+`entity/detail.html.twig` antes del `{{ value }}` final. (2) La columna
+Moneda del detalle mostraba el id crudo ("moneda-clp") en vez del codigo -
+INVESTIGADO, SIN corregir: el mecanismo que deberia resolver esto
+(`enumSourceLabels()`, B034) ya existe y no se le encontro ningun bug de
+codigo; falta que Cristian confirme en el navegador si `/entities/Moneda`
+muestra "Código"/"CLP" o "Nombre"/"Peso Chileno" como primer dato, para
+saber si es una fila de Moneda huerfana (dato) o si
+`database/migraciones/59-moneda-listado-usa-codigo.sql` nunca se aplico
+contra la base real (ver docs/62 para el detalle completo de las
+hipotesis). (3) Los campos tipo Link (Web) no eran clickeables en el
+listado, solo en el detalle - `EntityListPageController` gano su propio
+`fieldFormats()` (duplicado del de `EntityDetailPageController`, mismo
+criterio que `relationLabels()` entre Create/Edit) y
+`entity/list.html.twig` gano las mismas ramas `tel:`/`mailto:`/`http(s)`
+que el detalle ya tenia, en la columna NO-primera. (4) Loader en los
+modals de seleccion de registros relacionados (picker BelongsTo,
+"Seleccionar registros relacionados", `#assign-modal`, `#teams-modal`) -
+los cuatro comparten `runSearch()` en `app.js`
+(`.relation-picker-search`/`.relation-picker-results`), asi que un unico
+cambio ahi (pintar una fila "Buscando…" con `spinner-border` antes del
+`fetch()`) alcanzo para los cuatro. Documentado en docs/62.
+
+También implementado (docs/62, ajuste): Cristian, tras ver el punto (3)
+del docs/62 de arriba (Links clickeables en el listado): "Sigue el error
+al mostrar registro en las vistas de listas. Ocurre para campos de
+entidades foraneas y para campos tipo lista... En la entidad Cliente, el
+campo origen en la vista detalle se ve el texto 'Campaña digital' pero en
+la lista se ve el dato 'campana_digital'" - tenia razon, era un problema
+general: `entity/list.html.twig` nunca tuvo ninguna de las tres
+resoluciones de etiqueta que `entity/detail.html.twig` ya tenia
+(`enumLabels()` B007, `enumSourceLabels()` B034, `relationLabels()`
+BelongsTo) - siempre mostraba el valor crudo. `EntityListPageController`
+gano sus propias tres versiones, con una diferencia frente al detalle:
+como el listado trae hasta 200 filas de una vez, resolver campo x fila
+hubiera sido un `find()` por CELDA (`QueryCriteria::$filters` solo hace
+igualdad simple, sin variante "traeme estos N ids de un saque") - en
+cambio se junta el conjunto de valores UNICOS por campo entre TODAS las
+filas y se resuelve cada uno una sola vez. La forma del mapa de
+`relationLabels()` tambien cambia frente a su gemelo del detalle por el
+mismo motivo: `campo => valor => etiqueta` (como `enumLabels`) en vez de
+`campo => etiqueta` (una sola fila posible en el detalle). Documentado en
+docs/62.
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el

@@ -203,6 +203,8 @@
                                                 <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
                                             {%- elseif enumLabels[cell.name] is defined and enumLabels[cell.name][value] is defined -%}
                                                 {{ enumLabels[cell.name][value] }}
+                                            {%- elseif relationLabels[cell.name] is defined -%}
+                                                {{ relationLabels[cell.name] }}
                                             {%- else -%}
                                                 {{ value }}
                                             {%- endif -%}

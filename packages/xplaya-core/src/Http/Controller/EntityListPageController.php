@@ -14,7 +14,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -74,6 +79,10 @@ final class EntityListPageController
             'limit' => $limit,
             'offset' => $offset,
             'search' => $search,
+            'fieldFormats' => $this->fieldFormats($meta),
+            'enumLabels' => $this->enumLabels($meta),
+            'enumSourceLabels' => $this->enumSourceLabels($meta, $result->rows, $actor),
+            'relationLabels' => $this->relationLabels($meta, $result->rows, $actor),
             // B003: "Nuevo"/"Editar" ya no se muestran siempre - antes el
             // actor recien se enteraba de que no tenia el permiso al
             // enviar. canCreate es preciso (entidad completa, sin fila de
@@ -102,5 +111,199 @@ final class EntityListPageController
             // B032) no hay nada que ejecutar, así que ni se ofrece.
             'canRunFormula' => $meta->formula !== null && $this->dataAccess->canEditAny($type, $actor),
         ]));
+    }
+
+    /**
+     * Nombre logico => 'phone'/'email'/'url' para todo campo String con
+     * FieldFormat seteado - mismo metodo, casi al caracter, que
+     * EntityDetailPageController::fieldFormats() (duplicado a proposito,
+     * mismo criterio que relationLabels() entre EntityCreatePageController/
+     * EntityEditPageController): entity/list.html.twig lo usa para pintar
+     * una celda como link `tel:`/`mailto:`/`http(s)` en vez de texto
+     * plano - pedido explicito de Cristian: "En el listado, los campos
+     * tipo Link deben ser clickeables tambien" (el detalle ya lo hacia
+     * desde antes, el listado no).
+     *
+     * @return array<string, string>
+     */
+    private function fieldFormats(EntityMeta $meta): array
+    {
+        $formats = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type === FieldType::String && $field->format !== null) {
+                $formats[$field->logicalName] = $field->format->value;
+            }
+        }
+
+        return $formats;
+    }
+
+    /**
+     * Nombre logico => (valor crudo => etiqueta) para todo campo `Enum`
+     * administrado CON catalogo cargado (B007) - mismo metodo, sin ningun
+     * cambio, que EntityDetailPageController::enumLabels() (duplicado a
+     * proposito, mismo criterio que fieldFormats() de arriba). Pura
+     * metadata de $meta, sin I/O - por eso no hace falta $rows para
+     * armarlo, a diferencia de enumSourceLabels()/relationLabels() de mas
+     * abajo.
+     *
+     * Bug que este metodo corrige - pedido explicito de Cristian, verbatim:
+     * "Sigue el error al mostrar registro en las vistas de listas. Ocurre
+     * para campos de entidades foraneas y para campos tipo lista... En la
+     * entidad Cliente, el campo origen en la vista detalle se ve el texto
+     * 'Campaña digital' pero en la lista se ve el dato 'campana_digital'".
+     * entity/list.html.twig nunca tuvo NINGUNA de las tres resoluciones de
+     * etiqueta que entity/detail.html.twig ya tenia (enumLabels,
+     * enumSourceLabels, relationLabels) - el listado, a diferencia del
+     * detalle, jamas paso por B007 en absoluto, mostrando siempre el valor
+     * crudo de catalogo ("campana_digital") en vez de su etiqueta.
+     *
+     * @return array<string, array<string, string>>
+     */
+    private function enumLabels(EntityMeta $meta): array
+    {
+        $labels = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Enum || $field->enumOptions === []) {
+                continue;
+            }
+
+            foreach ($field->enumOptions as $option) {
+                $labels[$field->logicalName][$option->value] = $option->label;
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * Mismo mapa que enumLabels() de arriba (logicalName => valor crudo =>
+     * etiqueta), pero para un campo Lista con entidad fuente configurada
+     * (B034, FieldDefinition::$enumSourceEntity) - los dos son mutuamente
+     * excluyentes por campo, asi que sumar los dos mapas nunca pisa una
+     * clave con la otra (ver el mismo comentario en
+     * EntityDetailPageController::enumSourceLabels()).
+     *
+     * A diferencia de la version del detalle (una sola fila, un find() por
+     * campo con valor), esta pagina puede traer hasta MAX_LIMIT filas a la
+     * vez - resolver campo x fila uno por uno serfa un find() por CELDA.
+     * En cambio, se junta el conjunto de valores UNICOS que aparecen en
+     * TODAS las filas para cada campo, y se resuelve cada valor unico una
+     * sola vez (find() no tiene una variante "traeme estos N ids de un
+     * saque" - QueryCriteria::$filters solo hace igualdad simple, ver su
+     * docblock) - el costo real es como maximo un find() por (campo,
+     * valor distinto), nunca por (campo, fila).
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<string, array<string, string>>
+     */
+    private function enumSourceLabels(EntityMeta $meta, array $rows, UserContext $actor): array
+    {
+        $labels = [];
+
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Enum || $field->enumSourceEntity === null) {
+                continue;
+            }
+
+            if (!$this->entities->has($field->enumSourceEntity)) {
+                continue;
+            }
+
+            $values = [];
+            foreach ($rows as $row) {
+                $value = $row[$field->logicalName] ?? null;
+                if ($value !== null && $value !== '') {
+                    $values[(string) $value] = true;
+                }
+            }
+
+            if ($values === []) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($field->enumSourceEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? null;
+            if ($labelField === null) {
+                continue;
+            }
+
+            foreach (array_keys($values) as $value) {
+                try {
+                    $targetRow = $this->dataAccess->find($field->enumSourceEntity, $value, $actor);
+                } catch (AccessException) {
+                    continue;
+                }
+
+                if ($targetRow === null || !isset($targetRow[$labelField])) {
+                    continue;
+                }
+
+                $labels[$field->logicalName][$value] = (string) $targetRow[$labelField];
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * Nombre logico del campo FK ("{relacion}Id") => (valor crudo =>
+     * etiqueta), para toda relacion `BelongsTo` que alguna fila de $rows
+     * tenga con un valor cargado - misma resolucion que
+     * EntityDetailPageController::relationLabels(), pero indexada tambien
+     * por valor (no solo por campo) porque, a diferencia del detalle, aca
+     * CADA FILA puede tener un valor distinto para el mismo campo. Mismo
+     * criterio de deduplicacion por valor unico que enumSourceLabels() de
+     * arriba - un find() por (relacion, valor distinto), nunca por
+     * (relacion, fila).
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<string, array<string, string>>
+     */
+    private function relationLabels(EntityMeta $meta, array $rows, UserContext $actor): array
+    {
+        $labels = [];
+
+        foreach ($meta->relations as $relation) {
+            if ($relation->type !== RelationType::BelongsTo) {
+                continue;
+            }
+
+            $fkField = $relation->name . 'Id';
+
+            $values = [];
+            foreach ($rows as $row) {
+                $value = $row[$fkField] ?? null;
+                if ($value !== null && $value !== '') {
+                    $values[(string) $value] = true;
+                }
+            }
+
+            if ($values === []) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($relation->targetEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? null;
+            if ($labelField === null) {
+                continue;
+            }
+
+            foreach (array_keys($values) as $value) {
+                try {
+                    $targetRow = $this->dataAccess->find($relation->targetEntity, $value, $actor);
+                } catch (AccessException) {
+                    continue;
+                }
+
+                if ($targetRow === null || !isset($targetRow[$labelField])) {
+                    continue;
+                }
+
+                $labels[$fkField][$value] = (string) $targetRow[$labelField];
+            }
+        }
+
+        return $labels;
     }
 }

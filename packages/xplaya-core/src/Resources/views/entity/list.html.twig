@@ -147,6 +147,26 @@
                                     {% for column in columns %}
                                         <td>
                                             {%- set value = row[column] ?? null -%}
+                                            {#- Resuelve la MISMA etiqueta que entity/detail.html.twig ya
+                                               resuelve para este mismo campo (B007/enumLabels, B034/
+                                               enumSourceLabels, relacion BelongsTo/relationLabels) - el
+                                               listado, a diferencia del detalle, nunca habia pasado por
+                                               ninguna de las tres, mostrando siempre el valor crudo de
+                                               catalogo/id (pedido explicito de Cristian: "el campo origen
+                                               en la vista detalle se ve 'Campaña digital' pero en la lista
+                                               se ve 'campana_digital'"). Se resuelve ACA, antes de decidir
+                                               que pintar, para que tanto la primera columna (el link a
+                                               detalle) como cualquier otra compartan el mismo valor ya
+                                               resuelto. Un valor que no aparece en ningun mapa (o vacio de
+                                               entrada) simplemente no se toca - cae al valor crudo, mismo
+                                               criterio "revelar lo minimo" que ya usa el resto del motor. #}
+                                            {%- if value is not null and value != '' and enumLabels[column] is defined and enumLabels[column][value] is defined -%}
+                                                {%- set value = enumLabels[column][value] -%}
+                                            {%- elseif value is not null and value != '' and enumSourceLabels[column] is defined and enumSourceLabels[column][value] is defined -%}
+                                                {%- set value = enumSourceLabels[column][value] -%}
+                                            {%- elseif value is not null and value != '' and relationLabels[column] is defined and relationLabels[column][value] is defined -%}
+                                                {%- set value = relationLabels[column][value] -%}
+                                            {%- endif -%}
                                             {%- if loop.first -%}
                                                 {#- La primera columna de listFields es siempre el campo
                                                    identificador del registro (name, firstName, etc. - ver
@@ -165,6 +185,12 @@
                                                 <span class="badge bg-red-lt">No</span>
                                             {%- elseif value is null or value == '' -%}
                                                 <span class="text-muted">—</span>
+                                            {%- elseif fieldFormats[column] is defined and fieldFormats[column] == 'phone' -%}
+                                                <a href="tel:{{ value }}">{{ value }}</a>
+                                            {%- elseif fieldFormats[column] is defined and fieldFormats[column] == 'email' -%}
+                                                <a href="mailto:{{ value }}">{{ value }}</a>
+                                            {%- elseif fieldFormats[column] is defined and fieldFormats[column] == 'url' -%}
+                                                <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
                                             {%- else -%}
                                                 {{ value }}
                                             {%- endif -%}

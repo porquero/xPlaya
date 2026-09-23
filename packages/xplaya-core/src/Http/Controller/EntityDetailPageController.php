@@ -82,6 +82,7 @@ final class EntityDetailPageController
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'moneyFields' => $this->moneyFields($meta),
+            'relationLabels' => $this->relationLabels($meta, $row, $actor),
         ]));
     }
 
@@ -226,6 +227,72 @@ final class EntityDetailPageController
             $labels[$field->logicalName][(string) $value] = $labelField !== null && isset($targetRow[$labelField])
                 ? (string) $targetRow[$labelField]
                 : (string) $value;
+        }
+
+        return $labels;
+    }
+
+    /**
+     * Nombre logico del campo FK ("{relacion}Id") => etiqueta del registro
+     * destino, para toda relacion `BelongsTo` que $row tenga con un valor
+     * cargado - pedido explicito de Cristian: "En la vista detalle en
+     * SimulacionCredito el 'Cliente id' se ve como ID, debe verse su dato
+     * (name)". Mismo patron, casi al caracter, que
+     * EntityCreatePageController::relationLabels()/
+     * EntityEditPageController::relationLabels() - la diferencia es que
+     * esos dos resuelven $currentValues (lo que el actor esta por guardar,
+     * o lo que ya trae el formulario de edicion) y este resuelve $row (el
+     * registro ya guardado que se esta mostrando) - por lo demas, identico:
+     * un find() por relacion con valor, etiqueta = primer campo de listado
+     * del destino (mismo campo que relatedSections()/enumSourceLabels() ya
+     * usan), y "no se resuelve" (relacion sin valor, actor sin Read sobre
+     * el destino, o fila destino borrada despues) simplemente no entra al
+     * mapa - entity/detail.html.twig cae a `{{ value }}` (el id crudo)
+     * exactamente igual que antes de que este metodo existiera, nunca a un
+     * texto inventado.
+     *
+     * A diferencia de enumSourceLabels() (Enum con entidad fuente, B034),
+     * esto es para una relacion BelongsTo de verdad
+     * (Access\Meta\RelationDefinition, RelationType::BelongsTo) - los dos
+     * mecanismos son independientes, un campo nunca es de los dos tipos a
+     * la vez, asi que no hay ninguna clave que puedan pisarse entre si (van
+     * a variables de plantilla separadas de todas formas).
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, string>
+     */
+    private function relationLabels(EntityMeta $meta, array $row, UserContext $actor): array
+    {
+        $labels = [];
+
+        foreach ($meta->relations as $relation) {
+            if ($relation->type !== RelationType::BelongsTo) {
+                continue;
+            }
+
+            $fkField = $relation->name . 'Id';
+            $value = $row[$fkField] ?? null;
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            try {
+                $targetRow = $this->dataAccess->find($relation->targetEntity, (string) $value, $actor);
+            } catch (AccessException) {
+                continue;
+            }
+
+            if ($targetRow === null) {
+                continue;
+            }
+
+            $targetMeta = $this->entities->get($relation->targetEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? null;
+            if ($labelField === null || !isset($targetRow[$labelField])) {
+                continue;
+            }
+
+            $labels[$fkField] = (string) $targetRow[$labelField];
         }
 
         return $labels;

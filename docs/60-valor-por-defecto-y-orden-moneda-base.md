@@ -122,6 +122,39 @@ solo el orden en pantalla. Tampoco valida ni fuerza que la moneda base
 tenga que ser la elegida - sigue siendo una lista común, la moneda base
 solo se garantiza arriba de todo.
 
+## Punto 3, segunda vuelta: el orden no alcanzaba, faltaba el valor seleccionado
+
+Cristian, verbatim, tras probar lo de arriba: "Revisa la selección de la
+moneda global en el listado IdMoneda de los campos, en ninguno está
+cargando la moneda global".
+
+`withBaseCurrencyFirst()` (arriba) solo reordena las OPCIONES del
+`<select>` - nunca decidió cuál queda seleccionada. Eso dependía de
+`EntityFormFields::build()`, que arma cada `EntityFormField` con
+`$value = $currentValues[$logicalName] ?? null`, y en el alta EN BLANCO
+`$currentValues` nunca traía nada para el selector de moneda (a
+diferencia del monto, que sí tiene `requiredDefault`). Con `$value` en
+`null`, ninguna opción matcheaba en la plantilla
+(`entity/_form_fields.html.twig`), así que quedaba seleccionado el
+`<option value="">—</option>` de placeholder que esa plantilla antepone
+SIEMPRE, antes del bucle de opciones - sin importar qué tan arriba
+hubiera quedado la moneda base gracias al punto de arriba. Reordenar la
+lista nunca iba a alcanzar por sí solo: hacía falta, además, decirle al
+formulario cuál va seleccionada.
+
+**Corrección**: `EntityCreatePageController::defaultValues()` (el mismo
+método del punto 2) ahora también precarga la moneda base
+(`SystemSettingsAdministrator::getBaseCurrencyId()`) en todo campo Lista
+con entidad fuente `'Moneda'` - un caso aparte del bucle de
+`requiredDefault`, porque ese campo nunca tiene uno propio. Deliberadamente
+solo en el alta en blanco, igual que el resto de `defaultValues()`: el
+re-render tras un error ya trae en `$data` lo que el actor tipeó, y el
+formulario de EDICIÓN de un registro existente queda fuera de esto por
+el mismo motivo que el punto 2 (ver "Deliberadamente fuera de esta
+versión" más abajo) - un registro ya guardado, con su selector de moneda
+en blanco a propósito, no debería verse forzado a la moneda base solo
+por abrir "Editar".
+
 ## Deliberadamente fuera de esta versión
 
 - Ningún cambio en el formulario de EDICIÓN de un registro existente
