@@ -89,7 +89,7 @@ final class SchemaEntityLayoutListPageController
         try {
             $this->synchronizer->setListColumns($entity, $columns);
 
-            return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_layout', ['entity' => $entity]));
+            return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
             return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout_list.html.twig', [
                 'meta' => $meta,

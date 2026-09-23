@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Xplaya\Tests\Unit\Schema;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
+use Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Schema\CompositeEntityMetaProvider;
 use Xplaya\Core\Schema\DbEntityMetaProvider;
@@ -104,6 +107,58 @@ final class CompositeEntityMetaProviderTest extends TestCase
         };
     }
 
+    /**
+     * Columnas compactas (B041, tabla del hijo en la vista del padre) -
+     * vacío salvo que un test pase $columnsByEntity, mismo criterio que
+     * fakeListLayouts().
+     *
+     * @param array<string, array<int, string>> $columnsByEntity
+     */
+    private function fakeSmallListLayouts(array $columnsByEntity = []): SmallListLayoutGatewayInterface
+    {
+        return new class($columnsByEntity) implements SmallListLayoutGatewayInterface {
+            public function __construct(private readonly array $columnsByEntity)
+            {
+            }
+
+            public function findAll(): array
+            {
+                return $this->columnsByEntity;
+            }
+
+            public function save(string $entityName, array $columns): void
+            {
+            }
+        };
+    }
+
+    /** Nunca guarda un detalle compacto (B041) en estos tests - siempre vacío (fallback automático en todos los casos). */
+    private function fakeSmallDetailLayouts(): SmallDetailLayoutGatewayInterface
+    {
+        return new class implements SmallDetailLayoutGatewayInterface {
+            public function findAll(): array
+            {
+                return [];
+            }
+
+            public function save(string $entityName, array $rows): void
+            {
+            }
+        };
+    }
+
+    /**
+     * B042: CompositeEntityMetaProvider::$cache real (no un fake) - ArrayAdapter
+     * es la propia implementacion en memoria de Symfony, sin tocar disco, la
+     * misma que Symfony recomienda para tests. Una instancia nueva por
+     * llamada (igual que cualquier otro fake de este archivo) para que
+     * ningun test filtre su cache al siguiente.
+     */
+    private function fakeCache(): ArrayAdapter
+    {
+        return new ArrayAdapter();
+    }
+
     /** Nunca declara relaciones en estos tests - siempre vacío. */
     private function fakeRelations(): RelationGatewayInterface
     {
@@ -141,6 +196,9 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
         );
 
         self::assertTrue($composite->has('Task'));
@@ -175,6 +233,9 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
         );
 
         $task = $composite->get('Task');
@@ -196,6 +257,9 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
         );
 
         $this->expectException(UnknownEntityException::class);
@@ -211,6 +275,9 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
         );
 
         self::assertSame($composite->get('Task'), $composite->get('Task'));
@@ -232,6 +299,9 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(['Task' => ['name', 'assignedUserId']]),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
         );
 
         $task = $composite->get('Task');
@@ -250,11 +320,85 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(['OtherEntity' => ['x']]),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
         );
 
         $task = $composite->get('Task');
 
         self::assertSame(['name', 'status', 'dateEnd', 'assignedUserId'], $task->layout->listFields);
+    }
+
+    /**
+     * B042: dos instancias de CompositeEntityMetaProvider que comparten el
+     * mismo pool de cache (como pasaria entre dos requests HTTP distintos,
+     * cada uno con su propio contenedor pero el mismo cache.app en disco)
+     * NO deberian repetir la consulta a ListLayoutGatewayInterface::findAll()
+     * - la segunda instancia tiene que resolver desde cache, no desde el
+     * gateway. Un contador manual en vez de un mock de PHPUnit, mismo
+     * criterio "PHP puro" que el resto de este archivo.
+     */
+    public function test_a_second_provider_sharing_the_same_cache_pool_does_not_repeat_the_query(): void
+    {
+        $countingListLayouts = new class implements ListLayoutGatewayInterface {
+            public int $calls = 0;
+
+            public function findAll(): array
+            {
+                ++$this->calls;
+
+                return [];
+            }
+
+            public function save(string $entityName, array $columns): void
+            {
+            }
+        };
+        $sharedCache = $this->fakeCache();
+
+        $first = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $countingListLayouts,
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $sharedCache,
+        );
+        $first->get('Task');
+        self::assertSame(1, $countingListLayouts->calls, 'la primera instancia si consulta - todavia no hay nada en cache');
+
+        $second = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $countingListLayouts,
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $sharedCache,
+        );
+        $second->get('Task');
+        self::assertSame(1, $countingListLayouts->calls, 'la segunda instancia resuelve desde el cache compartido, no repite la consulta');
+
+        $second->invalidate();
+        $third = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $countingListLayouts,
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $sharedCache,
+        );
+        $third->get('Task');
+        self::assertSame(2, $countingListLayouts->calls, 'invalidate() vacia el cache compartido - la proxima instancia vuelve a consultar');
     }
 }
 

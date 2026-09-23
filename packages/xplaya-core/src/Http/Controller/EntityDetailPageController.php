@@ -453,7 +453,7 @@ final class EntityDetailPageController
      * silently omitted rather than shown empty or erroring the whole page -
      * same "reveal nothing extra" instinct as find()'s 404 above.
      *
-     * @return array<int, array{name: string, targetEntity: string, rows: array<int, array{id: string, label: string}>, total: int}>
+     * @return array<int, array{name: string, targetEntity: string, columns: array<int, string>, rows: array<int, array{id: string, cells: array<int, string>}>, total: int, canCreateChild: bool, canEditChild: bool}>
      */
     private function relatedSections(EntityMeta $meta, string $type, string $id, UserContext $actor): array
     {
@@ -485,12 +485,29 @@ final class EntityDetailPageController
             }
 
             $targetMeta = $this->entities->get($relation->targetEntity);
-            $labelField = $targetMeta->layout->listFields[0] ?? null;
+
+            // B041: la tabla compacta ahora muestra TODAS las columnas de
+            // $targetMeta->smallListFields (ya resuelto por EntityMeta -
+            // ver su docblock: lo que la *Definition de código declaró, o
+            // 'name'/'description' filtrado contra los campos reales), en
+            // vez de una sola etiqueta armada a partir de listFields[0].
+            // Sin ninguna columna configurable (entidad sin 'name' ni
+            // 'description', y sin declarar la suya propia) se cae al
+            // mismo listFields[0] de siempre, para no dejar la sección
+            // completamente en blanco.
+            $columns = $targetMeta->smallListFields;
+            if ($columns === []) {
+                $fallbackField = $targetMeta->layout->listFields[0] ?? null;
+                $columns = $fallbackField !== null ? [$fallbackField] : [];
+            }
 
             $rows = array_map(
                 static fn (array $targetRow): array => [
                     'id' => (string) $targetRow['id'],
-                    'label' => $labelField !== null && isset($targetRow[$labelField]) ? (string) $targetRow[$labelField] : (string) $targetRow['id'],
+                    'cells' => array_map(
+                        static fn (string $field): string => isset($targetRow[$field]) ? (string) $targetRow[$field] : '',
+                        $columns,
+                    ),
                 ],
                 $result->rows,
             );
@@ -498,8 +515,30 @@ final class EntityDetailPageController
             $sections[] = [
                 'name' => $relation->name,
                 'targetEntity' => $relation->targetEntity,
+                'columns' => $columns,
                 'rows' => $rows,
                 'total' => $result->total,
+                // B037: "Nuevo {hijo}" solo tiene sentido para el caso FK
+                // (crear un hijo y asociarlo automaticamente es asignarle
+                // su propio campo FK, algo que ManyToMany no tiene - ver
+                // el docblock de EntityCreatePageController::
+                // parentContext()) y solo si el actor puede de verdad
+                // crear esa entidad (DataAccess::creatableFieldNames(),
+                // mismo criterio "revelar lo minimo" que canCreate en
+                // EntityListPageController) - un rol de solo lectura sobre
+                // el hijo no ve el boton.
+                'canCreateChild' => $isForeignKeyHasMany && $this->dataAccess->creatableFieldNames($relation->targetEntity, $actor) !== [],
+                // B041: "Editar" en modal por fila - mismo caso FK que
+                // canCreateChild de arriba (editar un hijo en un modal
+                // embebido necesita el mismo contexto de padre/relación
+                // recíproca que EntityCreatePageController::parentContext()
+                // ya exige para crear). A diferencia de canCreateChild, no
+                // se filtra por creatableFieldNames acá: un actor sin
+                // ningún campo editable igual puede abrir el modal y ver
+                // el formulario en solo lectura (mismo comportamiento que
+                // la pantalla de edición de página completa) - el enforcement
+                // real sigue siendo DataAccess::update().
+                'canEditChild' => $isForeignKeyHasMany,
             ];
         }
 

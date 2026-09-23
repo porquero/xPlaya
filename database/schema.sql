@@ -880,6 +880,53 @@ CREATE TABLE xplaya_entity_list_layout (
     PRIMARY KEY (entity_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- B041: que columnas muestra la tabla COMPACTA de una entidad cuando
+-- aparece como HIJO en la vista de un padre (panel de registros
+-- relacionados, EntityDetailPageController::relatedSections()) - pedido
+-- de Cristian: "Agrega otra configuracion para layout/smallList. Esta es
+-- la que se muestra en la vista de la entidad Padre". Misma forma que
+-- xplaya_entity_list_layout de arriba (array ordenado de nombres de
+-- campo, sin ancho ni filas), tabla propia, independiente de
+-- xplaya_entity_list_layout (esa es la vista lista PROPIA de la entidad)
+-- y de xplaya_entity_definition (Access/Contract/SmallListLayoutGatewayInterface).
+-- Una entidad sin fila aca usa el default automatico que
+-- Access/Meta/EntityMeta ya resuelve sola: EntityMeta::DEFAULT_SMALL_FIELDS
+-- ('name', 'description') filtrado contra los campos reales de la
+-- entidad, o Access/Meta/Layout::$smallListFields si su *Definition de
+-- codigo declaro el suyo propio - el fallback lo arma EntityMeta, nunca
+-- esta tabla ni ninguna plantilla.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_entity_small_list_layout (
+    entity_name  VARCHAR(100) NOT NULL,
+    columns      JSON         NOT NULL,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- B041: el arbol de filas/celdas del formulario COMPACTO que se usa
+-- dentro del modal de crear/editar un hijo desde la vista de un padre
+-- (EntityCreatePageController/EntityEditPageController cuando hay
+-- parentContext) - pedido de Cristian: "Agrega otra configuracion para
+-- layout/smallDetail. Esta es la que se muestra en la vista de la
+-- entidad Padre en el modal para crear o editar". Misma forma que
+-- xplaya_entity_layout de arriba, tabla propia, independiente de ese
+-- (ese es el formulario de pantalla COMPLETA) y de
+-- xplaya_entity_definition (Access/Contract/SmallDetailLayoutGatewayInterface).
+-- Una entidad sin fila aca usa el mismo default automatico que
+-- xplaya_entity_small_list_layout de arriba - un campo por fila, ancho
+-- completo (Access/Meta/DetailLayout::fallbackFromFieldNames()).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_entity_small_detail_layout (
+    entity_name  VARCHAR(100) NOT NULL,
+    layout       JSON         NOT NULL,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Moneda: "codigo" (CLP, USD, ...) pasa a ser listFields[0] en vez de
 -- "name" (Peso Chileno, Dolar estadounidense, ...) - pedido explicito de
 -- Cristian, "usa el codigo para mostrar en las opciones". listFields[0]

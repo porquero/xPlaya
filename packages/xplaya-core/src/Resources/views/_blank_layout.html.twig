@@ -1,0 +1,27 @@
+{# B037: layout minimo para una pantalla que se abre DENTRO de un iframe
+   (el formulario de alta de un "hijo" embebido en el modal "Nuevo {hijo}"
+   del panel de registros relacionados) - a diferencia de _app_layout.html.twig,
+   sin sidebar ni topbar: esos ya los tiene la pagina de arriba (el padre),
+   repetirlos adentro del iframe seria un segundo menu de navegacion
+   completo encerrado en una ventanita de 480px de alto, sin ningun uso
+   posible ahi adentro. Extiende base.html.twig directamente (no
+   _app_layout.html.twig) para seguir trayendo el mismo Tabler/app.js/tema
+   que el resto del sitio - cualquier picker de relacion que el formulario
+   embebido necesite (un campo BelongsTo del hijo hacia una tercera
+   entidad) sigue funcionando igual, mismo componente compartido. #}
+{% extends '@XplayaCore/base.html.twig' %}
+
+{% block body %}
+    <div class="container-xl py-3">
+        {% for label, messages in app.flashes %}
+            {% for message in messages %}
+                <div class="alert alert-{{ label == 'error' ? 'danger' : 'success' }} alert-dismissible" role="alert">
+                    {{ message }}
+                    <a class="btn-close" data-bs-dismiss="alert" aria-label="close"></a>
+                </div>
+            {% endfor %}
+        {% endfor %}
+
+        {% block content %}{% endblock %}
+    </div>
+{% endblock %}

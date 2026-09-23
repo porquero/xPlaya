@@ -191,6 +191,30 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // B037: el iframe del modal "Nuevo {hijo}" (entity/detail.html.twig)
+    // no trae "src" en el markup - se carga recien al ABRIR el modal
+    // (shown.bs.modal) y se descarga a "about:blank" al CERRARLO
+    // (hidden.bs.modal), mismo "cada apertura arranca de cero" que ya
+    // aplica al resto de los pickers de este archivo (ver el comentario
+    // grande mas arriba sobre shown.bs.modal). Sin esto, el formulario de
+    // alta se cargaria una vez por cada seccion de registros relacionados
+    // que la pagina tenga, en cuanto el detalle termina de renderizar -
+    // nunca al abrir el modal - y un alta a medio llenar seguiria ahi la
+    // proxima vez que el actor abriera el mismo modal sin haber guardado.
+    document.querySelectorAll('.create-child-frame').forEach(function (iframe) {
+        var modal = iframe.closest('.modal');
+        if (!modal) {
+            return;
+        }
+
+        modal.addEventListener('shown.bs.modal', function () {
+            iframe.src = iframe.getAttribute('data-src');
+        });
+        modal.addEventListener('hidden.bs.modal', function () {
+            iframe.src = 'about:blank';
+        });
+    });
+
     function runSearch(input, resultsEl, term) {
         var entity = input.getAttribute('data-target-entity');
         if (!entity) {

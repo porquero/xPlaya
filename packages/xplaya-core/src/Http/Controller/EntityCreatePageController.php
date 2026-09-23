@@ -24,6 +24,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
@@ -88,12 +89,44 @@ final class EntityCreatePageController
         $meta = $this->entities->get($type);
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
 
+        // B037: presente solo cuando este alta se abrio desde el boton
+        // "Nuevo {hijo}" del panel de registros relacionados de un padre -
+        // ver el docblock de parentContext() para la validacion completa.
+        // Se resuelve UNA sola vez, antes de distinguir GET/POST, porque
+        // las tres ramas de abajo lo necesitan.
+        $parentContext = $this->parentContext($request, $meta, $actor);
+        $lockedFields = $parentContext !== null ? [$parentContext['fkField']] : [];
+
+        // B041, pedido de Cristian: "layout/smallDetail... la que se
+        // muestra en la vista de la entidad Padre en el modal para crear
+        // o editar" - embebido (parentContext !== null) el formulario usa
+        // el arbol COMPACTO ($meta->smallDetailLayout) en vez del completo
+        // ($meta->detailLayout); fuera de un modal, sin ningun cambio. Ver
+        // withDetailLayoutOverride() mas abajo - EntityFormFields::build()
+        // y $formMeta->detailLayout->rows son los DOS puntos que leen esto,
+        // asi que $formMeta (nunca $meta) es lo que se les pasa de aca en
+        // adelante.
+        $formMeta = $parentContext !== null
+            ? $this->withDetailLayoutOverride($meta, $meta->smallDetailLayout)
+            : $meta;
+
         if ($request->isMethod('POST')) {
             if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_entity_create', (string) $request->request->get('_csrf_token')))) {
                 throw new InvalidCsrfTokenException('Invalid CSRF token.');
             }
 
             $data = $this->payloadFromForm($request, $meta);
+
+            // El campo bloqueado nunca se deja en manos de lo que haya
+            // viajado en el input oculto - se pisa siempre con el id ya
+            // validado por parentContext() (actor con Read confirmado
+            // sobre ESE padre en particular), para que alguien editando el
+            // POST a mano en las herramientas de desarrollador nunca pueda
+            // asociar el alta a un padre distinto del que esta pantalla en
+            // realidad mostro.
+            if ($parentContext !== null) {
+                $data[$parentContext['fkField']] = $parentContext['id'];
+            }
 
             try {
                 $id = $this->dataAccess->create($type, $data, $actor);
@@ -109,30 +142,56 @@ final class EntityCreatePageController
                     }
                 }
 
+                // B037: este alta corre DENTRO del iframe del modal "Nuevo
+                // {hijo}" - un RedirectResponse normal navegaria el IFRAME
+                // al detalle del hijo recien creado (con su propio
+                // sidebar/topbar, adentro de la ventanita del modal). En
+                // cambio, se devuelve una pagina chica que redirige la
+                // ventana de ARRIBA al detalle del PADRE - el modal
+                // desaparece solo porque la pagina que lo contenia dejo de
+                // existir.
+                if ($parentContext !== null) {
+                    return new Response($this->twig->render('@XplayaCore/entity/_embedded_create_success.html.twig', [
+                        'redirectUrl' => $this->router->generate('xplaya_entity_detail', ['type' => $parentContext['type'], 'id' => $parentContext['id']]),
+                    ]));
+                }
+
                 return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
             } catch (AccessException $e) {
                 $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
-                $fields = $this->formFields->build($meta, $data, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $data, $actor), $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
+                $relationLabelsForForm = $this->relationLabels($meta, $data, $actor);
+                if ($parentContext !== null) {
+                    $relationLabelsForForm[$parentContext['fkField']] = $parentContext['label'];
+                }
+                $fields = $this->formFields->build($formMeta, $data, $this->assignableUsers($meta, $actor), $relationLabelsForForm, $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
 
                 return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
                     'type' => $type,
                     'fields' => $fields,
                     'fieldsByName' => array_column($fields, null, 'name'),
-                    'layoutRows' => $meta->detailLayout->rows,
+                    'layoutRows' => $formMeta->detailLayout->rows,
                     'error' => $e->getMessage(),
+                    'parentContext' => $parentContext,
                 ]));
             }
         }
 
         $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
-        $fields = $this->formFields->build($meta, $this->defaultValues($meta), $this->assignableUsers($meta, $actor), editableFields: $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
+        $defaultValues = $this->defaultValues($meta);
+        $relationLabelsForForm = [];
+        if ($parentContext !== null) {
+            $defaultValues[$parentContext['fkField']] = $parentContext['id'];
+            $relationLabelsForForm[$parentContext['fkField']] = $parentContext['label'];
+        }
+        $fields = $this->formFields->build($formMeta, $defaultValues, $this->assignableUsers($meta, $actor), $relationLabelsForForm, editableFields: $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
 
         return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
             'type' => $type,
             'fields' => $fields,
             'fieldsByName' => array_column($fields, null, 'name'),
-            'layoutRows' => $meta->detailLayout->rows,
+            'layoutRows' => $formMeta->detailLayout->rows,
             'error' => null,
+            'parentContext' => $parentContext,
         ]));
     }
 
@@ -290,6 +349,133 @@ final class EntityCreatePageController
         }
 
         return $labels;
+    }
+
+    /**
+     * (B041) Construye una EntityMeta nueva con $detailLayout reemplazado
+     * por el árbol que se le pase - mismo patrón que ya usan los
+     * reconstructores privados de Schema\CompositeEntityMetaProvider
+     * (withDetailLayout(), etc.): EntityMeta es inmutable, así que
+     * "cambiar" un campo siempre es construir una instancia nueva con todo
+     * lo demás igual. Copia privada propia en vez de un método compartido,
+     * mismo criterio de duplicación que ya rige entre este controlador y
+     * EntityEditPageController (assignableUsers()/relationLabels()/
+     * enumSourceOptions() están duplicados ahí también) - EntityEditPageController
+     * tiene su propia copia idéntica.
+     */
+    private function withDetailLayoutOverride(EntityMeta $meta, DetailLayout $override): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            $meta->layout,
+            $meta->formula,
+            $override,
+            searchFields: $meta->searchFields,
+            smallDetailLayout: $meta->smallDetailLayout,
+        );
+    }
+
+    /**
+     * B037: valida los tres parámetros de query opcionales que arma el
+     * botón "Nuevo {hijo}" del panel de registros relacionados de un
+     * padre (entity/detail.html.twig, EntityDetailPageController::
+     * relatedSections()) - parentType/parentId/parentRelation. Null ante
+     * CUALQUIER cosa que no cierre perfecto (alguno ausente, la relación
+     * no existe, no es un HasMany sin junction que apunte a ESTE $type,
+     * el hijo no tiene ninguna relación BelongsTo recíproca hacia el
+     * padre, o el actor no puede leer esa fila puntual) - un alta común
+     * no sabe nada de esto ni tiene por qué, así que se degrada a un alta
+     * cualquiera en vez de tirar un error, mismo criterio "un pedido que
+     * no cierra degrada, nunca revienta" que ya usa
+     * DataAccess::searchLabel() para sus propios parámetros opcionales.
+     *
+     * Nunca confía en $parentId a ciegas para armar la etiqueta a
+     * mostrar: el find() de más abajo es el mismo chequeo de ACL que
+     * cualquier otra lectura en este motor - un actor sin Read sobre esa
+     * fila puntual del padre (o un id que no existe) descarta TODO el
+     * contexto, no solo la etiqueta. Este mismo resultado (ya validado)
+     * es también lo que el `POST` de más arriba usa para pisar el campo
+     * bloqueado en vez de confiar en lo que haya viajado en el input
+     * oculto - ver el comentario en __invoke().
+     *
+     * @return ?array{type: string, id: string, relation: string, fkField: string, label: string}
+     */
+    private function parentContext(Request $request, EntityMeta $meta, UserContext $actor): ?array
+    {
+        $parentType = (string) $request->query->get('parentType', '');
+        $parentId = (string) $request->query->get('parentId', '');
+        $parentRelation = (string) $request->query->get('parentRelation', '');
+
+        if ($parentType === '' || $parentId === '' || $parentRelation === '') {
+            return null;
+        }
+
+        if (!$this->entities->has($parentType)) {
+            return null;
+        }
+
+        $parentMeta = $this->entities->get($parentType);
+        $relation = $parentMeta->relation($parentRelation);
+        $isForeignKeyHasMany = $relation !== null
+            && $relation->type === RelationType::HasMany
+            && $relation->viaTable === null
+            && $relation->targetEntity === $meta->name;
+
+        if (!$isForeignKeyHasMany) {
+            return null;
+        }
+
+        $fkField = $this->reciprocalFkField($meta, $parentType);
+        if ($fkField === null) {
+            return null;
+        }
+
+        try {
+            $parentRow = $this->dataAccess->find($parentType, $parentId, $actor);
+        } catch (AccessException) {
+            return null;
+        }
+
+        if ($parentRow === null) {
+            return null;
+        }
+
+        $labelField = $parentMeta->layout->listFields[0] ?? null;
+        $label = $labelField !== null && isset($parentRow[$labelField]) ? (string) $parentRow[$labelField] : $parentId;
+
+        return [
+            'type' => $parentType,
+            'id' => $parentId,
+            'relation' => $parentRelation,
+            'fkField' => $fkField,
+            'label' => $label,
+        ];
+    }
+
+    /**
+     * Mismo lookup que EntityRelationAttachController::reciprocalFkField()
+     * (duplicado a propósito, mismo criterio que relationLabels()/
+     * assignableUsers() de más arriba) - la versión del otro controlador
+     * TIRA cuando no encuentra la relación recíproca, porque ahí la
+     * relación ya se validó como attachable un paso antes; esta versión
+     * en cambio DEGRADA (null) porque parentContext() de arriba prefiere
+     * ignorar un contexto de padre que no cierra en vez de romper un alta
+     * que, sin ese contexto, sería un alta común y corriente.
+     */
+    private function reciprocalFkField(EntityMeta $targetMeta, string $sourceEntityType): ?string
+    {
+        foreach ($targetMeta->relations as $candidate) {
+            if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $sourceEntityType) {
+                return $candidate->name . 'Id';
+            }
+        }
+
+        return null;
     }
 
     /**

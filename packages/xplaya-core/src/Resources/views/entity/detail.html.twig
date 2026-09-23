@@ -227,6 +227,19 @@
             <div class="card-header">
                 <h3 class="card-title">{{ label(type ~ '.' ~ section.name) }} ({{ section.total }})</h3>
                 <div class="card-actions">
+                    {# B037, pedido de Cristian: boton para crear un registro
+                       relacionado (hijo) desde un modal con el formulario de
+                       alta, asociandolo automaticamente al guardar - ver
+                       EntityCreatePageController::parentContext(). Solo para
+                       el caso FK (canCreateChild, calculado en
+                       EntityDetailPageController::relatedSections()) - una
+                       relacion ManyToMany queda fuera de esta version. #}
+                    {% if section.canCreateChild %}
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#create-child-modal-{{ section.name }}">
+                            <i class="ti ti-plus"></i>
+                            Nuevo {{ label(section.targetEntity, section.targetEntity) }}
+                        </button>
+                    {% endif %}
                     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}">
                         <i class="ti ti-link"></i>
                         Seleccionar registros relacionados
@@ -234,15 +247,50 @@
                 </div>
             </div>
             <div class="table-responsive">
+                {# B041: tabla compacta configurable (layout/smallList,
+                   Access\Meta\EntityMeta::$smallListFields) - antes esto
+                   era una sola columna con listFields[0] como etiqueta.
+                   La primera columna sigue siendo el link al detalle del
+                   hijo; el resto son texto plano. Sin ninguna columna
+                   configurada (section.columns vacío - entidad sin 'name'
+                   ni 'description' y sin declarar la suya propia) se
+                   muestra el id crudo, para no dejar la fila en blanco. #}
                 <table class="table table-vcenter card-table">
+                    {% if section.columns|length > 0 %}
+                        <thead>
+                            <tr>
+                                {% for columnName in section.columns %}
+                                    <th>{{ label(section.targetEntity ~ '.' ~ columnName) }}</th>
+                                {% endfor %}
+                                <th class="w-1"></th>
+                            </tr>
+                        </thead>
+                    {% endif %}
                     <tbody>
                         {% for related in section.rows %}
                             <tr>
-                                <td>
-                                    <a href="{{ path('xplaya_entity_detail', { type: section.targetEntity, id: related.id }) }}">{{ related.label }}</a>
-                                </td>
-                                <td class="w-1">
-                                    <form method="post" action="{{ path('xplaya_entity_relation_detach', { type: type, id: id, relationName: section.name }) }}" onsubmit="return confirm('¿Quitar esta relación?');">
+                                {% if related.cells|length > 0 %}
+                                    {% for cell in related.cells %}
+                                        <td>
+                                            {% if loop.first %}
+                                                <a href="{{ path('xplaya_entity_detail', { type: section.targetEntity, id: related.id }) }}">{{ cell }}</a>
+                                            {% else %}
+                                                {{ cell }}
+                                            {% endif %}
+                                        </td>
+                                    {% endfor %}
+                                {% else %}
+                                    <td>
+                                        <a href="{{ path('xplaya_entity_detail', { type: section.targetEntity, id: related.id }) }}">{{ related.id }}</a>
+                                    </td>
+                                {% endif %}
+                                <td class="w-1 text-nowrap">
+                                    {% if section.canEditChild %}
+                                        <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="modal" data-bs-target="#edit-child-modal-{{ section.name }}-{{ related.id }}" title="Editar">
+                                            <i class="ti ti-pencil"></i>
+                                        </button>
+                                    {% endif %}
+                                    <form method="post" action="{{ path('xplaya_entity_relation_detach', { type: type, id: id, relationName: section.name }) }}" onsubmit="return confirm('¿Quitar esta relación?');" class="d-inline">
                                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_detach') }}">
                                         <input type="hidden" name="targetId" value="{{ related.id }}">
                                         <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
@@ -258,6 +306,66 @@
                 </table>
             </div>
         </div>
+
+        {% if section.canEditChild %}
+            {# B041: un modal de edición POR FILA (no uno por sección, a
+               diferencia del de crear) - cada hijo es un registro
+               distinto, así que cada uno necesita su propio iframe/id de
+               modal. Mismo mecanismo que el modal de crear de más abajo:
+               iframe .create-child-frame (reusa la MISMA clase, mismo JS
+               genérico de app.js - carga diferida en shown.bs.modal,
+               reset a about:blank en hidden.bs.modal), apuntando a
+               /entities/{hijo}/{id}/edit con el mismo trío parentType/
+               parentId/parentRelation que ya usa el alta (B037) -
+               EntityEditPageController valida ahí que ESTE hijo puntual
+               en efecto pertenece a este padre antes de aceptar el
+               contexto embebido, nunca confía en la URL a ciegas. #}
+            {% for related in section.rows %}
+                <div class="modal modal-blur fade" id="edit-child-modal-{{ section.name }}-{{ related.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Editar {{ label(section.targetEntity, section.targetEntity) }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-0">
+                                <iframe class="create-child-frame" style="width: 100%; min-height: 480px; border: 0;" data-src="{{ path('xplaya_entity_edit', { type: section.targetEntity, id: related.id, parentType: type, parentId: id, parentRelation: section.name }) }}"></iframe>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% if section.canCreateChild %}
+            {# B037: el formulario de alta del hijo se carga DENTRO de un
+               iframe - es la pantalla completa de /entities/{hijo}/new,
+               sin sidebar/topbar (ver _blank_layout.html.twig), con el
+               campo FK hacia este padre ya resuelto y bloqueado
+               (EntityCreatePageController::parentContext()/
+               EntityFormField::$locked). Sin "src" en el markup: el JS de
+               app.js recien lo carga al abrir el modal (shown.bs.modal) y
+               lo vuelve a "about:blank" al cerrarlo (hidden.bs.modal) -
+               igual que el resto de los pickers de este mismo componente,
+               "cada apertura arranca de cero". Un alta exitosa hace que la
+               PROPIA pagina de adentro redirija window.top (ver
+               entity/_embedded_create_success.html.twig), asi que el modal
+               termina cerrandose solo con la pagina entera ya actualizada -
+               no hace falta ningun postMessage ni polling desde aca. #}
+            <div class="modal modal-blur fade" id="create-child-modal-{{ section.name }}" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Nuevo {{ label(section.targetEntity, section.targetEntity) }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-0">
+                            <iframe class="create-child-frame" style="width: 100%; min-height: 480px; border: 0;" data-src="{{ path('xplaya_entity_new', { type: section.targetEntity, parentType: type, parentId: id, parentRelation: section.name }) }}"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
 
         <div class="modal modal-blur fade" id="attach-modal-{{ section.name }}" tabindex="-1">
             <div class="modal-dialog modal-dialog-centered">

@@ -1037,6 +1037,31 @@ final class DataAccess implements DataAccessInterface
      * RowMapper::toPayload(), which DOES mask: that method's contract is
      * "what THIS actor may see", and a formula's inputs are not that.
      *
+     * Bug reportado por Cristian, verbatim: al crear un registro de
+     * SimulacionCredito con "gastoAdministrativo" (un campo NO requerido)
+     * afuera del layout de alta, la fórmula reventaba con
+     * `Variable "gastoAdministrativo" is not valid`. Antes, este método
+     * solo agregaba una clave lógica cuando la columna física YA estaba
+     * presente en $physicalRow (`array_key_exists`) - y en create(),
+     * $physicalRow es $columns, que RowMapper::toColumns() arma únicamente
+     * a partir de lo que el cliente mandó (más los "Requerido" ausentes,
+     * vía enforceMissingRequired). Un campo opcional que el layout nunca
+     * pone en el formulario JAMÁS llega a $data, así que su columna nunca
+     * llega a $columns, así que su nombre lógico terminaba faltando del
+     * todo en $record - y Symfony\ExpressionLanguage no trata una
+     * variable ausente como null, revienta con SyntaxError al evaluar
+     * cualquier expresión que la mencione. En update(), este bug nunca
+     * podía pasar: $recordSource ahí es `[...$row, ...$columns]`, y $row
+     * (la fila completa ya existente) siempre trae todas sus columnas,
+     * aunque sea en null. Corregido para que create() tenga la MISMA
+     * garantía: cada campo de la entidad aparece siempre en $record, con
+     * null como valor por defecto en vez de faltar del todo - un campo
+     * ausente y uno explícitamente null ahora se comportan igual para
+     * cualquier fórmula, que es lo que ya asumía el ternario de guarda de
+     * B036 (`related(...) ? ... : null`) sin que nadie lo hubiera puesto
+     * a prueba con un campo faltante del todo, solo con uno presente pero
+     * vacío.
+     *
      * @param array<string, mixed> $physicalRow
      * @return array<string, mixed>
      */
@@ -1044,9 +1069,7 @@ final class DataAccess implements DataAccessInterface
     {
         $record = [];
         foreach ($meta->fields as $field) {
-            if (array_key_exists($field->column, $physicalRow)) {
-                $record[$field->logicalName] = $physicalRow[$field->column];
-            }
+            $record[$field->logicalName] = $physicalRow[$field->column] ?? null;
         }
 
         return $record;

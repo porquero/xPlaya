@@ -1,0 +1,21 @@
+{# B037: respuesta del alta embebida en el iframe del modal "Nuevo
+   {hijo}" cuando DataAccess::create() salio bien. Un RedirectResponse
+   normal (lo que hace este mismo controlador fuera de este flujo)
+   navegaria el IFRAME al detalle del padre - quedaria la pagina completa
+   del padre, con su propio sidebar/topbar, renderizada adentro de la
+   ventanita de 480px del modal, un resultado sin ningun sentido. Esta
+   pagina en cambio navega la ventana de ARRIBA (window.top - el modal es
+   siempre same-origin, nunca hay CSP/CORS de por medio) al detalle del
+   padre - el modal desaparece solo porque la pagina que lo contenia
+   dejo de existir. |json_encode en vez de armar el string a mano: evita
+   pisar manualmente comillas o barras del id/URL. #}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Redirigiendo…</title>
+</head>
+<body>
+    <script>window.top.location.href = {{ redirectUrl|json_encode|raw }};</script>
+</body>
+</html>

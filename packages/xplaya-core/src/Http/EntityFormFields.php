@@ -50,6 +50,12 @@ final class EntityFormFields
      * @param array<int, string> $editableFields From DataAccess::editableFieldNames()/creatableFieldNames() - a field not in here renders read-only
      * @param bool $recordExists false for the blank create form, where an absent $currentValues key means "nothing typed yet", not "cannot read"
      * @param array<string, array<int, array{value: string, label: string}>> $enumSourceOptions Field logical name => live options (B034, FieldDefinition::$enumSourceEntity), pre-resolved by the controller against the current actor - same reasoning as $assignableUsers; a field not in here (or mapped to []) falls back to a plain text input, same degradation as an Enum with an empty static catalog
+     * @param array<int, string> $lockedFields (B037) Logical name of a 'relation' field to render
+     *        LOCKED (EntityFormField::$locked) - see that property's docblock. Only ever the one FK
+     *        field EntityCreatePageController prefilled from a parent's "Nuevo {hijo}" button; empty
+     *        everywhere else (the normal create/edit forms). A name in here for a field that is not a
+     *        BelongsTo-backed 'relation' widget is simply never consulted - the branch below that
+     *        reads it only runs inside the 'relation' case.
      * @return array<int, EntityFormField>
      */
     public function build(
@@ -60,6 +66,7 @@ final class EntityFormFields
         array $editableFields = [],
         bool $recordExists = false,
         array $enumSourceOptions = [],
+        array $lockedFields = [],
     ): array {
         $fields = [];
         $belongsToTargetsByFkField = $this->belongsToTargetsByFkField($meta);
@@ -121,6 +128,7 @@ final class EntityFormFields
                     relationTarget: $belongsToTargetsByFkField[$logicalName],
                     relationLabel: $relationLabels[$logicalName] ?? null,
                     editable: $editable,
+                    locked: in_array($logicalName, $lockedFields, true),
                 );
                 continue;
             }

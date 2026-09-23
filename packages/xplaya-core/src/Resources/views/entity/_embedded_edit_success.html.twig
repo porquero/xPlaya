@@ -1,0 +1,17 @@
+{# B041: copia deliberada de _embedded_create_success.html.twig, misma
+   razón - esta edición corrió DENTRO del iframe del modal "Editar" de un
+   registro relacionado; un RedirectResponse normal navegaría el IFRAME al
+   detalle del hijo, adentro de la ventanita del modal. Esta página en
+   cambio navega la ventana de ARRIBA (window.top) al detalle del padre -
+   el modal desaparece solo porque la página que lo contenía dejó de
+   existir. #}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Redirigiendo…</title>
+</head>
+<body>
+    <script>window.top.location.href = {{ redirectUrl|json_encode|raw }};</script>
+</body>
+</html>

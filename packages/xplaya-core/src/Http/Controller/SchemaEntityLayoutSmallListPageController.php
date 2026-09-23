@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Http\Controller;
+
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Twig\Environment;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Admin\SchemaSynchronizer;
+
+/**
+ * GET/POST /admin/schema/entities/{entity}/layout/small-list (B041, pedido
+ * de Cristian: "Agrega otra configuración para layout/smallList. Esta es
+ * la que se muestra en la vista de la entidad Padre") - qué campos
+ * muestra la tabla COMPACTA de esta entidad cuando aparece como hijo en el
+ * panel de registros relacionados de un padre
+ * (EntityDetailPageController::relatedSections()), y en qué orden -
+ * independiente de la pantalla "Lista" (esa es la vista lista propia de
+ * la entidad, /entities/{tipo}) y de xplaya_entity_definition, porque
+ * xplaya_entity_small_list_layout es una tabla propia (ver el docblock de
+ * SmallListLayoutGatewayInterface).
+ *
+ * Copia deliberada de SchemaEntityLayoutListPageController - mismo
+ * mecanismo (form plano + redirect, sin JSON), solo cambia el método de
+ * SchemaSynchronizer que llama y de dónde lee el estado inicial
+ * ($meta->smallListFields en vez de $meta->layout->listFields). Mismo
+ * criterio de duplicación entre pantallas de "Layout" que ya rige (Detalle
+ * vs Lista son clases separadas, no una sola parametrizada) - agregar una
+ * vista nueva es agregar su propio controlador/plantilla, nunca ramificar
+ * uno existente.
+ */
+#[AsController]
+final class SchemaEntityLayoutSmallListPageController
+{
+    public function __construct(
+        private readonly SchemaSynchronizer $synchronizer,
+        private readonly EntityMetaProviderInterface $entities,
+        private readonly Environment $twig,
+        private readonly UrlGeneratorInterface $router,
+        private readonly CsrfTokenManagerInterface $csrfTokenManager,
+    ) {
+    }
+
+    #[Route(path: '/admin/schema/entities/{entity}/layout/small-list', name: 'xplaya_admin_schema_entity_layout_small_list', methods: ['GET', 'POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function __invoke(string $entity, Request $request): Response
+    {
+        if (!$this->entities->has($entity)) {
+            throw new NotFoundHttpException(sprintf('Unknown entity "%s".', $entity));
+        }
+
+        $meta = $this->entities->get($entity);
+
+        if (!$request->isMethod('POST')) {
+            return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout_small_list.html.twig', [
+                'meta' => $meta,
+                'shown' => $meta->smallListFields,
+                'available' => $this->availableFields($meta, $meta->smallListFields),
+                'error' => null,
+            ]));
+        }
+
+        if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_schema_entity_layout_small_list', (string) $request->request->get('_csrf_token')))) {
+            throw new InvalidCsrfTokenException('Invalid CSRF token.');
+        }
+
+        $columns = array_values(array_filter(
+            $request->request->all('columns'),
+            static fn ($name): bool => is_string($name) && $name !== '',
+        ));
+
+        try {
+            $this->synchronizer->setSmallListColumns($entity, $columns);
+
+            return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
+        } catch (\LogicException $e) {
+            return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout_small_list.html.twig', [
+                'meta' => $meta,
+                'shown' => $columns,
+                'available' => $this->availableFields($meta, $columns),
+                'error' => $e->getMessage(),
+            ]));
+        }
+    }
+
+    /**
+     * @param array<int, string> $shown
+     * @return array<int, string>
+     */
+    private function availableFields(EntityMeta $meta, array $shown): array
+    {
+        $shownNames = array_flip($shown);
+
+        $available = [];
+        foreach ($meta->fields as $field) {
+            if ($field->visibility === FieldVisibility::Internal || $field->visibility === FieldVisibility::Deprecated) {
+                continue;
+            }
+            if (!isset($shownNames[$field->logicalName])) {
+                $available[] = $field->logicalName;
+            }
+        }
+
+        return $available;
+    }
+}

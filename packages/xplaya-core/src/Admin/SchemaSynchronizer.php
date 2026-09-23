@@ -13,6 +13,8 @@ use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\LabelAdminGatewayInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
@@ -78,6 +80,8 @@ final class SchemaSynchronizer
         private readonly EntityFormulaGatewayInterface $entityFormulas,
         private readonly LayoutGatewayInterface $layouts,
         private readonly ListLayoutGatewayInterface $listLayouts,
+        private readonly SmallListLayoutGatewayInterface $smallListLayouts,
+        private readonly SmallDetailLayoutGatewayInterface $smallDetailLayouts,
         private readonly RelationGatewayInterface $relations,
         private readonly FieldEnumValueGatewayInterface $enumValues,
         private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
@@ -1754,6 +1758,85 @@ final class SchemaSynchronizer
             }
             $seenFieldNames[$name] = true;
         }
+    }
+
+    /**
+     * Guarda que campos muestra la tabla COMPACTA de $entityName cuando
+     * aparece como HIJO en la vista de un padre (B041, pedido de
+     * Cristian: "layout/smallList... la que se muestra en la vista de la
+     * entidad Padre") - independiente de setListColumns() de arriba (esa
+     * es la vista lista propia de la entidad, /entities/{tipo}) y de
+     * xplaya_entity_definition, porque xplaya_entity_small_list_layout es
+     * una tabla propia: alcanza por igual a cualquier entidad que
+     * EntityMetaProviderInterface reconozca, de código o de base.
+     *
+     * $columns === [] no es un error - es la forma de volver al conjunto
+     * por defecto (Access\Meta\EntityMeta::DEFAULT_SMALL_FIELDS filtrado
+     * contra los campos reales, o Access\Meta\Layout::$smallListFields si
+     * la *Definition de código declaró el suyo propio).
+     *
+     * Reusa assertValidListColumns() de arriba sin cambios - la validación
+     * (nombres de campo conocidos, sin repetidos, sin restricción por
+     * FieldVisibility) es exactamente la misma que para la vista lista
+     * propia, solo cambia la tabla donde termina guardado.
+     *
+     * @param array<int, string> $columns
+     */
+    public function setSmallListColumns(string $entityName, array $columns): void
+    {
+        if (!$this->entities->has($entityName)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+        }
+
+        $meta = $this->entities->get($entityName);
+        $this->assertValidListColumns($columns, $meta);
+
+        $this->smallListLayouts->save($entityName, $columns);
+
+        // Mismo bug fix que setListColumns(): EntityMeta::$smallListFields
+        // viaja dentro de EntityMeta (CompositeEntityMetaProvider::
+        // withSmallListColumns()) - sin invalidar, un get() posterior en
+        // el mismo request/test seguiría viendo la lista vieja.
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Guarda el árbol de filas/celdas del formulario COMPACTO que se usa
+     * dentro del modal de crear/editar un hijo desde la vista de un padre
+     * (B041, pedido de Cristian: "layout/smallDetail... la que se muestra
+     * en la vista de la entidad Padre en el modal para crear o editar") -
+     * independiente de setDetailLayout() de arriba (ese es el layout de
+     * detalle/formulario COMPLETO) y de xplaya_entity_definition, porque
+     * xplaya_entity_small_detail_layout es una tabla propia.
+     *
+     * $rows === [] no es un error - misma forma de volver al default que
+     * setSmallListColumns() de arriba (ver el docblock de
+     * SmallDetailLayoutGatewayInterface sobre por qué
+     * CompositeEntityMetaProvider descarta un árbol vacío guardado acá, a
+     * diferencia de setDetailLayout()).
+     *
+     * Reusa assertValidDetailLayout() de arriba sin cambios - misma forma
+     * (filas de celdas, anchos 1-12, suma <= 12), solo cambia la tabla
+     * donde termina guardado.
+     *
+     * @param array<int, array{cells: array<int, array{type: string, name?: string, width: int}>}> $rows
+     */
+    public function setSmallDetailLayout(string $entityName, array $rows): void
+    {
+        if (!$this->entities->has($entityName)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+        }
+
+        $meta = $this->entities->get($entityName);
+        $this->assertValidDetailLayout($rows, $meta);
+
+        $this->smallDetailLayouts->save($entityName, $rows);
+
+        // Mismo bug fix que setDetailLayout(): EntityMeta::$smallDetailLayout
+        // viaja dentro de EntityMeta (CompositeEntityMetaProvider::
+        // withSmallDetailLayout()) - sin invalidar, un get() posterior en
+        // el mismo request/test seguiría viendo el árbol viejo.
+        $this->entities->invalidate();
     }
 
     /**

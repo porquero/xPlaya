@@ -18,3 +18,10 @@ framework:
     # codigo que dispara los mensajes (BackfillFieldBatchHandler,
     # MessengerSchemaJobDispatcher).
     messenger: ~
+    # B042: cache.app respalda CompositeEntityMetaProvider::$cache (catalogo
+    # de esquema - layouts/formulas/relaciones - entre requests, ver ese
+    # docblock). FilesystemAdapter es el default de Symfony aunque este
+    # bloque no existiera; se deja explicito para que quede a la vista, y
+    # para que subir a APCu/Redis despues sea cambiar esta unica linea.
+    cache:
+        app: cache.adapter.filesystem

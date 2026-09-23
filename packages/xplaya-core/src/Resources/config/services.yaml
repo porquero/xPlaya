@@ -43,7 +43,13 @@ services:
     # Fase 2: entidades creadas por SchemaSynchronizer se leen
     # de entity_definition, coexistiendo con las seis definidas en codigo.
     Xplaya\Core\Schema\DbEntityMetaProvider: ~
-    Xplaya\Core\Schema\CompositeEntityMetaProvider: ~
+    # B042: findAll() de formulas/relaciones/los cuatro layouts, y el
+    # findReadyFields() por entidad de DbEntityMetaProvider, quedan
+    # detras de cache.app (framework.yaml, backend) - ver el docblock de
+    # CompositeEntityMetaProvider::$cache.
+    Xplaya\Core\Schema\CompositeEntityMetaProvider:
+        arguments:
+            $cache: '@cache.app'
 
     # El motor se tipa contra la interfaz, nunca contra el registro concreto:
     # es lo que permite que el origen de las definiciones sea codigo, tabla,
@@ -256,6 +262,21 @@ services:
     Xplaya\Core\Access\Contract\ListLayoutGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoListLayoutGateway
 
+    # Columnas compactas (tabla del hijo en la vista del padre) y detalle
+    # compacto (modal de crear/editar un hijo) - B041, mismo patron que
+    # PdoLayoutGateway/PdoListLayoutGateway de arriba.
+    Xplaya\Core\Infrastructure\Persistence\PdoSmallListLayoutGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoSmallListLayoutGateway
+
+    Xplaya\Core\Infrastructure\Persistence\PdoSmallDetailLayoutGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoSmallDetailLayoutGateway
+
     # Catalogo de valores de un campo Enum administrado (B007) - mismo
     # patron que PdoLayoutGateway de arriba.
     Xplaya\Core\Infrastructure\Persistence\PdoFieldEnumValueGateway:
@@ -388,10 +409,12 @@ services:
     Xplaya\Core\Http\Controller\SchemaOverviewPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaCreateEntityPageController: ~
-    Xplaya\Core\Http\Controller\SchemaEntityLayoutHubPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailSaveController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutListPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallListPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallDetailPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallDetailSaveController: ~
     Xplaya\Core\Http\Controller\SchemaAddFieldPageController: ~
     Xplaya\Core\Http\Controller\SchemaEnableCustomizationController: ~
     Xplaya\Core\Http\Controller\SchemaToggleCustomizableController: ~

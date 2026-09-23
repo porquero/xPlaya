@@ -22,10 +22,47 @@
         Fórmulas
         {% if meta.formula %}<span class="badge bg-blue-lt ms-1">configurada</span>{% endif %}
     </a>
-    <a href="{{ path('xplaya_admin_schema_entity_layout', { entity: meta.name }) }}" class="btn btn-outline-primary">
-        <i class="ti ti-layout-grid"></i>
-        Layout
-    </a>
+    {# B041, pedido de Cristian: "cambia el comportamiento del boton
+       layout por un menu que despliega las opciones" - antes esto era un
+       link directo al hub (SchemaEntityLayoutHubPageController, ya
+       eliminado); ahora un dropdown Tabler con las cuatro vistas de
+       layout administrables, cada una a su propia pantalla, sin pantalla
+       intermedia. Agregar una vista nueva el dia de manana (Detalle
+       Movil, Lista Movil) es agregar un <li> mas aca, igual que
+       SECTIONS ya documentaba para el hub que reemplaza. #}
+    <div class="dropdown d-inline-block">
+        <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="ti ti-layout-grid"></i>
+            Layout
+        </button>
+        <ul class="dropdown-menu">
+            <li>
+                <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_detail', { entity: meta.name }) }}">
+                    <i class="ti ti-layout-grid me-1"></i>
+                    Detalle
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_list', { entity: meta.name }) }}">
+                    <i class="ti ti-columns me-1"></i>
+                    Lista
+                </a>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+                <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_small_list', { entity: meta.name }) }}">
+                    <i class="ti ti-table-row me-1"></i>
+                    Lista compacta (vista Padre)
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_small_detail', { entity: meta.name }) }}">
+                    <i class="ti ti-square-rounded-plus me-1"></i>
+                    Detalle compacto (modal crear/editar)
+                </a>
+            </li>
+        </ul>
+    </div>
     <a href="{{ path('xplaya_admin_schema_relation_new', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-arrows-right-left"></i>
         Nueva relación
@@ -153,7 +190,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for field in meta.fields %}
+                    {# Orden alfabético por la etiqueta ("Nombre del campo"),
+                       resuelto y ordenado en SchemaEntityDetailPageController::
+                       sortedFields() - pedido de Cristian, verbatim. Nunca
+                       meta.fields directo, que trae el orden de creación. #}
+                    {% for field in fields %}
                         <tr{% if field.visibility.value == 'deprecated' %} class="text-secondary"{% endif %}>
                             <td>{{ label(meta.name ~ '.' ~ field.logicalName) }} <code class="text-secondary">{{ field.logicalName }}</code></td>
                             <td><code>{{ field.column }}</code></td>

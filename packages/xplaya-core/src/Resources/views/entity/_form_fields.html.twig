@@ -57,6 +57,24 @@
                                     <span class="form-check-label">{{ field.label }}</span>
                                 </label>
                             </div>
+                        {% elseif field.widget == 'relation' and field.locked %}
+                            {# B037: campo FK bloqueado - el alta se abrió desde el boton
+                               "Nuevo {hijo}" del panel de registros relacionados de un
+                               registro padre, para asociar el nuevo registro a ESE padre
+                               sin que el actor tenga que buscarlo de nuevo. Mismo texto
+                               de solo lectura que la rama "not field.editable" de arriba
+                               (misma resolucion, EntityFormField::$relationLabel), pero
+                               CON un input oculto - a diferencia de esa rama, este campo
+                               si viaja en el POST, el valor no es negociable por el actor
+                               en este formulario particular. #}
+                            <div class="mb-3">
+                                <label class="form-label">{{ field.label }}</label>
+                                <input type="hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}">
+                                <div class="form-control-plaintext">
+                                    <i class="ti ti-lock text-secondary"></i>
+                                    {{ field.relationLabel ?? field.value ?? '—' }}
+                                </div>
+                            </div>
                         {% elseif field.widget == 'relation' %}
                             {# Picker de registro único: input oculto con el id real
                                + texto de solo lectura con la etiqueta resuelta por el

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Schema;
 
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Access\Meta\DetailLayout;
@@ -40,7 +44,19 @@ use Xplaya\Core\Access\Meta\TableNaming;
  */
 final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
 {
-    /** @var array<string, EntityMeta>|null */
+    /**
+     * (B042) Clave unica del unico valor que esta clase guarda en
+     * $cache - todo entity_definition/field_definition/layout/formula/
+     * relacion junto, nunca una entrada por entidad: all() ya construye
+     * el mapa completo en una sola pasada, y separarlo por entidad no
+     * ahorraria ninguna consulta (las de mas peso - findAll() de
+     * formulas/relaciones/los cuatro layouts, y el propio findReadyFields()
+     * por entidad de DbEntityMetaProvider - igual se disparan todas juntas
+     * la primera vez que CUALQUIER entidad se pide).
+     */
+    private const CACHE_KEY = 'xplaya.entity_meta';
+
+    /** @var array<string, EntityMeta>|null Memoizacion de PROCESO (un solo request) - ver el docblock de $cache para la de entre requests. */
     private ?array $metaByName = null;
 
     public function __construct(
@@ -50,6 +66,26 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         private readonly RelationGatewayInterface $relations,
         private readonly LayoutGatewayInterface $layouts,
         private readonly ListLayoutGatewayInterface $listLayouts,
+        private readonly SmallListLayoutGatewayInterface $smallListLayouts,
+        private readonly SmallDetailLayoutGatewayInterface $smallDetailLayouts,
+        /**
+         * (B042) Cachea el resultado ENTERO de all() entre requests -
+         * $metaByName de arriba ya evitaba reconstruirlo dos veces en el
+         * MISMO request, pero cada request nuevo volvia a pagar entity_
+         * definition + field_definition (una consulta POR entidad, ver
+         * DbEntityMetaProvider::all()) + formula + relation + los cuatro
+         * layouts, siempre, aunque nada haya cambiado desde la ultima vez -
+         * es puro catalogo de esquema, nunca datos de fila ni nada que
+         * dependa del actor (la ACL se aplica despues, en DataAccess/
+         * FieldSecurity, sobre el EntityMeta que sea). invalidate() de mas
+         * abajo es el UNICO lugar que lo vacia, y ya es el mismo metodo que
+         * SchemaSynchronizer llama despues de cada escritura - no hace
+         * falta ningun gancho nuevo. cache.app (framework.yaml) resuelve a
+         * FilesystemAdapter por defecto: sobrevive entre requests sin
+         * infraestructura extra, y un administrador puede subir a APCu o
+         * Redis despues cambiando solo esa linea de config.
+         */
+        private readonly CacheInterface $cache,
         private readonly TableNaming $naming = new TableNaming(),
     ) {
     }
@@ -71,6 +107,14 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             return $this->metaByName;
         }
 
+        return $this->metaByName = $this->cache->get(self::CACHE_KEY, function (ItemInterface $item): array {
+            return $this->buildAll();
+        });
+    }
+
+    /** @return array<string, EntityMeta> */
+    private function buildAll(): array
+    {
         $metaByName = $this->codeDefinitions->all();
 
         foreach ($this->dbDefinitions->all() as $name => $meta) {
@@ -186,7 +230,31 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             }
         }
 
-        return $this->metaByName = $metaByName;
+        // Columnas compactas (B041): misma logica que el listado de
+        // arriba (una entidad sin fila aca se queda con el default que
+        // EntityMeta ya resolvio sola - Layout::$smallListFields de su
+        // *Definition de codigo, o EntityMeta::DEFAULT_SMALL_FIELDS
+        // filtrado contra sus campos reales).
+        foreach ($this->smallListLayouts->findAll() as $name => $columns) {
+            if (isset($metaByName[$name]) && $columns !== []) {
+                $metaByName[$name] = $this->withSmallListColumns($metaByName[$name], $columns);
+            }
+        }
+
+        // Detalle compacto (B041): a diferencia del detalle completo de
+        // mas arriba (withDetailLayout(), incondicional), aca SI se
+        // descarta un arbol vacio guardado - ver el docblock de
+        // SmallDetailLayoutGatewayInterface sobre por que: no existe
+        // ningun flujo de "resetear a vacio a proposito" para esta
+        // pantalla, asi que un arbol vacio solo puede significar "todavia
+        // no se guardo nada explicito".
+        foreach ($this->smallDetailLayouts->findAll() as $name => $tree) {
+            if (isset($metaByName[$name]) && $tree !== []) {
+                $metaByName[$name] = $this->withSmallDetailLayout($metaByName[$name], $tree);
+            }
+        }
+
+        return $metaByName;
     }
 
     /**
@@ -208,6 +276,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
     public function invalidate(): void
     {
         $this->metaByName = null;
+        $this->cache->delete(self::CACHE_KEY);
         $this->codeDefinitions->invalidate();
         $this->dbDefinitions->invalidate();
     }
@@ -231,6 +300,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             new Layout(
                 listFields: [...$meta->layout->listFields, ...$extraNames],
                 detailFields: [...$meta->layout->detailFields, ...$extraNames],
+                smallListFields: $meta->layout->smallListFields,
+                smallDetailFields: $meta->layout->smallDetailFields,
             ),
             searchFields: $meta->searchFields,
         );
@@ -299,10 +370,54 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             new Layout(
                 listFields: $columns,
                 detailFields: $meta->layout->detailFields,
+                smallListFields: $meta->layout->smallListFields,
+                smallDetailFields: $meta->layout->smallDetailFields,
             ),
             $meta->formula,
             $meta->detailLayout,
             searchFields: $meta->searchFields,
+            smallDetailLayout: $meta->smallDetailLayout,
+        );
+    }
+
+    /** @param array<int, string> $columns */
+    private function withSmallListColumns(EntityMeta $meta, array $columns): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            new Layout(
+                listFields: $meta->layout->listFields,
+                detailFields: $meta->layout->detailFields,
+                smallListFields: $columns,
+                smallDetailFields: $meta->layout->smallDetailFields,
+            ),
+            $meta->formula,
+            $meta->detailLayout,
+            searchFields: $meta->searchFields,
+            smallDetailLayout: $meta->smallDetailLayout,
+        );
+    }
+
+    /** @param array<int, array{cells: array<int, array{type: string, name?: string, width: int}>}> $tree */
+    private function withSmallDetailLayout(EntityMeta $meta, array $tree): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            $meta->layout,
+            $meta->formula,
+            $meta->detailLayout,
+            searchFields: $meta->searchFields,
+            smallDetailLayout: DetailLayout::fromStoredArray($tree),
         );
     }
 }

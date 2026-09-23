@@ -1,4 +1,13 @@
-{% extends '@XplayaCore/_app_layout.html.twig' %}
+{# B041: cuando parentContext viene seteado (EntityEditPageController::
+   parentContext()), esta pagina se esta renderizando DENTRO del iframe del
+   modal "Editar" de un registro relacionado - misma logica que
+   entity/new.html.twig para "Nuevo {hijo}" (B037): extiende
+   _blank_layout.html.twig (sin sidebar/topbar) en vez de _app_layout.html.twig,
+   la accion del form arrastra los mismos tres parametros de query, y
+   "Cancelar" recarga la ventana de arriba en vez de ir al detalle (misma
+   logica que una edicion exitosa - ver _embedded_edit_success.html.twig -
+   asi el modal se cierra solo). #}
+{% extends parentContext is defined and parentContext is not null ? '@XplayaCore/_blank_layout.html.twig' : '@XplayaCore/_app_layout.html.twig' %}
 
 {% block title %}Editar {{ label(type, type) }}#{{ id }} — xPlaya{% endblock %}
 
@@ -15,7 +24,7 @@
 
     <div class="card">
         <div class="card-body">
-            <form method="post" action="{{ path('xplaya_entity_edit', { type: type, id: id }) }}">
+            <form method="post" action="{{ path('xplaya_entity_edit', parentContext is defined and parentContext is not null ? { type: type, id: id, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : { type: type, id: id }) }}">
                 {% include '@XplayaCore/entity/_form_fields.html.twig' %}
 
                 {% if type == 'User' and is_granted('ROLE_ADMIN') %}
@@ -26,7 +35,11 @@
 
                 <div class="form-footer d-flex gap-2">
                     <button type="submit" class="btn btn-primary">Guardar</button>
-                    <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-link">Cancelar</a>
+                    {% if parentContext is defined and parentContext is not null %}
+                        <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">Cancelar</a>
+                    {% else %}
+                        <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-link">Cancelar</a>
+                    {% endif %}
                 </div>
             </form>
         </div>

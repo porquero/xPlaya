@@ -24,6 +24,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
@@ -75,6 +76,16 @@ use Xplaya\Core\Security\UserContextFactory;
  * this actor's row/field ACL on User - that ACL is data
  * (role_permission_field seed rows), not a real guard against a non-admin
  * reaching a different gateway on a different table entirely.
+ *
+ * (B041) También sirve de destino para el modal "Editar" del panel de
+ * registros relacionados de un padre (entity/detail.html.twig,
+ * EntityDetailPageController::relatedSections()::canEditChild) - mismo
+ * mecanismo de parentContext/iframe/window.top que
+ * EntityCreatePageController ya tiene para "Nuevo {hijo}" (B037), ver
+ * parentContext() más abajo para la validación completa (acá SÍ hay una
+ * fila existente que verificar: que el hijo en efecto pertenezca a ESE
+ * padre, no solo que la relación exista). Embebido, el formulario usa el
+ * layout COMPACTO ($meta->smallDetailLayout, B041) en vez del completo.
  */
 #[AsController]
 final class EntityEditPageController
@@ -113,12 +124,36 @@ final class EntityEditPageController
 
         $editableFields = $this->dataAccess->editableFieldNames($type, $id, $actor);
 
+        // B041: presente solo cuando esta edicion se abrio desde el boton
+        // "Editar" del panel de registros relacionados de un padre - ver
+        // el docblock de parentContext() para la validacion completa
+        // (incluye que $currentRow en efecto pertenezca a ESE padre).
+        $parentContext = $this->parentContext($request, $meta, $actor, $currentRow);
+        $lockedFields = $parentContext !== null ? [$parentContext['fkField']] : [];
+        $formMeta = $parentContext !== null
+            ? $this->withDetailLayoutOverride($meta, $meta->smallDetailLayout)
+            : $meta;
+
         if ($request->isMethod('POST')) {
             if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_entity_edit', (string) $request->request->get('_csrf_token')))) {
                 throw new InvalidCsrfTokenException('Invalid CSRF token.');
             }
 
             $submitted = $this->payloadFromForm($request, $meta);
+
+            // Mismo criterio de seguridad que EntityCreatePageController::
+            // __invoke() para el campo bloqueado: nunca se deja en manos de
+            // lo que haya viajado en el POST (el campo ni siquiera se
+            // renderiza en el layout compacto, pero un POST armado a mano
+            // en las herramientas de desarrollador igual podria traerlo) -
+            // se pisa siempre con el id ya validado por parentContext()
+            // (que a su vez ya confirmo que $currentRow[$fkField] es
+            // exactamente este mismo valor), asi que onlyActualChanges()
+            // de mas abajo nunca lo cuenta como un cambio real.
+            if ($parentContext !== null) {
+                $submitted[$parentContext['fkField']] = $parentContext['id'];
+            }
+
             $changes = $this->onlyActualChanges($submitted, $currentRow);
 
             // Password/equipos son ajenos al diff de arriba - viven en otra
@@ -134,17 +169,18 @@ final class EntityEditPageController
             }
 
             if ($changes === [] && $userNotices === []) {
-                $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
+                $fields = $this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
 
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                     'type' => $type,
                     'id' => $id,
                     'fields' => $fields,
                     'fieldsByName' => array_column($fields, null, 'name'),
-                    'layoutRows' => $meta->detailLayout->rows,
+                    'layoutRows' => $formMeta->detailLayout->rows,
                     'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
                     'error' => null,
                     'notice' => 'No realizaste ninguna modificación.',
+                    'parentContext' => $parentContext,
                 ]));
             }
 
@@ -153,17 +189,18 @@ final class EntityEditPageController
                     $this->dataAccess->update($type, $id, $changes, $actor);
                 } catch (AccessException $e) {
                     $mergedValues = [...$currentRow, ...$changes];
-                    $fields = $this->formFields->build($meta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
+                    $fields = $this->formFields->build($formMeta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
 
                     return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                         'type' => $type,
                         'id' => $id,
                         'fields' => $fields,
                         'fieldsByName' => array_column($fields, null, 'name'),
-                        'layoutRows' => $meta->detailLayout->rows,
+                        'layoutRows' => $formMeta->detailLayout->rows,
                         'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
                         'error' => $e->getMessage(),
                         'notice' => null,
+                        'parentContext' => $parentContext,
                     ]));
                 }
             }
@@ -172,20 +209,34 @@ final class EntityEditPageController
                 $request->getSession()->getFlashBag()->add('success', $userNotice);
             }
 
+            // B041: mismo motivo que EntityCreatePageController::__invoke()
+            // para "Nuevo {hijo}" (B037) - esta edicion corre DENTRO del
+            // iframe del modal "Editar" de entity/detail.html.twig, asi
+            // que un RedirectResponse normal navegaria el IFRAME al
+            // detalle del hijo en vez de cerrar el modal. En cambio, se
+            // devuelve una pagina chica que redirige la ventana de ARRIBA
+            // al detalle del PADRE.
+            if ($parentContext !== null) {
+                return new Response($this->twig->render('@XplayaCore/entity/_embedded_edit_success.html.twig', [
+                    'redirectUrl' => $this->router->generate('xplaya_entity_detail', ['type' => $parentContext['type'], 'id' => $parentContext['id']]),
+                ]));
+            }
+
             return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
         }
 
-        $fields = $this->formFields->build($meta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor));
+        $fields = $this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
 
         return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
             'type' => $type,
             'id' => $id,
             'fields' => $fields,
             'fieldsByName' => array_column($fields, null, 'name'),
-            'layoutRows' => $meta->detailLayout->rows,
+            'layoutRows' => $formMeta->detailLayout->rows,
             'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
             'error' => null,
             'notice' => null,
+            'parentContext' => $parentContext,
         ]));
     }
 
@@ -476,4 +527,110 @@ final class EntityEditPageController
         return array_merge([$base], array_values($options));
     }
 
+    /**
+     * (B041) Misma copia privada que EntityCreatePageController::
+     * withDetailLayoutOverride() - ver ese docblock.
+     */
+    private function withDetailLayoutOverride(EntityMeta $meta, DetailLayout $override): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            $meta->layout,
+            $meta->formula,
+            $override,
+            searchFields: $meta->searchFields,
+            smallDetailLayout: $meta->smallDetailLayout,
+        );
+    }
+
+    /**
+     * (B041) Misma validación que EntityCreatePageController::
+     * parentContext() (mismos tres parámetros de query, misma exigencia de
+     * relación HasMany-sin-junction con FK recíproca, mismo "un pedido que
+     * no cierra degrada, nunca revienta") MÁS una verificación extra que
+     * el alta no necesita: acá el hijo YA existe, así que se confirma que
+     * $currentRow[$fkField] sea exactamente $parentId antes de aceptar el
+     * contexto - sin esto, una URL con un parentId ajeno (copiada a mano, o
+     * el iframe de otro hijo abierto por error) dejaría "locked" un campo
+     * que en realidad ya apunta a un padre distinto, y el forzado de
+     * __invoke() lo reasignaría al padre equivocado en el próximo guardado.
+     *
+     * @param array<string, mixed> $currentRow
+     * @return ?array{type: string, id: string, relation: string, fkField: string, label: string}
+     */
+    private function parentContext(Request $request, EntityMeta $meta, UserContext $actor, array $currentRow): ?array
+    {
+        $parentType = (string) $request->query->get('parentType', '');
+        $parentId = (string) $request->query->get('parentId', '');
+        $parentRelation = (string) $request->query->get('parentRelation', '');
+
+        if ($parentType === '' || $parentId === '' || $parentRelation === '') {
+            return null;
+        }
+
+        if (!$this->entities->has($parentType)) {
+            return null;
+        }
+
+        $parentMeta = $this->entities->get($parentType);
+        $relation = $parentMeta->relation($parentRelation);
+        $isForeignKeyHasMany = $relation !== null
+            && $relation->type === RelationType::HasMany
+            && $relation->viaTable === null
+            && $relation->targetEntity === $meta->name;
+
+        if (!$isForeignKeyHasMany) {
+            return null;
+        }
+
+        $fkField = $this->reciprocalFkField($meta, $parentType);
+        if ($fkField === null) {
+            return null;
+        }
+
+        if ((string) ($currentRow[$fkField] ?? '') !== $parentId) {
+            return null;
+        }
+
+        try {
+            $parentRow = $this->dataAccess->find($parentType, $parentId, $actor);
+        } catch (AccessException) {
+            return null;
+        }
+
+        if ($parentRow === null) {
+            return null;
+        }
+
+        $labelField = $parentMeta->layout->listFields[0] ?? null;
+        $label = $labelField !== null && isset($parentRow[$labelField]) ? (string) $parentRow[$labelField] : $parentId;
+
+        return [
+            'type' => $parentType,
+            'id' => $parentId,
+            'relation' => $parentRelation,
+            'fkField' => $fkField,
+            'label' => $label,
+        ];
+    }
+
+    /**
+     * Misma copia privada que EntityCreatePageController::reciprocalFkField()
+     * - ver ese docblock.
+     */
+    private function reciprocalFkField(EntityMeta $targetMeta, string $sourceEntityType): ?string
+    {
+        foreach ($targetMeta->relations as $candidate) {
+            if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $sourceEntityType) {
+                return $candidate->name . 'Id';
+            }
+        }
+
+        return null;
+    }
 }

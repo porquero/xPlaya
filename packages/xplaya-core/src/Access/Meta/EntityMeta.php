@@ -36,7 +36,7 @@ final class EntityMeta
      * @param array<int, RelationDefinition> $relations
      * @param ?string $formula One script, evaluated by
      *        FormulaEvaluatorInterface before BOTH a create() and an
-     *        update() write this entity - one "campo: expresión" per
+     *        update() write this entity - one "campo: expresión" por
      *        line, null when nothing is configured. Hasta B032 había un
      *        script separado por evento (formulaOnCreate/formulaOnUpdate);
      *        ahora es uno solo, corre siempre, sin importar el evento.
@@ -63,14 +63,58 @@ final class EntityMeta
      *        ningun name/description/firstName/lastName) necesita declarar los
      *        suyos - ver LabelDefinition::searchFields() - o el cuadro de busqueda
      *        queda en silencio sin comparar contra ninguna columna real.
+     * @param ?DetailLayout $smallDetailLayout (B041) El árbol compacto del
+     *        modal de crear/editar un hijo desde la vista de un padre -
+     *        mismo mecanismo que $detailLayout de arriba, resuelto por
+     *        CompositeEntityMetaProvider desde xplaya_entity_small_detail_layout
+     *        cuando esa tabla tiene fila para la entidad. null (el default)
+     *        arma el fallback trivial (DetailLayout::fallbackFromFieldNames())
+     *        a partir de $layout->smallDetailFields, o si eso también es
+     *        null, de self::DEFAULT_SMALL_FIELDS filtrado contra $fields -
+     *        pedido explícito de Cristian: "por defecto usar campos name y
+     *        description".
      */
     public readonly DetailLayout $detailLayout;
 
     /** @var array<int, string> */
     public readonly array $searchFields;
 
+    public readonly DetailLayout $smallDetailLayout;
+
+    /**
+     * (B041) Nombres logicos, en orden, para la tabla compacta de esta
+     * entidad cuando aparece como HIJO en la vista de un padre
+     * (EntityDetailPageController::relatedSections()) - resuelto acá
+     * mismo desde $layout->smallListFields (si la *Definition de código
+     * lo declaró) o, si no, desde self::DEFAULT_SMALL_FIELDS filtrado
+     * contra $fields, EXACTAMENTE con el mismo espíritu que
+     * DEFAULT_SEARCH_FIELDS ya usa para el cuadro de búsqueda - "una
+     * entidad que nunca declaró nada propio sigue viendo un default
+     * razonable". A diferencia de $searchFields, acá SÍ se filtra contra
+     * los campos reales en este mismo constructor (no en el punto de
+     * consumo) porque, a diferencia del cuadro de búsqueda, esto no
+     * depende del actor - es pura forma, así que resolverlo una sola vez
+     * acá alcanza y sobra.
+     *
+     * @var array<int, string>
+     */
+    public readonly array $smallListFields;
+
     /** Mismo default que regia, fijo, antes de que esto fuera declarable por entidad. */
     public const DEFAULT_SEARCH_FIELDS = ['name', 'description', 'firstName', 'lastName'];
+
+    /**
+     * (B041) Pedido de Cristian, verbatim, ante la pregunta de qué mostrar
+     * cuando una entidad no configuró layout/smallList ni layout/smallDetail:
+     * "Por defecto usar campos name y description". Se filtra siempre
+     * contra los campos reales de la entidad (ver $smallListFields/
+     * $smallDetailLayout de arriba) - una entidad sin 'name' ni
+     * 'description' (Label, o cualquier entidad de negocio que nunca los
+     * declaró) simplemente no gana nada de este default, ni un error: el
+     * mismo "descartar en silencio lo que no exista" que ya rige para
+     * DEFAULT_SEARCH_FIELDS.
+     */
+    public const DEFAULT_SMALL_FIELDS = ['name', 'description'];
 
     public function __construct(
         public readonly string $name,
@@ -83,9 +127,17 @@ final class EntityMeta
         public readonly ?string $formula = null,
         ?DetailLayout $detailLayout = null,
         ?array $searchFields = null,
+        ?DetailLayout $smallDetailLayout = null,
     ) {
         $this->detailLayout = $detailLayout ?? DetailLayout::fallbackFrom($layout);
         $this->searchFields = $searchFields ?? self::DEFAULT_SEARCH_FIELDS;
+
+        $knownFieldNames = array_map(static fn (FieldDefinition $f): string => $f->logicalName, $fields);
+        $defaultSmallFields = array_values(array_intersect(self::DEFAULT_SMALL_FIELDS, $knownFieldNames));
+
+        $this->smallListFields = $layout->smallListFields ?? $defaultSmallFields;
+        $this->smallDetailLayout = $smallDetailLayout
+            ?? DetailLayout::fallbackFromFieldNames($layout->smallDetailFields ?? $defaultSmallFields);
     }
 
     public function fieldByLogicalName(string $logicalName): ?FieldDefinition

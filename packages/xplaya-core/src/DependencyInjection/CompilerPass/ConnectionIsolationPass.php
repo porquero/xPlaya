@@ -162,6 +162,27 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoListLayoutGateway'
             => 'list-view column catalog reads/writes',
 
+        // Reads/writes xplaya_entity_small_list_layout - qué columnas
+        // muestra la tabla compacta de un hijo dentro de la vista de su
+        // padre (B041). Misma tabla de bootstrapping que PdoListLayoutGateway
+        // justo arriba (mismo tipo de dato, otra tabla, otra vista):
+        // CompositeEntityMetaProvider necesita esto para armar
+        // EntityMeta::$smallListFields, y EntityMeta es lo que DataAccess
+        // necesita para saber cómo es una entidad - no puede pasar por
+        // DataAccess tampoco.
+        'Xplaya\Core\Infrastructure\Persistence\PdoSmallListLayoutGateway'
+            => 'compact child-table column catalog reads/writes (parent view)',
+
+        // Reads/writes xplaya_entity_small_detail_layout - el árbol
+        // compacto del modal de crear/editar un hijo desde la vista de su
+        // padre (B041). Misma justificación que PdoLayoutGateway/
+        // PdoListLayoutGateway arriba: CompositeEntityMetaProvider necesita
+        // esto para armar EntityMeta::$smallDetailLayout, y EntityMeta es lo
+        // que DataAccess necesita para saber cómo es una entidad - no puede
+        // pasar por DataAccess tampoco.
+        'Xplaya\Core\Infrastructure\Persistence\PdoSmallDetailLayoutGateway'
+            => 'compact create/edit-modal layout catalog reads/writes (parent view)',
+
         // Reads/writes xplaya_field_enum_value - the catalog of allowed
         // values for an administered FieldType::Enum field (B007). Same
         // bootstrapping cycle as PdoLayoutGateway/EntityFormulaGateway/

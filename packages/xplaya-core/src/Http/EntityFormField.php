@@ -28,6 +28,14 @@ final class EntityFormField
      *        optimistic would reintroduce exactly this bug: an editable-looking input for a field the
      *        actor cannot edit gets submitted whether or not its value changed, and update() then
      *        refuses the WHOLE save.
+     * @param bool $locked 'relation' only (B037): true when this create form was opened from a
+     *        parent record's related-records panel ("Nuevo {hijo}") to associate the new record
+     *        with that parent automatically - renders the SAME plain display as $editable === false
+     *        (label + resolved text, no picker), but UNLIKE $editable === false it keeps a hidden
+     *        input carrying $value, so it still travels in the POST. Different from $editable: this
+     *        field genuinely IS one this actor may set (editable stays true) - locked only hides the
+     *        picker UI for this one request, it is not a permission decision. Always false outside
+     *        that one flow.
      */
     public function __construct(
         public readonly string $name,
@@ -38,6 +46,7 @@ final class EntityFormField
         public readonly ?string $relationTarget = null,
         public readonly ?string $relationLabel = null,
         public readonly bool $editable = true,
+        public readonly bool $locked = false,
     ) {
     }
 }

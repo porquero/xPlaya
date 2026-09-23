@@ -4,8 +4,7 @@
 
 {% block page_title %}
     <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
-    / <a href="{{ path('xplaya_admin_schema_entity_layout', { entity: meta.name }) }}" class="text-secondary">Layout</a>
-    / Detalle
+    / Layout / Detalle
 {% endblock %}
 
 {% block page_actions %}
@@ -17,7 +16,7 @@
         <i class="ti ti-device-floppy"></i>
         Guardar
     </button>
-    <a href="{{ path('xplaya_admin_schema_entity_layout', { entity: meta.name }) }}" class="btn btn-link">Cancelar</a>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-link">Cancelar</a>
 {% endblock %}
 
 {% block content %}
@@ -113,6 +112,6 @@
     <div
         id="layout-editor-root"
         data-save-url="{{ path('xplaya_admin_schema_entity_layout_detail_save', { entity: meta.name }) }}"
-        data-back-url="{{ path('xplaya_admin_schema_entity_layout', { entity: meta.name }) }}"
+        data-back-url="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}"
     ></div>
 {% endblock %}

@@ -1345,6 +1345,105 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     // ------------------------------------------------------------------
+    // B041 - Menú de Layout + dos configuraciones nuevas: smallList (tabla
+    // compacta del hijo en la vista de un padre) y smallDetail (formulario
+    // compacto del modal de crear/editar un hijo). Reusan
+    // assertValidListColumns()/assertValidDetailLayout() sin cambios (ver
+    // setSmallListColumns()/setSmallDetailLayout()), así que las pruebas
+    // de validación son deliberadamente un espejo de las de arriba.
+    // ------------------------------------------------------------------
+
+    public function test_set_small_list_columns_rejects_an_unknown_field(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setSmallListColumns('Vendor', ['name', 'noExiste']);
+    }
+
+    public function test_set_small_list_columns_rejects_a_duplicate_field(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setSmallListColumns('Vendor', ['name', 'name']);
+    }
+
+    public function test_set_small_list_columns_is_reflected_in_entity_meta_and_clearing_it_restores_the_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        self::assertSame(['name'], $this->entities->get('Vendor')->smallListFields, 'sin fila en xplaya_entity_small_list_layout, EntityMeta::DEFAULT_SMALL_FIELDS filtrado contra los campos reales - Vendor no tiene "description", solo "name" sobrevive el filtro');
+
+        $this->synchronizer->setSmallListColumns('Vendor', ['industry', 'name']);
+
+        self::assertSame(['industry', 'name'], $this->entities->get('Vendor')->smallListFields);
+
+        $this->synchronizer->setSmallListColumns('Vendor', []);
+
+        self::assertSame(['name'], $this->entities->get('Vendor')->smallListFields, 'un array vacío vuelve al default automático, no lo deja vacío');
+    }
+
+    public function test_set_small_detail_layout_rejects_an_unknown_field(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setSmallDetailLayout('Vendor', [
+            ['cells' => [['type' => 'field', 'name' => 'noExiste', 'width' => 12]]],
+        ]);
+    }
+
+    public function test_set_small_detail_layout_rejects_a_row_over_twelve_columns_wide(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setSmallDetailLayout('Vendor', [
+            ['cells' => [
+                ['type' => 'field', 'name' => 'name', 'width' => 8],
+                ['type' => 'field', 'name' => 'industry', 'width' => 8],
+            ]],
+        ]);
+    }
+
+    public function test_set_small_detail_layout_is_reflected_in_entity_meta_and_clearing_it_restores_the_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        $defaultRows = $this->entities->get('Vendor')->smallDetailLayout->rows;
+        self::assertCount(1, $defaultRows, 'sin fila en xplaya_entity_small_detail_layout, el fallback automatico es un campo por fila - solo "name" sobrevive el filtro de EntityMeta::DEFAULT_SMALL_FIELDS');
+        self::assertSame('name', $defaultRows[0]->cells[0]->name);
+
+        $this->synchronizer->setSmallDetailLayout('Vendor', [
+            ['cells' => [
+                ['type' => 'field', 'name' => 'industry', 'width' => 6],
+                ['type' => 'field', 'name' => 'name', 'width' => 6],
+            ]],
+        ]);
+
+        $rows = $this->entities->get('Vendor')->smallDetailLayout->rows;
+        self::assertCount(1, $rows);
+        self::assertSame('industry', $rows[0]->cells[0]->name);
+        self::assertSame('name', $rows[0]->cells[1]->name);
+
+        $this->synchronizer->setSmallDetailLayout('Vendor', []);
+
+        $resetRows = $this->entities->get('Vendor')->smallDetailLayout->rows;
+        self::assertCount(1, $resetRows, 'un arbol vacio vuelve al default automatico, no lo deja vacio (a diferencia de setDetailLayout(), que si permite un arbol vacio explicito)');
+        self::assertSame('name', $resetRows[0]->cells[0]->name);
+    }
+
+    // ------------------------------------------------------------------
     // B004 - Escritor de junction genérico para ManyToMany. A propósito
     // probado contra un par de entidades nuevo (Articulo/Etiqueta), nunca
     // contra Account/Contact - decisión explícita de Cristian de dejar esa
@@ -1791,6 +1890,41 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertNull(
             $this->connection->fetchOne('SELECT monto_convertido FROM xplaya_factura WHERE id = ?', [$facturaId]),
             'sin moneda seleccionada, el calculado queda en null - nunca revienta el guardado',
+        );
+    }
+
+    /**
+     * Bug reportado por Cristian, verbatim, tras usar la funcionalidad en
+     * vivo: "Al intentar crear un registro de la entidad SimulacionCredito
+     * y el campo gastoAdministrativo no está en el layout, aparece el
+     * error: Variable 'gastoAdministrativo' is not valid... Este campo no
+     * es obligatorio, por lo que no debería dar este error si no está en
+     * el layout." Distinto del test de arriba: ahí 'monto' SÍ viaja en
+     * $data (con valor '2'), solo falta la moneda - acá 'monto' NO viaja
+     * en $data en absoluto, exactamente lo que pasa cuando un campo
+     * opcional queda afuera del layout de alta (EntityFormFields nunca
+     * pone un <input> para él, así que el navegador nunca lo manda).
+     * Root cause: DataAccess::logicalRecordFrom() solo agregaba una clave
+     * al $record que ve la fórmula cuando la columna física ya estaba
+     * presente en $columns - un campo ausente del todo en create()
+     * (a diferencia de update(), donde $recordSource siempre trae la fila
+     * completa) hacía que Symfony\ExpressionLanguage viera una variable
+     * sin definir y reventara, en vez de tratarla como null. Corregido:
+     * ver el docblock de logicalRecordFrom().
+     */
+    public function test_add_currency_field_saves_cleanly_when_the_amount_field_itself_is_absent_from_the_payload(): void
+    {
+        $this->synchronizer->createEntity('Factura', 'factura');
+        $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        // Ni 'monto' ni 'montoMonedaId' viajan - el equivalente exacto de
+        // que ambos campos queden afuera del layout de alta.
+        $facturaId = $this->dataAccess->create('Factura', [], $camila);
+
+        self::assertNull(
+            $this->connection->fetchOne('SELECT monto_convertido FROM xplaya_factura WHERE id = ?', [$facturaId]),
+            'con el campo monto totalmente ausente del payload (no solo vacío), el calculado queda en null - nunca revienta el guardado',
         );
     }
 

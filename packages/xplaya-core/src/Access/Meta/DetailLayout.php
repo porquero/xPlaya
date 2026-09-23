@@ -20,6 +20,12 @@ namespace Xplaya\Core\Access\Meta;
  * Se construye siempre YA resuelto - con el fallback trivial aplicado si
  * hace falta - nunca a medias: Twig y EntityFormFields sólo recorren
  * $rows, nunca deciden si hay que sustituir algo por un valor por defecto.
+ *
+ * EntityMeta::$smallDetailLayout (B041) reusa esta misma clase para el
+ * formulario COMPACTO del modal de crear/editar un hijo desde la vista de
+ * un padre - misma forma, mismo fromStoredArray()/render, la única
+ * diferencia es de dónde sale el fallback (fallbackFromFieldNames() en vez
+ * de fallbackFrom(), ver ambas).
  */
 final class DetailLayout
 {
@@ -40,20 +46,37 @@ final class DetailLayout
      */
     public static function fallbackFrom(Layout $layout): self
     {
+        return self::fallbackFromFieldNames($layout->detailFields);
+    }
+
+    /**
+     * Mismo fallback trivial que fallbackFrom() de arriba, pero a partir de
+     * una lista de nombres de campo cruda en vez de un Layout completo -
+     * lo que EntityMeta necesita para $smallDetailLayout (B041): un campo
+     * por fila, ancho completo, en el orden que Layout::$smallDetailFields
+     * declaró (o el default de EntityMeta::DEFAULT_SMALL_FIELDS, ya
+     * filtrado contra los campos reales de la entidad).
+     *
+     * @param array<int, string> $fieldNames
+     */
+    public static function fallbackFromFieldNames(array $fieldNames): self
+    {
         return new self(array_map(
             static fn (string $fieldName): DetailLayoutRow => new DetailLayoutRow([
                 DetailLayoutCell::field($fieldName, 12),
             ]),
-            $layout->detailFields,
+            $fieldNames,
         ));
     }
 
     /**
      * Reconstruye el árbol a partir del JSON ya decodido que guardó
-     * Access\Contract\LayoutGatewayInterface::findAll() - la forma exacta
-     * que Admin\SchemaSynchronizer::setDetailLayout() validó antes de
-     * persistirla, así que acá no se vuelve a validar nada (ancho fuera de
-     * 1-12, nombre de campo desconocido, etc. ya no pueden pasar).
+     * Access\Contract\LayoutGatewayInterface::findAll() (o su par B041,
+     * SmallDetailLayoutGatewayInterface::findAll()) - la forma exacta que
+     * Admin\SchemaSynchronizer::setDetailLayout()/setSmallDetailLayout()
+     * validó antes de persistirla, así que acá no se vuelve a validar nada
+     * (ancho fuera de 1-12, nombre de campo desconocido, etc. ya no pueden
+     * pasar).
      *
      * @param array<int, array{cells: array<int, array{type: string, name?: string, width: int}>}> $tree
      */

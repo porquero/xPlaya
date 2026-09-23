@@ -166,9 +166,14 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B033: acciones masivas - "Ejecutar fórmula" sobre los seleccionados, segunda acción del dropdown de B031 (docs/54) | `Http/Controller/EntityBulkRunFormulaPageController.php` (`update($type, $id, [], $actor)` con `$changes` vacío), `Http/Controller/EntityListPageController.php` (`canRunFormula`), `Resources/views/entity/list.html.twig` (`formaction` + `_csrf_token` por botón) |
 | B034: campo Lista - opción de referenciar una entidad para poblar las opciones EN VIVO, en vez del catálogo estático de B007 (docs/55) | `Access/Meta/FieldDefinition.php` (`$enumSourceEntity`, al final del constructor a propósito), `Admin/SchemaSynchronizer.php::setFieldEnumSource()`, `Http/Controller/{EntityCreatePage,EntityEditPage}Controller.php::enumSourceOptions()`, `Http/EntityFormFields.php`, `Http/Controller/EntityDetailPageController.php::enumSourceLabels()`, `Http/Controller/SchemaFieldEnumSourceController.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
 | B040: "Layout" pasa a ser un hub que agrupa Detalle y Lista; elegir qué campos muestra la vista lista de una entidad, y en qué orden (docs/56) | `Access/Contract/ListLayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoListLayoutGateway.php`, `Schema/CompositeEntityMetaProvider.php::withListColumns()`, `Admin/SchemaSynchronizer.php::setListColumns()`, `Http/Controller/SchemaEntityLayoutHubPageController.php`, `Http/Controller/SchemaEntityLayoutListPageController.php`, `Resources/views/admin/schema/{entity_layout_hub,entity_layout_list,entity_detail}.html.twig` |
+| B041: el hub de Layout se elimina - el botón "Layout" pasa a ser un dropdown con cuatro opciones; smallList (columnas de la tabla compacta del hijo en la vista de un padre) y smallDetail (formulario compacto del modal de crear/editar un hijo, modal de EDITAR construido de cero) (docs/64) | `Access/Meta/EntityMeta.php` (`$smallListFields`, `$smallDetailLayout`, `DEFAULT_SMALL_FIELDS`), `Access/Meta/Layout.php` (`$smallListFields`/`$smallDetailFields`), `Access/Meta/DetailLayout.php::fallbackFromFieldNames()`, `Access/Contract/{SmallListLayoutGatewayInterface,SmallDetailLayoutGatewayInterface}.php`, `Infrastructure/Persistence/PdoSmall{List,Detail}LayoutGateway.php`, `Schema/CompositeEntityMetaProvider.php::withSmallListColumns()`/`withSmallDetailLayout()`, `Admin/SchemaSynchronizer.php::setSmallListColumns()`/`setSmallDetailLayout()`, `Http/Controller/SchemaEntityLayoutSmall{List,Detail}PageController.php`, `Http/Controller/SchemaEntityLayoutSmallDetailSaveController.php`, `Http/Controller/{EntityCreatePage,EntityEditPage}Controller.php` (`withDetailLayoutOverride()`, `EntityEditPageController::parentContext()` nuevo), `Http/Controller/EntityDetailPageController.php::relatedSections()` (`columns`/`cells` en vez de `label`), `Resources/views/admin/schema/{entity_layout_small_list,entity_layout_small_detail,entity_detail}.html.twig`, `Resources/views/entity/{detail,edit,_embedded_edit_success}.html.twig` |
+| B042: cache entre requests del catálogo de esquema (docs/65) (`CompositeEntityMetaProvider::all()` - formulas, relaciones, los cuatro layouts, `findReadyFields()` por entidad de `DbEntityMetaProvider` - hasta 8+N consultas SQL en cada request para datos que solo cambian desde el Entity Manager); también el fix de `ConnectionIsolationPass::ALLOWED` que quedó pendiente de B041 (`PdoSmallListLayoutGateway`/`PdoSmallDetailLayoutGateway`) | `Schema/CompositeEntityMetaProvider.php` (`$cache`, `CACHE_KEY`, `buildAll()`, `invalidate()` ahora también vacía la caché), `Resources/config/services.yaml` (`$cache: '@cache.app'`), `backend/config/packages/framework.yaml` (`framework.cache.app: cache.adapter.filesystem`, explícito), `DependencyInjection/CompilerPass/ConnectionIsolationPass.php` (`ALLOWED`) |
 | B036 (fundacion): entidad `Moneda` (catalogo + tasa de conversion) sembrada como entidad de usuario, y `/admin/settings` ("Configuracion general") con la moneda base como primer valor global - el `FieldType::Currency` con conversion por registro del texto original de B036 queda para una fase posterior (docs/57) | `database/schema.sql` §5d/§5e (`xplaya_moneda`, `xplaya_entity_type`/`entity_definition`/`field_definition` para Moneda con `created_at` escalonado para que `name` quede como `listFields[0]`, `xplaya_role_permission` para `role-admin`, `xplaya_system_setting`), `Access/Contract/SystemSettingGatewayInterface.php`, `Infrastructure/Persistence/PdoSystemSettingGateway.php`, `Admin/SystemSettingsAdministrator.php`, `Http/Controller/SystemSettingsPageController.php`, `Resources/views/admin/settings/index.html.twig`, `DependencyInjection/CompilerPass/ConnectionIsolationPass.php` (`PdoSystemSettingGateway` en `ALLOWED`) |
 | Editor de Layout de Detalle (GridStack): filtro de texto + botón "+" para agregar un campo sin arrastrar + techo de altura con scroll propio en "Campos disponibles", para cuando hay muchos campos y no se alcanza a arrastrar uno lejano hasta la grilla; ancho estándar por fila (elipsis + `min-width: 0`) para que el botón "+" quede siempre alineado sin importar el largo del nombre, sin scroll horizontal (docs/61) | `Resources/views/admin/schema/entity_layout_detail.html.twig` (input de filtro, botón "+" por campo, `col-lg-4`), `backend/assets/app.js` (`placeAvailableField()`, `matchesAvailableFieldsFilter()`, `normalize()`), `backend/assets/styles/app.css` (`#layout-available-fields` con `max-height`/`overflow-y`/`overflow-x: hidden`, `.layout-available-field-label` con `min-width: 0`/`text-overflow: ellipsis`) |
 | Relación `BelongsTo` resuelta a su etiqueta en el detalle (antes mostraba el id crudo, ej. "Cliente id"); listado con las mismas tres resoluciones que el detalle (`enumLabels` B007, `enumSourceLabels` B034, `relationLabels` BelongsTo — antes mostraba SIEMPRE el valor crudo, ej. "campana_digital" en vez de "Campaña digital"); campos tipo Link clickeables también en el listado; loader ("Buscando…") en los cuatro modals de selección de registro relacionado/foráneo (docs/62) | `Http/Controller/EntityDetailPageController.php` (`relationLabels()` nuevo), `Http/Controller/EntityListPageController.php` (`fieldFormats()`/`enumLabels()`/`enumSourceLabels()`/`relationLabels()` nuevos, los dos últimos deduplicados por valor único entre filas), `Resources/views/entity/detail.html.twig`/`list.html.twig` (ramas nuevas en la cadena de celda), `backend/assets/app.js` (`runSearch()`) |
+| B037: botón "Nuevo {hijo}" en el detalle del padre, abre un modal con el alta del hijo en un iframe y lo asocia automáticamente al guardar — solo para relaciones FK, ManyToMany queda fuera (docs/63) | `Http/Controller/EntityCreatePageController.php` (`parentContext()`, `reciprocalFkField()`), `Http/Controller/EntityDetailPageController.php` (`relatedSections()::canCreateChild`), `Http/EntityFormField.php`/`EntityFormFields.php` (`$locked`/`lockedFields`), `Resources/views/entity/{new,detail,_form_fields}.html.twig`, `Resources/views/_blank_layout.html.twig`, `Resources/views/entity/_embedded_create_success.html.twig`, `backend/assets/app.js` (`.create-child-frame`) |
+| Tabla de campos de `/admin/schema/entities/{Entidad}` ordenada alfabéticamente por el nombre visible del campo (la etiqueta, no el nombre lógico), sin distinguir tildes/mayúsculas | `Http/Controller/SchemaEntityDetailPageController.php` (`sortedFields()`/`sortKey()`), `Resources/views/admin/schema/entity_detail.html.twig` |
+| Bug: una fórmula que menciona un campo NO requerido ausente del layout de alta reventaba al crear (nunca al editar) — corregido para que create() y update() den la misma garantía a cualquier fórmula | `Access/DataAccess.php` (`logicalRecordFrom()`) |
 | B023: picker "Equipos" del edit de User no listaba nada al hacer click, solo al escribir (docs/41 documenta la feature; el bug era del componente JS compartido) | `backend/assets/app.js` (rama `else` nueva junto al `if (modal) { shown.bs.modal ... }` ya existente - listener de `focus` con `{ once: true }` para todo picker fuera de un modal) |
 | B036 (fase 2, ajuste, docs/60): 3 pedidos en un mensaje - (1) bug real: `addCurrencyField()` solo guardaba `requiredDefault` si "Requerido" estaba tildado (`if ($required) { setFieldRequired(...) }`) - corregido; (2) precargar `requiredDefault` en el alta de un registro, para todo campo, no solo Moneda; (3) moneda base siempre primera en cualquier `<select>` de Moneda | (1) `Admin/SchemaSynchronizer.php::addCurrencyField()` (sacado el `if`), `backend/tests/Integration/SchemaSynchronizerTest.php` (test nuevo con "Requerido" sin marcar); (2) `Http/Controller/EntityCreatePageController.php::defaultValues()`; (3) `Http/Controller/{EntityCreatePageController,EntityEditPageController,SystemSettingsPageController}.php::withBaseCurrencyFirst()` |
 | B036 (fase 2, ajuste): entidad `Moneda` pasa a usar `codigo` como `listFields[0]` (en vez de `name`) via B040 (`setListColumns()`), asi que el selector de moneda de un Campo tipo Moneda y el `<select>` de moneda base en "Configuracion general" muestran el codigo ("CLP") en vez del nombre completo (docs/59) | `database/schema.sql`/`database/seed_demo.sql` (fila nueva en `xplaya_entity_list_layout`), `database/migraciones/59-moneda-listado-usa-codigo.sql` - sin cambio de codigo, el mecanismo ya existia (B040) |
@@ -763,6 +768,129 @@ filas y se resuelve cada uno una sola vez. La forma del mapa de
 mismo motivo: `campo => valor => etiqueta` (como `enumLabels`) en vez de
 `campo => etiqueta` (una sola fila posible en el detalle). Documentado en
 docs/62.
+
+También implementado (B037, docs/63): Cristian, verbatim (backlog): "Botón
+en `div.card-actions` del detalle de un registro (el padre) para crear un
+registro relacionado (hijo) desde un modal con el formulario de alta,
+asociándolo automáticamente al guardar." Solo para el caso FK (`HasMany`
+sin `viaTable`) - `ManyToMany` (B004) queda deliberadamente fuera de esta
+versión. Botón nuevo "Nuevo {hijo}" en cada card de relacionados
+(`EntityDetailPageController::relatedSections()` calcula `canCreateChild`,
+mismo chequeo de permiso de Create que ya usa el listado para
+"Nuevo registro", B003/docs/49) que abre un modal con un `<iframe>`
+cargando de punta a punta la pantalla real de alta del hijo
+(`/entities/{hijo}/new?parentType=...&parentId=...&parentRelation=...`),
+sin sidebar/topbar (`_blank_layout.html.twig` nuevo, extiende
+`base.html.twig` directamente en vez de `_app_layout.html.twig`).
+`EntityCreatePageController::parentContext()` (nuevo) resuelve esos tres
+parámetros contra el `EntityMeta` del padre, confirma con un `find()`
+normal que el actor puede LEER el padre (nunca requiere que pueda
+editarlo - la única ACL que importa sigue siendo Create sobre el hijo,
+igual que "asociar un existente" ya hacía en docs/47) y encuentra el
+campo FK del hijo que apunta a él (`reciprocalFkField()`, duplicado
+nullable de `EntityRelationAttachController::reciprocalFkField()`). Ese
+campo llega bloqueado en el formulario (`EntityFormField::$locked`/
+`EntityFormFields::build(lockedFields:)`, nuevo - a diferencia de un
+campo no-editable, sigue viajando en el POST vía input oculto) y el
+propio controlador FUERZA su valor en el POST pisando lo que llegue del
+cliente, para que manipular ese input desde las devtools nunca sirva
+para asociar el hijo a un padre distinto del que la request ya validó.
+Un alta exitosa hace que la página DE ADENTRO del iframe redirija
+`window.top` al detalle del padre (`entity/_embedded_create_success.html.twig`
+nuevo) - el modal se cierra solo con la página entera ya actualizada, sin
+`postMessage` ni polling; un error de validación se re-renderiza dentro
+del propio iframe, igual que un alta normal. Verificado con
+`php -l`/`node --check` y barrido Regla 14. Documentado en docs/63.
+
+También implementado (bug fix): Cristian, verbatim, tras usar la
+funcionalidad en vivo: "Al intentar crear un registro de la entidad
+SimulacionCredito y el campo gastoAdministrativo no está en el layout,
+aparece el error... Este campo no es obligatorio, por lo que no debería
+dar este error si no está en el layout. Revisa si esto no es un bug
+general." Lo era: cualquier fórmula (no solo "Campo tipo Moneda", B036)
+que mencione un campo NO requerido ausente del layout de alta reventaba,
+y solo al crear (nunca al editar). Root cause en
+`DataAccess::logicalRecordFrom()`: solo agregaba una clave al `$record`
+que ve la fórmula cuando la columna física ya estaba presente en
+`$columns` - en `create()`, `$columns` lo arma `RowMapper::toColumns()`
+únicamente a partir de lo que el cliente mandó, así que un campo opcional
+fuera del layout (`EntityFormFields` nunca pone su `<input>`) terminaba
+faltando del todo en `$record`, y `Symfony\ExpressionLanguage` no trata
+una variable ausente como null - revienta. En `update()` esto nunca podía
+pasar: ahí `$recordSource` es la fila existente completa más los cambios,
+así que toda columna ya está presente (aunque sea en null). Corregido
+para que `create()` tenga la misma garantía: cada campo de la entidad
+aparece siempre en `$record`, con null como valor por defecto en vez de
+faltar del todo. Test nuevo en `SchemaSynchronizerTest`
+(`test_add_currency_field_saves_cleanly_when_the_amount_field_itself_is_absent_from_the_payload`,
+`create('Factura', [], $camila)` sin la clave `monto` en absoluto).
+Verificado con `php -l` y barrido Regla 14.
+
+También implementado (B041, docs/64): Cristian, verbatim: "Sigamos con
+el layout de las entidades: En la administración de entidades, cambia el
+comportamiento del botón layout por un menú que despliega las opciones
+(actualmente layout/detail, layout/list). Agrega otra configuración para
+layout/smallList. Esta es la que se muestra en la vista de la entidad
+Padre. Agrega otra configuración para layout/smallDetail. Esta es la que
+se muestra en la vista de la entidad Padre en el modal para crear o
+editar". El hub de Layout (B040, docs/56) se eliminó del todo - el botón
+"Layout" pasa a ser un dropdown Tabler con cuatro opciones, cada una
+directo a su pantalla. `layout/smallList` (tabla nueva
+`xplaya_entity_small_list_layout`) reemplaza el `listFields[0]` que
+`EntityDetailPageController::relatedSections()` usaba como única columna
+de la tabla de registros relacionados por columnas configurables de
+verdad. `layout/smallDetail` (tabla nueva
+`xplaya_entity_small_detail_layout`) alimenta el formulario COMPACTO que
+usan tanto el modal "Nuevo {hijo}" (B037, ya existía) como un modal
+"Editar" que no existía en absoluto y se construyó de cero
+(`EntityEditPageController::parentContext()`, misma validación que el
+alta más una verificación extra: que el hijo en efecto pertenezca a ese
+padre). Default automático cuando nada de esto está configurado, pedido
+de Cristian verbatim: "Por defecto usar campos name y description" -
+`EntityMeta::DEFAULT_SMALL_FIELDS`, mismo mecanismo que ya regía para
+`DEFAULT_SEARCH_FIELDS` (B030) del cuadro de búsqueda. Verificado con
+`php -l` y barrido Regla 14. Documentado en docs/64.
+
+Fix reportado en vivo, justo después de B041: el contenedor no compilaba -
+`ConnectionIsolationPass.php` rechazaba `PdoSmallListLayoutGateway` por
+recibir `xplaya.pdo` sin estar en `ALLOWED`. Se me había pasado agregar los
+dos gateways nuevos de B041 a esa lista (mirroring de
+`PdoLayoutGateway`/`PdoListLayoutGateway`, correcto en el diseño, incompleto
+en el cableado) - `php -l` solo valida sintaxis, no corre los compiler pass
+de Symfony, así que no lo detectó antes de que Cristian lo topara al
+arrancar de verdad. Corregido agregando
+`PdoSmallListLayoutGateway`/`PdoSmallDetailLayoutGateway` a `ALLOWED`, misma
+justificación de bootstrapping que sus pares.
+
+También implementado (B042): Cristian notó el sistema lento "hace un par
+de cambios atrás" y preguntó por las capas de caché disponibles en
+Symfony, en particular para datos estáticos como los layouts. El
+diagnóstico encontró que `CompositeEntityMetaProvider::all()` - el
+catálogo completo de esquema (campos, relaciones, fórmulas, los cuatro
+layouts) - se reconstruye desde cero en CADA request, nunca entre
+requests: 1 consulta por `findAll()` de formulas/relaciones/cada uno de
+los cuatro layouts, más un N+1 real en `DbEntityMetaProvider::all()`
+(`findReadyFields()` una vez POR ENTIDAD DE NEGOCIO). B041 en particular
+sumó dos `findAll()` incondicionales más a ese pipeline (`smallList`/
+`smallDetail`), agravando el problema que Cristian reportó. Como esto es
+puro catálogo de esquema - nunca datos de fila, nunca dependiente del
+actor (la ACL se aplica después, en `DataAccess`/`FieldSecurity`) - y
+`SchemaSynchronizer` ya converge las 15+ escrituras que pueden cambiarlo
+en un único método (`EntityMetaProviderInterface::invalidate()`), la
+solución fue envolver `all()` en `cache.app`
+(`Symfony\Contracts\Cache\CacheInterface`, filesystem adapter explícito
+en `framework.yaml`) bajo una sola clave (`xplaya.entity_meta`), e
+invalidarla en el mismo `invalidate()` de siempre - sin ningún gancho
+nuevo que instrumentar. Deliberadamente fuera de esta caché: cualquier
+lectura de negocio vía `DataAccess::find()`/`relate()`, que sigue yendo
+siempre a MariaDB. Test nuevo con un gateway contador
+(`test_a_second_provider_sharing_the_same_cache_pool_does_not_repeat_the_query`)
+prueba que una segunda instancia que comparte el mismo pool no repite la
+consulta, y que `invalidate()` sí la fuerza de nuevo. Verificado con
+`php -l`, barrido Regla 14, y validación de sintaxis YAML de
+`services.yaml`/`framework.yaml`. Sin commitear, a la espera de que
+Cristian confirme en su entorno real (no hay forma de correr PHPUnit ni
+arrancar el kernel de Symfony desde este lado del puente al dispositivo). Documentado en docs/65.
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el
