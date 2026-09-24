@@ -229,6 +229,74 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertFalse($meta->supportsTeamScope);
     }
 
+    /**
+     * (B039) editableByDefault nace en false salvo que se pida
+     * explícitamente - mismo criterio "opt-in, no la regla" que
+     * EntityDefinition::editableByDefault() ya documenta para el lado de
+     * código (LabelDefinition es el único override, ver su test unitario
+     * homólogo en CompositeEntityMetaProviderTest si existiera - acá
+     * cubrimos el lado Entity Manager).
+     */
+    public function test_creating_an_entity_defaults_to_not_editable_by_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $meta = $this->entities->get('Vendor');
+        self::assertFalse($meta->editableByDefault);
+        self::assertFalse($this->synchronizer->isEditableByDefault('Vendor'));
+    }
+
+    /**
+     * El opt-in explícito al crear (el checkbox de entity_new.html.twig,
+     * o --editable-by-default en xplaya:schema:create-entity) llega acá
+     * igual que ownScope/teamScope - y termina en el EntityMeta real que
+     * EntityListPageController lee, no solo en la fila de
+     * entity_definition.
+     */
+    public function test_creating_an_entity_can_opt_into_editable_by_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', editableByDefault: true);
+
+        $meta = $this->entities->get('Vendor');
+        self::assertTrue($meta->editableByDefault);
+        self::assertTrue($this->synchronizer->isEditableByDefault('Vendor'));
+    }
+
+    /**
+     * setEditableByDefault(), a diferencia de setCustomizable(), SÍ
+     * invalida el catálogo de EntityMeta - editableByDefault viaja hasta
+     * EntityMeta (EntityListPageController lo necesita fresco en cada
+     * render de la vista lista), mientras que is_customizable nunca salió
+     * de la fila de entity_definition. Este test confirma que
+     * $this->entities->get() ve el cambio sin un request nuevo de por
+     * medio.
+     */
+    public function test_toggling_editable_by_default_is_reflected_immediately_in_entity_meta(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        self::assertFalse($this->entities->get('Vendor')->editableByDefault);
+
+        $this->synchronizer->setEditableByDefault('Vendor', true);
+        self::assertTrue($this->entities->get('Vendor')->editableByDefault);
+        self::assertTrue($this->synchronizer->isEditableByDefault('Vendor'));
+
+        $this->synchronizer->setEditableByDefault('Vendor', false);
+        self::assertFalse($this->entities->get('Vendor')->editableByDefault);
+        self::assertFalse($this->synchronizer->isEditableByDefault('Vendor'));
+    }
+
+    /**
+     * isEditableByDefault() es null para una entidad sin fila en
+     * entity_definition - de código, nunca personalizada - mismo criterio
+     * que isCustomizable() ya usa. 'Task' sigue siendo EntityRegistry de
+     * punta a punta (ver test_deleting_a_code_defined_entity_is_rejected
+     * más arriba), así que nunca tuvo fila propia.
+     */
+    public function test_is_editable_by_default_is_null_for_a_pure_code_defined_entity(): void
+    {
+        self::assertNull($this->synchronizer->isEditableByDefault('Task'));
+    }
+
     public function test_creating_the_same_entity_name_twice_is_rejected(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
@@ -1345,6 +1413,69 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     // ------------------------------------------------------------------
+    // Ancho explícito por columna en layout/list (pedido de Cristian, con
+    // capturas: la cabecera y los datos del picker de registros
+    // relacionados no quedaban alineados en columnas iguales, ni siendo
+    // CSS grid - EspoCRM resuelve esto con un ancho en % o px por
+    // columna). $widths es opcional y por nombre de campo - un campo sin
+    // ancho reparte el espacio sobrante proporcionalmente, sin cambiar
+    // nada del comportamiento de siempre.
+    // ------------------------------------------------------------------
+
+    public function test_set_list_columns_with_widths_is_reflected_in_layout(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        $this->synchronizer->setListColumns('Vendor', ['industry', 'name'], ['industry' => '120px', 'name' => '20%']);
+
+        $layout = $this->entities->get('Vendor')->layout;
+        self::assertSame(['industry', 'name'], $layout->listFields);
+        self::assertSame(['industry' => '120px', 'name' => '20%'], $layout->listColumnWidths);
+    }
+
+    public function test_set_list_columns_treats_a_missing_or_blank_width_as_no_explicit_width(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        $this->synchronizer->setListColumns('Vendor', ['industry', 'name'], ['industry' => '120px', 'name' => '']);
+
+        self::assertSame(['industry' => '120px'], $this->entities->get('Vendor')->layout->listColumnWidths, '"name" sin ancho (cadena vacía) no entra al mapa - reparto proporcional, no un ancho vacío');
+    }
+
+    public function test_set_list_columns_rejects_an_invalid_width_format(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setListColumns('Vendor', ['name'], ['name' => 'ancho-invalido']);
+    }
+
+    public function test_set_list_columns_rejects_a_width_for_a_field_not_in_columns(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setListColumns('Vendor', ['name'], ['industry' => '120px']);
+    }
+
+    public function test_set_list_columns_without_widths_keeps_the_default_empty_map(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+
+        $this->synchronizer->setListColumns('Vendor', ['name']);
+
+        self::assertSame([], $this->entities->get('Vendor')->layout->listColumnWidths, 'sin tercer argumento, ningún campo queda con ancho explícito - mismo comportamiento que antes de este pedido');
+    }
+
+    // ------------------------------------------------------------------
     // B041 - Menú de Layout + dos configuraciones nuevas: smallList (tabla
     // compacta del hijo en la vista de un padre) y smallDetail (formulario
     // compacto del modal de crear/editar un hijo). Reusan
@@ -1386,6 +1517,34 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->setSmallListColumns('Vendor', []);
 
         self::assertSame(['name'], $this->entities->get('Vendor')->smallListFields, 'un array vacío vuelve al default automático, no lo deja vacío');
+    }
+
+    // Mismo pedido de ancho explícito por columna que layout/list (ver la
+    // sección de arriba) - assertValidColumnWidths()/columnsWithWidths()
+    // son compartidos, así que un solo caso feliz y un solo rechazo
+    // alcanzan acá (los demás casos de borde ya están cubiertos arriba).
+
+    public function test_set_small_list_columns_with_widths_is_reflected_in_layout(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        $this->synchronizer->setSmallListColumns('Vendor', ['industry', 'name'], ['industry' => '20%']);
+
+        $layout = $this->entities->get('Vendor')->layout;
+        self::assertSame(['industry', 'name'], $layout->smallListFields);
+        self::assertSame(['industry' => '20%'], $layout->smallListColumnWidths);
+        self::assertSame([], $layout->listColumnWidths, 'un ancho de layout/small-list no se mezcla con el de layout/list - son dos mapas independientes');
+    }
+
+    public function test_set_small_list_columns_rejects_an_invalid_width_format(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setSmallListColumns('Vendor', ['name'], ['name' => '120']);
     }
 
     public function test_set_small_detail_layout_rejects_an_unknown_field(): void

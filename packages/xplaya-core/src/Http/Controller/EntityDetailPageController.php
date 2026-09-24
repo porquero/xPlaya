@@ -516,6 +516,13 @@ final class EntityDetailPageController
                 'name' => $relation->name,
                 'targetEntity' => $relation->targetEntity,
                 'columns' => $columns,
+                // Pedido de Cristian, con capturas: ancho explícito por
+                // columna, configurable en layout/small-list (ver el
+                // docblock de Access\Meta\Layout::$smallListColumnWidths) -
+                // una columna ausente de este mapa reparte el espacio
+                // sobrante proporcionalmente, mismo comportamiento de
+                // siempre.
+                'columnWidths' => $targetMeta->layout->smallListColumnWidths,
                 'rows' => $rows,
                 'total' => $result->total,
                 // B037: "Nuevo {hijo}" solo tiene sentido para el caso FK

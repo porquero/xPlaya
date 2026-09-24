@@ -175,6 +175,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
      * @param array{
      *     id: string, name: string, tableName: string,
      *     supportsOwnScope: bool, supportsTeamScope: bool,
+     *     editableByDefault?: bool,
      * } $entity
      */
     private function toMeta(array $entity): EntityMeta
@@ -252,6 +253,12 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 // vivo, que quedó de antes de que esa franja existiera.
                 detailFields: $layoutNames,
             ),
+            // B039: '?? false' (no un valor que findReadyEntities() vaya a
+            // omitir de verdad) es solo para no obligar a los fakes de
+            // CompositeEntityMetaProviderTest a declarar esta clave -
+            // mismo criterio defensivo que el resto de las claves
+            // opcionales de este archivo (required/requiredDefault, etc.).
+            editableByDefault: $entity['editableByDefault'] ?? false,
         );
     }
 }

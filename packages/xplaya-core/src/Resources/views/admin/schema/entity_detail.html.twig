@@ -79,6 +79,20 @@
                 {{ isCustomizable ? 'Deshabilitar personalización' : 'Rehabilitar personalización' }}
             </button>
         </form>
+        {#- (B039) Gateado a "not isCodeDefined": para una entidad de código
+           (incluso personalizada), esta fila de entity_definition no
+           tiene ningún efecto sobre el EntityMeta real - ver el docblock
+           de SchemaSynchronizer::setEditableByDefault(). Mostrar el
+           toggle ahí sería un botón que no hace nada visible. #}
+        {% if not isCodeDefined %}
+            <form method="post" action="{{ path('xplaya_admin_schema_toggle_editable_by_default', { entity: meta.name }) }}" class="d-inline">
+                {% if not editableByDefault %}<input type="hidden" name="enable" value="1">{% endif %}
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_toggle_editable_by_default') }}">
+                <button type="submit" class="btn {{ editableByDefault ? 'btn-outline-warning' : 'btn-outline-secondary' }}">
+                    {{ editableByDefault ? 'Quitar edición por defecto' : 'Hacer editable por defecto' }}
+                </button>
+            </form>
+        {% endif %}
     {% else %}
         <button type="button" class="btn btn-primary" disabled title="Habilitá la personalización primero">
             <i class="ti ti-plus"></i>
@@ -129,6 +143,10 @@
         <div class="col-auto">
             {% if meta.supportsOwnScope %}<span class="badge bg-blue-lt me-1">alcance own</span>{% endif %}
             {% if meta.supportsTeamScope %}<span class="badge bg-azure-lt me-1">alcance team</span>{% endif %}
+            {#- (B039) Visible para CUALQUIER entidad (de código o del Entity
+               Manager) - meta.editableByDefault siempre refleja el valor
+               real que usa el listado, sin importar de dónde salió. #}
+            {% if meta.editableByDefault %}<span class="badge bg-yellow-lt me-1">editable por defecto</span>{% endif %}
         </div>
     </div>
 

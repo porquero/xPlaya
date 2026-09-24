@@ -26,6 +26,7 @@ interface EntityDefinitionGatewayInterface
      *     tableName: string,
      *     supportsOwnScope: bool,
      *     supportsTeamScope: bool,
+     *     editableByDefault: bool,
      * }>
      */
     public function findReadyEntities(): array;

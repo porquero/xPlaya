@@ -30,11 +30,16 @@ namespace Xplaya\Core\Access\Contract;
  * Admin\SchemaSynchronizer::setSmallListColumns() es el único escritor -
  * esta interfaz no valida nada por sí misma (nombres de campo conocidos,
  * sin duplicados), eso es trabajo suyo antes de llegar acá.
+ *
+ * Mismas dos formas de elemento que ListLayoutGatewayInterface (`string` o
+ * `array{field: string, width?: ?string}`, pedido de Cristian: ancho
+ * explícito por columna en % o px, estilo EspoCRM) - ver el docblock de esa
+ * interfaz y de Access\Meta\Layout::$smallListColumnWidths.
  */
 interface SmallListLayoutGatewayInterface
 {
     /**
-     * @return array<string, array<int, string>> Keyed por nombre de
+     * @return array<string, array<int, string|array{field: string, width?: ?string}>> Keyed por nombre de
      *         entidad - una sola consulta para todas las entidades con
      *         fila acá, nunca una por entidad.
      */
@@ -43,7 +48,7 @@ interface SmallListLayoutGatewayInterface
     /**
      * Upsert del array completo de columnas de $entityName.
      *
-     * @param array<int, string> $columns
+     * @param array<int, string|array{field: string, width?: ?string}> $columns
      */
     public function save(string $entityName, array $columns): void;
 }

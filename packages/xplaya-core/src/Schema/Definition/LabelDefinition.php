@@ -88,4 +88,15 @@ final class LabelDefinition extends EntityDefinition
     {
         return ['labelKey', 'label'];
     }
+
+    /**
+     * (B039) Pedido de Cristian, verbatim, como ejemplo de esta feature:
+     * una fila de Label es una traducción - no hay nada que "ver" en el
+     * detalle de solo lectura que el formulario de edición no muestre ya,
+     * así que el listado manda directo ahí.
+     */
+    public function editableByDefault(): bool
+    {
+        return true;
+    }
 }

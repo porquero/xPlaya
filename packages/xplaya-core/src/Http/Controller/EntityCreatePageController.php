@@ -377,6 +377,7 @@ final class EntityCreatePageController
             $override,
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
+            editableByDefault: $meta->editableByDefault,
         );
     }
 

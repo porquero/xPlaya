@@ -88,6 +88,16 @@ final class SchemaEntityDetailPageController
             'fields' => $this->sortedFields($meta->name, $meta->fields),
             'managed' => $managed,
             'isCustomizable' => $this->synchronizer->isCustomizable($entity),
+            // (B039) El toggle de "editable por defecto" en la plantilla
+            // solo tiene sentido para una entidad managed que NO sea de
+            // código - para una de código, EntityDefinition::
+            // editableByDefault() en la clase decide, y esta fila de
+            // entity_definition (si existe, por personalización) no tiene
+            // ningún efecto sobre el EntityMeta real (ver el docblock de
+            // SchemaSynchronizer::setEditableByDefault()). Mismo criterio
+            // que 'deletable' ya usa un poco más abajo.
+            'isCodeDefined' => $this->synchronizer->isCodeDefined($entity),
+            'editableByDefault' => $this->synchronizer->isEditableByDefault($entity),
             // Borrar la entidad entera solo tiene sentido para una
             // creada de una con createEntity() - nunca para una de
             // EntityRegistry, aunque tenga personalización habilitada.

@@ -22,7 +22,7 @@ use Xplaya\Core\Access\SchemaJob;
  */
 interface SchemaGatewayInterface
 {
-    /** @return array{id: string, tableName: string, supportsOwnScope: bool, supportsTeamScope: bool, isCustomizable: bool}|null */
+    /** @return array{id: string, tableName: string, supportsOwnScope: bool, supportsTeamScope: bool, isCustomizable: bool, editableByDefault: bool}|null */
     public function findEntityDefinitionByName(string $name): ?array;
 
     /** @return array{id: string, name: string, tableName: string}|null */
@@ -34,6 +34,7 @@ interface SchemaGatewayInterface
         string $tableName,
         bool $supportsOwnScope,
         bool $supportsTeamScope,
+        bool $editableByDefault = false,
     ): void;
 
     /**
@@ -51,6 +52,17 @@ interface SchemaGatewayInterface
      * never runs DDL and never deletes a field_definition row.
      */
     public function setEntityCustomizable(string $entityDefinitionId, bool $isCustomizable): void;
+
+    /**
+     * (B039) Toggles edit_by_default - el único writer. No tiene efecto
+     * sobre una entidad de código (Schema\Definition\*Definition): para
+     * esas, CompositeEntityMetaProvider descarta el EntityMeta sintetizado
+     * a partir de esta fila cuando el nombre choca con EntityRegistry (ver
+     * su docblock), así que solo EntityDefinition::editableByDefault() en
+     * código decide para ellas - esto es solo para una entidad del Entity
+     * Manager.
+     */
+    public function setEntityEditableByDefault(string $entityDefinitionId, bool $editableByDefault): void;
 
     /**
      * Soft-deletes an entity definition (CLAUDE.md regla 9: `deleted = 1`,

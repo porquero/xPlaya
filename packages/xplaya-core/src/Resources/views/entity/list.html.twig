@@ -131,7 +131,11 @@
                                     </th>
                                 {% endif %}
                                 {% for column in columns %}
-                                    <th>{{ label(type ~ '.' ~ column) }}</th>
+                                    {#- Pedido de Cristian: ancho explícito por columna, configurable
+                                       en layout/list (columnWidths, ver EntityListPageController) - una
+                                       columna sin ancho guardado no lleva "style" y reparte el espacio
+                                       sobrante proporcionalmente, igual que siempre. #}
+                                    <th{% if columnWidths[column] is defined %} style="width: {{ columnWidths[column] }};"{% endif %}>{{ label(type ~ '.' ~ column) }}</th>
                                 {% endfor %}
                                 <th class="w-1"></th>
                             </tr>
@@ -171,8 +175,15 @@
                                                 {#- La primera columna de listFields es siempre el campo
                                                    identificador del registro (name, firstName, etc. - ver
                                                    Schema/Definition/*.php) - el link a detalle vive ahi en
-                                                   vez de en un "Ver" aparte. #}
-                                                <a href="{{ path('xplaya_entity_detail', { type: type, id: row.id }) }}">
+                                                   vez de en un "Ver" aparte.
+
+                                                   (B039) Si la entidad es editableByDefault Y el actor
+                                                   puede editar, este link manda directo a Editar en vez de
+                                                   al detalle de solo lectura - ambas rutas toman los mismos
+                                                   parametros {type, id} (ver el link "Editar" con el lapiz,
+                                                   mas abajo). Sin canEditAny esto no cambia nada: un actor
+                                                   de solo lectura sigue yendo al detalle. #}
+                                                <a href="{{ path((editableByDefault and canEditAny) ? 'xplaya_entity_edit' : 'xplaya_entity_detail', { type: type, id: row.id }) }}">
                                                     {%- if value is null or value == '' -%}
                                                         <span class="text-muted">—</span>
                                                     {%- else -%}

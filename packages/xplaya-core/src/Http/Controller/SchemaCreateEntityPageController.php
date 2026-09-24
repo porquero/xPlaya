@@ -50,7 +50,7 @@ final class SchemaCreateEntityPageController
             // auditoría - destildar es la excepción explícita para una
             // entidad auxiliar/técnica, no el default.
             return new Response($this->twig->render('@XplayaCore/admin/schema/entity_new.html.twig', [
-                'values' => ['label' => '', 'labelPlural' => '', 'name' => '', 'table' => '', 'ownScope' => true, 'teamScope' => true],
+                'values' => ['label' => '', 'labelPlural' => '', 'name' => '', 'table' => '', 'ownScope' => true, 'teamScope' => true, 'editableByDefault' => false],
                 'error' => null,
             ]));
         }
@@ -66,6 +66,7 @@ final class SchemaCreateEntityPageController
             'table' => trim((string) $request->request->get('table', '')),
             'ownScope' => $request->request->has('ownScope'),
             'teamScope' => $request->request->has('teamScope'),
+            'editableByDefault' => $request->request->has('editableByDefault'),
         ];
 
         try {
@@ -74,6 +75,7 @@ final class SchemaCreateEntityPageController
                 $values['table'],
                 supportsOwnScope: $values['ownScope'],
                 supportsTeamScope: $values['teamScope'],
+                editableByDefault: $values['editableByDefault'],
                 label: $values['label'] === '' ? null : $values['label'],
                 labelPlural: $values['labelPlural'] === '' ? null : $values['labelPlural'],
             );

@@ -34,13 +34,15 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * SmallListLayoutGatewayInterface).
  *
  * Copia deliberada de SchemaEntityLayoutListPageController - mismo
- * mecanismo (form plano + redirect, sin JSON), solo cambia el método de
- * SchemaSynchronizer que llama y de dónde lee el estado inicial
- * ($meta->smallListFields en vez de $meta->layout->listFields). Mismo
- * criterio de duplicación entre pantallas de "Layout" que ya rige (Detalle
- * vs Lista son clases separadas, no una sola parametrizada) - agregar una
- * vista nueva es agregar su propio controlador/plantilla, nunca ramificar
- * uno existente.
+ * mecanismo (form plano + redirect, sin JSON, más el segundo array plano
+ * `widths` - ver el docblock de esa clase sobre el pedido que lo motiva),
+ * solo cambia el método de SchemaSynchronizer que llama y de dónde lee el
+ * estado inicial ($meta->smallListFields/$meta->layout->
+ * smallListColumnWidths en vez de $meta->layout->listFields/
+ * listColumnWidths). Mismo criterio de duplicación entre pantallas de
+ * "Layout" que ya rige (Detalle vs Lista son clases separadas, no una
+ * sola parametrizada) - agregar una vista nueva es agregar su propio
+ * controlador/plantilla, nunca ramificar uno existente.
  */
 #[AsController]
 final class SchemaEntityLayoutSmallListPageController
@@ -69,6 +71,7 @@ final class SchemaEntityLayoutSmallListPageController
                 'meta' => $meta,
                 'shown' => $meta->smallListFields,
                 'available' => $this->availableFields($meta, $meta->smallListFields),
+                'widths' => $meta->layout->smallListColumnWidths,
                 'error' => null,
             ]));
         }
@@ -81,9 +84,10 @@ final class SchemaEntityLayoutSmallListPageController
             $request->request->all('columns'),
             static fn ($name): bool => is_string($name) && $name !== '',
         ));
+        $widths = $this->parseWidths($request);
 
         try {
-            $this->synchronizer->setSmallListColumns($entity, $columns);
+            $this->synchronizer->setSmallListColumns($entity, $columns, $widths);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
@@ -91,9 +95,31 @@ final class SchemaEntityLayoutSmallListPageController
                 'meta' => $meta,
                 'shown' => $columns,
                 'available' => $this->availableFields($meta, $columns),
+                'widths' => $widths,
                 'error' => $e->getMessage(),
             ]));
         }
+    }
+
+    /**
+     * Ver el docblock de SchemaEntityLayoutListPageController::parseWidths() -
+     * misma normalización, copiada por el mismo criterio de duplicación
+     * que ya rige entre las dos clases (ver el docblock de esta clase).
+     *
+     * @return array<string, ?string>
+     */
+    private function parseWidths(Request $request): array
+    {
+        $widths = [];
+        foreach ($request->request->all('widths') as $name => $width) {
+            if (!is_string($name) || !is_string($width)) {
+                continue;
+            }
+            $trimmed = trim($width);
+            $widths[$name] = $trimmed === '' ? null : $trimmed;
+        }
+
+        return $widths;
     }
 
     /**

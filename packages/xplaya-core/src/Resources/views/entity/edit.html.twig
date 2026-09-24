@@ -37,6 +37,13 @@
                     <button type="submit" class="btn btn-primary">Guardar</button>
                     {% if parentContext is defined and parentContext is not null %}
                         <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">Cancelar</a>
+                    {% elseif editableByDefault|default(false) %}
+                        {#- (B039) Pedido de Cristian: para una entidad editableByDefault
+                           el listado ya manda directo acá, sin pasar por el detalle - así
+                           que "Cancelar" volviendo al detalle sería un callejón sin salida
+                           en el flujo real de esta entidad. "Volver" al listado es la
+                           salida natural. #}
+                        <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-link">Volver</a>
                     {% else %}
                         <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-link">Cancelar</a>
                     {% endif %}

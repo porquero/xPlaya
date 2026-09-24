@@ -74,6 +74,12 @@ final class EntityListPageController
         return new Response($this->twig->render('@XplayaCore/entity/list.html.twig', [
             'type' => $type,
             'columns' => $meta->layout->listFields,
+            // Pedido de Cristian, con capturas: ancho explícito por
+            // columna en % o px, configurable en layout/list (ver el
+            // docblock de Access\Meta\Layout::$listColumnWidths) - una
+            // columna ausente de este mapa reparte el espacio sobrante
+            // proporcionalmente, mismo comportamiento de siempre.
+            'columnWidths' => $meta->layout->listColumnWidths,
             'rows' => $result->rows,
             'total' => $result->total,
             'limit' => $limit,
@@ -91,6 +97,13 @@ final class EntityListPageController
             // el docblock de DataAccessInterface::canEditAny().
             'canCreate' => $this->dataAccess->creatableFieldNames($type, $actor) !== [],
             'canEditAny' => $this->dataAccess->canEditAny($type, $actor),
+            // (B039) Si true Y el actor puede editar, la fila del listado
+            // manda directo a "Editar" en vez de "Ver" - ver el docblock
+            // de EntityMeta::$editableByDefault para el mecanismo
+            // completo. Sin canEditAny esto no cambia nada: un actor de
+            // solo lectura sigue yendo al detalle, que es la única
+            // pantalla que le sirve para esa fila.
+            'editableByDefault' => $meta->editableByDefault,
             // B031: gate de la columna de casillas + accion masiva
             // "Eliminar" en list.html.twig - mismo criterio que canEditAny
             // ya usa para "Editar" (a nivel de ENTIDAD, sin fila por

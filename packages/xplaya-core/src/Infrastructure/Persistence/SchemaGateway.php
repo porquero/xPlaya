@@ -38,7 +38,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyEntities(): array
     {
         $stmt = $this->pdo->query(
-            "SELECT id, name, table_name, supports_own_scope, supports_team_scope
+            "SELECT id, name, table_name, supports_own_scope, supports_team_scope, edit_by_default
              FROM {$this->naming->physical('entity_definition')}
              WHERE is_ready = 1 AND deleted = 0"
         );
@@ -51,6 +51,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'tableName' => $row['table_name'],
                 'supportsOwnScope' => (bool) $row['supports_own_scope'],
                 'supportsTeamScope' => (bool) $row['supports_team_scope'],
+                'editableByDefault' => (bool) $row['edit_by_default'],
             ];
         }
 
@@ -94,7 +95,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findEntityDefinitionByName(string $name): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, table_name, supports_own_scope, supports_team_scope, is_customizable
+            "SELECT id, table_name, supports_own_scope, supports_team_scope, is_customizable, edit_by_default
              FROM {$this->naming->physical('entity_definition')}
              WHERE name = :name AND deleted = 0"
         );
@@ -111,6 +112,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'supportsOwnScope' => (bool) $row['supports_own_scope'],
             'supportsTeamScope' => (bool) $row['supports_team_scope'],
             'isCustomizable' => (bool) $row['is_customizable'],
+            'editableByDefault' => (bool) $row['edit_by_default'],
         ];
     }
 
@@ -137,13 +139,14 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         string $tableName,
         bool $supportsOwnScope,
         bool $supportsTeamScope,
+        bool $editableByDefault = false,
     ): void {
         $this->assertIdentifier($tableName);
 
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('entity_definition')}
-                (id, name, table_name, supports_own_scope, supports_team_scope, is_ready, created_at, modified_at, deleted)
-             VALUES (:id, :name, :tableName, :supportsOwnScope, :supportsTeamScope, 0, NOW(), NOW(), 0)"
+                (id, name, table_name, supports_own_scope, supports_team_scope, edit_by_default, is_ready, created_at, modified_at, deleted)
+             VALUES (:id, :name, :tableName, :supportsOwnScope, :supportsTeamScope, :editableByDefault, 0, NOW(), NOW(), 0)"
         );
         $stmt->execute([
             'id' => $id,
@@ -151,6 +154,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'tableName' => $tableName,
             'supportsOwnScope' => $supportsOwnScope ? 1 : 0,
             'supportsTeamScope' => $supportsTeamScope ? 1 : 0,
+            'editableByDefault' => $editableByDefault ? 1 : 0,
         ]);
     }
 
@@ -181,6 +185,16 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
              WHERE id = :id"
         );
         $stmt->execute(['id' => $entityDefinitionId, 'isCustomizable' => $isCustomizable ? 1 : 0]);
+    }
+
+    public function setEntityEditableByDefault(string $entityDefinitionId, bool $editableByDefault): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('entity_definition')}
+             SET edit_by_default = :editableByDefault, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $entityDefinitionId, 'editableByDefault' => $editableByDefault ? 1 : 0]);
     }
 
     public function deleteEntityDefinition(string $id): void

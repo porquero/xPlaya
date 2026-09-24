@@ -30,11 +30,20 @@ namespace Xplaya\Core\Access\Contract;
  * Admin\SchemaSynchronizer::setListColumns() es el unico escritor - esta
  * interfaz no valida nada por si misma (nombres de campo conocidos, sin
  * duplicados), eso es trabajo suyo antes de llegar aca.
+ *
+ * Cada elemento del array de columnas es `string` (nombre de campo, formato
+ * original) o `array{field: string, width?: ?string}` (pedido de Cristian,
+ * con capturas: ancho explícito por columna en % o px, estilo EspoCRM - ver
+ * Access\Meta\Layout::$listColumnWidths) - esta interfaz no distingue entre
+ * las dos formas, solo decodifica/codifica JSON tal cual; quien sí las
+ * distingue es Schema\CompositeEntityMetaProvider::splitColumnsAndWidths(),
+ * a propósito para que una fila guardada ANTES de este cambio (puro array
+ * de strings) siga funcionando sin ninguna migración de datos.
  */
 interface ListLayoutGatewayInterface
 {
     /**
-     * @return array<string, array<int, string>> Keyed por nombre de
+     * @return array<string, array<int, string|array{field: string, width?: ?string}>> Keyed por nombre de
      *         entidad - una sola consulta para todas las entidades con
      *         fila aca, nunca una por entidad (mismo motivo que
      *         LayoutGatewayInterface::findAll()).
@@ -44,7 +53,7 @@ interface ListLayoutGatewayInterface
     /**
      * Upsert del array completo de columnas de $entityName.
      *
-     * @param array<int, string> $columns
+     * @param array<int, string|array{field: string, width?: ?string}> $columns
      */
     public function save(string $entityName, array $columns): void;
 }

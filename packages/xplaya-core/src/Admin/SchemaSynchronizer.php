@@ -116,6 +116,7 @@ final class SchemaSynchronizer
         string $tableName,
         bool $supportsOwnScope = true,
         bool $supportsTeamScope = true,
+        bool $editableByDefault = false,
         ?string $label = null,
         ?string $labelPlural = null,
     ): void {
@@ -157,7 +158,7 @@ final class SchemaSynchronizer
 
         $this->verifySystemColumns($tableName, $supportsOwnScope);
 
-        $this->schema->insertEntityDefinition($id, $name, $tableName, $supportsOwnScope, $supportsTeamScope);
+        $this->schema->insertEntityDefinition($id, $name, $tableName, $supportsOwnScope, $supportsTeamScope, $editableByDefault);
         $this->schema->insertEntityTypeCatalogRow($name);
 
         // Sin esto, una entidad nueva nace con SOLO columnas de
@@ -296,6 +297,23 @@ final class SchemaSynchronizer
             ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $name));
 
         $this->schema->setEntityCustomizable($entity['id'], $isCustomizable);
+    }
+
+    /**
+     * (B039) Toggles edit_by_default sobre una entidad YA administrada -
+     * a diferencia de setCustomizable(), esto SÍ invalida el catálogo de
+     * EntityMeta: edit_by_default forma parte de EntityMeta::$editableByDefault
+     * (EntityListPageController lo necesita en cada render de la vista
+     * lista), mientras que is_customizable nunca viajó a EntityMeta - solo
+     * gatea addField() leyendo la fila fresca en cada llamada.
+     */
+    public function setEditableByDefault(string $name, bool $editableByDefault): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($name)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $name));
+
+        $this->schema->setEntityEditableByDefault($entity['id'], $editableByDefault);
+        $this->entities->invalidate();
     }
 
     /**
@@ -1092,6 +1110,18 @@ final class SchemaSynchronizer
     }
 
     /**
+     * null para una entidad sin fila en entity_definition (de código,
+     * nunca personalizada) - mismo criterio que isCustomizable(). Para una
+     * entidad de código el valor real lo decide
+     * EntityDefinition::editableByDefault() en la clase, no esta fila; ver
+     * el docblock de setEditableByDefault().
+     */
+    public function isEditableByDefault(string $entityName): ?bool
+    {
+        return $this->schema->findEntityDefinitionByName($entityName)['editableByDefault'] ?? null;
+    }
+
+    /**
      * Whether $name is defined in code (EntityRegistry - Account, Contact,
      * Task, User, Team, Role, or anything a client bundle tags) - if so,
      * deleteEntity() always refuses it, whether or not it was ever opened
@@ -1717,9 +1747,23 @@ final class SchemaSynchronizer
      * renderizado en la lista, FieldSecurity decide eso en tiempo de
      * request, no esta validacion.
      *
+     * $widths (pedido de Cristian, con capturas: la cabecera y los datos
+     * del picker de registros relacionados no quedaban alineados en
+     * columnas iguales - "que se vea ordenado, es decir, como grilla" -
+     * ni siquiera ya siendo CSS grid; EspoCRM resuelve esto con un ancho
+     * explícito en % o px por columna) es OPCIONAL y por nombre de campo -
+     * un campo de $columns ausente de este mapa reparte el espacio
+     * sobrante proporcionalmente, mismo comportamiento que regía antes de
+     * este pedido. Se valida (formato, y que solo nombre campos presentes
+     * en $columns) y se combina con $columns ANTES de persistir, en un
+     * solo array de `{field, width}` (ver el docblock de
+     * ListLayoutGatewayInterface sobre por qué esta forma, y por qué una
+     * fila vieja de puro strings sigue funcionando sin migración).
+     *
      * @param array<int, string> $columns
+     * @param array<string, ?string> $widths
      */
-    public function setListColumns(string $entityName, array $columns): void
+    public function setListColumns(string $entityName, array $columns, array $widths = []): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -1727,8 +1771,9 @@ final class SchemaSynchronizer
 
         $meta = $this->entities->get($entityName);
         $this->assertValidListColumns($columns, $meta);
+        $this->assertValidColumnWidths($widths, $columns);
 
-        $this->listLayouts->save($entityName, $columns);
+        $this->listLayouts->save($entityName, $this->columnsWithWidths($columns, $widths));
 
         // Mismo bug fix que setDetailLayout(): $listFields viaja dentro de
         // EntityMeta (CompositeEntityMetaProvider::withListColumns()) - sin
@@ -1761,6 +1806,52 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Un ancho vacío/null es "sin ancho explícito" (reparto proporcional),
+     * nunca un error - solo se valida el FORMATO de un ancho realmente
+     * dado ("120px"/"20%"/"20.5%", entero o decimal seguido de px o %), y
+     * que solo nombre campos que efectivamente están en $columns - un
+     * ancho para un campo que no se muestra sería dato huérfano, mismo
+     * espíritu que assertValidListColumns() no permitiendo un campo
+     * desconocido.
+     *
+     * @param array<int, mixed> $widths
+     * @param array<int, string> $columns
+     */
+    private function assertValidColumnWidths(array $widths, array $columns): void
+    {
+        foreach ($widths as $name => $width) {
+            if (!is_string($name) || !in_array($name, $columns, true)) {
+                throw new \LogicException(sprintf('Ancho para un campo que no está en la lista: "%s".', is_string($name) ? $name : (string) $name));
+            }
+
+            if ($width === null || $width === '') {
+                continue;
+            }
+
+            if (!is_string($width) || preg_match('/^\d+(?:\.\d+)?(?:px|%)$/', $width) !== 1) {
+                throw new \LogicException(sprintf('Ancho inválido para el campo "%s": "%s" (usá algo como "120px" o "20%%").', $name, is_string($width) ? $width : gettype($width)));
+            }
+        }
+    }
+
+    /**
+     * @param array<int, string> $columns
+     * @param array<string, ?string> $widths
+     * @return array<int, array{field: string, width: ?string}>
+     */
+    private function columnsWithWidths(array $columns, array $widths): array
+    {
+        return array_map(
+            static function (string $name) use ($widths): array {
+                $width = $widths[$name] ?? null;
+
+                return ['field' => $name, 'width' => ($width === null || $width === '') ? null : $width];
+            },
+            $columns,
+        );
+    }
+
+    /**
      * Guarda que campos muestra la tabla COMPACTA de $entityName cuando
      * aparece como HIJO en la vista de un padre (B041, pedido de
      * Cristian: "layout/smallList... la que se muestra en la vista de la
@@ -1778,11 +1869,14 @@ final class SchemaSynchronizer
      * Reusa assertValidListColumns() de arriba sin cambios - la validación
      * (nombres de campo conocidos, sin repetidos, sin restricción por
      * FieldVisibility) es exactamente la misma que para la vista lista
-     * propia, solo cambia la tabla donde termina guardado.
+     * propia, solo cambia la tabla donde termina guardado. $widths reusa,
+     * de la misma forma, assertValidColumnWidths()/columnsWithWidths() -
+     * ver el docblock de setListColumns() sobre el pedido que los motiva.
      *
      * @param array<int, string> $columns
+     * @param array<string, ?string> $widths
      */
-    public function setSmallListColumns(string $entityName, array $columns): void
+    public function setSmallListColumns(string $entityName, array $columns, array $widths = []): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -1790,8 +1884,9 @@ final class SchemaSynchronizer
 
         $meta = $this->entities->get($entityName);
         $this->assertValidListColumns($columns, $meta);
+        $this->assertValidColumnWidths($widths, $columns);
 
-        $this->smallListLayouts->save($entityName, $columns);
+        $this->smallListLayouts->save($entityName, $this->columnsWithWidths($columns, $widths));
 
         // Mismo bug fix que setListColumns(): EntityMeta::$smallListFields
         // viaja dentro de EntityMeta (CompositeEntityMetaProvider::

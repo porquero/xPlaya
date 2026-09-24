@@ -16,7 +16,9 @@
         Elegí qué campos muestra <strong>{{ label(meta.name) }}</strong> cuando aparece como registro relacionado
         en la vista de un padre (la tabla compacta del panel de registros relacionados), y en qué orden -
         independiente de la pantalla "Lista" (esa es la vista lista propia de la entidad). Una entidad sin nada
-        guardado acá muestra "name"/"description" por defecto, si los tiene.
+        guardado acá muestra "name"/"description" por defecto, si los tiene. El campo de ancho junto a cada
+        columna es opcional - "120px" o "20%", vacío reparte el espacio sobrante proporcionalmente entre las
+        columnas sin ancho propio.
     </p>
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_small_list', { entity: meta.name }) }}" id="small-list-columns-form">
@@ -30,7 +32,10 @@
                     <ul class="list-group list-group-flush" id="shown-list">
                         {% for name in shown %}
                             <li class="list-group-item d-flex align-items-center justify-content-between" data-field="{{ name }}">
-                                <span>{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span>{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
+                                    <input type="text" class="form-control form-control-sm width-input" style="width: 6rem;" name="widths[{{ name }}]" value="{{ widths[name] ?? '' }}" placeholder="auto" title="Ancho de columna: ej. 120px o 20%">
+                                </div>
                                 <span class="btn-list">
                                     <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="Subir"><i class="ti ti-arrow-up"></i></button>
                                     <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-down" title="Bajar"><i class="ti ti-arrow-down"></i></button>
@@ -129,7 +134,12 @@
                 var li = document.createElement('li');
                 li.className = 'list-group-item d-flex align-items-center justify-content-between';
                 li.dataset.field = name;
-                li.innerHTML = '<span>' + labelHtml + '</span>' +
+                // Sin ancho precargado - un campo recien pasado de
+                // "Campos disponibles" nunca tuvo uno guardado.
+                li.innerHTML = '<div class="d-flex align-items-center gap-2">' +
+                    '<span>' + labelHtml + '</span>' +
+                    '<input type="text" class="form-control form-control-sm width-input" style="width: 6rem;" name="widths[' + name + ']" placeholder="auto" title="Ancho de columna: ej. 120px o 20%">' +
+                    '</div>' +
                     '<span class="btn-list">' +
                     '<button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="Subir"><i class="ti ti-arrow-up"></i></button>' +
                     '<button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-down" title="Bajar"><i class="ti ti-arrow-down"></i></button>' +

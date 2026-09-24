@@ -418,6 +418,7 @@ services:
     Xplaya\Core\Http\Controller\SchemaAddFieldPageController: ~
     Xplaya\Core\Http\Controller\SchemaEnableCustomizationController: ~
     Xplaya\Core\Http\Controller\SchemaToggleCustomizableController: ~
+    Xplaya\Core\Http\Controller\SchemaToggleEditableByDefaultController: ~
     Xplaya\Core\Http\Controller\SchemaEntityFormulaPageController: ~
     Xplaya\Core\Http\Controller\SchemaAddRelationPageController: ~
 

@@ -40,12 +40,36 @@ final class Layout
      *        desde la vista del padre - una fila, un campo, ancho completo
      *        (Access\Meta\DetailLayout::fallbackFromFieldNames()). null
      *        (default) misma resolucion que $smallListFields de arriba.
+     * @param array<string, string> $listColumnWidths (pedido de Cristian,
+     *        con capturas: la cabecera/fila de columnas iguales ("como
+     *        grilla") no alcanzaba - EspoCRM resuelve esto con un ancho
+     *        explícito en % o px por columna, configurable en
+     *        layout/list) Nombre lógico de campo => ancho CSS literal
+     *        ("120px", "20%"), SOLO para los campos de $listFields que
+     *        tienen un ancho explícito guardado - un campo ausente de este
+     *        mapa reparte el espacio sobrante proporcionalmente (fallback
+     *        de siempre, sin este pedido). Default `[]` (ninguna columna
+     *        con ancho explícito) para toda entidad que nunca pasó por
+     *        SchemaEntityLayoutListPageController - a diferencia de
+     *        $smallListFields/$smallDetailFields de arriba, esto NO
+     *        necesita ninguna resolución en EntityMeta: un ancho ausente
+     *        simplemente no es un error, así que este mapa se consume
+     *        directo desde acá ($meta->layout->listColumnWidths), nunca
+     *        desde una propiedad espejo en EntityMeta.
+     * @param array<string, string> $smallListColumnWidths Mismo mecanismo
+     *        que $listColumnWidths de arriba, pero para los campos de
+     *        EntityMeta::$smallListFields (layout/small-list) - consumido
+     *        por EntityDetailPageController::relatedSections() (la tabla
+     *        compacta del hijo) y por EntityPickerSearchController (el
+     *        picker de registros relacionados (B041)).
      */
     public function __construct(
         public readonly array $listFields,
         public readonly array $detailFields,
         public readonly ?array $smallListFields = null,
         public readonly ?array $smallDetailFields = null,
+        public readonly array $listColumnWidths = [],
+        public readonly array $smallListColumnWidths = [],
     ) {
     }
 }

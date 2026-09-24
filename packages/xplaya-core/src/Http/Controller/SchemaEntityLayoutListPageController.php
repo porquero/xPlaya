@@ -36,15 +36,20 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  *
  * Un solo controlador GET+POST, form plano + redirect - no JSON como el
  * par Detalle/DetalleGuardar, porque acá no hay nada tan rico que perder
- * entre POSTs (ni grid, ni anchos, ni filas): un array plano de nombres
- * de campo alcanza y sobra, mismo criterio que
- * SchemaFieldEnumValuesPageController.
+ * entre POSTs (ni grid, ni filas): un array plano de nombres de campo
+ * alcanza y sobra, mismo criterio que SchemaFieldEnumValuesPageController.
+ * Único agregado (pedido de Cristian, con capturas: la cabecera y los
+ * datos del picker de registros relacionados no quedaban alineados en
+ * columnas iguales, ni con CSS grid - EspoCRM resuelve esto con un ancho
+ * explícito en % o px por columna) - un segundo array plano `widths`,
+ * nombre de campo => ancho CSS, ver SchemaSynchronizer::setListColumns().
  *
- * Toda la validación real (nombres de campo conocidos, sin repetidos) vive
- * en SchemaSynchronizer::setListColumns() - este controlador solo arma el
- * estado para la plantilla y traduce su LogicException a un mensaje de
- * error re-renderizado en la misma pantalla, sin perder la selección que
- * el administrador acababa de enviar.
+ * Toda la validación real (nombres de campo conocidos, sin repetidos,
+ * formato de los anchos) vive en SchemaSynchronizer::setListColumns() -
+ * este controlador solo arma el estado para la plantilla y traduce su
+ * LogicException a un mensaje de error re-renderizado en la misma
+ * pantalla, sin perder la selección que el administrador acababa de
+ * enviar.
  */
 #[AsController]
 final class SchemaEntityLayoutListPageController
@@ -73,6 +78,7 @@ final class SchemaEntityLayoutListPageController
                 'meta' => $meta,
                 'shown' => $meta->layout->listFields,
                 'available' => $this->availableFields($meta, $meta->layout->listFields),
+                'widths' => $meta->layout->listColumnWidths,
                 'error' => null,
             ]));
         }
@@ -85,9 +91,10 @@ final class SchemaEntityLayoutListPageController
             $request->request->all('columns'),
             static fn ($name): bool => is_string($name) && $name !== '',
         ));
+        $widths = $this->parseWidths($request);
 
         try {
-            $this->synchronizer->setListColumns($entity, $columns);
+            $this->synchronizer->setListColumns($entity, $columns, $widths);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
@@ -95,9 +102,34 @@ final class SchemaEntityLayoutListPageController
                 'meta' => $meta,
                 'shown' => $columns,
                 'available' => $this->availableFields($meta, $columns),
+                'widths' => $widths,
                 'error' => $e->getMessage(),
             ]));
         }
+    }
+
+    /**
+     * Lee el segundo array plano `widths[nombreDeCampo]` del POST (ver el
+     * docblock de la clase) - una cadena vacía o en blanco se normaliza a
+     * null acá mismo (SchemaSynchronizer::assertValidColumnWidths() trata
+     * null igual que ausente: sin ancho explícito, reparto proporcional),
+     * para que el formulario pueda mandar un input vacío sin que eso
+     * cuente como un ancho inválido.
+     *
+     * @return array<string, ?string>
+     */
+    private function parseWidths(Request $request): array
+    {
+        $widths = [];
+        foreach ($request->request->all('widths') as $name => $width) {
+            if (!is_string($name) || !is_string($width)) {
+                continue;
+            }
+            $trimmed = trim($width);
+            $widths[$name] = $trimmed === '' ? null : $trimmed;
+        }
+
+        return $widths;
     }
 
     /**

@@ -78,6 +78,24 @@ document.addEventListener('DOMContentLoaded', function () {
 // "Relacionar" y no cerraba de forma confiable (Bootstrap tira un warning
 // de foco/aria-hidden y a veces se queda abierto), así que ese método
 // quedó afuera.
+//
+// Pedido de Cristian: la fila de cada resultado (mientras se busca, en
+// renderResults() mas abajo) muestra las mismas columnas configuradas en
+// layout/small-list de esa entidad (item.columns, EntityMeta::
+// $smallListFields, B041) - antes era una sola etiqueta
+// (Layout::listFields[0]). item.label sigue existiendo tal cual y sigue
+// siendo lo unico que se usa DESPUES de confirmar una seleccion (el input
+// de solo lectura en modo single, el texto de un chip en modo multi) -
+// eso nunca cambio, solo la fila de la lista de resultados en si.
+//
+// Pedido de Cristian: "Agrega los labels de los campos como cabecera" -
+// una fila fija (.relation-picker-header, creada aca mismo, no en los
+// cuatro .html.twig - un solo lugar para las cuatro instancias) arriba de
+// .relation-picker-results, con las etiquetas de esas mismas columnas
+// (payload.columnLabels, ver EntityPickerSearchController - resueltas UNA
+// vez por respuesta, no por fila). Vive AFUERA de resultsEl a proposito:
+// renderResults() le hace innerHTML = '' en cada busqueda (ver mas abajo),
+// asi que una cabecera adentro parpadearia/desapareceria con cada tecla.
 document.addEventListener('DOMContentLoaded', function () {
     var searchInputs = document.querySelectorAll('.relation-picker-search');
     if (searchInputs.length === 0) {
@@ -89,6 +107,14 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!resultsEl) {
             return;
         }
+
+        // Cabecera fija de columnas (ver el comentario grande de arriba) -
+        // se crea una sola vez aca, oculta hasta que la primera respuesta
+        // traiga columnLabels (runSearch() mas abajo la puebla/oculta).
+        var headerEl = document.createElement('div');
+        headerEl.className = 'relation-picker-header px-3 py-1 mb-1 text-muted text-uppercase small border-bottom';
+        headerEl.style.display = 'none';
+        resultsEl.parentNode.insertBefore(headerEl, resultsEl);
 
         var modal = input.closest('.modal');
         var confirmBtn = modal ? modal.querySelector('.relation-picker-confirm') : null;
@@ -268,9 +294,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 return response.json();
             })
             .then(function (payload) {
-                renderResults(input, resultsEl, (payload && payload.data) || []);
+                var columnWidths = (payload && payload.columnWidths) || [];
+                renderHeader(resultsEl.previousElementSibling, (payload && payload.columnLabels) || [], columnWidths);
+                renderResults(input, resultsEl, (payload && payload.data) || [], columnWidths);
             })
             .catch(function () {
+                renderHeader(resultsEl.previousElementSibling, [], []);
                 resultsEl.innerHTML = '';
                 var error = document.createElement('div');
                 error.className = 'list-group-item text-danger';
@@ -279,7 +308,66 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     }
 
-    function renderResults(input, resultsEl, items) {
+    // Puebla (o esconde, sin columnLabels - respuesta vieja en cache, o
+    // una entidad sin ninguna columna configurable, mismo caso que ya
+    // degrada item.columns a [item.label] en renderResults()) la cabecera
+    // fija de columnas. Aparte de runSearch()/renderResults() a proposito:
+    // columnLabels llega una vez por respuesta, no por fila, y no depende
+    // de si hubo resultados o no - el rotulo de las columnas es util
+    // incluso con la busqueda en curso o sin coincidencias.
+    //
+    // Pedido de Cristian, con capturas: columnas iguales ("como grilla")
+    // NO alcanzaba - ni siquiera ya siendo CSS grid, la cabecera y los
+    // datos seguian sin relacion visible entre si. Resuelto como el
+    // sugirio, estilo EspoCRM: ancho explicito por columna en % o px,
+    // configurable en layout/list y layout/small-list
+    // (EntityPickerSearchController manda columnWidths, un valor por
+    // columna en el mismo orden que columnLabels/item.columns, null para
+    // la que no tiene ancho guardado). gridTemplateColumnsFor() arma UN
+    // string de grid-template-columns mezclando anchos explicitos con
+    // 'minmax(0, 1fr)' para las que no tienen - compartido por la
+    // cabecera y cada fila de renderResults(), para que las columnas CON
+    // ancho quedaran exactamente iguales entre las dos (con solo 1fr
+    // parejo, en teoria ya deberian haber coincidido - un ancho
+    // explicito saca esa alineacion de la cuenta del navegador).
+    function gridTemplateColumnsFor(widths, count) {
+        var tracks = [];
+        for (var i = 0; i < count; i++) {
+            var width = widths && widths[i];
+            tracks.push(width ? width : 'minmax(0, 1fr)');
+        }
+        return tracks.join(' ');
+    }
+
+    function renderHeader(headerEl, columnLabels, columnWidths) {
+        if (!headerEl) {
+            return;
+        }
+
+        headerEl.innerHTML = '';
+
+        if (!columnLabels || columnLabels.length === 0) {
+            headerEl.style.display = 'none';
+            return;
+        }
+
+        headerEl.style.display = 'grid';
+        headerEl.style.gridTemplateColumns = gridTemplateColumnsFor(columnWidths, columnLabels.length);
+        headerEl.style.columnGap = '0.75rem';
+
+        columnLabels.forEach(function (text, idx) {
+            var cell = document.createElement('span');
+            cell.className = idx === 0 ? '' : 'text-secondary';
+            cell.style.overflow = 'hidden';
+            cell.style.textOverflow = 'ellipsis';
+            cell.style.whiteSpace = 'nowrap';
+            cell.title = text;
+            cell.textContent = text;
+            headerEl.appendChild(cell);
+        });
+    }
+
+    function renderResults(input, resultsEl, items, columnWidths) {
         resultsEl.innerHTML = '';
 
         // En modo single, el valor ya elegido
@@ -316,7 +404,40 @@ document.addEventListener('DOMContentLoaded', function () {
             var row = document.createElement('button');
             row.type = 'button';
             row.className = 'list-group-item list-group-item-action';
-            row.textContent = item.label;
+
+            // Pedido de Cristian: el resultado de la busqueda usa las
+            // mismas columnas configuradas en layout/small-list de la
+            // entidad (item.columns, ver EntityPickerSearchController),
+            // no solo la etiqueta unica de antes - item.label sigue
+            // existiendo tal cual y sigue siendo lo unico que se guarda/
+            // muestra despues de CONFIRMAR una seleccion (el input de solo
+            // lectura, un chip) - eso nunca cambio, solo la fila del
+            // resultado mientras se busca. Si el servidor no manda
+            // columns (respuesta vieja en cache, o una entidad sin
+            // ninguna columna configurable), se cae a mostrar item.label
+            // solo, para no dejar la fila en blanco.
+            var cells = (item.columns && item.columns.length > 0) ? item.columns : [item.label];
+
+            // Mismo grid-template-columns que renderHeader() (ver el
+            // comentario sobre .relation-picker-header mas arriba) -
+            // incluyendo los mismos anchos explicitos por columna
+            // (columnWidths), para que cada columna quede alineada bajo
+            // su etiqueta.
+            row.style.display = 'grid';
+            row.style.gridTemplateColumns = gridTemplateColumnsFor(columnWidths, cells.length);
+            row.style.columnGap = '0.75rem';
+            row.style.alignItems = 'center';
+
+            cells.forEach(function (cellText, idx) {
+                var cell = document.createElement('span');
+                cell.className = idx === 0 ? 'fw-medium' : 'text-secondary small';
+                cell.style.overflow = 'hidden';
+                cell.style.textOverflow = 'ellipsis';
+                cell.style.whiteSpace = 'nowrap';
+                cell.title = cellText || '';
+                cell.textContent = cellText || '\u2014';
+                row.appendChild(cell);
+            });
 
             if (singleFor && input.hasAttribute('data-single-immediate')) {
                 // Variante sin paso de "confirmar" (ver el modal de "Cambiar

@@ -1,0 +1,22 @@
+framework:
+    # (B042, troubleshooting en vivo tras B039) cache.app en config/packages/
+    # framework.yaml (compartido, sin override = lo que corre en prod) es
+    # FilesystemAdapter - sobrevive entre requests Y entre deploys de
+    # codigo, porque nada la vacia salvo SchemaSynchronizer::invalidate()
+    # en tiempo de ejecucion. En dev eso significa que un cambio en
+    # cualquier *Definition, DbEntityMetaProvider o
+    # CompositeEntityMetaProvider queda enmascarado por el catalogo YA
+    # cacheado hasta vaciarla a mano (`cache:pool:clear cache.app`) - a
+    # diferencia del contenedor/rutas de Symfony, que SI se recompilan
+    # solos al detectar un archivo cambiado.
+    #
+    # ArrayAdapter vive solo en el proceso que atiende UN request (nunca
+    # persiste al siguiente, ni sobrevive a un deploy) - un cambio de
+    # codigo se ve de inmediato, igual que el resto del framework en dev.
+    # Decision explicita de Cristian: prioriza frescura sobre el beneficio
+    # de rendimiento de B042 mientras se sigue desarrollando activamente -
+    # ese beneficio (evitar 8+N consultas SQL por request) sigue vigente
+    # en produccion, que no tiene este override y sigue usando
+    # FilesystemAdapter.
+    cache:
+        app: cache.adapter.array

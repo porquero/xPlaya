@@ -310,6 +310,13 @@ CREATE TABLE xplaya_entity_definition (
     -- y que se puede revocar (setCustomizable(false)) sin borrar los
     -- campos ya agregados.
     is_customizable       TINYINT(1)   NOT NULL DEFAULT 1,
+    -- (B039) Si true, el listado de esta entidad manda directo a
+    -- "Editar" en vez de "Ver" al hacer click en un registro. Solo
+    -- tiene efecto real para una entidad del Entity Manager (sin fila
+    -- en EntityRegistry) - para una entidad de codigo personalizada,
+    -- CompositeEntityMetaProvider descarta este valor y usa
+    -- EntityDefinition::editableByDefault() de la clase en su lugar.
+    edit_by_default       TINYINT(1)   NOT NULL DEFAULT 0,
     is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
     created_at            DATETIME     NOT NULL,
     modified_at           DATETIME     NOT NULL,

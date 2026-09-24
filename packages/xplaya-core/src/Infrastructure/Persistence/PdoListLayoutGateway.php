@@ -12,6 +12,12 @@ use Xplaya\Core\Access\Meta\TableNaming;
  * Plain PDO sobre xplaya_entity_list_layout, misma razon que
  * PdoLayoutGateway: tabla chica, de forma fija, sin necesidad de Doctrine
  * DBAL.
+ *
+ * No distingue las dos formas de elemento que la columna JSON puede tener
+ * (string vs. array{field,width} - ver ListLayoutGatewayInterface) - se
+ * limita a decodificar/codificar tal cual, sin normalizar nada; esa
+ * distinción es trabajo de Schema\CompositeEntityMetaProvider::
+ * splitColumnsAndWidths() del lado de lectura.
  */
 final class PdoListLayoutGateway implements ListLayoutGatewayInterface
 {

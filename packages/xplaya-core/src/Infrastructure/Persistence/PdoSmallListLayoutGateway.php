@@ -12,6 +12,10 @@ use Xplaya\Core\Access\Meta\TableNaming;
  * Plain PDO sobre xplaya_entity_small_list_layout (B041), misma razon que
  * PdoListLayoutGateway: tabla chica, de forma fija, sin necesidad de
  * Doctrine DBAL.
+ *
+ * No distingue las dos formas de elemento que la columna JSON puede tener
+ * (string vs. array{field,width} - ver SmallListLayoutGatewayInterface) -
+ * mismo criterio que PdoListLayoutGateway.
  */
 final class PdoSmallListLayoutGateway implements SmallListLayoutGatewayInterface
 {

@@ -17,6 +17,7 @@ use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Schema\CompositeEntityMetaProvider;
 use Xplaya\Core\Schema\DbEntityMetaProvider;
 use Xplaya\Core\Schema\Definition\TaskDefinition;
+use Xplaya\Core\Schema\Definition\LabelDefinition;
 use Xplaya\Core\Schema\EntityRegistry;
 
 /**
@@ -248,6 +249,139 @@ final class CompositeEntityMetaProviderTest extends TestCase
         self::assertContains('taxId', $task->layout->detailFields);
     }
 
+    /**
+     * Mismo escenario que arriba (una entidad de código con extraFields
+     * fusionados vía enableCustomization()), pero con un ancho de columna
+     * ya configurado en layout/list - withExtraFields() es uno de los
+     * métodos que NO reconstruye listFields desde cero (le antepone
+     * $extraNames al que ya trae), así que tiene que reenviar
+     * $meta->layout->listColumnWidths tal cual, no perderlo como pasó una
+     * vez con $editableByDefault (ver el test de arriba sobre ese bug).
+     */
+    public function test_extra_fields_do_not_drop_an_already_configured_list_column_width(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway(
+                [['id' => 'ent-1', 'name' => 'Task', 'tableName' => 'task_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
+                ['ent-1' => [
+                    ['logicalName' => 'taxId', 'column' => 'tax_id', 'type' => 'string', 'nullable' => true, 'isPersonalData' => false],
+                ]],
+            )),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $this->fakeListLayouts(['Task' => [
+                ['field' => 'name', 'width' => '120px'],
+            ]]),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
+        );
+
+        $task = $composite->get('Task');
+
+        self::assertContains('taxId', $task->layout->listFields, 'el campo agregado sigue entrando a la lista, sin ancho propio');
+        self::assertSame(['name' => '120px'], $task->layout->listColumnWidths, 'el ancho de "name" configurado en layout/list sobrevive el merge de extraFields');
+    }
+
+    /**
+     * (B039) Bug real que Cristian encontró probando en vivo: las siete
+     * funciones with*() de esta clase reconstruyen un EntityMeta entero
+     * desde cero - agregar EntityMeta::$editableByDefault sin threadearlo
+     * en cada una lo resetea en silencio a `false` (su default) apenas
+     * CUALQUIERA de las siete corre, sin importar lo que
+     * LabelDefinition::editableByDefault() diga en código. Este test hace
+     * pasar a Label por las SIETE transformaciones a la vez (extra
+     * fields, fórmula, relación, layout de detalle, columnas de lista,
+     * columnas compactas, detalle compacto) para que agregar una octava
+     * en el futuro sin actualizarla acá reviente este test, no un reporte
+     * en producción.
+     */
+    public function test_a_code_defined_entitys_editable_by_default_survives_every_wither_transformation(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new LabelDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway(
+                [['id' => 'ent-1', 'name' => 'Label', 'tableName' => 'label_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
+                ['ent-1' => [
+                    ['logicalName' => 'notes', 'column' => 'notes', 'type' => 'string', 'nullable' => true, 'isPersonalData' => false],
+                ]],
+            )),
+            new class implements EntityFormulaGatewayInterface {
+                public function findAll(): array
+                {
+                    return ['Label' => 'notes: labelKey'];
+                }
+
+                public function setFormula(string $entityName, ?string $formula): void
+                {
+                }
+            },
+            new class implements RelationGatewayInterface {
+                public function findAll(): array
+                {
+                    return [[
+                        'manyEntity' => 'Label',
+                        'oneEntity' => 'Ghost',
+                        'belongsToName' => 'ghost',
+                        'hasManyName' => 'labels',
+                        'fkColumn' => 'ghost_id',
+                        'relationType' => 'ManyToOne',
+                        'viaTable' => null,
+                    ]];
+                }
+
+                public function existsBetween(string $entityA, string $entityB): bool
+                {
+                    return false;
+                }
+
+                public function insert(string $id, string $manyEntity, string $oneEntity, string $belongsToName, string $hasManyName, string $fkColumn): void
+                {
+                }
+
+                public function insertManyToMany(string $id, string $entityA, string $relationNameOnA, string $entityB, string $relationNameOnB, string $viaTable): void
+                {
+                }
+
+                public function findBetween(string $entityA, string $entityB): ?array
+                {
+                    return null;
+                }
+
+                public function delete(string $id): void
+                {
+                }
+            },
+            new class implements LayoutGatewayInterface {
+                public function findAll(): array
+                {
+                    return ['Label' => [['cells' => [['type' => 'field', 'name' => 'labelKey', 'width' => 12]]]]];
+                }
+
+                public function save(string $entityName, array $rows): void
+                {
+                }
+            },
+            $this->fakeListLayouts(['Label' => ['labelKey', 'label']]),
+            $this->fakeSmallListLayouts(['Label' => ['labelKey']]),
+            new class implements SmallDetailLayoutGatewayInterface {
+                public function findAll(): array
+                {
+                    return ['Label' => [['cells' => [['type' => 'field', 'name' => 'labelKey', 'width' => 12]]]]];
+                }
+
+                public function save(string $entityName, array $rows): void
+                {
+                }
+            },
+            $this->fakeCache(),
+        );
+
+        self::assertTrue($composite->get('Label')->editableByDefault, 'editableByDefault no debe perderse al pasar por ninguna de las siete transformaciones with*()');
+    }
+
     public function test_an_entity_in_neither_source_is_unknown(): void
     {
         $composite = new CompositeEntityMetaProvider(
@@ -308,6 +442,61 @@ final class CompositeEntityMetaProviderTest extends TestCase
 
         self::assertSame(['name', 'assignedUserId'], $task->layout->listFields);
         self::assertNotSame($task->layout->listFields, $task->layout->detailFields);
+    }
+
+    /**
+     * Pedido de Cristian, con capturas: la cabecera y los datos del picker
+     * de registros relacionados no quedaban alineados en columnas
+     * iguales, ni ya siendo CSS grid - EspoCRM resuelve esto con un ancho
+     * explícito por columna en % o px. Cada elemento de la columna
+     * guardada ahora puede ser `array{field, width}` en vez de un simple
+     * string (ver CompositeEntityMetaProvider::splitColumnsAndWidths()).
+     */
+    public function test_list_layout_columns_with_explicit_widths_populate_column_widths(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $this->fakeListLayouts(['Task' => [
+                ['field' => 'name', 'width' => '120px'],
+                ['field' => 'assignedUserId', 'width' => null],
+            ]]),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
+        );
+
+        $task = $composite->get('Task');
+
+        self::assertSame(['name', 'assignedUserId'], $task->layout->listFields);
+        self::assertSame(['name' => '120px'], $task->layout->listColumnWidths, 'assignedUserId sin ancho explícito no entra al mapa - reparto proporcional, mismo comportamiento de siempre');
+    }
+
+    /** Una fila vieja (puro string, guardada ANTES de este pedido) y una nueva (con ancho) conviven sin migración de datos. */
+    public function test_list_layout_columns_tolerate_mixed_string_and_width_record_shapes(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $this->fakeListLayouts(['Task' => [
+                'name',
+                ['field' => 'assignedUserId', 'width' => '20%'],
+            ]]),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeCache(),
+        );
+
+        $task = $composite->get('Task');
+
+        self::assertSame(['name', 'assignedUserId'], $task->layout->listFields);
+        self::assertSame(['assignedUserId' => '20%'], $task->layout->listColumnWidths);
     }
 
     /** Una entidad sin fila en xplaya_entity_list_layout sigue viendo su listFields de siempre. */

@@ -81,6 +81,19 @@ abstract class EntityDefinition
     }
 
     /**
+     * (B039) Si true, el listado de esta entidad manda directo a "Editar"
+     * en vez de "Ver" al hacer click en un registro - ver el docblock de
+     * EntityMeta::$editableByDefault para el mecanismo completo. false por
+     * defecto: la mayoría de entidades de negocio quiere revisar antes de
+     * editar, así que esto es un opt-in explícito, no la regla. LabelDefinition
+     * es el override de referencia.
+     */
+    public function editableByDefault(): bool
+    {
+        return false;
+    }
+
+    /**
      * The one and only bridge into the engine. Everything downstream sees
      * the result of this call and never this object.
      */
@@ -103,6 +116,7 @@ abstract class EntityDefinition
             ),
             layout: $this->layout(),
             searchFields: $this->searchFields(),
+            editableByDefault: $this->editableByDefault(),
         );
     }
 }

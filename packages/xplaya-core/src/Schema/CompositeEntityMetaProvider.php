@@ -302,9 +302,55 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 detailFields: [...$meta->layout->detailFields, ...$extraNames],
                 smallListFields: $meta->layout->smallListFields,
                 smallDetailFields: $meta->layout->smallDetailFields,
+                listColumnWidths: $meta->layout->listColumnWidths,
+                smallListColumnWidths: $meta->layout->smallListColumnWidths,
             ),
             searchFields: $meta->searchFields,
+            editableByDefault: $meta->editableByDefault,
         );
+    }
+
+    /**
+     * Separa el array crudo que ListLayoutGatewayInterface::findAll()/
+     * SmallListLayoutGatewayInterface::findAll() devuelve (pedido de
+     * Cristian: ancho explícito por columna, en % o px, estilo EspoCRM -
+     * ver el docblock de Access\Meta\Layout::$listColumnWidths sobre por
+     * qué) en la lista de nombres de campo de siempre más el mapa de
+     * anchos - tolera DOS formas de elemento a la vez, a propósito:
+     * `string` (formato viejo, cualquier fila guardada ANTES de este
+     * cambio, y los fakes de CompositeEntityMetaProviderTest que ya
+     * pasaban arrays de strings) y `array{field: string, width?: ?string}`
+     * (formato nuevo, lo que SchemaSynchronizer::setListColumns()/
+     * setSmallListColumns() arman desde acá en más). Un elemento sin
+     * ancho explícito (`width` ausente, null, o cadena vacía) simplemente
+     * no entra al mapa - mismo "reparto proporcional" de siempre.
+     *
+     * @param array<int, string|array{field: string, width?: ?string}> $columns
+     * @return array{0: array<int, string>, 1: array<string, string>}
+     */
+    private function splitColumnsAndWidths(array $columns): array
+    {
+        $fields = [];
+        $widths = [];
+
+        foreach ($columns as $entry) {
+            if (is_string($entry)) {
+                $fields[] = $entry;
+                continue;
+            }
+
+            if (!is_array($entry) || !isset($entry['field']) || !is_string($entry['field'])) {
+                continue;
+            }
+
+            $fields[] = $entry['field'];
+            $width = $entry['width'] ?? null;
+            if (is_string($width) && $width !== '') {
+                $widths[$entry['field']] = $width;
+            }
+        }
+
+        return [$fields, $widths];
     }
 
     /**
@@ -322,6 +368,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->layout,
             $meta->formula,
             searchFields: $meta->searchFields,
+            editableByDefault: $meta->editableByDefault,
         );
     }
 
@@ -337,6 +384,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->layout,
             $formula,
             searchFields: $meta->searchFields,
+            editableByDefault: $meta->editableByDefault,
         );
     }
 
@@ -354,12 +402,15 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->formula,
             DetailLayout::fromStoredArray($tree),
             searchFields: $meta->searchFields,
+            editableByDefault: $meta->editableByDefault,
         );
     }
 
-    /** @param array<int, string> $columns */
+    /** @param array<int, string|array{field: string, width?: ?string}> $columns */
     private function withListColumns(EntityMeta $meta, array $columns): EntityMeta
     {
+        [$fields, $widths] = $this->splitColumnsAndWidths($columns);
+
         return new EntityMeta(
             $meta->name,
             $meta->table,
@@ -368,21 +419,26 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->fields,
             $meta->relations,
             new Layout(
-                listFields: $columns,
+                listFields: $fields,
                 detailFields: $meta->layout->detailFields,
                 smallListFields: $meta->layout->smallListFields,
                 smallDetailFields: $meta->layout->smallDetailFields,
+                listColumnWidths: $widths,
+                smallListColumnWidths: $meta->layout->smallListColumnWidths,
             ),
             $meta->formula,
             $meta->detailLayout,
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
+            editableByDefault: $meta->editableByDefault,
         );
     }
 
-    /** @param array<int, string> $columns */
+    /** @param array<int, string|array{field: string, width?: ?string}> $columns */
     private function withSmallListColumns(EntityMeta $meta, array $columns): EntityMeta
     {
+        [$fields, $widths] = $this->splitColumnsAndWidths($columns);
+
         return new EntityMeta(
             $meta->name,
             $meta->table,
@@ -393,13 +449,16 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             new Layout(
                 listFields: $meta->layout->listFields,
                 detailFields: $meta->layout->detailFields,
-                smallListFields: $columns,
+                smallListFields: $fields,
                 smallDetailFields: $meta->layout->smallDetailFields,
+                listColumnWidths: $meta->layout->listColumnWidths,
+                smallListColumnWidths: $widths,
             ),
             $meta->formula,
             $meta->detailLayout,
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
+            editableByDefault: $meta->editableByDefault,
         );
     }
 
@@ -418,6 +477,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->detailLayout,
             searchFields: $meta->searchFields,
             smallDetailLayout: DetailLayout::fromStoredArray($tree),
+            editableByDefault: $meta->editableByDefault,
         );
     }
 }

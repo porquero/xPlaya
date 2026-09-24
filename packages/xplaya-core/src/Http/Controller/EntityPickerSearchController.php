@@ -14,6 +14,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Http\Labels;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -24,10 +25,34 @@ use Xplaya\Core\Security\UserContextFactory;
  * way - what differs is only what the client does with the id afterwards.
  *
  * Thin wrapper over DataAccess::searchLabel() - same ACL as every other
- * read here, nothing new. {id, label} pairs only: the label
- * field is resolved server-side (Layout::listFields[0], same convention
- * searchLabel() itself uses) so the client never has to know an entity's
- * shape.
+ * read here, nothing new. {id, label, columns} per row: `label` (single
+ * string, Layout::listFields[0]) is what a CONFIRMED selection shows
+ * afterward (the single-value display input, a chip) - it never changes.
+ * `columns` (pedido de Cristian: "usar los mismos campos que se
+ * establezcan en su entidad en layout/small-list") is what the SEARCH
+ * RESULT ROW itself shows while picking - EntityMeta::$smallListFields
+ * (B041), same fallback to listFields[0] that
+ * EntityDetailPageController::relatedSections() already uses for the
+ * compact table of a child in a parent's detail view. The client never
+ * has to know an entity's shape either way.
+ *
+ * `columnLabels` (pedido de Cristian: "Agrega los labels de los campos
+ * como cabecera") va UNA vez en la respuesta, no por fila - son las
+ * etiquetas resueltas (Labels::field(), misma convencion que
+ * label(targetEntity ~ '.' ~ columnName) en Twig) de esos mismos
+ * $columns, en el mismo orden, para que el cliente pinte una cabecera
+ * fija arriba de la lista de resultados sin tener que resolver nada el.
+ *
+ * `columnWidths` (pedido de Cristian, con capturas: ni con columnas
+ * iguales - "como grilla" - ni ya siendo CSS grid, la cabecera y los
+ * datos quedaban alineados entre sí; EspoCRM resuelve esto con un ancho
+ * explícito en % o px por columna) también va UNA vez, mismo orden que
+ * $columns/$columnLabels - Access\Meta\Layout::$smallListColumnWidths
+ * (configurable en layout/small-list), null para la columna sin ancho
+ * guardado. El cliente (backend/assets/app.js) arma el mismo
+ * grid-template-columns para la cabecera y cada fila a partir de este
+ * array - una columna sin ancho explícito reparte el espacio sobrante
+ * proporcionalmente (minmax(0, 1fr)), mismo criterio de siempre.
  *
  * Priority 10, same reason as EntityCreatePageController's /new and
  * SchemaCreateEntityPageController's /entities/new: without it, "picker"
@@ -44,6 +69,7 @@ final class EntityPickerSearchController
         private readonly EntityMetaProviderInterface $entities,
         private readonly UserContextFactory $userContexts,
         private readonly TokenStorageInterface $tokenStorage,
+        private readonly Labels $labels,
     ) {
     }
 
@@ -58,6 +84,34 @@ final class EntityPickerSearchController
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
         $meta = $this->entities->get($type);
         $labelField = $meta->layout->listFields[0] ?? null;
+
+        // Mismo criterio y mismo fallback que
+        // EntityDetailPageController::relatedSections() ya usa para la
+        // tabla compacta de un hijo: sin ninguna columna configurada en
+        // layout/small-list (entidad sin 'name' ni 'description' y sin
+        // declarar la suya propia), se cae al mismo listFields[0] de
+        // siempre, para no dejar la fila del resultado completamente en
+        // blanco.
+        $columns = $meta->smallListFields;
+        if ($columns === []) {
+            $columns = $labelField !== null ? [$labelField] : [];
+        }
+
+        // Una etiqueta por columna, resuelta una sola vez aca - no por
+        // fila - con el mismo Labels::field() que ya usa EntityFormFields
+        // para las etiquetas del propio formulario.
+        $columnLabels = array_map(
+            fn (string $field): string => $this->labels->field($type, $field),
+            $columns,
+        );
+
+        // Un ancho por columna (o null - sin ancho explícito, reparto
+        // proporcional de siempre), mismo orden que $columns/$columnLabels.
+        $columnWidths = array_map(
+            static fn (string $field): ?string => $meta->layout->smallListColumnWidths[$field] ?? null,
+            $columns,
+        );
+
         $term = (string) $request->query->get('q', '');
 
         // El modal de "Seleccionar registros relacionados" pasa su
@@ -88,17 +142,21 @@ final class EntityPickerSearchController
             // No read access to $type at all - an empty result, not an
             // error: the modal that called this already knows it is
             // searching $type, so this tells it nothing it did not know.
-            return new JsonResponse(['data' => [], 'total' => 0]);
+            return new JsonResponse(['data' => [], 'total' => 0, 'columnLabels' => $columnLabels, 'columnWidths' => $columnWidths]);
         }
 
         $data = array_map(
             static fn (array $row): array => [
                 'id' => (string) $row['id'],
                 'label' => $labelField !== null && isset($row[$labelField]) ? (string) $row[$labelField] : (string) $row['id'],
+                'columns' => array_map(
+                    static fn (string $field): string => isset($row[$field]) ? (string) $row[$field] : '',
+                    $columns,
+                ),
             ],
             $result->rows,
         );
 
-        return new JsonResponse(['data' => $data, 'total' => $result->total]);
+        return new JsonResponse(['data' => $data, 'total' => $result->total, 'columnLabels' => $columnLabels, 'columnWidths' => $columnWidths]);
     }
 }

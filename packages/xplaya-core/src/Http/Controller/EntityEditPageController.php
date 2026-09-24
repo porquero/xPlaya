@@ -181,6 +181,7 @@ final class EntityEditPageController
                     'error' => null,
                     'notice' => 'No realizaste ninguna modificación.',
                     'parentContext' => $parentContext,
+                    'editableByDefault' => $meta->editableByDefault,
                 ]));
             }
 
@@ -201,6 +202,7 @@ final class EntityEditPageController
                         'error' => $e->getMessage(),
                         'notice' => null,
                         'parentContext' => $parentContext,
+                        'editableByDefault' => $meta->editableByDefault,
                     ]));
                 }
             }
@@ -237,6 +239,7 @@ final class EntityEditPageController
             'error' => null,
             'notice' => null,
             'parentContext' => $parentContext,
+            'editableByDefault' => $meta->editableByDefault,
         ]));
     }
 
@@ -545,6 +548,7 @@ final class EntityEditPageController
             $override,
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
+            editableByDefault: $meta->editableByDefault,
         );
     }
 

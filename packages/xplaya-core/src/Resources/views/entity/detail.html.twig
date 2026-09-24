@@ -260,7 +260,10 @@
                         <thead>
                             <tr>
                                 {% for columnName in section.columns %}
-                                    <th>{{ label(section.targetEntity ~ '.' ~ columnName) }}</th>
+                                    {#- Pedido de Cristian: ancho explícito por columna, configurable
+                                       en layout/small-list (section.columnWidths, ver
+                                       EntityDetailPageController::relatedSections()). #}
+                                    <th{% if section.columnWidths[columnName] is defined %} style="width: {{ section.columnWidths[columnName] }};"{% endif %}>{{ label(section.targetEntity ~ '.' ~ columnName) }}</th>
                                 {% endfor %}
                                 <th class="w-1"></th>
                             </tr>

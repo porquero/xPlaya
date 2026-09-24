@@ -168,6 +168,13 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B040: "Layout" pasa a ser un hub que agrupa Detalle y Lista; elegir qué campos muestra la vista lista de una entidad, y en qué orden (docs/56) | `Access/Contract/ListLayoutGatewayInterface.php`, `Infrastructure/Persistence/PdoListLayoutGateway.php`, `Schema/CompositeEntityMetaProvider.php::withListColumns()`, `Admin/SchemaSynchronizer.php::setListColumns()`, `Http/Controller/SchemaEntityLayoutHubPageController.php`, `Http/Controller/SchemaEntityLayoutListPageController.php`, `Resources/views/admin/schema/{entity_layout_hub,entity_layout_list,entity_detail}.html.twig` |
 | B041: el hub de Layout se elimina - el botón "Layout" pasa a ser un dropdown con cuatro opciones; smallList (columnas de la tabla compacta del hijo en la vista de un padre) y smallDetail (formulario compacto del modal de crear/editar un hijo, modal de EDITAR construido de cero) (docs/64) | `Access/Meta/EntityMeta.php` (`$smallListFields`, `$smallDetailLayout`, `DEFAULT_SMALL_FIELDS`), `Access/Meta/Layout.php` (`$smallListFields`/`$smallDetailFields`), `Access/Meta/DetailLayout.php::fallbackFromFieldNames()`, `Access/Contract/{SmallListLayoutGatewayInterface,SmallDetailLayoutGatewayInterface}.php`, `Infrastructure/Persistence/PdoSmall{List,Detail}LayoutGateway.php`, `Schema/CompositeEntityMetaProvider.php::withSmallListColumns()`/`withSmallDetailLayout()`, `Admin/SchemaSynchronizer.php::setSmallListColumns()`/`setSmallDetailLayout()`, `Http/Controller/SchemaEntityLayoutSmall{List,Detail}PageController.php`, `Http/Controller/SchemaEntityLayoutSmallDetailSaveController.php`, `Http/Controller/{EntityCreatePage,EntityEditPage}Controller.php` (`withDetailLayoutOverride()`, `EntityEditPageController::parentContext()` nuevo), `Http/Controller/EntityDetailPageController.php::relatedSections()` (`columns`/`cells` en vez de `label`), `Resources/views/admin/schema/{entity_layout_small_list,entity_layout_small_detail,entity_detail}.html.twig`, `Resources/views/entity/{detail,edit,_embedded_edit_success}.html.twig` |
 | B042: cache entre requests del catálogo de esquema (docs/65) (`CompositeEntityMetaProvider::all()` - formulas, relaciones, los cuatro layouts, `findReadyFields()` por entidad de `DbEntityMetaProvider` - hasta 8+N consultas SQL en cada request para datos que solo cambian desde el Entity Manager); también el fix de `ConnectionIsolationPass::ALLOWED` que quedó pendiente de B041 (`PdoSmallListLayoutGateway`/`PdoSmallDetailLayoutGateway`) | `Schema/CompositeEntityMetaProvider.php` (`$cache`, `CACHE_KEY`, `buildAll()`, `invalidate()` ahora también vacía la caché), `Resources/config/services.yaml` (`$cache: '@cache.app'`), `backend/config/packages/framework.yaml` (`framework.cache.app: cache.adapter.filesystem`, explícito), `DependencyInjection/CompilerPass/ConnectionIsolationPass.php` (`ALLOWED`) |
+| B039: entidad editable por defecto - el listado manda directo a Editar en vez de al detalle (docs/66) | `Access/Meta/EntityMeta.php` (`$editableByDefault`), `Schema/EntityDefinition.php::editableByDefault()`, `Schema/Definition/LabelDefinition.php` (override a `true`), `Access/Contract/{EntityDefinitionGatewayInterface,SchemaGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php` (`edit_by_default`, `setEntityEditableByDefault()`), `Schema/DbEntityMetaProvider.php::toMeta()`, `Admin/SchemaSynchronizer.php::setEditableByDefault()`/`isEditableByDefault()` (a diferencia de `setCustomizable()`, SÍ invalida el catálogo), `Http/Controller/SchemaToggleEditableByDefaultController.php`, `Http/Controller/SchemaEntityDetailPageController.php` (`isCodeDefined`/`editableByDefault` al render, gate `managed && !isCodeDefined` para el botón), `Http/Controller/{SchemaCreateEntityPageController,EntityListPageController}.php`, `Command/CreateEntityCommand.php` (`--editable-by-default`), `Resources/views/admin/schema/{entity_detail,entity_new}.html.twig`, `Resources/views/entity/list.html.twig` |
+| "Volver" (en vez de "Cancelar") al listado, no al detalle, en el edit de una entidad `editableByDefault` (docs/66) | `Http/Controller/EntityEditPageController.php` (`editableByDefault` a la plantilla), `Resources/views/entity/edit.html.twig` |
+| El picker de registros relacionados (Padre/Hijo, y "Cambiar equipos"/"Cambiar usuario asignado") muestra las columnas de layout/small-list en cada resultado, no solo una etiqueta (docs/67) | `Http/Controller/EntityPickerSearchController.php` (`columns`, `EntityMeta::$smallListFields`), `backend/assets/app.js` (`renderResults()`) |
+| Cabecera de columnas del picker de registros relacionados, con los labels de cada campo (docs/67) | `Http/Controller/EntityPickerSearchController.php` (`columnLabels`, `Labels::field()`), `backend/assets/app.js` (`renderHeader()`, `.relation-picker-header`) |
+| Cabecera y filas del picker alineadas en grilla real (CSS grid, columnas de igual ancho compartidas entre cabecera y datos) (docs/67) | `backend/assets/app.js` (`gridTemplateColumnsFor()`) |
+| Ancho de columna configurable en layout/list y layout/small-list, en % o px (estilo EspoCRM) - lo que finalmente alinea cabecera y datos del picker (docs/67, ajuste posterior #3) | `Access/Meta/Layout.php` (`$listColumnWidths`, `$smallListColumnWidths`), `Access/Contract/{ListLayoutGatewayInterface,SmallListLayoutGatewayInterface}.php` (forma tolerante `string\|array{field,width}`), `Schema/CompositeEntityMetaProvider.php` (`splitColumnsAndWidths()`), `Admin/SchemaSynchronizer.php` (`assertValidColumnWidths()`, `columnsWithWidths()`, tercer parámetro `$widths` de `setListColumns()`/`setSmallListColumns()`), `Http/Controller/SchemaEntityLayout{List,SmallList}PageController.php` (`parseWidths()`), `Resources/views/admin/schema/entity_layout_{list,small_list}.html.twig` (`widths[campo]`), `Http/Controller/{EntityListPageController,EntityDetailPageController,EntityPickerSearchController}.php` (`columnWidths`), `Resources/views/entity/{list,detail}.html.twig`, `backend/assets/app.js` (`gridTemplateColumnsFor(widths, count)` reescrita) |
+| `cache.app` persiste (`FilesystemAdapter`) solo en producción; en dev es `ArrayAdapter`, sin persistencia entre requests (docs/65) | `backend/config/packages/framework.yaml` (`FilesystemAdapter`, compartido - rige donde no hay override), `backend/config/packages/dev/framework.yaml` (`ArrayAdapter`, nuevo) |
 | B036 (fundacion): entidad `Moneda` (catalogo + tasa de conversion) sembrada como entidad de usuario, y `/admin/settings` ("Configuracion general") con la moneda base como primer valor global - el `FieldType::Currency` con conversion por registro del texto original de B036 queda para una fase posterior (docs/57) | `database/schema.sql` §5d/§5e (`xplaya_moneda`, `xplaya_entity_type`/`entity_definition`/`field_definition` para Moneda con `created_at` escalonado para que `name` quede como `listFields[0]`, `xplaya_role_permission` para `role-admin`, `xplaya_system_setting`), `Access/Contract/SystemSettingGatewayInterface.php`, `Infrastructure/Persistence/PdoSystemSettingGateway.php`, `Admin/SystemSettingsAdministrator.php`, `Http/Controller/SystemSettingsPageController.php`, `Resources/views/admin/settings/index.html.twig`, `DependencyInjection/CompilerPass/ConnectionIsolationPass.php` (`PdoSystemSettingGateway` en `ALLOWED`) |
 | Editor de Layout de Detalle (GridStack): filtro de texto + botón "+" para agregar un campo sin arrastrar + techo de altura con scroll propio en "Campos disponibles", para cuando hay muchos campos y no se alcanza a arrastrar uno lejano hasta la grilla; ancho estándar por fila (elipsis + `min-width: 0`) para que el botón "+" quede siempre alineado sin importar el largo del nombre, sin scroll horizontal (docs/61) | `Resources/views/admin/schema/entity_layout_detail.html.twig` (input de filtro, botón "+" por campo, `col-lg-4`), `backend/assets/app.js` (`placeAvailableField()`, `matchesAvailableFieldsFilter()`, `normalize()`), `backend/assets/styles/app.css` (`#layout-available-fields` con `max-height`/`overflow-y`/`overflow-x: hidden`, `.layout-available-field-label` con `min-width: 0`/`text-overflow: ellipsis`) |
 | Relación `BelongsTo` resuelta a su etiqueta en el detalle (antes mostraba el id crudo, ej. "Cliente id"); listado con las mismas tres resoluciones que el detalle (`enumLabels` B007, `enumSourceLabels` B034, `relationLabels` BelongsTo — antes mostraba SIEMPRE el valor crudo, ej. "campana_digital" en vez de "Campaña digital"); campos tipo Link clickeables también en el listado; loader ("Buscando…") en los cuatro modals de selección de registro relacionado/foráneo (docs/62) | `Http/Controller/EntityDetailPageController.php` (`relationLabels()` nuevo), `Http/Controller/EntityListPageController.php` (`fieldFormats()`/`enumLabels()`/`enumSourceLabels()`/`relationLabels()` nuevos, los dos últimos deduplicados por valor único entre filas), `Resources/views/entity/detail.html.twig`/`list.html.twig` (ramas nuevas en la cadena de celda), `backend/assets/app.js` (`runSearch()`) |
@@ -198,6 +205,180 @@ Implementado y verificado contra MariaDB real: esquema, motor de permisos
 Symfony, y **`DataAccess` completo** (find/list/create/update/delete/relate,
 con enmascarado por fila, herencia de `createdBy`/`assignedUser`/`teams`,
 relink por upsert y re-evaluación del ACL en cada salto de relación).
+
+Ancho de columna configurable en layout/list y layout/small-list (docs/67,
+ajuste posterior #3), pedido de Cristian con capturas tras dos intentos
+previos (columnas iguales con `d-flex`, después con CSS grid) que
+seguían sin alinear la cabecera del picker con sus datos: "Resuelve
+esto definiendo un ancho específico por campo en la configuración en
+layout/list y layout/small-list. Esporcrm resolvió esto permitiendo
+establecer un ancho en % o px a las columnas". `Access\Meta\Layout`
+gana `$listColumnWidths`/`$smallListColumnWidths` (`array<string,
+string>`, nombre de campo → ancho CSS literal, default `[]`) -
+deliberadamente en `Layout`, no en `EntityMeta`, porque de las 7
+funciones `with*()` de `CompositeEntityMetaProvider` (la misma clase
+del bug real de `$editableByDefault` sin threadear, ver más abajo)
+solo 3 reconstruyen un `Layout` nuevo - las otras 4 pasan `$meta->layout`
+intacto, así que los anchos sobreviven sin tocarlas. Sin ningún
+`ALTER TABLE`: el JSON ya guardado en `xplaya_entity_list_layout`/
+`xplaya_entity_small_list_layout` tolera que cada elemento sea un
+`string` (fila vieja) O `{field, width}` (fila nueva) -
+`CompositeEntityMetaProvider::splitColumnsAndWidths()` separa las dos
+formas sin migración de datos. `SchemaSynchronizer::setListColumns()`/
+`setSmallListColumns()` ganan un tercer parámetro opcional `$widths`,
+validado (`assertValidColumnWidths()`: cada clave debe estar en
+`$columns`, cada valor debe matchear `/^\d+(?:\.\d+)?(?:px|%)$/` o ser
+vacío). Las dos pantallas de administración (`layout/list`,
+`layout/small-list`) suman un `<input>` de ancho por campo
+(`widths[campo]`, sin JS de reordenamiento porque va por nombre, no
+por posición). Los tres consumidores de columnas configurables
+(`entity/list.html.twig`, la tabla compacta de
+`EntityDetailPageController::relatedSections()`, y el objetivo real,
+`EntityPickerSearchController`) reciben y aplican `columnWidths` con
+el mismo criterio: una columna sin ancho guardado no lleva `style` y
+reparte el espacio sobrante proporcionalmente, igual que siempre.
+`gridTemplateColumnsFor(widths, count)` en `backend/assets/app.js`
+pasa de forzar columnas iguales (`repeat(N, minmax(0, 1fr))`) a
+mezclar el ancho explícito de cada columna con `minmax(0, 1fr)` para
+las que no tienen - con al menos un ancho explícito, cabecera y datos
+quedan alineados por construcción, ya no dependen de que el navegador
+reparta igual el espacio en los dos lugares. Tests nuevos en
+`CompositeEntityMetaProviderTest` (corribles sin MariaDB) y en
+`SchemaSynchronizerTest`. Verificado con `php -l`/`node --check` y
+barrido Regla 14. Sin commitear. Documentado en docs/67.
+
+"Continúa con B039": entidad editable por defecto - el listado de una
+entidad manda directo a "Editar" en vez de al detalle de solo lectura,
+pedido de Cristian con `Label` como ejemplo de referencia (una fila de
+Label es una traducción, no hay nada que "ver" que "editar" no muestre
+ya). `EntityMeta::$editableByDefault` (bool, default `false`) es el
+único campo que el listado necesita leer - para una entidad de código,
+`EntityDefinition::editableByDefault()` decide (`LabelDefinition` la
+overridea a `true`); para una entidad del Entity Manager, columna nueva
+`edit_by_default` (mismo patrón que `is_customizable`), con
+`SchemaSynchronizer::setEditableByDefault()`/`isEditableByDefault()`. A
+diferencia de `setCustomizable()`, este toggle SÍ invalida el catálogo
+de `EntityMeta` (`$this->entities->invalidate()`) porque
+`EntityListPageController` necesita el valor fresco en cada render de
+la vista lista, mientras que `is_customizable` nunca salió de la fila de
+`entity_definition`. Decisión de diseño: el botón de administración para
+togglearlo se gatea a `managed && !isCodeDefined` - nunca a `managed` a
+secas - porque para una entidad de código (incluso personalizada vía
+`enableCustomization()`, ej. Account/Contact) `CompositeEntityMetaProvider`
+descarta por completo el `EntityMeta` sintetizado a partir de esa fila,
+así que togglear la columna ahí no tendría ningún efecto real; mismo
+criterio que `deletable` ya usa en `SchemaEntityDetailPageController`. El
+badge de solo lectura, en cambio, se muestra para cualquier entidad. El
+cambio de comportamiento real vive en `entity/list.html.twig`: el link
+de la primera columna manda a `xplaya_entity_edit` en vez de
+`xplaya_entity_detail` cuando `editableByDefault and canEditAny` - sin
+`canEditAny` un actor de solo lectura sigue yendo al detalle. También se
+puede optar desde "Crear entidad" (checkbox nuevo, destildado por
+defecto) y desde `xplaya:schema:create-entity` (`--editable-by-default`).
+Verificado con `php -l` y barrido Regla 14. Sin commitear, a la espera de
+que Cristian corra `phpunit` real y confirme en el navegador (no hay
+forma de arrancar el kernel de Symfony desde este lado del puente al
+dispositivo). Documentado en docs/66.
+
+Troubleshooting en vivo de B039: Cristian seteó `edit_by_default=1` a
+mano por SQL en `Label` (inofensivo pero inútil - `Label` es de código,
+el flag de la fila nunca aplica ahí) y el listado seguía mandando al
+detalle. Causa real: `cache.app` (B042, `FilesystemAdapter`, sin TTL) no
+se vacía con un deploy de código, solo con
+`SchemaSynchronizer::invalidate()` en tiempo de ejecución - el catálogo
+cacheado ANTES de este cambio de código seguía sirviéndose. Decisión de
+Cristian: "ya que estamos en desarrollo", gatear la persistencia de
+`cache.app` a solo producción. `backend/config/packages/dev/framework.yaml`
+(nuevo) pisa `cache.app: cache.adapter.array` en dev (mismo mecanismo de
+Symfony que ya usaba `config/packages/test/`, sin tocar `Kernel.php`) -
+vive solo dentro de un request, nunca persiste ni sobrevive a un deploy;
+`backend/config/packages/framework.yaml` (compartido) sigue con
+`FilesystemAdapter`, que rige en cualquier entorno sin este override -
+hoy, en la práctica, producción. `.env` ya tenía `APP_ENV=dev`, activo
+sin tocar nada más. Documentado en docs/65 (sección "Implicación
+operativa", ahora resuelta).
+
+Bug real de B039 encontrado y corregido: el fix de caché de arriba no
+alcanzaba - Cristian seguía viendo el listado de `Label` mandar al
+detalle. Causa real: los 7 métodos privados `with*()` de
+`CompositeEntityMetaProvider` (`withExtraFields`, `withRelations`,
+`withFormulas`, `withDetailLayout`, `withListColumns`,
+`withSmallListColumns`, `withSmallDetailLayout`) reconstruyen un
+`EntityMeta` entero con `new EntityMeta(...)`, copiando cada propiedad a
+mano - ninguno copiaba `$editableByDefault` (agregado recién en B039),
+así que cualquier entidad que pasara por cualquiera de esas
+transformaciones (Label, en la práctica, ya tenía un layout de detalle
+guardado) perdía el valor en silencio, sin ningún error. Corregidas las
+7 llamadas. Test nuevo en `CompositeEntityMetaProviderTest`
+(`test_a_code_defined_entitys_editable_by_default_survives_every_wither_transformation`,
+PHP puro - Cristian puede correrlo standalone sin MariaDB) que hace
+pasar a Label por las 7 transformaciones a la vez, para que una octava
+futura sin actualizar esto reviente el test. Auditando el motor por el
+mismo patrón (`new EntityMeta(` fuera de esta clase) aparecieron dos
+sitios más con el mismo descuido latente, sin manifestarse todavía:
+`EntityEditPageController`/`EntityCreatePageController::withDetailLayoutOverride()`
+(B041, modal embebido) - corregidos los tres de una sola vez. Documentado
+en docs/66.
+
+Ajuste de UX pedido tras confirmar B039: "Cancelar" en el formulario de
+edición de una entidad `editableByDefault` volvía siempre al detalle de
+solo lectura - un callejón sin salida, ya que el listado de esa entidad
+nunca pasa por esa pantalla. `entity/edit.html.twig` (caso normal, no el
+embebido en modal de B041) ahora muestra "Volver" → `xplaya_entity_list`
+en ese caso, en vez de "Cancelar" → `xplaya_entity_detail`.
+`EntityEditPageController` pasa `editableByDefault` a la plantilla en sus
+tres puntos de render. Deliberadamente sin tocar: el redirect que sigue a
+un GUARDADO exitoso sigue yendo siempre al detalle, para cualquier
+entidad - no fue lo pedido.
+
+El picker de registros relacionados (docs/67) usa las columnas de
+layout/small-list, pedido de Cristian verbatim: "En el modal para
+seleccionar registros relacionados foráneos, tanto para Padre como Hijo,
+en el resultado de registros disponibles usar los mismos campos que se
+establezcan en su entidad en 'layout/small-list'". `EntityPickerSearchController`
+suma `columns` (valores de `EntityMeta::$smallListFields`, B041, mismo
+fallback que `EntityDetailPageController::relatedSections()`) a cada
+resultado, sin tocar `label` (lo único que se usa DESPUÉS de confirmar
+una selección). `renderResults()` en `backend/assets/app.js` pinta un
+`<span>` por columna en vez de un solo texto. Los cuatro usos del mismo
+componente compartido (picker "Padre" BelongsTo, "Hijo" HasMany,
+"Cambiar equipos", "Cambiar usuario asignado") ganan esto con un solo
+cambio, al compartir `runSearch()`/`renderResults()`.
+
+Follow-up directo de lo anterior, pedido de Cristian verbatim: "Agrega
+los labels de los campos como cabecera". `EntityPickerSearchController`
+suma `columnLabels` a la respuesta (las etiquetas de `columns`, mismo
+orden, resueltas UNA vez por respuesta con `Labels::field($type, $campo)`
+- misma convención que ya usa `EntityFormFields` para las etiquetas del
+formulario). `backend/assets/app.js` agrega una fila fija
+`.relation-picker-header`, creada una sola vez por instancia del picker
+e insertada como hermano ANTES de `.relation-picker-results` - a
+propósito AFUERA de ese contenedor, porque `runSearch()`/`renderResults()`
+le hacen `innerHTML = ''` en cada búsqueda (loader, "Sin resultados.",
+error), así que una cabecera adentro parpadearía con cada tecla. Nueva
+función `renderHeader()`, llamada desde el `.then()`/`.catch()` de
+`runSearch()`, con el mismo fallback que `item.columns` ya tenía: sin
+`columnLabels` se esconde, no deja una fila vacía. Mismo alcance que el
+cambio anterior - los cuatro usos del componente ganan la cabecera con
+un solo cambio. Verificado con `php -l`/`node --check` y barrido Regla
+14. Sin commitear. Documentado en docs/67 (sección nueva).
+
+Cristian mandó capturas del resultado: la cabecera nueva quedaba como un
+bloque de texto arriba y los datos como otro bloque abajo, sin que cada
+valor cayera bajo su etiqueta ("que se vea ordenado, es decir, como
+grilla"). Causa: `d-flex`/`gap-3` separa elementos DENTRO de una fila,
+pero no garantiza el mismo ancho de columna ENTRE la cabecera y cada
+fila de resultado - son elementos independientes. Cambiadas ambas
+secciones de `backend/assets/app.js` a CSS grid real:
+`display: grid; grid-template-columns: repeat(N, minmax(0, 1fr))`, con
+N (`gridTemplateColumnsFor()`, función nueva y única responsable del
+string) siempre igual para cabecera y filas porque las dos salen del
+mismo `$columns` de `EntityPickerSearchController`. Cada celda suma
+`overflow: hidden`/`text-overflow: ellipsis`/`white-space: nowrap` +
+`title` con el texto completo, para que un valor largo no rompa la
+grilla. Deliberadamente columnas de ancho igual (`1fr` cada una), no
+proporcional al contenido - la lectura más simple de "grilla". Sin
+commitear. Documentado en docs/67 (sección nueva).
 
 También implementado (docs/12): **autenticación de credenciales de servicio**
 (`user_type='service'` en `xplaya_user`, token selector+verificador vía

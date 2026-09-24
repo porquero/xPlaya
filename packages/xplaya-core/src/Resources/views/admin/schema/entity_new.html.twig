@@ -52,6 +52,14 @@
                     <small class="form-hint">Tildado por defecto, mismo criterio que "own".</small>
                 </div>
 
+                <div class="mb-3">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="editableByDefault" value="1" {% if values.editableByDefault %}checked{% endif %}>
+                        <span class="form-check-label">Editable por defecto (listado manda directo a Editar)</span>
+                    </label>
+                    <small class="form-hint">Destildado por defecto — la mayoría de entidades quiere revisar antes de editar. Tildalo para una entidad tipo catálogo/traducción, donde no hay nada que "ver" que "editar" no muestre ya.</small>
+                </div>
+
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_create_entity') }}">
 
                 <div class="form-footer d-flex gap-2">

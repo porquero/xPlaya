@@ -73,6 +73,20 @@ final class EntityMeta
      *        null, de self::DEFAULT_SMALL_FIELDS filtrado contra $fields -
      *        pedido explícito de Cristian: "por defecto usar campos name y
      *        description".
+     * @param bool $editableByDefault (B039) Si true, el listado de esta entidad
+     *        manda directo a "Editar" en vez de "Ver" al hacer click en un
+     *        registro (EntityListPageController::__invoke(), entity/list.html.twig) -
+     *        siempre que el actor tenga canEditAny, igual criterio que ya usa
+     *        el lápiz de "Editar" (B003): sin permiso de edición, cae al
+     *        detalle de siempre. Para una entidad de código
+     *        (Schema\Definition\*Definition) es EntityDefinition::editableByDefault()
+     *        quien decide - Label es el ejemplo, una fila ahí es una
+     *        traducción, no hay nada que "ver" que "editar" no muestre ya.
+     *        Para una entidad del Entity Manager, CompositeEntityMetaProvider
+     *        la resuelve desde xplaya_entity_definition.edit_by_default vía
+     *        DbEntityMetaProvider - a diferencia de $detailLayout/$smallDetailLayout
+     *        de arriba, esto no necesita ningún fallback: default false,
+     *        directo, sin cálculo.
      */
     public readonly DetailLayout $detailLayout;
 
@@ -128,6 +142,7 @@ final class EntityMeta
         ?DetailLayout $detailLayout = null,
         ?array $searchFields = null,
         ?DetailLayout $smallDetailLayout = null,
+        public readonly bool $editableByDefault = false,
     ) {
         $this->detailLayout = $detailLayout ?? DetailLayout::fallbackFrom($layout);
         $this->searchFields = $searchFields ?? self::DEFAULT_SEARCH_FIELDS;

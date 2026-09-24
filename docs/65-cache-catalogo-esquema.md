@@ -155,3 +155,60 @@ existen para evitar. Esta cache es solo para el catálogo de esquema.
   más debería notarse cuantas más entidades de negocio existan.
 - Nada de esto requiere migración de base de datos (regla 15 no aplica -
   no hay `ALTER TABLE`/`CREATE TABLE` involucrado).
+
+## Implicación operativa encontrada al probar B039 (agregar después)
+
+`cache.app` (`FilesystemAdapter`, sin TTL) sobrevive tanto a nuevos
+requests COMO a un deploy de código nuevo - la única forma de vaciarlo es
+`SchemaSynchronizer::invalidate()` en tiempo de ejecución (una acción de
+administrador), nunca un cambio de archivo PHP. Este proyecto tampoco
+tiene un `config/packages/dev/framework.yaml` que le dé a `dev` un
+adaptador distinto (como sí existe, por convención, en muchos proyectos
+Symfony) - así que el contenedor/rutas de Symfony SÍ se recompilan solos
+al detectar un archivo cambiado (el mecanismo de debug de siempre), pero
+`cache.app` NO tiene ningún equivalente: un cambio de código en
+CUALQUIER `*Definition` (como `LabelDefinition::editableByDefault()`, el
+ejemplo que lo hizo evidente) o en cualquier otra fuente de
+`CompositeEntityMetaProvider::all()` queda enmascarado por el catálogo
+YA cacheado hasta que algo lo vacíe a mano.
+
+**Acción manual requerida después de cualquier deploy que toque el
+catálogo de esquema** (cualquier `*Definition`, `DbEntityMetaProvider`,
+o el propio `CompositeEntityMetaProvider`): `php bin/console
+cache:pool:clear cache.app` (o `cache:clear`, que también debería
+alcanzarlo) desde `backend/`, y si eso no alcanza, reiniciar el proceso
+de PHP (OPcache puede estar sirviendo bytecode viejo por separado, capa
+totalmente distinta a esta caché de aplicación).
+
+**Resuelto** - decisión explícita de Cristian: "ya que estamos en
+desarrollo", activar `cache.app` como `FilesystemAdapter` solo en
+producción, y en `dev` priorizar frescura sobre el beneficio de
+rendimiento de B042 (asumido, no hay separación real hoy entre "entorno
+de prueba" y "entorno real" para este proyecto). Implementado con el
+mecanismo estándar de Symfony (`MicroKernelTrait::configureContainer()`
+carga `config/packages/*.yaml` para TODOS los entornos y después
+`config/packages/{APP_ENV}/*.yaml` encima - el mismo mecanismo que ya
+usaba `config/packages/test/` para `test: true` y su propia
+`DATABASE_URL`, así que no fue necesario tocar `Kernel.php`):
+
+- `backend/config/packages/framework.yaml` (compartido - lo que corre
+  en CUALQUIER entorno sin override propio, en la práctica "producción"
+  hoy) mantiene `cache.app: cache.adapter.filesystem`, sin cambios de
+  comportamiento.
+- `backend/config/packages/dev/framework.yaml` (nuevo) pisa
+  `cache.app: cache.adapter.array` - vive solo en el proceso que atiende
+  UN request, nunca persiste al siguiente ni sobrevive a un deploy de
+  código, así que un cambio en cualquier `*Definition`,
+  `DbEntityMetaProvider` o `CompositeEntityMetaProvider` se ve de
+  inmediato, igual que el contenedor/rutas de Symfony ya se recompilan
+  solos en dev.
+- `.env` ya tenía `APP_ENV=dev` - este override queda activo de
+  inmediato en el entorno real de Cristian sin tocar nada más. Un
+  eventual entorno de producción necesitaría `APP_ENV=prod` (típicamente
+  vía `.env.local`, no versionado) para que este archivo de `dev/` deje
+  de aplicar y vuelva a regir el `FilesystemAdapter` del archivo
+  compartido.
+
+No se agregó el comando de conveniencia (`xplaya:schema:flush-cache`) -
+con este fix, un futuro "olvidé limpiar la caché" ya no puede pasar en
+dev, así que deja de hacer falta.

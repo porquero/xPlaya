@@ -23,5 +23,13 @@ framework:
     # docblock). FilesystemAdapter es el default de Symfony aunque este
     # bloque no existiera; se deja explicito para que quede a la vista, y
     # para que subir a APCu/Redis despues sea cambiar esta unica linea.
+    #
+    # Este archivo es compartido (corre en CUALQUIER entorno sin override
+    # propio) - en la practica, hoy, es "produccion": config/packages/dev/
+    # framework.yaml pisa esto a ArrayAdapter en dev, justo para que un
+    # cambio de codigo se vea de inmediato mientras se desarrolla (ver ese
+    # archivo para el detalle completo). Un futuro config/packages/test/
+    # que necesite lo mismo heredaria este bloque sin cambios, a menos que
+    # se agregue ahi tambien.
     cache:
         app: cache.adapter.filesystem
