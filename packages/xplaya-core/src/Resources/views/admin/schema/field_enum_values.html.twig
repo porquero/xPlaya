@@ -47,76 +47,95 @@
         </div>
     </div>
 
-    <div class="card mb-3"{% if current.enumSourceEntity is not empty %} style="opacity: .5; pointer-events: none;"{% endif %}>
-        <div class="card-header"><h3 class="card-title">Valores cargados</h3></div>
-        <div class="table-responsive">
-            <table class="table table-vcenter card-table">
-                <thead>
-                    <tr>
-                        <th>Valor</th>
-                        <th>Etiqueta</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in values %}
+    {# Valores (B046): UN solo <form> para las etiquetas ya
+       cargadas + agregar una nueva, con UN solo botón "Guardar" al pie -
+       antes eran tres botones "Guardar" en la pantalla (uno por fila más
+       el de "Agregar valor"), y Cristian encontró en vivo la confusión
+       real que eso generaba. "Borrar" NO puede vivir en un <form> propio
+       anidado adentro de este (HTML no permite <form> anidados), así que
+       usa el mismo patrón que las acciones masivas de B031/B033: un
+       formaction + su propio name="_csrf_token" en el botón, todo dentro
+       de este único <form> - formnovalidate para que "Borrar" no dispare
+       la validación HTML5 de las etiquetas (todas "required") de las
+       demás filas. #}
+    <div class="card"{% if current.enumSourceEntity is not empty %} style="opacity: .5; pointer-events: none;"{% endif %}>
+        <div class="card-header"><h3 class="card-title">Valores</h3></div>
+        {% if deprecated %}
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table mb-0">
+                    <thead>
                         <tr>
-                            <td><code>{{ item.value }}</code></td>
-                            <td>
-                                {% if deprecated %}
-                                    {{ item.label }}
-                                {% else %}
-                                    <form method="post" action="{{ path('xplaya_admin_schema_field_enum_value_edit', { entity: entity, field: field, valueId: item.id }) }}" class="d-flex gap-2">
-                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_edit') }}">
-                                        <input type="text" name="label" class="form-control form-control-sm" value="{{ item.label }}" required>
-                                        <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap">Guardar</button>
-                                    </form>
-                                {% endif %}
-                            </td>
-                            <td class="w-1 text-nowrap">
-                                {% if not deprecated %}
-                                    <form method="post" action="{{ path('xplaya_admin_schema_field_enum_value_delete', { entity: entity, field: field, valueId: item.id }) }}" onsubmit="return confirm('¿Borrar el valor \'' + {{ item.value|json_encode }} + '\'? Un registro que ya lo tenga guardado lo conserva tal cual, sin resolver a ninguna etiqueta.');" class="d-inline">
-                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_delete') }}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
-                                    </form>
-                                {% endif %}
-                            </td>
+                            <th>Valor</th>
+                            <th>Etiqueta</th>
                         </tr>
-                    {% else %}
-                        <tr>
-                            <td colspan="3" class="text-secondary">Sin valores cargados todavía — el campo se comporta como texto libre hasta que agregues el primero.</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+                    </thead>
+                    <tbody>
+                        {% for item in values %}
+                            <tr>
+                                <td><code>{{ item.value }}</code></td>
+                                <td>{{ item.label }}</td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="2" class="text-secondary">Sin valores cargados.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <form method="post" action="{{ path('xplaya_admin_schema_field_enum_values', { entity: entity, field: field }) }}">
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Valor</th>
+                                <th>Etiqueta</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in values %}
+                                <tr>
+                                    <td><code>{{ item.value }}</code></td>
+                                    <td>
+                                        <input type="text" name="labels[{{ item.id }}]" class="form-control form-control-sm" value="{{ item.label }}" onkeydown="return event.key !== 'Enter';" required>
+                                    </td>
+                                    <td class="w-1 text-nowrap">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" formaction="{{ path('xplaya_admin_schema_field_enum_value_delete', { entity: entity, field: field, valueId: item.id }) }}" formnovalidate name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_delete') }}" onclick="return confirm('¿Borrar el valor \'' + {{ item.value|json_encode }} + '\'? Un registro que ya lo tenga guardado lo conserva tal cual, sin resolver a ninguna etiqueta.');">Borrar</button>
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <td colspan="3" class="text-secondary">Sin valores cargados todavía — el campo se comporta como texto libre hasta que agregues el primero.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
 
-    {% if not deprecated %}
-        <div class="card"{% if current.enumSourceEntity is not empty %} style="opacity: .5; pointer-events: none;"{% endif %}>
-            <div class="card-header"><h3 class="card-title">Agregar valor</h3></div>
-            <div class="card-body">
-                <form method="post" action="{{ path('xplaya_admin_schema_field_enum_values', { entity: entity, field: field }) }}">
+                <div class="card-body border-top">
+                    <h4 class="mb-3">Agregar valor</h4>
                     <div class="mb-3">
                         <label for="enum-value-label" class="form-label">Etiqueta</label>
-                        <input type="text" id="enum-value-label" name="label" class="form-control" value="{{ newValue.label }}" placeholder="p. ej. No iniciada" required autofocus>
+                        <input type="text" id="enum-value-label" name="label" class="form-control" value="{{ newValue.label }}" placeholder="p. ej. No iniciada" onkeydown="return event.key !== 'Enter';" autofocus>
                     </div>
 
                     <div class="mb-3">
                         <label for="enum-value-value" class="form-label">Valor</label>
-                        <input type="text" id="enum-value-value" name="value" class="form-control" value="{{ newValue.value }}" placeholder="p. ej. not_started" required>
-                        <small class="form-hint">Lo que se guarda de verdad en la base - inmutable una vez creado (si hace falta corregirlo, hay que borrar este valor y cargar uno nuevo). Se autocompleta desde la etiqueta, pero podés editarlo a mano antes de guardar.</small>
+                        <input type="text" id="enum-value-value" name="value" class="form-control" value="{{ newValue.value }}" placeholder="p. ej. not_started" onkeydown="return event.key !== 'Enter';">
+                        <small class="form-hint">Lo que se guarda de verdad en la base - inmutable una vez creado (si hace falta corregirlo, hay que borrar este valor y cargar uno nuevo). Se autocompleta desde la etiqueta, pero podés editarlo a mano antes de guardar. Dejalo vacío (junto con "Etiqueta") si solo querés guardar cambios de etiquetas de arriba.</small>
                     </div>
-
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_add') }}">
 
                     <div class="form-footer">
-                        <button type="submit" class="btn btn-primary">Agregar valor</button>
+                        <button type="submit" class="btn btn-primary" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_values_save') }}">Guardar</button>
                     </div>
-                </form>
-            </div>
-        </div>
+                </div>
+            </form>
+        {% endif %}
+    </div>
 
+    {% if not deprecated %}
         {# Autocompletado de "Valor" a partir de "Etiqueta" - mismo mecanismo
            que "Nombre del campo" en el alta de campos (field_new.html.twig):
            corre al SALIR del campo ("blur"), separa acentos, y solo pisa

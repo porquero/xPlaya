@@ -9,6 +9,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\SystemSettingGatewayInterface;
+use Xplaya\Core\Access\Meta\DateDisplayFormat;
+use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\Permission\UserType;
 use Xplaya\Core\Access\UserContext;
@@ -131,5 +133,71 @@ final class SystemSettingsTest extends KernelTestCase
 
         $this->administrator->setBaseCurrencyId('  ');
         self::assertNull($this->administrator->getBaseCurrencyId());
+    }
+
+    /**
+     * B045: a diferencia de la moneda base (que devuelve null "sin
+     * inventar nada"), formato de fecha/hora sin configurar cae a un
+     * default (Ymd/H24) - ver el docblock de
+     * SystemSettingsAdministrator::getDateFormat().
+     */
+    public function test_date_and_time_format_default_when_unconfigured(): void
+    {
+        self::assertNull($this->gateway->findDateFormat());
+        self::assertNull($this->gateway->findTimeFormat());
+        self::assertSame(DateDisplayFormat::Ymd, $this->administrator->getDateFormat());
+        self::assertSame(TimeDisplayFormat::H24, $this->administrator->getTimeFormat());
+    }
+
+    public function test_setting_a_date_and_time_format_persists_and_reads_back(): void
+    {
+        $this->administrator->setDateFormat('dmy');
+        $this->administrator->setTimeFormat('12h');
+
+        self::assertSame(DateDisplayFormat::Dmy, $this->administrator->getDateFormat());
+        self::assertSame(TimeDisplayFormat::H12, $this->administrator->getTimeFormat());
+        self::assertSame('dmy', $this->gateway->findDateFormat());
+        self::assertSame('12h', $this->gateway->findTimeFormat());
+    }
+
+    public function test_clearing_the_date_format_with_null_or_blank_both_revert_to_the_default(): void
+    {
+        $this->administrator->setDateFormat('mdy');
+        self::assertSame(DateDisplayFormat::Mdy, $this->administrator->getDateFormat());
+
+        $this->administrator->setDateFormat('');
+        self::assertSame(DateDisplayFormat::Ymd, $this->administrator->getDateFormat());
+
+        $this->administrator->setDateFormat('mdy');
+        $this->administrator->setDateFormat(null);
+        self::assertSame(DateDisplayFormat::Ymd, $this->administrator->getDateFormat());
+    }
+
+    public function test_an_unknown_date_format_is_rejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->administrator->setDateFormat('not-a-real-format');
+    }
+
+    public function test_an_unknown_time_format_is_rejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->administrator->setTimeFormat('not-a-real-format');
+    }
+
+    /**
+     * Setear un valor no pisa el otro - las dos columnas nuevas
+     * (date_format/time_format) y base_currency_id conviven en la misma
+     * fila unica, mismo motivo por el que
+     * Resources/views/admin/settings/index.html.twig manda los tres
+     * valores ocultos en cada uno de sus dos <form>.
+     */
+    public function test_setting_the_date_format_does_not_clear_the_base_currency(): void
+    {
+        $this->administrator->setBaseCurrencyId('moneda-clp');
+
+        $this->administrator->setDateFormat('dmy');
+
+        self::assertSame('moneda-clp', $this->administrator->getBaseCurrencyId());
     }
 }

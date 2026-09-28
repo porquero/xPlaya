@@ -33,6 +33,13 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * xplaya_entity_small_list_layout es una tabla propia (ver el docblock de
  * SmallListLayoutGatewayInterface).
  *
+ * Desde B048 también fija, con dos checkboxes, el default GLOBAL de
+ * mostrar/ocultar los botones "Nuevo"/"Seleccionar registros
+ * relacionados" del panel de arriba para ESTA entidad como hijo de
+ * CUALQUIER padre - una relación padre-hijo puntual puede pisar ese
+ * default desde su propio apartado, SchemaEntityLayoutRelationsPageController
+ * ("Botones de relaciones", en la entidad PADRE).
+ *
  * Copia deliberada de SchemaEntityLayoutListPageController - mismo
  * mecanismo (form plano + redirect, sin JSON, más el segundo array plano
  * `widths` - ver el docblock de esa clase sobre el pedido que lo motiva),
@@ -72,6 +79,15 @@ final class SchemaEntityLayoutSmallListPageController
                 'shown' => $meta->smallListFields,
                 'available' => $this->availableFields($meta, $meta->smallListFields),
                 'widths' => $meta->layout->smallListColumnWidths,
+                // B048: default GLOBAL (cualquier padre) de mostrar cada
+                // boton para esta entidad como hijo - null (ninguna
+                // entidad configuro esto todavia) se muestra ya resuelto a
+                // "mostrado", igual que Access\Meta\Layout::
+                // $smallListShowCreateButton/$smallListShowAttachButton lo
+                // resuelven en tiempo de uso (ver EntityDetailPageController::
+                // relatedSections()) - el checkbox siempre nace marcado.
+                'showCreateButton' => $meta->layout->smallListShowCreateButton ?? true,
+                'showAttachButton' => $meta->layout->smallListShowAttachButton ?? true,
                 'error' => null,
             ]));
         }
@@ -85,9 +101,16 @@ final class SchemaEntityLayoutSmallListPageController
             static fn ($name): bool => is_string($name) && $name !== '',
         ));
         $widths = $this->parseWidths($request);
+        // B048: checkbox HTML clasico (ausente del POST = destildado) -
+        // mismo patron ya establecido para "personalData"/"required" en
+        // Schema{Add,Edit}FieldPageController. Siempre explicito (nunca
+        // null) desde este formulario: el "sin definir" solo puede quedar
+        // en una entidad que nunca paso por esta pantalla.
+        $showCreateButton = $request->request->has('showCreateButton');
+        $showAttachButton = $request->request->has('showAttachButton');
 
         try {
-            $this->synchronizer->setSmallListColumns($entity, $columns, $widths);
+            $this->synchronizer->setSmallListColumns($entity, $columns, $widths, $showCreateButton, $showAttachButton);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
@@ -96,6 +119,8 @@ final class SchemaEntityLayoutSmallListPageController
                 'shown' => $columns,
                 'available' => $this->availableFields($meta, $columns),
                 'widths' => $widths,
+                'showCreateButton' => $showCreateButton,
+                'showAttachButton' => $showAttachButton,
                 'error' => $e->getMessage(),
             ]));
         }

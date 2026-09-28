@@ -165,6 +165,10 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $row['requiredDefault'] ?? null,
                 $enumSourceEntity,
                 $row['computed'] ?? false,
+                $row['linkTemplate'] ?? null,
+                $row['validationPattern'] ?? null,
+                $row['helpText'] ?? null,
+                $row['datePrecision'] ?? null,
             );
         }
 

@@ -1,0 +1,81 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Botones de relaciones · Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
+    / Layout / Botones de relaciones
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <p class="text-secondary">
+        Para cada relación de <strong>{{ label(meta.name) }}</strong> con un panel de registros relacionados,
+        elegí si los botones "Nuevo" y "Seleccionar registros relacionados" se muestran, se ocultan, o heredan
+        el valor por defecto que la propia entidad hija trae desde su pantalla "Lista compacta"
+        (<em>layout/small-list</em>). "Heredar" es el valor inicial de toda relación que nunca se tocó acá.
+    </p>
+
+    {% if relations|length == 0 %}
+        <div class="card">
+            <div class="card-body text-secondary">
+                {{ label(meta.name) }} no tiene ninguna relación con panel de registros relacionados
+                (solo cuentan las de clave foránea o las many-a-many creadas desde el Entity Manager).
+            </div>
+        </div>
+    {% else %}
+        <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_relations', { entity: meta.name }) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_relations') }}">
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Relación</th>
+                                <th>Botón "Nuevo"</th>
+                                <th>Botón "Seleccionar registros relacionados"</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for relation in relations %}
+                                <tr>
+                                    <td>
+                                        {{ label(meta.name ~ '.' ~ relation.name, relation.name) }}
+                                        <br>
+                                        <small class="text-secondary">{{ relation.name }} → {{ label(relation.targetEntity, relation.targetEntity) }}</small>
+                                    </td>
+                                    <td>
+                                        {% if relation.isForeignKeyHasMany %}
+                                            <select class="form-select form-select-sm" name="showCreateButton[{{ relation.name }}]">
+                                                <option value="inherit" {% if relation.showCreateButton is null %}selected{% endif %}>Heredar</option>
+                                                <option value="show" {% if relation.showCreateButton is same as(true) %}selected{% endif %}>Mostrar</option>
+                                                <option value="hide" {% if relation.showCreateButton is same as(false) %}selected{% endif %}>Ocultar</option>
+                                            </select>
+                                        {% else %}
+                                            <span class="text-secondary">No aplica</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <select class="form-select form-select-sm" name="showAttachButton[{{ relation.name }}]">
+                                            <option value="inherit" {% if relation.showAttachButton is null %}selected{% endif %}>Heredar</option>
+                                            <option value="show" {% if relation.showAttachButton is same as(true) %}selected{% endif %}>Mostrar</option>
+                                            <option value="hide" {% if relation.showAttachButton is same as(false) %}selected{% endif %}>Ocultar</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="form-footer">
+                <button type="submit" class="btn btn-primary">Guardar</button>
+                <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-link">Cancelar</a>
+            </div>
+        </form>
+    {% endif %}
+{% endblock %}

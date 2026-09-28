@@ -7,8 +7,10 @@ namespace Xplaya\Core\Infrastructure\Persistence;
 use PDO;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
+use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\SchemaJob;
@@ -61,7 +63,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, format, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, is_computed
+            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, is_computed, help_text, date_precision
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -75,6 +77,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'column' => $row['column_name'],
                 'type' => $row['field_type'],
                 'format' => $row['format'] !== null ? FieldFormat::from($row['format']) : null,
+                'linkTemplate' => $row['link_template'] !== null ? LinkTemplate::from($row['link_template']) : null,
+                'validationPattern' => $row['validation_pattern'],
                 'nullable' => (bool) $row['nullable'],
                 'isPersonalData' => (bool) $row['is_personal_data'],
                 'deprecated' => (bool) $row['deprecated'],
@@ -82,6 +86,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'requiredDefault' => $row['required_default'],
                 'enumSourceEntity' => $row['enum_source_entity'],
                 'computed' => (bool) $row['is_computed'],
+                'helpText' => $row['help_text'],
+                'datePrecision' => $row['date_precision'] !== null ? DatePrecision::from($row['date_precision']) : null,
             ];
         }
 
@@ -312,7 +318,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity
+            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
         );
@@ -335,6 +341,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'required' => (bool) $row['required'],
             'requiredDefault' => $row['required_default'],
             'enumSourceEntity' => $row['enum_source_entity'],
+            'helpText' => $row['help_text'],
         ];
     }
 
@@ -387,13 +394,17 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         ?string $defaultValue,
         bool $isPersonalData,
         ?FieldFormat $format = null,
+        ?LinkTemplate $linkTemplate = null,
+        ?string $validationPattern = null,
+        ?string $helpText = null,
+        ?DatePrecision $datePrecision = null,
     ): void {
         $this->assertIdentifier($columnName);
 
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('field_definition')}
-                (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
-             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :format, :nullable, :defaultValue, :isPersonalData, 0, 0, NOW(), NOW(), 0)"
+                (id, entity_definition_id, logical_name, column_name, field_type, format, link_template, validation_pattern, nullable, default_value, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted, help_text, date_precision)
+             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :format, :linkTemplate, :validationPattern, :nullable, :defaultValue, :isPersonalData, 0, 0, NOW(), NOW(), 0, :helpText, :datePrecision)"
         );
         $stmt->execute([
             'id' => $id,
@@ -402,9 +413,13 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'columnName' => $columnName,
             'fieldType' => $type->value,
             'format' => $format?->value,
+            'linkTemplate' => $linkTemplate?->value,
+            'validationPattern' => $validationPattern,
             'nullable' => $nullable ? 1 : 0,
             'defaultValue' => $defaultValue,
             'isPersonalData' => $isPersonalData ? 1 : 0,
+            'helpText' => $helpText,
+            'datePrecision' => $datePrecision?->value,
         ]);
     }
 
@@ -486,10 +501,11 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         ?string $defaultValue,
         bool $isPersonalData,
         bool $nullable,
+        ?string $helpText = null,
     ): void {
         $stmt = $this->pdo->prepare(
             "UPDATE {$this->naming->physical('field_definition')}
-             SET default_value = :defaultValue, is_personal_data = :isPersonalData, nullable = :nullable, modified_at = NOW()
+             SET default_value = :defaultValue, is_personal_data = :isPersonalData, nullable = :nullable, help_text = :helpText, modified_at = NOW()
              WHERE id = :id"
         );
         $stmt->execute([
@@ -497,6 +513,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'defaultValue' => $defaultValue,
             'isPersonalData' => $isPersonalData ? 1 : 0,
             'nullable' => $nullable ? 1 : 0,
+            'helpText' => $helpText,
         ]);
     }
 
@@ -759,6 +776,14 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             FieldType::Decimal => 'DECIMAL(14,2)',
             FieldType::Bool => 'TINYINT(1)',
             FieldType::DateTime => 'DATETIME',
+            // B045: DATE/TIME reales, distintas de DATETIME - ver el
+            // docblock de FieldType sobre por qué esto no reusa el mismo
+            // patrón de FieldFormat (una pista sobre un storage
+            // compartido). Access\Meta\DatePrecision (Fecha completa vs.
+            // solo mes/año) NO cambia esto - las dos precisiones de un
+            // FieldType::Date comparten esta misma columna DATE.
+            FieldType::Date => 'DATE',
+            FieldType::Time => 'TIME',
             // Deliberadamente NO un ENUM(...) nativo de MySQL/MariaDB
             // (B007): la lista de valores permitidos vive en
             // xplaya_field_enum_value, administrable sin tocar el DDL de
@@ -788,7 +813,12 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             FieldType::String => 'CHAR(255)',
             FieldType::Text => 'CHAR',
             FieldType::DateTime => 'DATETIME',
-            FieldType::Id, FieldType::Enum => throw new \LogicException(sprintf(
+            // B045: Date/Time nunca son un TARGET valido de cambio de tipo
+            // hoy (SchemaSynchronizer::SUPPORTED_TYPE_TRANSITIONS solo los
+            // ofrece como ORIGEN, hacia String) - se agrupan con Id/Enum
+            // en vez de sumarles un valor de CAST propio que jamas se va a
+            // usar, mismo criterio que ya aplicaba a esos dos.
+            FieldType::Id, FieldType::Enum, FieldType::Date, FieldType::Time => throw new \LogicException(sprintf(
                 'SchemaGateway cannot CAST into FieldType::%s.',
                 $type->name,
             )),

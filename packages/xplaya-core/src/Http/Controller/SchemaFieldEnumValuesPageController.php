@@ -23,14 +23,19 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * GET/POST /admin/schema/entities/{entity}/fields/{field}/enum-values -
  * catálogo de valores de un campo "Lista" (B007,
  * SchemaSynchronizer::addEnumValue()/enumValuesForField()). GET lista el
- * catálogo actual y muestra el formulario para agregar un valor; POST
- * agrega uno. Editar la etiqueta de un valor existente o borrarlo son
- * controladores aparte (SchemaFieldEnumValueEditController/
- * SchemaFieldEnumValueDeleteController), mismo criterio que el resto de
- * /admin/schema: un botón, un controlador.
+ * catálogo actual; POST guarda TODO de un solo golpe
+ * (SchemaSynchronizer::saveEnumValues() - B046): las etiquetas
+ * editadas de las filas ya cargadas MÁS, opcionalmente, un valor nuevo, un
+ * único botón "Guardar" para las dos cosas (antes eran un POST por fila
+ * más uno aparte para "Agregar valor" - UX confusa que Cristian encontró
+ * en vivo). "Borrar" sigue siendo su propio botón/controlador
+ * (SchemaFieldEnumValueDeleteController) pero vive DENTRO del mismo
+ * <form> que "Guardar", vía formaction + su propio name="_csrf_token" en
+ * el botón (mismo patrón que las acciones masivas de B031/B033, nunca un
+ * <form> anidado dentro de otro).
  *
- * Un campo deprecated se muestra igual (de solo lectura, sin el
- * formulario de agregar) - mismo criterio que SchemaEditFieldPageController.
+ * Un campo deprecated se muestra igual (de solo lectura, sin ningún
+ * formulario) - mismo criterio que SchemaEditFieldPageController.
  */
 #[AsController]
 final class SchemaFieldEnumValuesPageController
@@ -75,25 +80,41 @@ final class SchemaFieldEnumValuesPageController
             ]));
         }
 
-        if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_schema_field_enum_value_add', (string) $request->request->get('_csrf_token')))) {
+        if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_schema_field_enum_values_save', (string) $request->request->get('_csrf_token')))) {
             throw new InvalidCsrfTokenException('Invalid CSRF token.');
         }
 
+        /** @var array<string, string> $labels */
+        $labels = $request->request->all('labels');
         $newValue = [
             'value' => trim((string) $request->request->get('value', '')),
             'label' => trim((string) $request->request->get('label', '')),
         ];
 
         try {
-            $this->synchronizer->addEnumValue($entity, $field, $newValue['value'], $newValue['label']);
+            $this->synchronizer->saveEnumValues($entity, $field, $labels, $newValue['value'], $newValue['label']);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_field_enum_values', ['entity' => $entity, 'field' => $field]));
         } catch (\LogicException|\InvalidArgumentException $e) {
+            // Lo que se re-renderiza no es la base (nada se escribió,
+            // saveEnumValues() valida todo antes de tocarla) sino lo que
+            // el administrador tenía tipeado al hacer click en "Guardar"
+            // - para que un error no le borre la edición a mitad de
+            // camino.
+            $values = array_map(
+                static fn (array $row): array => [
+                    'id' => $row['id'],
+                    'value' => $row['value'],
+                    'label' => $labels[$row['id']] ?? $row['label'],
+                ],
+                $this->synchronizer->enumValuesForField($entity, $field),
+            );
+
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_enum_values.html.twig', [
                 'entity' => $entity,
                 'field' => $field,
                 'current' => $current,
-                'values' => $this->synchronizer->enumValuesForField($entity, $field),
+                'values' => $values,
                 'newValue' => $newValue,
                 'error' => $e->getMessage(),
                 'deprecated' => $current['deprecated'],

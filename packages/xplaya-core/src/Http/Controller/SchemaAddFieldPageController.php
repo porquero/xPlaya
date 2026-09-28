@@ -17,8 +17,10 @@ use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
@@ -44,9 +46,14 @@ final class SchemaAddFieldPageController
      * sigue recibiendo los mismos dos parámetros que siempre).
      *
      * Orden pedido por Cristian: los formatos de "Texto corto" primero
-     * (texto corto, teléfono, correo, web), después los tipos numéricos, y
+     * (texto corto, teléfono, correo, link), después los tipos numéricos, y
      * el resto ("entre otros") al final - no el orden de declaración de
      * FieldType::cases().
+     *
+     * B035: 'link' reemplaza a la vieja entrada 'url' ("Web") - sigue
+     * siendo FieldFormat::Link (antes Url, ver su docblock), pero ahora
+     * el formulario pide, además, una LinkTemplate (self::
+     * LINK_TEMPLATE_LABELS) que decide cómo se arma el link clickeable.
      *
      * B036: 'currency' es un sentinel sin FieldType propio - no
      * corresponde a UN campo sino al bundle de tres que
@@ -60,12 +67,14 @@ final class SchemaAddFieldPageController
         'string' => ['type' => FieldType::String, 'format' => null, 'label' => 'Texto corto'],
         'phone' => ['type' => FieldType::String, 'format' => FieldFormat::Phone, 'label' => 'Teléfono'],
         'email' => ['type' => FieldType::String, 'format' => FieldFormat::Email, 'label' => 'Correo electrónico'],
-        'url' => ['type' => FieldType::String, 'format' => FieldFormat::Url, 'label' => 'Web'],
+        'link' => ['type' => FieldType::String, 'format' => FieldFormat::Link, 'label' => 'Link'],
         'int' => ['type' => FieldType::Int, 'format' => null, 'label' => 'Número entero'],
         'decimal' => ['type' => FieldType::Decimal, 'format' => null, 'label' => 'Decimal'],
         'text' => ['type' => FieldType::Text, 'format' => null, 'label' => 'Texto largo'],
         'bool' => ['type' => FieldType::Bool, 'format' => null, 'label' => 'Sí / No'],
+        'date' => ['type' => FieldType::Date, 'format' => null, 'label' => 'Fecha'],
         'datetime' => ['type' => FieldType::DateTime, 'format' => null, 'label' => 'Fecha y hora'],
+        'time' => ['type' => FieldType::Time, 'format' => null, 'label' => 'Hora'],
         // B007: catálogo de valores. Se carga DESPUÉS de crear el campo,
         // desde "Valores" en el detalle de la entidad. Eso ya no le impide
         // ser "Requerido" con un valor de respaldo - ese respaldo es
@@ -78,6 +87,33 @@ final class SchemaAddFieldPageController
         // nunca al selector de moneda ni al calculado - ver el branch
         // dedicado en __invoke() de abajo.
         'currency' => ['type' => null, 'format' => null, 'label' => 'Moneda'],
+    ];
+
+    /**
+     * B035: opciones del selector "Plantilla", visible (por JS) solo
+     * cuando "Tipo" es 'link'. El valor de UI ES el value de LinkTemplate
+     * - a diferencia de UI_TYPES, acá no hace falta traducir nada, así que
+     * no existe un "LINK_TEMPLATE_UI" separado.
+     *
+     * @var array<string, string>
+     */
+    private const LINK_TEMPLATE_LABELS = [
+        'mailto' => 'Correo electrónico (mailto:)',
+        'tel' => 'Teléfono (tel:)',
+        'url' => 'Web (https://)',
+        'whatsapp' => 'WhatsApp (wa.me)',
+    ];
+
+    /**
+     * B045: opciones del selector "Precisión", visible (por JS) solo
+     * cuando "Tipo" es 'date' - mismo mecanismo que self::LINK_TEMPLATE_LABELS
+     * para 'link'. El valor de UI ES el value de DatePrecision.
+     *
+     * @var array<string, string>
+     */
+    private const DATE_PRECISION_LABELS = [
+        'full' => 'Fecha completa',
+        'month' => 'Solo mes y año',
     ];
 
     public function __construct(
@@ -108,7 +144,9 @@ final class SchemaAddFieldPageController
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_new.html.twig', [
                 'entity' => $entity,
                 'typeOptions' => [],
-                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
+                'linkTemplateOptions' => [],
+                'datePrecisionOptions' => [],
+                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
                 'error' => null,
                 'unmanaged' => $customizable === null,
                 'disabled' => $customizable === false,
@@ -116,12 +154,16 @@ final class SchemaAddFieldPageController
         }
 
         $typeOptions = $this->typeOptions();
+        $linkTemplateOptions = $this->linkTemplateOptions();
+        $datePrecisionOptions = $this->datePrecisionOptions();
 
         if (!$request->isMethod('POST')) {
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_new.html.twig', [
                 'entity' => $entity,
                 'typeOptions' => $typeOptions,
-                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
+                'linkTemplateOptions' => $linkTemplateOptions,
+                'datePrecisionOptions' => $datePrecisionOptions,
+                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
                 'error' => null,
                 'unmanaged' => false,
             ]));
@@ -137,6 +179,10 @@ final class SchemaAddFieldPageController
             'field' => trim((string) $request->request->get('field', '')),
             'column' => trim((string) $request->request->get('column', '')),
             'type' => (string) $request->request->get('type', ''),
+            'linkTemplate' => (string) $request->request->get('linkTemplate', ''),
+            'validationPattern' => trim((string) $request->request->get('validationPattern', '')),
+            'helpText' => trim((string) $request->request->get('helpText', '')),
+            'datePrecision' => (string) $request->request->get('datePrecision', ''),
             'required' => $request->request->has('required'),
             'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
             'personalData' => $request->request->has('personalData'),
@@ -154,6 +200,24 @@ final class SchemaAddFieldPageController
         if ($uiType === null) {
             $error = sprintf('Tipo de campo desconocido o no soportado: "%s".', $values['type']);
         }
+
+        // B035: mismo criterio que $uiType - un valor de plantilla fuera
+        // de LinkTemplate se decodifica a null acá y SchemaSynchronizer::
+        // addField() es quien lo rechaza (ya necesita esa validación para
+        // cualquier otro llamador directo, no solo esta pantalla). Solo
+        // tiene sentido decodificarlo cuando el tipo elegido es 'link' -
+        // para cualquier otro tipo addField() lo rechaza igual, porque
+        // $format no va a ser FieldFormat::Link.
+        $linkTemplate = $values['type'] === 'link' ? LinkTemplate::tryFrom($values['linkTemplate']) : null;
+        $validationPattern = $values['validationPattern'] === '' ? null : $values['validationPattern'];
+        $helpText = $values['helpText'] === '' ? null : $values['helpText'];
+
+        // B045: mismo criterio que $linkTemplate arriba - solo tiene
+        // sentido decodificarlo cuando el tipo elegido es 'date'. Un valor
+        // vacio o desconocido decodifica a null - SchemaSynchronizer::
+        // addField() lo completa solo con DatePrecision::Full en ese caso,
+        // a diferencia de $linkTemplate, que addField() SI rechaza vacio.
+        $datePrecision = $values['type'] === 'date' ? DatePrecision::tryFrom($values['datePrecision']) : null;
 
         if ($error === null) {
             try {
@@ -175,6 +239,7 @@ final class SchemaAddFieldPageController
                         required: $values['required'],
                         requiredDefault: $values['requiredDefault'] === '' ? null : $values['requiredDefault'],
                         isPersonalData: $values['personalData'],
+                        helpText: $helpText,
                     );
 
                     return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
@@ -197,6 +262,10 @@ final class SchemaAddFieldPageController
                     format: $uiType['format'],
                     label: $values['label'] === '' ? null : $values['label'],
                     labelPlural: $values['labelPlural'] === '' ? null : $values['labelPlural'],
+                    linkTemplate: $linkTemplate,
+                    validationPattern: $validationPattern,
+                    helpText: $helpText,
+                    datePrecision: $datePrecision,
                 );
 
                 $this->synchronizer->setFieldRequired(
@@ -215,6 +284,8 @@ final class SchemaAddFieldPageController
         return new Response($this->twig->render('@XplayaCore/admin/schema/field_new.html.twig', [
             'entity' => $entity,
             'typeOptions' => $typeOptions,
+            'linkTemplateOptions' => $linkTemplateOptions,
+            'datePrecisionOptions' => $datePrecisionOptions,
             'values' => $values,
             'error' => $error,
         ]));
@@ -226,6 +297,28 @@ final class SchemaAddFieldPageController
         $options = [];
         foreach (self::UI_TYPES as $value => $uiType) {
             $options[] = ['value' => $value, 'label' => $uiType['label']];
+        }
+
+        return $options;
+    }
+
+    /** @return array<int, array{value: string, label: string}> */
+    private function linkTemplateOptions(): array
+    {
+        $options = [];
+        foreach (self::LINK_TEMPLATE_LABELS as $value => $label) {
+            $options[] = ['value' => $value, 'label' => $label];
+        }
+
+        return $options;
+    }
+
+    /** @return array<int, array{value: string, label: string}> */
+    private function datePrecisionOptions(): array
+    {
+        $options = [];
+        foreach (self::DATE_PRECISION_LABELS as $value => $label) {
+            $options[] = ['value' => $value, 'label' => $label];
         }
 
         return $options;

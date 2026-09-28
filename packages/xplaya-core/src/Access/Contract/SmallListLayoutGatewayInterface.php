@@ -39,16 +39,24 @@ namespace Xplaya\Core\Access\Contract;
 interface SmallListLayoutGatewayInterface
 {
     /**
-     * @return array<string, array<int, string|array{field: string, width?: ?string}>> Keyed por nombre de
-     *         entidad - una sola consulta para todas las entidades con
-     *         fila acá, nunca una por entidad.
+     * @return array<string, array{columns: array<int, string|array{field: string, width?: ?string}>, showCreateButton: ?bool, showAttachButton: ?bool}> Keyed por
+     *         nombre de entidad - una sola consulta para todas las
+     *         entidades con fila acá, nunca una por entidad. showCreateButton/
+     *         showAttachButton (B048) son el default global de layout/
+     *         small-list para esta entidad como hijo - ver
+     *         Access\Meta\Layout::$smallListShowCreateButton.
      */
     public function findAll(): array;
 
     /**
-     * Upsert del array completo de columnas de $entityName.
+     * Upsert del array completo de columnas de $entityName, más (B048) sus
+     * dos flags globales de layout/small-list. null en $showCreateButton/
+     * $showAttachButton guarda "sin definir" (equivale a mostrado, ver
+     * Access\Meta\Layout::$smallListShowCreateButton) - a diferencia de
+     * $columns, un array vacío no tiene acá ningún significado especial
+     * propio: ambos flags se guardan tal cual vienen, siempre.
      *
      * @param array<int, string|array{field: string, width?: ?string}> $columns
      */
-    public function save(string $entityName, array $columns): void;
+    public function save(string $entityName, array $columns, ?bool $showCreateButton = null, ?bool $showAttachButton = null): void;
 }

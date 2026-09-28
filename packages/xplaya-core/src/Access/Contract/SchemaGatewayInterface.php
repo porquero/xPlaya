@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Contract;
 
+use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Access\SchemaJob;
 
 /**
@@ -103,7 +105,7 @@ interface SchemaGatewayInterface
 
     public function fieldExists(string $entityDefinitionId, string $logicalName): bool;
 
-    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string}|null */
+    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string, helpText: ?string}|null */
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array;
 
     /** @return array<int, string> Logical names of every non-deleted field_definition row for this entity - the schema-managed fields editField()/deleteField() can act on, as opposed to a field hardcoded in a *Definition class or a system column, neither of which ever has a field_definition row. */
@@ -122,6 +124,10 @@ interface SchemaGatewayInterface
         ?string $defaultValue,
         bool $isPersonalData,
         ?FieldFormat $format = null,
+        ?LinkTemplate $linkTemplate = null,
+        ?string $validationPattern = null,
+        ?string $helpText = null,
+        ?DatePrecision $datePrecision = null,
     ): void;
 
     /** ALTER TABLE ... ADD COLUMN, always the instant shape - nullable, or NOT NULL with an explicit default. */
@@ -161,19 +167,21 @@ interface SchemaGatewayInterface
     public function deleteFieldDefinition(string $id): void;
 
     /**
-     * Updates the three things a field may still change after creation
+     * Updates the things a field may still change after creation
      * - regla 11 keeps the logical name and the type frozen
      * forever, for anyone. $nullable here only writes the metadata row;
      * modifyColumn() below is what actually relaxes the column, and the
      * only caller (SchemaSynchronizer::editField()) always runs it first
      * whenever $nullable or $defaultValue actually differ from what is
-     * already there.
+     * already there. $helpText (B044) is pure cosmetic metadata - unlike
+     * the other three, it never has a DDL counterpart to keep in sync.
      */
     public function updateFieldDefinition(
         string $id,
         ?string $defaultValue,
         bool $isPersonalData,
         bool $nullable,
+        ?string $helpText = null,
     ): void;
 
     /**

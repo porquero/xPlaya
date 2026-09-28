@@ -66,6 +66,36 @@
             </div>
         </div>
 
+        {# B048, pedido de Cristian: "los botones ... son opcionales segun
+           contexto del proceso y relacion padre-hijo. Agrega a layout/
+           small-list la opcion de mostrar/ocultar estos botones" - default
+           GLOBAL para esta entidad como hijo de CUALQUIER padre. Una
+           relacion padre-hijo especifica puede pisar esto desde su propio
+           apartado ("Botones de relaciones", dropdown Layout de la
+           entidad PADRE) - este es el piso, no la ultima palabra. #}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Botones en el panel del padre</h3></div>
+            <div class="card-body">
+                <p class="text-secondary">
+                    Controla los botones del panel de registros relacionados cuando <strong>{{ label(meta.name) }}</strong>
+                    aparece como hijo de cualquier padre. Una relación padre-hijo puntual puede pisar esto desde
+                    su propio "Botones de relaciones" (menú Layout de la entidad padre).
+                </p>
+                <div class="mb-2">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="showCreateButton" value="1" {% if showCreateButton %}checked{% endif %}>
+                        <span class="form-check-label">Mostrar "Nuevo {{ label(meta.name, meta.name) }}"</span>
+                    </label>
+                </div>
+                <div class="mb-0">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="showAttachButton" value="1" {% if showAttachButton %}checked{% endif %}>
+                        <span class="form-check-label">Mostrar "Seleccionar registros relacionados"</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
         <div class="form-footer">
             <button type="submit" class="btn btn-primary">Guardar</button>
             <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-link">Cancelar</a>
@@ -74,6 +104,13 @@
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_small_list', { entity: meta.name }) }}" class="mt-2" onsubmit="return confirm('¿Volver al conjunto de columnas por defecto?');">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_small_list') }}">
+        {# B048: este form solo restablece las COLUMNAS - sin estos dos
+           hidden replicando el estado actual, "Restablecer" apagaría de
+           paso los dos botones de arriba (setSmallListColumns() guarda
+           columnas y botones siempre juntos, un checkbox ausente del POST
+           es indistinguible de "destildado"). #}
+        {% if showCreateButton %}<input type="hidden" name="showCreateButton" value="1">{% endif %}
+        {% if showAttachButton %}<input type="hidden" name="showAttachButton" value="1">{% endif %}
         <button type="submit" class="btn btn-outline-secondary btn-sm">Restablecer al valor por defecto</button>
     </form>
 

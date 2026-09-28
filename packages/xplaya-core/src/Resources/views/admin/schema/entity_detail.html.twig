@@ -61,6 +61,18 @@
                     Detalle compacto (modal crear/editar)
                 </a>
             </li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+                {#- B048: "un apartado aparte de la entidad" que Cristian
+                   pidió para pisar, relación por relación, el default
+                   global de "Lista compacta" de arriba - vive PADRE, no
+                   hijo, por eso es de esta entidad aunque configure el
+                   panel de sus hijos. #}
+                <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_relations', { entity: meta.name }) }}">
+                    <i class="ti ti-toggle-right me-1"></i>
+                    Botones de relaciones (vista Padre)
+                </a>
+            </li>
         </ul>
     </div>
     <a href="{{ path('xplaya_admin_schema_relation_new', { entity: meta.name }) }}" class="btn btn-outline-primary">

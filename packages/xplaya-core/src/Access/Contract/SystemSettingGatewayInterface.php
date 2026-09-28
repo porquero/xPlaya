@@ -29,4 +29,22 @@ interface SystemSettingGatewayInterface
 
     /** Upsert de la fila unica (id=1) - null borra la moneda base configurada. */
     public function saveBaseCurrencyId(?string $currencyId): void;
+
+    /**
+     * B045: valor crudo de Access\Meta\DateDisplayFormat ('dmy'/'mdy'/
+     * 'ymd'), o null si nunca se configuro - a diferencia de la moneda
+     * base, Admin\SystemSettingsAdministrator::getDateFormat() SI inventa
+     * un default acá (Ymd/ISO), asi que este null nunca llega tal cual a
+     * ningun consumidor de listado/detalle.
+     */
+    public function findDateFormat(): ?string;
+
+    /** Upsert de la fila unica (id=1) - null vuelve al default (Access\Meta\DateDisplayFormat::Ymd). */
+    public function saveDateFormat(?string $format): void;
+
+    /** B045: mismo criterio que findDateFormat() - valor crudo de Access\Meta\TimeDisplayFormat ('24h'/'12h'). */
+    public function findTimeFormat(): ?string;
+
+    /** Upsert de la fila unica (id=1) - null vuelve al default (Access\Meta\TimeDisplayFormat::H24). */
+    public function saveTimeFormat(?string $format): void;
 }

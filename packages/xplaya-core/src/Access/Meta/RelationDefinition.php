@@ -42,6 +42,38 @@ final class RelationDefinition
         public readonly string $targetEntity,
         public readonly ?string $viaTable = null,
         public readonly bool $isManaged = false,
+        public readonly ?bool $showCreateButton = null,
+        public readonly ?bool $showAttachButton = null,
     ) {
+    }
+
+    /**
+     * B048, pedido de Cristian: "los botones ... son opcionales segun
+     * contexto del proceso y relacion padre-hijo" - un apartado propio de
+     * la entidad PADRE (Admin\SchemaSynchronizer::setRelationButtonLayout(),
+     * "layout/relations") deja pisar, PARA ESTA relacion especifica, el
+     * default global que la entidad HIJA ya trae en su propio
+     * Access\Meta\Layout::$smallListShowCreateButton /
+     * $smallListShowAttachButton (layout/small-list de esa entidad). null
+     * en $showCreateButton/$showAttachButton de arriba es "heredar" - ni
+     * mostrado ni ocultado a proposito para esta relacion puntual, cae al
+     * default de la entidad hija - por eso estos dos metodos reciben ese
+     * default como parametro en vez de asumir true ellos mismos: quien
+     * ya sabe cual es ese default (EntityDetailPageController::
+     * relatedSections(), que tiene $targetMeta a mano) es el unico que
+     * puede resolver la cadena completa.
+     *
+     * PHP puro, sin ningun acceso a datos - por eso es seguro llamarlo
+     * directo desde un test unitario sin construir nada mas que un
+     * RelationDefinition (ver RelationDefinitionTest).
+     */
+    public function effectiveShowCreateButton(bool $entityDefault): bool
+    {
+        return $this->showCreateButton ?? $entityDefault;
+    }
+
+    public function effectiveShowAttachButton(bool $entityDefault): bool
+    {
+        return $this->showAttachButton ?? $entityDefault;
     }
 }

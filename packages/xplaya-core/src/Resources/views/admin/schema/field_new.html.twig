@@ -57,7 +57,40 @@
                             <option value="{{ option.value }}" {% if option.value == values.type %}selected{% endif %}>{{ option.label }}</option>
                         {% endfor %}
                     </select>
-                    <small class="form-hint">"Teléfono", "Correo electrónico" y "Web" son texto corto con una validación y un widget particular: en el formulario se piden con el teclado/validación correspondiente, y en el detalle se muestran como link clickeable (<code>tel:</code>/<code>mailto:</code>/la URL). Un valor que no calza rechaza el guardado. "Lista" se crea sin valores — se cargan después, desde "Valores" en el detalle de la entidad.</small>
+                    <small class="form-hint">"Teléfono", "Correo electrónico" y "Link" son texto corto con una validación y un widget particular: en el formulario se piden con el teclado/validación correspondiente, y en el detalle se muestran como link clickeable. Un valor que no calza rechaza el guardado. "Link" además pide abajo una "Plantilla" (correo, teléfono, web o WhatsApp) que decide cómo se arma ese link. "Fecha" además pide abajo una "Precisión" (fecha completa o solo mes y año). "Lista" se crea sin valores — se cargan después, desde "Valores" en el detalle de la entidad.</small>
+                </div>
+
+                <div class="mb-3" id="date-precision-wrapper">
+                    <label for="field-datePrecision" class="form-label">Precisión</label>
+                    <select id="field-datePrecision" name="datePrecision" class="form-select">
+                        {% for option in datePrecisionOptions %}
+                            <option value="{{ option.value }}" {% if option.value == values.datePrecision %}selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                    <small class="form-hint">Solo para "Tipo" = "Fecha": "Fecha completa" muestra un selector de día/mes/año; "Solo mes y año" oculta el día (se guarda igual como el primero del mes) — para casos como "Vencimiento (mes/año)" de una tarjeta.</small>
+                </div>
+
+                <div class="mb-3" id="link-template-wrapper">
+                    <label for="field-linkTemplate" class="form-label">Plantilla</label>
+                    <select id="field-linkTemplate" name="linkTemplate" class="form-select">
+                        <option value="">—</option>
+                        {% for option in linkTemplateOptions %}
+                            <option value="{{ option.value }}" {% if option.value == values.linkTemplate %}selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                    <small class="form-hint">Solo para "Tipo" = "Link": decide cómo se arma el link clickeable en el detalle ("Correo" → <code>mailto:</code>, "Teléfono" → <code>tel:</code>, "Web" → la URL completa tal cual se escriba, "WhatsApp" → <code>https://wa.me/…</code>) y qué formato valida al guardar.</small>
+                </div>
+
+                <div class="mb-3" id="validation-pattern-wrapper">
+                    <label for="field-validationPattern" class="form-label">Patrón de validación (opcional)</label>
+                    <input type="text" id="field-validationPattern" name="validationPattern" class="form-control" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">
+                    <small class="form-hint">Expresión regular, sin las barras (<code>/</code>) que la delimitan — se agregan solas. Un valor que no calza rechaza el guardado, igual que "Teléfono"/"Correo"/"Link" — se puede combinar con esos formatos, o usar solo, en cualquier campo de texto corto o largo. Dejalo vacío si no hace falta validar el formato de ingreso.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
+                    <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
+                    <small class="form-hint">Si lo completás, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier "Tipo" de campo, no solo texto. A diferencia de "Plantilla"/"Patrón de validación" de arriba, esto SÍ se puede editar más adelante, desde "Editar campo".</small>
                 </div>
 
                 <div class="mb-3">
@@ -173,6 +206,36 @@
                     labelPluralInput.value = labelInput.value + 's';
                 }
             });
+        })();
+    </script>
+
+    {# B035: muestra "Plantilla" solo para Tipo = "link", y "Patrón de
+       validación" solo para los tipos de texto que lo aceptan
+       (Admin\SchemaSynchronizer::addField() los valida igual del lado del
+       servidor - esto es puramente cosmético, mejora progresiva, mismo
+       criterio que el resto de esta pantalla). B045: mismo mecanismo para
+       "Precisión", solo para Tipo = "date". #}
+    <script>
+        (function () {
+            var typeSelect = document.getElementById('field-type');
+            var linkTemplateWrapper = document.getElementById('link-template-wrapper');
+            var patternWrapper = document.getElementById('validation-pattern-wrapper');
+            var datePrecisionWrapper = document.getElementById('date-precision-wrapper');
+            if (!typeSelect || !linkTemplateWrapper || !patternWrapper || !datePrecisionWrapper) {
+                return;
+            }
+
+            var PATTERN_CAPABLE_TYPES = ['string', 'phone', 'email', 'link', 'text'];
+
+            function refresh() {
+                var type = typeSelect.value;
+                linkTemplateWrapper.style.display = type === 'link' ? '' : 'none';
+                patternWrapper.style.display = PATTERN_CAPABLE_TYPES.indexOf(type) !== -1 ? '' : 'none';
+                datePrecisionWrapper.style.display = type === 'date' ? '' : 'none';
+            }
+
+            typeSelect.addEventListener('change', refresh);
+            refresh();
         })();
     </script>
 {% endblock %}

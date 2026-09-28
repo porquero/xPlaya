@@ -19,6 +19,8 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\DateDisplayFormat;
+use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
@@ -47,6 +49,14 @@ use Xplaya\Core\Security\UserContextFactory;
  * propósito: el link "Administrar monedas" de la plantilla manda a
  * /entities/Moneda, el CRUD genérico del Entity Manager - "usar el manejo
  * de entidades para añadir monedas", tal cual lo pidió Cristian.
+ *
+ * B045: segundo y tercer valor global, "Formato de fecha"/"Formato de
+ * hora" (Access\Meta\DateDisplayFormat/TimeDisplayFormat) - mismo <select>
+ * simple que "Moneda base", sin ningún I/O propio (los dos enums son
+ * cerrados, sus opciones salen de ::cases()). A diferencia de la moneda
+ * base, nunca llegan null a la plantilla: Admin\SystemSettingsAdministrator::
+ * getDateFormat()/getTimeFormat() ya resuelven un default (Ymd/H24) antes
+ * de que este controlador los toque.
  */
 #[AsController]
 final class SystemSettingsPageController
@@ -73,6 +83,10 @@ final class SystemSettingsPageController
             return new Response($this->twig->render('@XplayaCore/admin/settings/index.html.twig', [
                 'baseCurrencyId' => $this->settings->getBaseCurrencyId(),
                 'currencies' => $this->currencyOptions($actor),
+                'dateFormat' => $this->settings->getDateFormat(),
+                'dateFormatOptions' => DateDisplayFormat::cases(),
+                'timeFormat' => $this->settings->getTimeFormat(),
+                'timeFormatOptions' => TimeDisplayFormat::cases(),
                 'error' => null,
             ]));
         }
@@ -83,15 +97,23 @@ final class SystemSettingsPageController
 
         $baseCurrencyId = $request->request->get('baseCurrencyId');
         $baseCurrencyId = is_string($baseCurrencyId) && $baseCurrencyId !== '' ? $baseCurrencyId : null;
+        $dateFormat = (string) $request->request->get('dateFormat', '');
+        $timeFormat = (string) $request->request->get('timeFormat', '');
 
         try {
             $this->settings->setBaseCurrencyId($baseCurrencyId);
+            $this->settings->setDateFormat($dateFormat);
+            $this->settings->setTimeFormat($timeFormat);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_settings'));
-        } catch (\LogicException $e) {
+        } catch (\LogicException|\InvalidArgumentException $e) {
             return new Response($this->twig->render('@XplayaCore/admin/settings/index.html.twig', [
                 'baseCurrencyId' => $baseCurrencyId,
                 'currencies' => $this->currencyOptions($actor),
+                'dateFormat' => $this->settings->getDateFormat(),
+                'dateFormatOptions' => DateDisplayFormat::cases(),
+                'timeFormat' => $this->settings->getTimeFormat(),
+                'timeFormatOptions' => TimeDisplayFormat::cases(),
                 'error' => $e->getMessage(),
             ]));
         }

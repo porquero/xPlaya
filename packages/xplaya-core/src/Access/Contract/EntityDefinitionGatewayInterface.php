@@ -37,19 +37,28 @@ interface EntityDefinitionGatewayInterface
      *     column: string,
      *     type: string,
      *     format: ?\Xplaya\Core\Access\Meta\FieldFormat,
+     *     linkTemplate: ?\Xplaya\Core\Access\Meta\LinkTemplate,
+     *     validationPattern: ?string,
      *     nullable: bool,
      *     isPersonalData: bool,
      *     required: bool,
      *     requiredDefault: ?string,
      *     enumSourceEntity: ?string,
      *     computed: bool,
+     *     helpText: ?string,
+     *     datePrecision: ?\Xplaya\Core\Access\Meta\DatePrecision,
      * }> In creation order - that order becomes field display order via
      *     DbEntityMetaProvider's default Layout. "required"/"requiredDefault"
      *     son la regla de negocio "Requerido" - completamente separada de
      *     "nullable", que solo describe la columna física. "enumSourceEntity"
      *     (B034) solo tiene contenido real cuando type === 'enum' - ver
      *     FieldDefinition::$enumSourceEntity. "computed" (B036) - ver
-     *     FieldDefinition::$computed.
+     *     FieldDefinition::$computed. "linkTemplate"/"validationPattern"
+     *     (B035) - ver FieldDefinition::$linkTemplate/$validationPattern.
+     *     "helpText" (B044) - ver FieldDefinition::$helpText, aplica a
+     *     cualquier tipo de campo, no solo String/Text. "datePrecision"
+     *     (B045) solo tiene contenido real cuando type === 'date' - ver
+     *     FieldDefinition::$datePrecision.
      */
     public function findReadyFields(string $entityDefinitionId): array;
 }

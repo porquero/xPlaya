@@ -13,19 +13,32 @@ namespace Xplaya\Core\Access\Meta;
  * ningún caso nuevo). Lo único que cambia con esto son tres cosas fuera de
  * la capa de almacenamiento: el widget de entrada
  * (Http\EntityFormFields::build()), el renderizado en la vista de detalle
- * como link `tel:`/`mailto:`/`https:` (entity/detail.html.twig), y una
- * validación de forma al guardar (RowMapper::toColumns()) que rechaza el
- * valor si no calza.
+ * como link clickeable (entity/detail.html.twig), y una validación de
+ * forma al guardar (RowMapper::toColumns()) que rechaza el valor si no
+ * calza.
  *
  * De cara al administrador que da de alta un campo, esto ya no se ve como
  * un select aparte: `Http\Controller\SchemaAddFieldPageController` lo funde
  * con FieldType en un único selector "Tipo" (texto corto / teléfono /
- * correo / web / ...) - este enum y la ortogonalidad con FieldType no
+ * correo / link / ...) - este enum y la ortogonalidad con FieldType no
  * cambiaron, solo la presentación.
+ *
+ * B035: `Url` se renombró a `Link` porque el concepto se amplió más allá
+ * de "una URL cualquiera" - un campo `Link` ahora elige, además, una
+ * `LinkTemplate` (mailto:/tel:/https://.../WhatsApp) que decide cómo se
+ * arma el link clickeable y qué validación aplica. El valor de
+ * almacenamiento del caso SIGUE siendo `'url'` a propósito: ninguna fila
+ * ya escrita en `xplaya_field_definition.format` antes de este cambio
+ * necesita migrarse, cero downtime - lo único que cambió es el nombre con
+ * el que el código PHP se refiere a este caso. Un `Link` sin
+ * `FieldDefinition::$linkTemplate` (NULL - todo campo creado antes de B035)
+ * se trata como `LinkTemplate::Url`, el comportamiento que ya tenía bajo
+ * el nombre "Web": ver el `?? LinkTemplate::Url` en RowMapper,
+ * Http\EntityFormFields y Http\Controller\EntityDetailPageController.
  */
 enum FieldFormat: string
 {
     case Phone = 'phone';
     case Email = 'email';
-    case Url = 'url';
+    case Link = 'url';
 }

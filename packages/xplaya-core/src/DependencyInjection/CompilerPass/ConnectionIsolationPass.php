@@ -183,6 +183,17 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoSmallDetailLayoutGateway'
             => 'compact create/edit-modal layout catalog reads/writes (parent view)',
 
+        // Reads/writes xplaya_relation_button_layout - per (parent entity,
+        // relation) exception to the show/hide "Nuevo"/"Seleccionar
+        // registros relacionados" button default (B048). Same bootstrapping
+        // reasoning as PdoSmallListLayoutGateway just above: Schema        // CompositeEntityMetaProvider needs this to populate
+        // Access\Meta\RelationDefinition::$showCreateButton/$showAttachButton
+        // on EntityMeta::$relations, and EntityMeta is what DataAccess itself
+        // depends on to know what an entity looks like - it cannot go
+        // through DataAccess either.
+        'Xplaya\Core\Infrastructure\Persistence\PdoRelationButtonLayoutGateway'
+            => 'per-relation button visibility exception reads/writes (parent view)',
+
         // Reads/writes xplaya_field_enum_value - the catalog of allowed
         // values for an administered FieldType::Enum field (B007). Same
         // bootstrapping cycle as PdoLayoutGateway/EntityFormulaGateway/

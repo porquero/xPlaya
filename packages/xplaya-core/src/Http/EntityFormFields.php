@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http;
 
+use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldEnumOption;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Access\Meta\RelationType;
 
 /**
@@ -108,7 +110,7 @@ final class EntityFormFields
                     static fn (array $user): array => ['value' => $user['id'], 'label' => $user['name']],
                     $assignableUsers,
                 );
-                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable);
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable, helpText: $field->helpText);
                 continue;
             }
 
@@ -129,21 +131,30 @@ final class EntityFormFields
                     relationLabel: $relationLabels[$logicalName] ?? null,
                     editable: $editable,
                     locked: in_array($logicalName, $lockedFields, true),
+                    helpText: $field->helpText,
                 );
                 continue;
             }
 
-            // Un String con FieldFormat (Teléfono/Correo/Web) se resuelve
+            // Un String con FieldFormat (Teléfono/Correo/Link) se resuelve
             // antes del match genérico de más abajo, que no distingue entre
             // los distintos String - FieldFormat es ortogonal a FieldType,
-            // no un caso más de él (ver el enum).
+            // no un caso más de él (ver el enum). B035: un Link elige,
+            // además, el widget nativo según su LinkTemplate - un Link sin
+            // plantilla (fila sembrada antes de B035) se trata como
+            // LinkTemplate::Url, mismo comportamiento que ya tenía bajo el
+            // nombre "Web".
             if ($field->type === FieldType::String && $field->format !== null) {
                 $widget = match ($field->format) {
                     FieldFormat::Phone => 'tel',
                     FieldFormat::Email => 'email',
-                    FieldFormat::Url => 'url',
+                    FieldFormat::Link => match ($field->linkTemplate ?? LinkTemplate::Url) {
+                        LinkTemplate::Mailto => 'email',
+                        LinkTemplate::Tel, LinkTemplate::Whatsapp => 'tel',
+                        LinkTemplate::Url => 'url',
+                    },
                 };
-                $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable);
+                $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable, helpText: $field->helpText);
                 continue;
             }
 
@@ -160,7 +171,7 @@ final class EntityFormFields
             // `match` de abajo que cualquier otro Enum sin catálogo -
             // degradación idéntica a assignedUserId sin candidatos.
             if ($field->type === FieldType::Enum && $field->enumSourceEntity !== null && ($enumSourceOptions[$logicalName] ?? []) !== []) {
-                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $enumSourceOptions[$logicalName], editable: $editable);
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $enumSourceOptions[$logicalName], editable: $editable, helpText: $field->helpText);
                 continue;
             }
 
@@ -179,7 +190,7 @@ final class EntityFormFields
                     static fn (FieldEnumOption $o): array => ['value' => $o->value, 'label' => $o->label],
                     $field->enumOptions,
                 );
-                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable);
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable, helpText: $field->helpText);
                 continue;
             }
 
@@ -192,12 +203,31 @@ final class EntityFormFields
                 FieldType::Decimal => 'decimal',
                 FieldType::Bool => 'checkbox',
                 FieldType::DateTime => 'datetime',
+                // B045: un Date elige su widget nativo segun
+                // FieldDefinition::$datePrecision - 'month'
+                // (<input type="month">) solo para "Solo mes y ano",
+                // 'date' (<input type="date">) para "Fecha completa" y
+                // para cualquier Date sembrado antes de B045 (null se
+                // trata como Full, igual que un Link sin plantilla se
+                // trata como LinkTemplate::Url).
+                FieldType::Date => ($field->datePrecision ?? DatePrecision::Full) === DatePrecision::MonthYear ? 'month' : 'date',
+                FieldType::Time => 'time',
                 // Enum sin catálogo cargado (o hardcodeado en código, ver
                 // el comentario de arriba) cae acá, igual que antes.
                 FieldType::Enum, FieldType::String, FieldType::Id => 'text',
             };
 
-            $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable);
+            // B045: un <input type="month"> exige su value en 'YYYY-MM'
+            // (sin dia) - la columna sigue guardando 'YYYY-MM-DD' (dia
+            // siempre "01", ver Admin\SchemaSynchronizer::addField()), asi
+            // que el dia se recorta SOLO aca, para este widget puntual -
+            // el valor que payloadFromForm() manda de vuelta al guardar
+            // hace el camino inverso (le vuelve a agregar "-01").
+            if ($widget === 'month' && is_string($value) && strlen($value) >= 7) {
+                $value = substr($value, 0, 7);
+            }
+
+            $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable, helpText: $field->helpText);
         }
 
         return $fields;

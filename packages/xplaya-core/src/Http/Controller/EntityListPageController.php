@@ -15,11 +15,16 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\DateDisplayFormat;
+use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -45,6 +50,7 @@ final class EntityListPageController
         private readonly UserContextFactory $userContexts,
         private readonly TokenStorageInterface $tokenStorage,
         private readonly Environment $twig,
+        private readonly SystemSettingsAdministrator $systemSettings,
     ) {
     }
 
@@ -89,6 +95,7 @@ final class EntityListPageController
             'enumLabels' => $this->enumLabels($meta),
             'enumSourceLabels' => $this->enumSourceLabels($meta, $result->rows, $actor),
             'relationLabels' => $this->relationLabels($meta, $result->rows, $actor),
+            'dateDisplayValues' => $this->dateDisplayValues($meta, $result->rows),
             // B003: "Nuevo"/"Editar" ya no se muestran siempre - antes el
             // actor recien se enteraba de que no tenia el permiso al
             // enviar. canCreate es preciso (entidad completa, sin fila de
@@ -318,5 +325,79 @@ final class EntityListPageController
         }
 
         return $labels;
+    }
+
+    /**
+     * B045: mismo metodo, casi al caracter, que
+     * EntityDetailPageController::dateDisplayValues() (duplicado a
+     * proposito, mismo criterio que fieldFormats()/enumLabels() de mas
+     * arriba) - nombre logico => (valor crudo => valor ya formateado) para
+     * todo campo Date/Time/DateTime, deduplicado por VALOR UNICO entre
+     * TODAS las filas de $rows (mismo mecanismo que enumSourceLabels()/
+     * relationLabels(), aunque acá el motivo es consistencia de forma, no
+     * costo - formatear una fecha no hace I/O).
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<string, array<string, string>>
+     */
+    private function dateDisplayValues(EntityMeta $meta, array $rows): array
+    {
+        $dateFields = [];
+        foreach ($meta->fields as $field) {
+            if (in_array($field->type, [FieldType::Date, FieldType::Time, FieldType::DateTime], true)) {
+                $dateFields[$field->logicalName] = $field;
+            }
+        }
+
+        if ($dateFields === []) {
+            return [];
+        }
+
+        $dateFormat = $this->systemSettings->getDateFormat();
+        $timeFormat = $this->systemSettings->getTimeFormat();
+
+        $values = [];
+        foreach ($rows as $row) {
+            foreach ($dateFields as $logicalName => $field) {
+                $raw = $row[$logicalName] ?? null;
+                if (!is_string($raw) || $raw === '' || isset($values[$logicalName][$raw])) {
+                    continue;
+                }
+
+                $values[$logicalName][$raw] = $this->formatDateValue($field, $raw, $dateFormat, $timeFormat);
+            }
+        }
+
+        return $values;
+    }
+
+    private function formatDateValue(FieldDefinition $field, string $raw, DateDisplayFormat $dateFormat, TimeDisplayFormat $timeFormat): string
+    {
+        return match ($field->type) {
+            FieldType::Time => $timeFormat->render($raw) ?? $raw,
+            FieldType::Date => ($field->datePrecision ?? DatePrecision::Full) === DatePrecision::MonthYear
+                ? ($dateFormat->renderMonthYear($raw) ?? $raw)
+                : ($dateFormat->render($raw) ?? $raw),
+            FieldType::DateTime => $this->formatDateTimeValue($raw, $dateFormat, $timeFormat),
+            default => $raw,
+        };
+    }
+
+    /**
+     * $raw: 'YYYY-MM-DD HH:MM:SS'. Sin espacio (dato corrupto/legado raro)
+     * se formatea solo la parte de fecha, en vez de reventar.
+     */
+    private function formatDateTimeValue(string $raw, DateDisplayFormat $dateFormat, TimeDisplayFormat $timeFormat): string
+    {
+        $parts = explode(' ', $raw, 2);
+        $datePart = $dateFormat->render($parts[0]) ?? $parts[0];
+
+        if (!isset($parts[1])) {
+            return $datePart;
+        }
+
+        $timePart = $timeFormat->render($parts[1]) ?? $parts[1];
+
+        return $datePart . ' ' . $timePart;
     }
 }

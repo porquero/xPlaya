@@ -14,11 +14,18 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\DateDisplayFormat;
+use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -44,6 +51,7 @@ final class EntityDetailPageController
         private readonly UserContextFactory $userContexts,
         private readonly TokenStorageInterface $tokenStorage,
         private readonly Environment $twig,
+        private readonly SystemSettingsAdministrator $systemSettings,
     ) {
     }
 
@@ -83,16 +91,30 @@ final class EntityDetailPageController
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'moneyFields' => $this->moneyFields($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
+            'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
         ]));
     }
 
     /**
-     * Nombre lógico => 'phone'/'email' para todo campo String con
-     * FieldFormat seteado - lo único que entity/detail.html.twig necesita
-     * para decidir si una celda se pinta como link `tel:`/`mailto:` en vez
-     * de texto plano. Un campo sin formato, o de cualquier otro tipo,
-     * simplemente no aparece acá - el mismo criterio "solo por razón
-     * positiva" que ya usa RowMapper::toPayload().
+     * Nombre lógico => 'phone'/'email'/'url'/'whatsapp' para todo campo
+     * String con FieldFormat seteado - lo único que
+     * entity/detail.html.twig necesita para decidir si una celda se pinta
+     * como link clickeable en vez de texto plano, y de qué tipo. Un campo
+     * sin formato, o de cualquier otro tipo, simplemente no aparece acá -
+     * el mismo criterio "solo por razón positiva" que ya usa
+     * RowMapper::toPayload().
+     *
+     * B035: un Link resuelve a una de estas cuatro etiquetas según su
+     * LinkTemplate - deliberadamente NO se usa $field->format->value acá
+     * (siempre 'url' para cualquier Link, por compatibilidad de
+     * almacenamiento, ver el docblock de FieldFormat), sino la plantilla
+     * real, para que la plantilla sepa distinguir un Link:mailto de un
+     * Link:whatsapp aunque los dos compartan el mismo FieldFormat. Un
+     * Link sin plantilla (fila sembrada antes de B035) cae en
+     * LinkTemplate::Url, mismo comportamiento que ya tenía bajo el nombre
+     * "Web". 'tel'/'mailto' colapsan a las mismas etiquetas 'phone'/
+     * 'email' que ya usa Teléfono/Correo - misma rama de Twig para los
+     * dos, sin duplicar el render de un link que se ve igual.
      *
      * @return array<string, string>
      */
@@ -100,9 +122,20 @@ final class EntityDetailPageController
     {
         $formats = [];
         foreach ($meta->fields as $field) {
-            if ($field->type === FieldType::String && $field->format !== null) {
-                $formats[$field->logicalName] = $field->format->value;
+            if ($field->type !== FieldType::String || $field->format === null) {
+                continue;
             }
+
+            $formats[$field->logicalName] = match ($field->format) {
+                FieldFormat::Phone => 'phone',
+                FieldFormat::Email => 'email',
+                FieldFormat::Link => match ($field->linkTemplate ?? LinkTemplate::Url) {
+                    LinkTemplate::Mailto => 'email',
+                    LinkTemplate::Tel => 'phone',
+                    LinkTemplate::Url => 'url',
+                    LinkTemplate::Whatsapp => 'whatsapp',
+                },
+            };
         }
 
         return $formats;
@@ -453,7 +486,7 @@ final class EntityDetailPageController
      * silently omitted rather than shown empty or erroring the whole page -
      * same "reveal nothing extra" instinct as find()'s 404 above.
      *
-     * @return array<int, array{name: string, targetEntity: string, columns: array<int, string>, rows: array<int, array{id: string, cells: array<int, string>}>, total: int, canCreateChild: bool, canEditChild: bool}>
+     * @return array<int, array{name: string, targetEntity: string, columns: array<int, string>, rows: array<int, array{id: string, cells: array<int, string>}>, total: int, canCreateChild: bool, canEditChild: bool, showCreateButton: bool, showAttachButton: bool}>
      */
     private function relatedSections(EntityMeta $meta, string $type, string $id, UserContext $actor): array
     {
@@ -546,9 +579,110 @@ final class EntityDetailPageController
                 // la pantalla de edición de página completa) - el enforcement
                 // real sigue siendo DataAccess::update().
                 'canEditChild' => $isForeignKeyHasMany,
+                // B048, pedido de Cristian: "los botones ... son opcionales
+                // segun contexto del proceso y relacion padre-hijo" - esto
+                // es "mostrar el botón a este actor si nada más lo impide"
+                // (RelationDefinition::effectiveShowCreateButton()/
+                // effectiveShowAttachButton() resuelven la cadena completa:
+                // la excepción de ESTA relación puntual, Admin\SchemaSynchronizer::
+                // setRelationButtonLayout(), gana; si no hay ninguna, cae al
+                // default GLOBAL de $targetMeta como hijo de cualquier
+                // padre, Access\Meta\Layout::$smallListShowCreateButton/
+                // $smallListShowAttachButton; si tampoco hay eso, true). Ni
+                // uno ni otro es un control de seguridad - la vista/plantilla
+                // sigue combinando esto con canCreateChild (el permiso real)
+                // para "Nuevo"; el botón "Seleccionar registros relacionados"
+                // no tenía ningún permiso propio previo a esto, así que
+                // showAttachButton es la ÚNICA condición nueva para él.
+                'showCreateButton' => $relation->effectiveShowCreateButton($targetMeta->layout->smallListShowCreateButton ?? true),
+                'showAttachButton' => $relation->effectiveShowAttachButton($targetMeta->layout->smallListShowAttachButton ?? true),
             ];
         }
 
         return $sections;
+    }
+
+    /**
+     * B045: nombre logico => (valor crudo => valor ya formateado), para
+     * todo campo Date/Time/DateTime segun el formato global configurado en
+     * "/admin/settings" (Admin\SystemSettingsAdministrator::getDateFormat()/
+     * getTimeFormat() - nunca revientan por falta de configuracion, caen a
+     * un default razonable). Mismo mecanismo de deduplicacion por VALOR
+     * UNICO que enumSourceLabels()/relationLabels() de mas arriba, aunque
+     * acá no hace falta por costo (formatear no hace I/O) sino por
+     * consistencia de forma con entity/detail.html.twig, que ya sabe leer
+     * "campo => valor crudo => lo que se muestra" para esos otros casos.
+     * $rows con una sola fila (esta pagina) o varias (mismo metodo,
+     * duplicado en EntityListPageController) resuelve igual.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<string, array<string, string>>
+     */
+    private function dateDisplayValues(EntityMeta $meta, array $rows): array
+    {
+        $dateFields = [];
+        foreach ($meta->fields as $field) {
+            if (in_array($field->type, [FieldType::Date, FieldType::Time, FieldType::DateTime], true)) {
+                $dateFields[$field->logicalName] = $field;
+            }
+        }
+
+        if ($dateFields === []) {
+            return [];
+        }
+
+        $dateFormat = $this->systemSettings->getDateFormat();
+        $timeFormat = $this->systemSettings->getTimeFormat();
+
+        $values = [];
+        foreach ($rows as $row) {
+            foreach ($dateFields as $logicalName => $field) {
+                $raw = $row[$logicalName] ?? null;
+                if (!is_string($raw) || $raw === '' || isset($values[$logicalName][$raw])) {
+                    continue;
+                }
+
+                $values[$logicalName][$raw] = $this->formatDateValue($field, $raw, $dateFormat, $timeFormat);
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Precision "Solo mes y ano" (Access\Meta\DatePrecision::MonthYear)
+     * solo tiene sentido para FieldType::Date - un Time/DateTime nunca la
+     * tiene (Admin\SchemaSynchronizer::addField() la rechaza para
+     * cualquier otro tipo), asi que ni se consulta acá.
+     */
+    private function formatDateValue(FieldDefinition $field, string $raw, DateDisplayFormat $dateFormat, TimeDisplayFormat $timeFormat): string
+    {
+        return match ($field->type) {
+            FieldType::Time => $timeFormat->render($raw) ?? $raw,
+            FieldType::Date => ($field->datePrecision ?? DatePrecision::Full) === DatePrecision::MonthYear
+                ? ($dateFormat->renderMonthYear($raw) ?? $raw)
+                : ($dateFormat->render($raw) ?? $raw),
+            FieldType::DateTime => $this->formatDateTimeValue($raw, $dateFormat, $timeFormat),
+            default => $raw,
+        };
+    }
+
+    /**
+     * $raw: 'YYYY-MM-DD HH:MM:SS', lo que MySQL/MariaDB siempre entrega
+     * para una columna DATETIME. Sin espacio (dato corrupto/legado raro) se
+     * formatea solo la parte de fecha, en vez de reventar.
+     */
+    private function formatDateTimeValue(string $raw, DateDisplayFormat $dateFormat, TimeDisplayFormat $timeFormat): string
+    {
+        $parts = explode(' ', $raw, 2);
+        $datePart = $dateFormat->render($parts[0]) ?? $parts[0];
+
+        if (!isset($parts[1])) {
+            return $datePart;
+        }
+
+        $timePart = $timeFormat->render($parts[1]) ?? $parts[1];
+
+        return $datePart . ' ' . $timePart;
     }
 }

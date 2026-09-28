@@ -1061,3 +1061,35 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
+
+// B044: icono "?" de ayuda al lado de un campo (entity/_form_fields.html.twig,
+// FieldDefinition::$helpText) - Bootstrap Popover, a diferencia de
+// dropdown/modal/tab/collapse, NO se auto-inicializa a partir de
+// data-bs-toggle="popover" solo (esos otros cuatro sí tienen data-api
+// propia) - hay que instanciarlo a mano, una vez por elemento.
+document.addEventListener('DOMContentLoaded', function () {
+    var helpIcons = document.querySelectorAll('[data-bs-toggle="popover"]');
+    if (helpIcons.length === 0) {
+        return;
+    }
+
+    helpIcons.forEach(function (el) {
+        new bootstrap.Popover(el, { container: 'body' });
+    });
+
+    // Cierra cualquier popover de ayuda que haya quedado abierto al hacer
+    // click en cualquier otro lado de la página - con trigger="click",
+    // Bootstrap solo alterna el propio ícono al volver a clickearlo, nunca
+    // cierra por un click afuera.
+    document.addEventListener('click', function (event) {
+        helpIcons.forEach(function (el) {
+            if (el === event.target || el.contains(event.target)) {
+                return;
+            }
+            var popover = bootstrap.Popover.getInstance(el);
+            if (popover) {
+                popover.hide();
+            }
+        });
+    });
+});

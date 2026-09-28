@@ -11,6 +11,33 @@
    (DataAccess::editableFieldNames()/creatableFieldNames()) se muestra como
    texto de solo lectura, sin ningun elemento con "name" - así nunca viaja
    en el POST, sea cual sea su valor. #}
+{# B044: icono "?" al lado de la etiqueta de un campo con
+   FieldDefinition::$helpText cargado - aplica a CUALQUIER widget (incluida
+   la variante de solo lectura), por eso vive como macro reusada en los
+   cinco lugares de abajo que pintan una etiqueta, en vez de repetir el
+   mismo bloque condicional cinco veces. Popover de Bootstrap con
+   trigger="click" - a diferencia de dropdown/modal/tab, Popover NO se
+   auto-inicializa por data-attribute solo, así que el JS que lo instancia
+   vive en app.js (ver el comentario ahí), no acá.
+
+   Bug de UX que Cristian encontró en vivo con captura (B047): el botón
+   ocupa más alto que el texto solo de la etiqueta, así que un campo CON
+   helpText quedaba con su etiqueta (y por lo tanto su input, una fila más
+   abajo) desalineada horizontalmente respecto a los campos vecinos SIN
+   helpText en la misma fila del layout. El botón se pinta SIEMPRE ahora
+   (nunca se omite el nodo), y sin `field.helpText` queda con
+   `visibility: hidden` - invisible pero ocupando exactamente el mismo
+   espacio que uno visible, para que la altura de la etiqueta sea siempre
+   la misma tenga o no tenga ayuda cargada. `visibility: hidden` (a
+   diferencia de `opacity: 0`) además saca el botón del tab order y del
+   árbol de accesibilidad solo, sin necesitar tabindex/aria-hidden
+   aparte. Sin `data-bs-toggle="popover"` en ese caso, así que
+   app.js no lo toca (busca puntualmente `[data-bs-toggle="popover"]`). #}
+{% macro help_icon(field) %}
+    <button type="button" class="btn btn-link p-0 border-0 align-baseline field-help-icon"{% if field.helpText %} data-bs-toggle="popover" data-bs-trigger="click" data-bs-placement="top" data-bs-content="{{ field.helpText }}" aria-label="Ayuda sobre {{ field.label }}"{% else %} style="visibility: hidden;"{% endif %}>
+        <i class="ti ti-help-circle"></i>
+    </button>
+{% endmacro %}
 {% for layoutRow in layoutRows %}
     {% set rowHasVisibleCell = false %}
     {% for cell in layoutRow.cells %}
@@ -33,7 +60,7 @@
                     <div class="col-{{ cell.width }}">
                         {% if not field.editable %}
                             <div class="mb-3">
-                                <label class="form-label">{{ field.label }} <span class="badge bg-secondary-lt">Solo lectura</span></label>
+                                <label class="form-label">{{ field.label }}{{ _self.help_icon(field) }} <span class="badge bg-secondary-lt">Solo lectura</span></label>
                                 <div class="form-control-plaintext">
                                     {% if field.widget == 'checkbox' %}
                                         {{ field.value ? 'Sí' : 'No' }}
@@ -54,7 +81,7 @@
                             <div class="mb-3">
                                 <label class="form-check">
                                     <input type="checkbox" class="form-check-input" id="field-{{ field.name }}" name="{{ field.name }}" value="1" {% if field.value %}checked{% endif %}>
-                                    <span class="form-check-label">{{ field.label }}</span>
+                                    <span class="form-check-label">{{ field.label }}</span>{{ _self.help_icon(field) }}
                                 </label>
                             </div>
                         {% elseif field.widget == 'relation' and field.locked %}
@@ -68,7 +95,7 @@
                                si viaja en el POST, el valor no es negociable por el actor
                                en este formulario particular. #}
                             <div class="mb-3">
-                                <label class="form-label">{{ field.label }}</label>
+                                <label class="form-label">{{ field.label }}{{ _self.help_icon(field) }}</label>
                                 <input type="hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}">
                                 <div class="form-control-plaintext">
                                     <i class="ti ti-lock text-secondary"></i>
@@ -81,7 +108,7 @@
                                controlador (EntityFormField::$relationLabel) + botón que abre
                                el modal de búsqueda compartido (ver el JS en app.js). #}
                             <div class="mb-3">
-                                <label class="form-label">{{ field.label }}</label>
+                                <label class="form-label">{{ field.label }}{{ _self.help_icon(field) }}</label>
                                 <div class="input-group">
                                     <input type="hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}">
                                     <input type="text" class="form-control relation-display" id="field-{{ field.name }}-display" value="{{ field.relationLabel ?? field.value }}" readonly placeholder="Sin seleccionar">
@@ -130,7 +157,7 @@
                             </div>
                         {% else %}
                             <div class="mb-3">
-                                <label for="field-{{ field.name }}" class="form-label">{{ field.label }}</label>
+                                <label for="field-{{ field.name }}" class="form-label">{{ field.label }}{{ _self.help_icon(field) }}</label>
 
                                 {% if field.widget == 'textarea' %}
                                     <textarea id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" rows="4">{{ field.value }}</textarea>
@@ -150,6 +177,13 @@
                                     <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
                                 {% elseif field.widget == 'datetime' %}
                                     <input type="datetime-local" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'date' %}
+                                    <input type="date" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'month' %}
+                                    {# B045: precision "Solo mes y ano" (Access\Meta\DatePrecision::MonthYear) - el valor ya llega recortado a 'YYYY-MM' por Http\EntityFormFields::build(), este widget nunca ve el dia que la columna sigue guardando. #}
+                                    <input type="month" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'time' %}
+                                    <input type="time" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
                                 {% elseif field.widget == 'tel' %}
                                     <input type="tel" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
                                 {% elseif field.widget == 'email' %}

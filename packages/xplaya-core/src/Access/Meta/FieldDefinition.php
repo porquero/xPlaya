@@ -139,6 +139,71 @@ final class FieldDefinition
          * a este constructor posicionalmente.
          */
         public readonly bool $computed = false,
+        /**
+         * B035: solo tiene sentido cuando $format === FieldFormat::Link -
+         * null en cualquier otro caso, forzado por Admin\SchemaSynchronizer::
+         * addField() (que también rechaza un Link SIN plantilla: a
+         * diferencia de $format, esta es obligatoria para todo campo nuevo).
+         * NULL en un campo Link es el único caso legítimo después de creado
+         * - cualquier fila `Link` (antes "Url") sembrada antes de B035, que
+         * cada consumidor trata como LinkTemplate::Url (ver el docblock de
+         * FieldFormat). Ver LinkTemplate para qué cambia según la plantilla
+         * elegida: el link que arma el detalle (mailto:/tel:/https:.../
+         * wa.me/) y la validación al guardar.
+         */
+        public readonly ?LinkTemplate $linkTemplate = null,
+        /**
+         * Expresión regular (sin delimitadores, ej. `^[A-Z]{2}\d{6}$`) que
+         * un valor PRESENTE debe cumplir para guardarse - solo tiene
+         * sentido cuando $type es String o Text (Admin\SchemaSynchronizer::
+         * addField() lo valida, y también rechaza un patrón que no
+         * compila como regex antes de guardarlo, para no descubrir un
+         * patrón roto recién en el primer intento de guardado de un
+         * registro). Ortogonal a $format: un campo puede tener los dos a
+         * la vez (Access\RowMapper::toColumns() aplica ambas
+         * validaciones), o el patrón solo, sin ningún $format - la forma
+         * genérica de "validar el formato de ingreso" para cualquier
+         * campo de texto, más allá de los formatos ya canjeados
+         * (Teléfono/Correo/Link) que traen su propia validación
+         * incorporada.
+         */
+        public readonly ?string $validationPattern = null,
+        /**
+         * B044: texto de ayuda opcional para este campo - puro texto de UI,
+         * sin ningun efecto en validacion/almacenamiento (a diferencia de
+         * $format/$linkTemplate/$validationPattern, que si condicionan que
+         * valor vale). Cuando no es null/vacio, el formulario de alta/edicion
+         * de un registro (Http\EntityFormFields::build(), cualquier tipo de
+         * campo - no solo String/Text) agrega un icono "?" al lado de la
+         * etiqueta que, al hacer click, muestra este texto - Access\RowMapper
+         * nunca lo lee, no participa de toColumns(). A diferencia de
+         * $linkTemplate/$validationPattern (congelados para siempre tras
+         * crear el campo, regla 11), este SI se puede editar despues desde
+         * /admin/schema/.../fields/{field}/edit
+         * (Admin\SchemaSynchronizer::editField()) - es metadata cosmetica
+         * pura, sin ninguna implicancia de esquema/datos que justifique
+         * congelarla.
+         */
+        public readonly ?string $helpText = null,
+        /**
+         * B045: solo tiene sentido cuando $type === FieldType::Date - null
+         * en cualquier otro tipo, forzado por Admin\SchemaSynchronizer::
+         * addField(). Ver Access\Meta\DatePrecision para qué decide (el
+         * widget del formulario - `<input type="date">` vs. `<input
+         * type="month">`, Http\EntityFormFields::build() - y qué tan
+         * preciso es el texto mostrado en listado/detalle,
+         * DateDisplayFormat::render() vs. renderMonthYear()) y qué NO
+         * (almacenamiento: las dos precisiones comparten la misma columna
+         * DATE). NULL en un campo Date es el único caso legítimo DESPUÉS
+         * de creado - todo Date nuevo nace con un valor explícito, Full
+         * por defecto si el administrador no eligió nada - y se trata
+         * como Full en todos los consumidores.
+         *
+         * Congelada para siempre tras crear el campo, mismo motivo que
+         * $linkTemplate/$validationPattern (ver el docblock del enum):
+         * field_edit.html.twig no la ofrece.
+         */
+        public readonly ?DatePrecision $datePrecision = null,
     ) {
     }
 }

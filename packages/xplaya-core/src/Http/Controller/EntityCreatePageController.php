@@ -24,6 +24,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -273,6 +274,14 @@ final class EntityCreatePageController
             $raw = (string) $request->request->get($logicalName);
             $data[$logicalName] = match ($field->type) {
                 FieldType::Int => $raw === '' ? null : (int) $raw,
+                // B045: un <input type="month"> (precision "Solo mes y
+                // ano", Access\Meta\DatePrecision::MonthYear) manda
+                // 'YYYY-MM' - la columna sigue siendo DATE, asi que
+                // necesita un dia. "01" siempre, nunca el ultimo dia del
+                // mes ni nada mas elaborado - un valor fijo y predecible,
+                // consistente con lo que Http\EntityFormFields::build()
+                // ya recorta de vuelta al mostrarlo.
+                FieldType::Date => $raw === '' ? null : ($field->datePrecision === DatePrecision::MonthYear && preg_match('/^\d{4}-\d{2}$/', $raw) === 1 ? $raw . '-01' : $raw),
                 default => $raw === '' ? null : $raw,
             };
         }

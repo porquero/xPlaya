@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Xplaya\Core\Admin;
 
 use Xplaya\Core\Access\Contract\SystemSettingGatewayInterface;
+use Xplaya\Core\Access\Meta\DateDisplayFormat;
+use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 
 /**
  * La logica de negocio detras de "/admin/settings" (B036): hoy solo la
@@ -55,5 +57,62 @@ final class SystemSettingsAdministrator
         $currencyId = $currencyId !== null ? trim($currencyId) : null;
 
         $this->settings->saveBaseCurrencyId($currencyId === '' ? null : $currencyId);
+    }
+
+    /**
+     * B045: a diferencia de getBaseCurrencyId() (que devuelve null "sin
+     * inventar ningun default" - ver el docblock de
+     * SystemSettingGatewayInterface::findBaseCurrencyId()), esto SI
+     * inventa uno (Ymd/ISO) cuando nunca se configuro nada - una fecha sin
+     * ningun formato elegido no es una ambiguedad real como "que moneda
+     * uso" (no hay una entidad que consultar), es una pantalla de listado/
+     * detalle que necesita mostrar ALGO ya mismo. Nunca revienta ante un
+     * valor guardado que ya no exista en el enum (una version vieja de
+     * este codigo, un valor tocado a mano en la base) - cae al mismo
+     * default.
+     */
+    public function getDateFormat(): DateDisplayFormat
+    {
+        return DateDisplayFormat::tryFrom((string) $this->settings->findDateFormat()) ?? DateDisplayFormat::Ymd;
+    }
+
+    /** Cadena vacia se trata igual que null: "volver al default". Un valor fuera del enum se rechaza. */
+    public function setDateFormat(?string $format): void
+    {
+        $format = $format !== null ? trim($format) : null;
+
+        if ($format === null || $format === '') {
+            $this->settings->saveDateFormat(null);
+
+            return;
+        }
+
+        $enum = DateDisplayFormat::tryFrom($format)
+            ?? throw new \InvalidArgumentException(sprintf('Formato de fecha desconocido: "%s".', $format));
+
+        $this->settings->saveDateFormat($enum->value);
+    }
+
+    /** B045: mismo criterio que getDateFormat() - inventa un default (H24) en vez de dejar la pantalla sin nada que mostrar. */
+    public function getTimeFormat(): TimeDisplayFormat
+    {
+        return TimeDisplayFormat::tryFrom((string) $this->settings->findTimeFormat()) ?? TimeDisplayFormat::H24;
+    }
+
+    /** Mismo criterio que setDateFormat(). */
+    public function setTimeFormat(?string $format): void
+    {
+        $format = $format !== null ? trim($format) : null;
+
+        if ($format === null || $format === '') {
+            $this->settings->saveTimeFormat(null);
+
+            return;
+        }
+
+        $enum = TimeDisplayFormat::tryFrom($format)
+            ?? throw new \InvalidArgumentException(sprintf('Formato de hora desconocido: "%s".', $format));
+
+        $this->settings->saveTimeFormat($enum->value);
     }
 }

@@ -12,6 +12,7 @@ use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\RelationButtonLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Access\Meta\DetailLayout;
@@ -68,6 +69,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         private readonly ListLayoutGatewayInterface $listLayouts,
         private readonly SmallListLayoutGatewayInterface $smallListLayouts,
         private readonly SmallDetailLayoutGatewayInterface $smallDetailLayouts,
+        private readonly RelationButtonLayoutGatewayInterface $relationButtonLayouts,
         /**
          * (B042) Cachea el resultado ENTERO de all() entre requests -
          * $metaByName de arriba ya evitaba reconstruirlo dos veces en el
@@ -197,6 +199,26 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             }
         }
 
+        // Botones opcionales del panel de registros relacionados (B048,
+        // pedido de Cristian: "los botones ... son opcionales segun
+        // contexto del proceso y relacion padre-hijo") - excepcion puntual
+        // por (entidad PADRE, relacion), independiente del default GLOBAL
+        // que cada entidad HIJA trae en su propio Layout::
+        // $smallListShowCreateButton/$smallListShowAttachButton (layout/
+        // small-list, resuelto recien en EntityDetailPageController::
+        // relatedSections() porque ahi es donde se conoce el default de
+        // la entidad hija - ver RelationDefinition::effectiveShowCreateButton()).
+        // Corre DESPUES del loop de relaciones de arriba a proposito: solo
+        // asi $meta->relations ya tiene tanto las hardcodeadas de la
+        // *Definition de codigo como las administradas via Entity Manager,
+        // asi que una excepcion puede pisar cualquiera de las dos por
+        // igual.
+        foreach ($this->relationButtonLayouts->findAll() as $parentName => $settingsByRelationName) {
+            if (isset($metaByName[$parentName])) {
+                $metaByName[$parentName] = $this->withRelationButtonOverrides($metaByName[$parentName], $settingsByRelationName);
+            }
+        }
+
         // Layouts administrables de detalle/formulario: igual que
         // fórmulas, xplaya_entity_layout es independiente de
         // xplaya_entity_definition, así que esto alcanza por igual a una
@@ -230,15 +252,27 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             }
         }
 
-        // Columnas compactas (B041): misma logica que el listado de
-        // arriba (una entidad sin fila aca se queda con el default que
-        // EntityMeta ya resolvio sola - Layout::$smallListFields de su
-        // *Definition de codigo, o EntityMeta::DEFAULT_SMALL_FIELDS
-        // filtrado contra sus campos reales).
-        foreach ($this->smallListLayouts->findAll() as $name => $columns) {
-            if (isset($metaByName[$name]) && $columns !== []) {
-                $metaByName[$name] = $this->withSmallListColumns($metaByName[$name], $columns);
+        // Columnas compactas (B041) y, desde B048, los dos flags globales
+        // de mostrar/ocultar boton (Layout::$smallListShowCreateButton/
+        // $smallListShowAttachButton) - misma logica que el listado de
+        // arriba para las columnas (una entidad sin fila aca se queda con
+        // el default que EntityMeta ya resolvio sola - Layout::
+        // $smallListFields de su *Definition de codigo, o EntityMeta::
+        // DEFAULT_SMALL_FIELDS filtrado contra sus campos reales), pero
+        // los dos flags SI se aplican aunque $columns venga vacio - a
+        // diferencia de las columnas, un array vacio no es "todavia no se
+        // guardo nada" para ellos (ver el docblock de
+        // SmallListLayoutGatewayInterface::save()).
+        foreach ($this->smallListLayouts->findAll() as $name => $row) {
+            if (!isset($metaByName[$name])) {
+                continue;
             }
+
+            if ($row['columns'] !== []) {
+                $metaByName[$name] = $this->withSmallListColumns($metaByName[$name], $row['columns']);
+            }
+
+            $metaByName[$name] = $this->withSmallListButtonDefaults($metaByName[$name], $row['showCreateButton'], $row['showAttachButton']);
         }
 
         // Detalle compacto (B041): a diferencia del detalle completo de
@@ -372,6 +406,57 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         );
     }
 
+    /**
+     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool}> $settingsByRelationName
+     *        Nombre de relacion => flags, SOLO para las relaciones de
+     *        $meta que tienen fila guardada (RelationButtonLayoutGatewayInterface::
+     *        saveAll() nunca guarda una relacion en estado "heredar en
+     *        los dos botones", ver su docblock) - una relacion de $meta
+     *        ausente de este mapa simplemente no se toca, y se queda con
+     *        el (null, null) que ya traia desde su *Definition de codigo o
+     *        desde el loop de relaciones administradas de arriba.
+     */
+    private function withRelationButtonOverrides(EntityMeta $meta, array $settingsByRelationName): EntityMeta
+    {
+        if ($settingsByRelationName === []) {
+            return $meta;
+        }
+
+        $relations = array_map(
+            static function (RelationDefinition $relation) use ($settingsByRelationName): RelationDefinition {
+                if (!isset($settingsByRelationName[$relation->name])) {
+                    return $relation;
+                }
+
+                $flags = $settingsByRelationName[$relation->name];
+
+                return new RelationDefinition(
+                    $relation->name,
+                    $relation->type,
+                    $relation->targetEntity,
+                    $relation->viaTable,
+                    $relation->isManaged,
+                    $flags['showCreateButton'],
+                    $flags['showAttachButton'],
+                );
+            },
+            $meta->relations,
+        );
+
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $relations,
+            $meta->layout,
+            $meta->formula,
+            searchFields: $meta->searchFields,
+            editableByDefault: $meta->editableByDefault,
+        );
+    }
+
     private function withFormulas(EntityMeta $meta, ?string $formula): EntityMeta
     {
         return new EntityMeta(
@@ -453,6 +538,33 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallDetailFields: $meta->layout->smallDetailFields,
                 listColumnWidths: $meta->layout->listColumnWidths,
                 smallListColumnWidths: $widths,
+            ),
+            $meta->formula,
+            $meta->detailLayout,
+            searchFields: $meta->searchFields,
+            smallDetailLayout: $meta->smallDetailLayout,
+            editableByDefault: $meta->editableByDefault,
+        );
+    }
+
+    private function withSmallListButtonDefaults(EntityMeta $meta, ?bool $showCreateButton, ?bool $showAttachButton): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            new Layout(
+                listFields: $meta->layout->listFields,
+                detailFields: $meta->layout->detailFields,
+                smallListFields: $meta->layout->smallListFields,
+                smallDetailFields: $meta->layout->smallDetailFields,
+                listColumnWidths: $meta->layout->listColumnWidths,
+                smallListColumnWidths: $meta->layout->smallListColumnWidths,
+                smallListShowCreateButton: $showCreateButton,
+                smallListShowAttachButton: $showAttachButton,
             ),
             $meta->formula,
             $meta->detailLayout,

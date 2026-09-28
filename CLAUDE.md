@@ -155,6 +155,12 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Franja fija de auditoría en el detalle (usuario asignado, creado/modificado por y cuándo, equipos) — editable con permiso, docs/40 | `Http/Controller/EntityDetailPageController.php::auditInfo()`/`userField()`/`teams()`, `EntityAssignController.php`, `EntityTeamsController.php`, `Resources/views/entity/detail.html.twig`, `backend/assets/app.js` |
 | Contraseña y equipos de usuario desde la UI, B001 parcial (docs/41) | `Access/Contract/HumanUserGatewayInterface.php::replaceUserTeams()`, `Infrastructure/Persistence/HumanUserGateway.php`, `Http/Controller/Entity{Create,Edit}PageController.php::applyUserExtras()`, `Resources/views/entity/_user_extra_fields.html.twig` |
 | Formato de campo (Teléfono/Correo/Web, selector único de Tipo) y autocompletado de nombre lógico/columna (docs/42) | `Access/Meta/FieldFormat.php`, `Admin/SchemaSynchronizer.php::addField()`, `Access/RowMapper.php::toColumns()`/`assertFormat()`, `Access/Exception/InvalidFieldFormatException.php`, `Http/EntityFormFields.php::build()`, `Http/Controller/SchemaAddFieldPageController.php::UI_TYPES`, `Http/Controller/EntityDetailPageController.php`, `Resources/views/{admin/schema/field_new,entity/detail,entity/_form_fields}.html.twig` |
+| B035: campo "Link" (renombra "Web") con plantillas seleccionables (`mailto:`/`tel:`/`https://`/WhatsApp) y patrón de validación (regex) para campos String/Text, arquitectura pensada para sumar formatos futuros (ej. hipotético Link:video) sin tocar el resto del motor (docs/68) | `Access/Meta/{FieldFormat,LinkTemplate}.php`, `Access/Meta/FieldDefinition.php` (`$linkTemplate`/`$validationPattern`, al final del constructor), `Access/Exception/{InvalidFieldFormatException,InvalidFieldPatternException}.php`, `Access/RowMapper.php::assertFormat()`/`assertPattern()`, `Admin/SchemaSynchronizer.php::addField()`, `Access/Contract/{SchemaGatewayInterface,EntityDefinitionGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php`, `Schema/DbEntityMetaProvider.php`, `Http/EntityFormFields.php`, `Http/Controller/{EntityDetailPageController,SchemaAddFieldPageController}.php`, `Resources/views/{entity/detail,admin/schema/field_new}.html.twig` |
+| B044: texto de ayuda ("?") opcional para CUALQUIER campo — icono clickeable al lado de la etiqueta en el formulario de alta/edición de un registro, editable en cualquier momento después de creado el campo, a diferencia de "Plantilla"/"Patrón de validación" (docs/69) | `Access/Meta/FieldDefinition.php` (`$helpText`, al final del constructor), `Access/Contract/{SchemaGatewayInterface,EntityDefinitionGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php`, `Admin/SchemaSynchronizer.php::addField()`/`editField()`/`addCurrencyField()`, `Schema/DbEntityMetaProvider.php`, `Http/{EntityFormField,EntityFormFields}.php`, `Http/Controller/{SchemaAddFieldPageController,SchemaEditFieldPageController}.php`, `Resources/views/{admin/schema/field_new,admin/schema/field_edit,entity/_form_fields}.html.twig`, `backend/assets/app.js` |
+| B045: campos "Fecha"/"Hora" con columna SQL real (`DATE`/`TIME`), precisión "Fecha completa"/"Solo mes y año" para Fecha (mismo patrón que `FieldFormat` porque comparte columna), y formato de visualización GLOBAL (fecha y hora) configurable en `/admin/settings`, aplicado a listado/detalle de TODOS los campos Fecha/Hora/FechaHora de toda entidad, incluidos los ya existentes (docs/70) | `Access/Meta/{FieldType,DatePrecision,DateDisplayFormat,TimeDisplayFormat}.php`, `Access/Meta/FieldDefinition.php` (`$datePrecision`, al final del constructor), `Access/DataPrivacy.php::anonymizedValueFor()`, `Access/Contract/{SchemaGatewayInterface,EntityDefinitionGatewayInterface,SystemSettingGatewayInterface}.php`, `Infrastructure/Persistence/{SchemaGateway,PdoSystemSettingGateway}.php`, `Admin/{SchemaSynchronizer,SystemSettingsAdministrator}.php`, `Schema/DbEntityMetaProvider.php`, `Http/{EntityFormField,EntityFormFields}.php`, `Http/Controller/{SchemaAddFieldPageController,SystemSettingsPageController,EntityCreatePageController,EntityEditPageController,EntityListPageController,EntityDetailPageController}.php`, `Resources/views/{admin/schema/field_new,admin/settings/index,entity/_form_fields,entity/list,entity/detail}.html.twig` |
+| B046: pantalla "Valores" de un campo Lista pasa de TRES botones "Guardar" (uno por fila más "Agregar valor", aparte de "Origen de las opciones") a UNO solo - Cristian encontró en vivo la confusión real que eso generaba (creyó que se "borraba" una etiqueta con emoji al guardar, y era el botón equivocado) | `Admin/SchemaSynchronizer.php::saveEnumValues()` (nuevo, valida TODO antes de escribir nada, solo escribe etiquetas que cambiaron), `Http/Controller/SchemaFieldEnumValuesPageController.php` (POST ahora "guarda todo"), `Http/Controller/SchemaFieldEnumValueEditController.php` (borrado, ya no lo llama nada), `Resources/config/services.yaml`, `Resources/views/admin/schema/field_enum_values.html.twig` (un solo `<form>`, "Borrar" vía `formaction`/`name="_csrf_token"` por botón, mismo patrón que B031/B033, nunca un `<form>` anidado) |
+| B047: el ícono "?" de texto de ayuda (B044) en el formulario de alta/edición de un registro desalineaba horizontalmente la etiqueta (y por lo tanto el input, una fila más abajo) de un campo CON helpText respecto a sus vecinos SIN helpText en la misma fila del layout - Cristian lo encontró con captura | `Resources/views/entity/_form_fields.html.twig` (macro `help_icon()`: el botón se pinta SIEMPRE ahora, con `visibility: hidden` en vez de omitirse cuando no hay `helpText`, para que la etiqueta ocupe siempre la misma altura) |
+| B048: botones "Nuevo {hijo}"/"Seleccionar registros relacionados" del panel de registros relacionados pasan a ser opcionales - default GLOBAL por entidad hija en layout/small-list, más excepción puntual por relación padre-hijo en un apartado nuevo, "Botones de relaciones" (docs/72) | `Access/Meta/{Layout,RelationDefinition}.php`, `Access/Contract/{SmallListLayoutGatewayInterface,RelationButtonLayoutGatewayInterface}.php`, `Infrastructure/Persistence/{PdoSmallListLayoutGateway,PdoRelationButtonLayoutGateway}.php`, `Schema/CompositeEntityMetaProvider.php` (`withSmallListButtonDefaults()`/`withRelationButtonOverrides()`), `Admin/SchemaSynchronizer.php::setSmallListColumns()`/`setRelationButtonLayout()`, `Http/Controller/{SchemaEntityLayoutSmallListPageController,SchemaEntityLayoutRelationsPageController,EntityDetailPageController}.php`, `Resources/config/services.yaml`, `Resources/views/admin/schema/{entity_layout_small_list,entity_layout_relations,entity_detail}.html.twig`, `Resources/views/entity/detail.html.twig` |
 | Catálogo de valores para campos `Enum` administrados, B007 (docs/43) | `Access/Meta/FieldEnumOption.php`, `Access/Contract/FieldEnumValueGatewayInterface.php`, `Infrastructure/Persistence/PdoFieldEnumValueGateway.php`, `Access/Exception/InvalidEnumValueException.php`, `Access/RowMapper.php::assertEnumValue()`, `Schema/DbEntityMetaProvider.php::enumOptionsByEntity()`, `Admin/SchemaSynchronizer.php::addEnumValue()`/`renameEnumValueLabel()`/`deleteEnumValue()`/`enumValuesForField()`, `Http/Controller/SchemaFieldEnumValue{s,Edit,Delete}*Controller.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
 | Marcar un campo como obligatorio también desde la edición, con backfill de filas en NULL (docs/44) — motor dormido, sin pantalla que lo exponga desde docs/45 | `Access/Contract/SchemaGatewayInterface.php::backfillNullColumn()`, `Infrastructure/Persistence/SchemaGateway.php`, `Admin/SchemaSynchronizer.php::editField()` |
 | "Requerido" como regla de negocio, separada de NOT NULL, con valor de respaldo opcional (docs/45) | `Access/Meta/FieldDefinition.php` (`$required`/`$requiredDefault`), `Access/Contract/{EntityDefinitionGatewayInterface,SchemaGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php::updateFieldRequired()`, `Access/Exception/RequiredFieldMissingException.php`, `Access/RowMapper.php::toColumns()` (`enforceMissingRequired`), `Access/DataAccess.php::create()`/`update()`, `Admin/SchemaSynchronizer.php::setFieldRequired()`, `Http/EventListener/ApiExceptionListener.php`, `Http/Controller/Schema{Add,Edit}FieldPageController.php`, `Resources/views/admin/schema/{field_new,field_edit}.html.twig` |
@@ -1072,6 +1078,354 @@ consulta, y que `invalidate()` sí la fuerza de nuevo. Verificado con
 `services.yaml`/`framework.yaml`. Sin commitear, a la espera de que
 Cristian confirme en su entorno real (no hay forma de correr PHPUnit ni
 arrancar el kernel de Symfony desde este lado del puente al dispositivo). Documentado en docs/65.
+
+También implementado (B035, docs/68): Cristian, verbatim, retomando B035
+(docs/42, ESTADO.md): "Volvamos a los campos de entidades. En relación a
+UX estos deben soportar todo tipo de dato. Ya he explicado algunos casos
+para campos tipo link, ver ESTADO.md:B035, docs/42. Implementar lo que
+está pendiente según lo indicado en esos documentos. Amplía también la
+opción de agregar la opción de patrones de validación para campos tipo
+string o text. Para validar formato de ingreso por parte de usuario,
+usando regex. El manejo de campos debe ser escalable. En el futuro puede
+soportar otros tipos de campos que por ejemplo, en el modo ver detalle un
+campo tipo Link:video se visualice como reproductor html5" — dos ejes
+ortogonales nuevos sobre `FieldFormat::String`, más una demostración
+explícita de que el diseño escala. (1) **Renombre a "Link" con
+plantillas**: `FieldFormat::Url` pasa a `FieldFormat::Link` (mismo valor
+de storage `'url'`, cero migración de datos) y gana un segundo eje,
+`LinkTemplate` (`Mailto`/`Tel`/`Url`/`Whatsapp`), obligatorio para todo
+Link NUEVO — `Admin\SchemaSynchronizer::addField()` lo exige, y a la
+inversa rechaza la plantilla en cualquier `$format` que no sea Link. El
+administrador ve una única entrada "Link" en "Tipo" (nunca dos selects
+dependientes: Cristian ya había rechazado ese patrón en docs/42 - "Esto de
+seleccionar texto corto y luego formato esperado no es cómodo") con un
+"Plantilla" condicional que aparece solo al elegir Link.
+`Access\RowMapper::assertFormat()` valida según la plantilla elegida (URL
+con esquema explícito, correo, o el mismo regex permisivo que ya usaba
+Teléfono para Tel/Whatsapp), `Http\EntityFormFields` resuelve el widget
+(`email`/`tel`/`url`) con el mismo criterio de siempre, y el detalle arma
+el link real (`mailto:`/`tel:`/`https://wa.me/`+número limpio vía un
+`|replace` de Twig, sin extensión nueva) además del `href` normal para
+Url. Una fila Link sembrada ANTES de esta ronda (sin `linkTemplate`) se
+trata en todos los consumidores como `LinkTemplate::Url` - el
+comportamiento que ya tenía bajo el nombre "Web". (2) **Patrón de
+validación (regex) para String/Text**: eje totalmente independiente del
+anterior (un campo puede tener los dos a la vez, o el patrón solo, sin
+ningún `$format`) - `FieldDefinition::$validationPattern` (string sin
+delimitadores, al final del constructor, mismo motivo posicional que
+`$linkTemplate`/`$enumSourceEntity`/`$computed`), validado en `addField()`
+para que COMPILE como regex antes de guardarse (máximo 255 caracteres,
+delimitador `#`, modificador `u` para que un valor con tildes/ñ no
+necesite pedirlo el propio patrón) y aplicado por
+`Access\RowMapper::assertPattern()` en cada guardado - mensaje de error
+deliberadamente sin citar el patrón crudo. (3) **Escalabilidad
+demostrada, no solo prometida**: Cristian pidió explícitamente que el
+manejo de campos "sea escalable", citando como ejemplo un hipotético
+"Link:video" (reproductor HTML5 en el detalle) - no se implementó (no fue
+un pedido concreto, solo el patrón de extensión), pero `LinkTemplate`
+documenta en su propio docblock, sin código, exactamente qué tocaría
+agregar un caso nuevo: los mismos cuatro lugares que ya distinguen
+Mailto/Tel/Url/Whatsapp (`RowMapper::assertFormat()`, `EntityFormFields`,
+`EntityDetailPageController::fieldFormats()`,
+`SchemaAddFieldPageController::LINK_TEMPLATE_LABELS`), ninguno nuevo.
+**Requiere `ALTER TABLE` manual en tu base real** - `link_template
+VARCHAR(20) NULL`/`validation_pattern VARCHAR(255) NULL` en
+`xplaya_field_definition`, el SQL exacto está en
+`database/migraciones/68-link-y-patron-de-validacion.sql` (regla 15);
+`database/schema.sql` ya refleja la forma final para una instalación
+nueva. Tests nuevos: `backend/tests/Unit/Access/RowMapperTest.php` (PHP
+puro, sin base - no existía ningún test de `RowMapper` antes de esta
+ronda - cubre las cuatro `LinkTemplate` válidas/inválidas, el patrón solo,
+los dos combinados, y que vacío/null nunca se valida) y en
+`SchemaSynchronizerTest` (linkTemplate sin format Link se rechaza y
+viceversa, un patrón sobre un tipo que no es String/Text se rechaza, un
+regex que no compila se rechaza, límite de 255 caracteres, round-trip de
+los dos ejes vía `EntityMetaProviderInterface`, y el rechazo llega también
+por el camino real de `DataAccess::create()`). Verificado con
+`php -l`/`node --check` y barrido Regla 14 (dos citas internas a
+`docs/NN` encontradas y sacadas del docblock de `LinkTemplate.php`; la
+del propio `.sql` se dejó, sigue la misma convención universal que ya usa
+`database/migraciones/*.sql`). Documentado en docs/68. Falta `phpunit`
+real (`vendor/bin/phpunit --filter RowMapperTest` no necesita MariaDB, el
+resto de los tests nuevos sí) y que confirmes en el navegador: un campo
+Link con cada plantilla (Mailto/Tel/Url/WhatsApp) valida y muestra el
+link correcto en el detalle, y un campo con patrón de validación rechaza
+un valor que no matchea.
+
+También implementado (B044, docs/69): Cristian, verbatim, siguiendo con
+los campos: "Siguiendo con los campos, agrega la opción para añadir
+opcionalmente texto de ayuda en el campo, en el cual si el administrador
+completa el campo 'texto de ayuda' en la configuración del campo de la
+entidad, aparece en el frontend en el campo un ícono (tipo '?') en donde
+el usuario podría hacer click para poder ver el texto en ese contexto".
+`FieldDefinition::$helpText` (`?string`, al final del constructor, mismo
+motivo posicional que `$linkTemplate`/`$validationPattern` de B035) — a
+diferencia de esos dos ejes, **sin ninguna restricción de `FieldType`**:
+tiene sentido en cualquier campo (`Bool`, `DateTime`, `Enum`, no solo
+texto), así que `Admin/SchemaSynchronizer.php::addField()` no le aplica
+ningún chequeo de tipo, solo un largo máximo de 500 caracteres (mismo
+criterio de "rechazar antes de tocar la base" que ya usa
+`$validationPattern`). Columna nueva `help_text VARCHAR(500) NULL` en
+`xplaya_field_definition` (`database/migraciones/69-texto-de-ayuda-para-campos.sql`,
+`database/schema.sql` actualizado). A diferencia de
+`$linkTemplate`/`$validationPattern` (regla 11, congelados para siempre
+tras crear el campo), el texto de ayuda **sí se puede editar después**:
+es metadata puramente cosmética sin ninguna implicancia de esquema/datos,
+así que `field_edit.html.twig` ("Editar campo") lo ofrece como un campo
+más y `Admin/SchemaSynchronizer.php::editField()` lo persiste vía
+`SchemaGatewayInterface::updateFieldDefinition()`, igual que "Dato
+personal"/"Valor por defecto" — el formulario de edición siempre manda el
+texto completo (nunca un patch parcial), así que dejarlo vacío borra el
+texto de ayuda existente. En el formulario de un registro
+(`Http/EntityFormFields.php::build()`/`EntityFormField::$helpText`,
+`entity/_form_fields.html.twig`) aparece un ícono "?" (`ti-help-circle`)
+al lado de la etiqueta en los CINCO lugares donde esa plantilla pinta una
+etiqueta (input genérico, checkbox, select de solo lectura, picker de
+relación, y su variante bloqueada de B037) — vía una macro Twig reusada
+(`_self.help_icon(field)`) en vez de repetir el mismo bloque cinco veces.
+Al hacer click se abre un popover de Bootstrap (`trigger="click"`) con el
+texto; Bootstrap NO auto-inicializa Popover a partir del
+`data-bs-toggle` solo (a diferencia de dropdown/modal/tab, que sí tienen
+su propia `data-api`), así que la instanciación y el cierre al hacer
+click afuera viven en `backend/assets/app.js`. Alcance deliberado: solo
+el formulario de alta/edición de un registro (lo que pidió Cristian),
+`entity/detail.html.twig` no se tocó — y `Access/RowMapper.php` tampoco,
+el texto de ayuda no participa de ninguna validación de guardado.
+Verificado con `php -l`/`node --check` y barrido Regla 14 (limpio). Tests
+nuevos en `SchemaSynchronizerTest` (persistencia, edición, largo máximo,
+que aplica a un tipo no-texto). Documentado en docs/69. Falta `phpunit`
+real (necesita MariaDB, no hay forma de arrancar el kernel de Symfony
+desde este lado del puente) y que confirmes en el navegador: un campo de
+cualquier tipo con "Texto de ayuda" muestra el ícono "?" en el
+formulario, el click abre el popover con el texto, y un click afuera lo
+cierra.
+
+También implementado (B045, docs/70): Cristian, verbatim, sobre las
+opciones de tipo de campo de entidad: "Veo que en las opciones de tipo de
+campo de entidad solo está el campo fecha y hora... en desarrollos
+anteriores he tenido que implementar diferente tipos de formatos para
+fecha, casos como: Fecha / Fecha y hora / Hora / Fecha, solo mes y año.
+No creo que la mejor opción sea crear un campo para cada caso. Estoy
+pensando en usar el patrón que usamos para link, un campo fecha con
+configuración de formato. Analiza esto antes de tomar una decisión de
+implementación." Se le presentó el análisis (`FieldFormat`/`LinkTemplate`
+al estilo B035 solo sirve cuando todas las variantes comparten el MISMO
+almacenamiento físico; Fecha/Hora/FechaHora no lo comparten — una es
+`DATE`, otra `TIME`, otra `DATETIME`) y eligió, vía pregunta de opción
+múltiple, "FieldType nuevos por tipo (recomendado)": `FieldType::Date` y
+`FieldType::Time` reales, con columna SQL propia (`DATE`/`TIME`) vía
+`SchemaGateway::sqlTypeFor()`, en vez de reusar el patrón
+`DateTime`+formato-overlay que él mismo había propuesto. El caso "Fecha,
+solo mes y año" SÍ reusa el patrón estilo `FieldFormat` porque ambas
+variantes comparten la misma columna `DATE`: `Access/Meta/
+DatePrecision.php` (`Full`/`MonthYear`), `FieldDefinition::$datePrecision`
+(al final del constructor, mismo motivo posicional que
+`$linkTemplate`/`$helpText`) — a diferencia de `$helpText`, congelado
+para siempre tras crear el campo (regla 11, mismo criterio que
+`$linkTemplate`/`$validationPattern`: no hay pantalla de edición que lo
+exponga).
+
+Antes de arrancar, se le preguntó además si sumar formato de
+visualización (hoy NINGÚN campo de fecha, ni el `DateTime` ya existente,
+tenía uno propio — se mostraba el string crudo de la base en listados y
+detalle) y Cristian respondió: "Incluir formato de visualización el cual
+debe ser definido en admin/settings" — esto amplió el alcance a un
+ajuste GLOBAL (no por campo), aplicado a TODOS los campos
+Fecha/Hora/FechaHora de TODA entidad, incluidos los hardcodeados de antes
+de esta ronda (ej. `TaskDefinition::$dateEnd`). `Access/Meta/
+DateDisplayFormat.php` (Dmy/Mdy/Ymd, con `render()`/`renderMonthYear()`)
+y `Access/Meta/TimeDisplayFormat.php` (H24/H12) — ambos con la misma
+garantía que ya usa `LinkTemplate`: nunca revientan ante un valor que no
+calza el formato esperado, lo devuelven tal cual llegó (verificado con
+scripts standalone `php -r` sin framework, que de hecho encontraron y
+corrigieron un bug real de regex-vs-`explode()`, ver más abajo). Sumado
+a `xplaya_system_setting` (patrón singleton-row de B036: una fila, una
+columna por ajuste, nunca una bolsa clave/valor genérica) vía
+`SystemSettingGatewayInterface::find/saveDateFormat()`/`find/
+saveTimeFormat()`, `Admin/SystemSettingsAdministrator::get/setDateFormat()`/
+`get/setTimeFormat()`, expuesto en una tarjeta nueva "Formato de fecha y
+hora" en `/admin/settings` (`SystemSettingsPageController`,
+`admin/settings/index.html.twig`) — default `Ymd`/`H24` cuando no está
+configurado.
+
+`EntityListPageController`/`EntityDetailPageController` ganan
+`dateDisplayValues()`/`formatDateValue()`/`formatDateTimeValue()`
+(duplicado a propósito entre ambos controllers, mismo criterio que ya
+usan `fieldFormats()`/`enumLabels()`), resuelven CUALQUIER campo
+`Date`/`Time`/`DateTime` de la entidad (deduplicado por valor único entre
+filas en el listado, igual que `enumLabels`/`relationLabels`) y
+`entity/list.html.twig`/`entity/detail.html.twig` lo aplican en la cadena
+de resolución de celda existente. El formulario de alta/edición usa
+`<input type="date">`/`type="month">`/`type="time">` nativos de HTML5
+(`Http/EntityFormFields.php::build()`, `entity/_form_fields.html.twig`):
+`type="month"` requiere recortar el día al armar el value (`YYYY-MM-DD` →
+`YYYY-MM`) y volver a agregarlo (`-01`) al recibir el POST
+(`Entity{Create,Edit}PageController::payloadFromForm()`), porque la
+columna sigue siendo un `DATE` completo. `Access/DataPrivacy::
+anonymizedValueFor()` gana casos explícitos para `Date`/`Time`
+(`1970-01-01`/`00:00:00`) — sin esto habría caído en el `default`
+genérico (placeholder de texto) contra una columna `DATE`/`TIME` real NOT
+NULL, un "trap" silencioso detectado y corregido antes de tocar la base
+de Cristian.
+
+Alcance deliberado, documentado en docs/70 "Qué NO se tocó":
+`Access/RowMapper.php::cast()` no cambia (el `default` ya pasa
+Fecha/Hora tal cual), el formulario de alta/edición nunca aplica formato
+de visualización (solo listado/detalle), el panel de registros
+relacionados (mini-tablas de B041) no resuelve `dateDisplayValues` (gap
+preexistente, fuera de alcance), y `Command/AddFieldCommand.php` sigue
+sin soporte de `datePrecision` (un campo Fecha creado por CLI usa `Full`
+por default).
+
+Dos bugs reales encontrados y corregidos por verificación propia, antes
+de que Cristian los viera: (1) `DateDisplayFormat::render()`/
+`renderMonthYear()` usaban `explode('-', $iso)` + `count($parts)` para
+detectar un valor válido — un string basura con dos guiones
+("not-a-date") pasaba el chequeo y se reordenaba en algo sin sentido en
+vez de devolverse tal cual; corregido a `preg_match` anclado. (2)
+`/admin/settings` tiene un `<form>` por tarjeta, todos apuntan al mismo
+controller que lee TODOS los ajustes de cada POST sin condicionar — la
+tarjeta nueva de fecha/hora, sin campos ocultos, hubiera borrado
+silenciosamente "Moneda base" al guardarse (y viceversa); corregido con
+inputs `hidden` cruzados en ambos formularios.
+
+Migración
+`database/migraciones/70-fecha-hora-y-formato-de-visualizacion.sql`
+(regla 15: mismo número/nombre que docs/70) agrega `date_precision` a
+`xplaya_field_definition` y `date_format`/`time_format` a
+`xplaya_system_setting`; `database/schema.sql` ya refleja la forma final
+para una instalación nueva. Verificado con `php -l` (los ~22 archivos PHP
+tocados/nuevos) y barrido Regla 14 (limpio) — no `phpunit` real (necesita
+MariaDB, no hay forma de arrancar el kernel de Symfony desde este lado
+del puente). Tests nuevos: 7 en `SchemaSynchronizerTest` (columna real
+Date/Time, precisión default/explícita, rechazo de `datePrecision` en un
+campo no-Fecha, round-trip completo, cambio de tipo Fecha→Texto) y 6 en
+`SystemSettingsTest` (default sin configurar, persistencia, limpiar con
+null/vacío vuelve al default, formato desconocido se rechaza para
+fecha/hora, guardar fecha no borra la moneda base). Documentado en
+docs/70. Falta que corras la migración, corras
+`SchemaSynchronizerTest`/`SystemSettingsTest` completos (necesitan
+MariaDB), y confirmes en el navegador: crear un campo Fecha con "Solo mes
+y año", crear un campo Hora, configurar un formato de fecha/hora en
+`/admin/settings` y ver que se aplique en listado y detalle de un campo
+existente (ej. `TaskDefinition::$dateEnd`) y de los nuevos.
+
+También implementado (B046, docs/71): investigando un reporte de
+Cristian ("al agregarle un emoji 🔥 a la etiqueta de un valor de Lista,
+se borra al guardar") se llegó a la conclusión de que la base de datos
+nunca recibía el emoji (confirmado con consultas SQL directas: charset
+`utf8mb4` de punta a punta, `STRICT_TRANS_TABLES` activo, y el hex
+guardado era literalmente solo el de "Caliente", sin ningún rastro del
+emoji) — Cristian mismo encontró la causa real antes de seguir
+investigando la capa HTTP: la pantalla "Valores" tenía TRES botones
+"Guardar" distintos (uno por fila ya cargada, uno para "Agregar valor",
+uno para "Origen de las opciones") y había tocado el equivocado. En vez
+de solo señalar el error, propuso una redistribución del formulario con
+un único "Guardar" para todo el bloque "Valores".
+
+`Admin/SchemaSynchronizer::saveEnumValues()` nuevo: guarda en un solo
+golpe TODAS las etiquetas editadas de las filas ya cargadas más,
+opcionalmente, un valor nuevo — valida TODO antes de escribir nada (si
+cualquier etiqueta queda vacía, o el valor nuevo es inválido/duplicado,
+no se escribe NADA, ni siquiera lo que sí estaba bien) y solo escribe
+las etiquetas que realmente CAMBIARON respecto a lo que ya había (mismo
+criterio de "diff real" que ya usa
+`Http\EntityFormFields::onlyActualChanges()`), para no pisar
+`modified_at` de una fila que el administrador ni tocó. Reusa
+`addEnumValue()` para el INSERT del valor nuevo en vez de duplicar su
+lógica. `renameEnumValueLabel()` (el método viejo, uno a la vez) NO se
+borró — sigue siendo una API válida y la sigue ejercitando
+`FieldEnumValueTest`, solo que la UI ya no la llama directamente.
+`Http/Controller/SchemaFieldEnumValueEditController` (el controlador
+viejo de "editar una fila") SÍ se borró, junto con su registro en
+`services.yaml` — ya no lo llamaba nada.
+
+El problema de HTML que esto obliga a resolver: "Borrar" tiene que
+seguir siendo su propio botón/controlador
+(`SchemaFieldEnumValueDeleteController`, sin cambios en sí mismo), pero
+HTML no permite un `<form>` anidado dentro de otro, y ahora toda la
+tabla de valores vive dentro del único `<form>` de "Guardar". Solución:
+mismo patrón que las acciones masivas del listado genérico (B031/B033) —
+cada botón "Borrar" lleva su propio `formaction` (al controlador de
+borrado) y su propio `name="_csrf_token" value="..."` en vez de un
+`<input type="hidden">` compartido, más `formnovalidate` para que
+borrar una fila no dispare la validación HTML5 `required` de las
+etiquetas de las demás. Cada `<input>` de etiqueta lleva además
+`onkeydown` para bloquear el Enter — sin esto, Enter dispararía la
+sumisión implícita del formulario usando el PRIMER botón `submit` en
+el DOM, que es el "Borrar" de la primera fila, no lo que el
+administrador querría. Alcance deliberado: "Origen de las opciones" no
+se tocó (sigue con su propio formulario), y no hay ningún cambio de
+esquema — esto es puramente UX/arquitectura de la pantalla. Tests
+nuevos en `FieldEnumValueTest` (guardado de varias etiquetas a la vez,
+guardar + agregar en la misma llamada, una etiqueta sin cambios no
+dispara UPDATE, una etiqueta vacía o un valor duplicado rechazan TODO
+el lote sin escritura parcial, un id de otro campo se rechaza, un campo
+deprecated rechaza el guardado). Verificado con `php -l` y barrido de
+llaves Twig. Documentado en docs/71. Falta que confirmes en el
+navegador: editar varias etiquetas (incluido un emoji) y agregar un
+valor nuevo con un solo click en "Guardar", que una etiqueta vacía
+rechace sin perder lo tipeado en las demás filas, y que "Borrar" siga
+funcionando igual que antes.
+
+También implementado (B048, docs/72): pedido de Cristian — "los botones
+como #create-child-modal, #attach-modal ... son opcionales según
+contexto del proceso y relación padre-hijo. Agrega a layout/small-list
+la opción de mostrar/ocultar estos botones". Consultado sobre la
+granularidad (por relación específica vs. por entidad hija global),
+contestó que quería LAS DOS: un default GLOBAL en layout/small-list
+("el primer caso de uso que se usaría") más "un apartado aparte de la
+entidad" para pisarlo relación por relación — inspirado en el Layout
+Manager de EspoCRM, aclarando que el "por equipo" que ese enlace
+también resuelve queda para una iteración futura, sin tocar nada de
+eso en esta ronda.
+
+`xplaya_entity_small_list_layout` (B041) gana dos columnas,
+`show_create_button`/`show_attach_button` (`NULL` = sin definir, mostrado
+por default), expuestas en `Access\Meta\Layout` como
+`$smallListShowCreateButton`/`$smallListShowAttachButton` y editables
+como dos checkboxes nuevos en la pantalla "Lista compacta"
+(`layout/small-list`) — su formulario de "Restablecer" ahora lleva
+hidden inputs replicando el estado de esos checkboxes, para no
+apagarlos de paso al resetear solo las columnas. Tabla nueva
+`xplaya_relation_button_layout` (clave `parent_entity`+`relation_name`,
+sin FK — mismo motivo que la de arriba, alcanzar por igual una relación
+de código y una del Entity Manager) guarda la excepción puntual;
+`NULL` en ambos flags de una relación nunca se persiste, se borra la
+fila (`PdoRelationButtonLayoutGateway::saveAll()`). Pantalla nueva
+"Botones de relaciones" (`/admin/schema/entities/{entity}/layout/
+relations`, un `<li>` más del dropdown "Layout" de la entidad PADRE,
+tal como ese mismo comentario ya anticipaba desde B041) — un `<select>`
+de tres estados (Heredar/Mostrar/Ocultar) por botón y por relación
+elegible, un solo "Guardar" para todas a la vez
+(`Admin\SchemaSynchronizer::setRelationButtonLayout()`, valida que el
+payload cubra exactamente las relaciones elegibles, ni una de más ni
+una de menos, mismo criterio "todo o nada" que B046).
+
+`Access\Meta\RelationDefinition` gana `$showCreateButton`/
+`$showAttachButton` (`?bool`) y dos métodos puros,
+`effectiveShowCreateButton()`/`effectiveShowAttachButton()`, que
+devuelven la excepción propia o el default que les pasan —
+`EntityDetailPageController::relatedSections()` arma ese default desde
+`$targetMeta->layout` (la entidad HIJA) y expone
+`showCreateButton`/`showAttachButton` ya resueltos a la plantilla.
+`entity/detail.html.twig` combina `showCreateButton` con
+`canCreateChild` (el permiso real sigue mandando) y usa
+`showAttachButton` como ÚNICA condición del botón de attach, que antes
+no tenía ninguna — ni el botón ni su modal se pintan si está en
+"Ocultar". Deliberadamente no es control de seguridad, solo UX: el
+enforcement real de permisos no cambió en nada. Tests nuevos en
+`RelationDefinitionTest` (PHP puro) y `SchemaSynchronizerTest`
+(validación de `setRelationButtonLayout()`, reflejo en `EntityMeta`,
+volver a "heredar" borra la fila). Corrección tras el primer intento de
+Cristian de compilar el contenedor: `PdoRelationButtonLayoutGateway`
+faltaba en `DependencyInjection\CompilerPass\ConnectionIsolationPass::
+ALLOWED` (recibe `xplaya.pdo` directo, igual que
+`PdoSmallListLayoutGateway` — mismo ciclo de bootstrapping, misma
+justificación). Documentado en docs/72. Falta que corras la migración
+72, `SchemaSynchronizerTest` completo, y confirmes en el navegador el
+default global en layout/small-list y la excepción puntual en "Botones
+de relaciones".
 
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el

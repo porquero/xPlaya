@@ -271,6 +271,15 @@ services:
     Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoSmallListLayoutGateway
 
+    # Excepciones puntuales de mostrar/ocultar boton por (entidad padre,
+    # relacion) - B048, mismo patron que PdoSmallListLayoutGateway de
+    # arriba.
+    Xplaya\Core\Infrastructure\Persistence\PdoRelationButtonLayoutGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\RelationButtonLayoutGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoRelationButtonLayoutGateway
+
     Xplaya\Core\Infrastructure\Persistence\PdoSmallDetailLayoutGateway:
         arguments:
             $pdo: '@xplaya.pdo'
@@ -413,6 +422,7 @@ services:
     Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailSaveController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutListPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallListPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutRelationsPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallDetailSaveController: ~
     Xplaya\Core\Http\Controller\SchemaAddFieldPageController: ~
@@ -437,10 +447,10 @@ services:
     Xplaya\Core\Http\Controller\SchemaContractFieldTypePageController: ~
 
     # Catalogo de valores de un campo Enum administrado (B007) -
-    # pantalla "Valores": listar/cargar, renombrar etiqueta, borrar.
+    # pantalla "Valores": listar/cargar/renombrar etiquetas de un solo
+    # golpe (SchemaFieldEnumValuesPageController, B046), borrar.
     Xplaya\Core\Http\Controller\SchemaFieldEnumValuesPageController: ~
     Xplaya\Core\Http\Controller\SchemaFieldEnumSourceController: ~
-    Xplaya\Core\Http\Controller\SchemaFieldEnumValueEditController: ~
     Xplaya\Core\Http\Controller\SchemaFieldEnumValueDeleteController: ~
 
     # Administracion del menu de navegacion: mostrar/ocultar y

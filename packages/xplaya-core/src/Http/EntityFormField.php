@@ -14,7 +14,7 @@ namespace Xplaya\Core\Http;
 final class EntityFormField
 {
     /**
-     * @param 'text'|'textarea'|'number'|'decimal'|'checkbox'|'datetime'|'select'|'relation'|'tel'|'email'|'url' $widget
+     * @param 'text'|'textarea'|'number'|'decimal'|'checkbox'|'datetime'|'date'|'month'|'time'|'select'|'relation'|'tel'|'email'|'url' $widget
      * @param array<int, array{value: string, label: string}> $options Only for 'select'
      * @param ?string $relationTarget 'relation' only: the entity type the picker modal searches
      * @param ?string $relationLabel 'relation' only: display text for $value, pre-resolved by the
@@ -36,6 +36,8 @@ final class EntityFormField
      *        field genuinely IS one this actor may set (editable stays true) - locked only hides the
      *        picker UI for this one request, it is not a permission decision. Always false outside
      *        that one flow.
+     * @param ?string $helpText (B044) FieldDefinition::$helpText, verbatim - null/empty means no
+     *        icon is rendered. Applies to every widget, not just text-like ones.
      */
     public function __construct(
         public readonly string $name,
@@ -47,6 +49,7 @@ final class EntityFormField
         public readonly ?string $relationLabel = null,
         public readonly bool $editable = true,
         public readonly bool $locked = false,
+        public readonly ?string $helpText = null,
     ) {
     }
 }

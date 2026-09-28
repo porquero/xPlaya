@@ -340,6 +340,44 @@ CREATE TABLE xplaya_field_definition (
     -- otro String, solo afecta widget/render/validacion fuera de esta
     -- tabla.
     format                VARCHAR(20)  NULL,
+    -- B035: plantilla de un campo `format = 'url'` (Access\Meta\
+    -- FieldFormat::Link, renombrado desde "Url" - el valor de storage
+    -- sigue siendo 'url' a proposito, ver el docblock del enum) que
+    -- decide como se arma su link clickeable: 'mailto'/'tel'/'url'/
+    -- 'whatsapp' (Access\Meta\LinkTemplate). NULL en cualquier campo que
+    -- no sea Link, y tambien en un Link sembrado antes de B035 - cada
+    -- consumidor lo trata como 'url' en ese caso (el comportamiento que
+    -- ya tenia bajo el nombre "Web"). Sin CHECK ni FK a proposito, misma
+    -- regla 8 que `format`.
+    link_template         VARCHAR(20)  NULL,
+    -- B035: expresion regular (sin delimitadores) que un valor PRESENTE
+    -- debe cumplir para guardarse - Admin\SchemaSynchronizer::addField()
+    -- la valida (que compile como regex) antes de escribirla, y solo la
+    -- acepta cuando field_type es 'string' o 'text'. Ortogonal a
+    -- `format`: un campo puede tener los dos a la vez
+    -- (Access\RowMapper::toColumns() aplica las dos validaciones).
+    -- NULL en la inmensa mayoria de los campos. Sin CHECK ni FK a
+    -- proposito, misma regla 8 que `format`.
+    validation_pattern    VARCHAR(255) NULL,
+    -- B044: texto de ayuda opcional para este campo, mostrado en un icono
+    -- "?" clickeable al lado de la etiqueta en el formulario de alta/edicion
+    -- de un registro (Http\EntityFormFields::build()). A diferencia de
+    -- format/link_template/validation_pattern, aplica a CUALQUIER field_type
+    -- (no solo string/text) y se puede editar en cualquier momento despues de
+    -- creado el campo (Admin\SchemaSynchronizer::editField()) - es metadata
+    -- puramente cosmetica, sin ninguna implicancia de esquema/datos. Sin
+    -- CHECK ni FK a proposito, misma regla 8 que el resto de esta tabla.
+    help_text             VARCHAR(500) NULL,
+    -- B045: granularidad de un campo field_type = 'date' (Access\Meta\
+    -- DatePrecision: 'full'/'month'), NULL en cualquier otro tipo y
+    -- tambien en un Date sembrado antes de B045 - cada consumidor lo trata
+    -- como 'full' en ese caso, mismo criterio que un Link sin plantilla se
+    -- trata como LinkTemplate::Url. Las dos precisiones comparten la misma
+    -- columna fisica DATE (el dia sigue guardado, siempre "01" para
+    -- 'month') - esto solo decide el widget del formulario y que tan
+    -- preciso es el texto mostrado en listado/detalle. Sin CHECK ni FK a
+    -- proposito, misma regla 8 que el resto de esta tabla.
+    date_precision        VARCHAR(10)  NULL,
     -- B034: nombre de OTRA entidad de la que este campo Lista saca sus
     -- opciones en vivo (lookup dinamico contra sus registros), en vez del
     -- catalogo estatico de xplaya_field_enum_value. NULL en la inmensa
@@ -633,17 +671,24 @@ VALUES
 -- configuro ninguna") - PdoSystemSettingGateway::findBaseCurrencyId()
 -- devuelve null en ese caso, nunca inventa un default en el motor.
 --
--- Una sola columna hoy: idioma, cantidad de decimales, formato de moneda,
--- zona horaria, separador de miles/decimales, formato de fecha - lo que
--- Cristian menciono para mas adelante - se suman como columnas nuevas de
--- a una, cada una con su propio ALTER TABLE (regla 15) cuando se
--- implementen, nunca como un blob JSON generico: mismo criterio que el
+-- B045 sumo las primeras dos columnas nuevas desde B036 - date_format/
+-- time_format (Access\Meta\DateDisplayFormat/TimeDisplayFormat). Idioma,
+-- cantidad de decimales, formato de moneda, zona horaria, separador de
+-- miles/decimales - lo que Cristian menciono para mas adelante - se siguen
+-- sumando de a una, cada una con su propio ALTER TABLE (regla 15) cuando
+-- se implementen, nunca como un blob JSON generico: mismo criterio que el
 -- resto del motor (FieldDefinition, DetailLayout) de columnas tipadas
 -- explicitas en vez de una bolsa de claves/valores sin forma.
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_system_setting (
     id                TINYINT UNSIGNED NOT NULL DEFAULT 1,
     base_currency_id  VARCHAR(24) NULL,
+    -- B045: NULL es "sin configurar" - a diferencia de base_currency_id,
+    -- Admin\SystemSettingsAdministrator::getDateFormat()/getTimeFormat()
+    -- SI inventan un default (Ymd/H24) para estas dos en vez de dejar
+    -- listado/detalle sin nada que mostrar - ver su docblock.
+    date_format       VARCHAR(10) NULL,
+    time_format       VARCHAR(10) NULL,
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
@@ -905,11 +950,45 @@ CREATE TABLE xplaya_entity_list_layout (
 -- esta tabla ni ninguna plantilla.
 -- ------------------------------------------------------------
 CREATE TABLE xplaya_entity_small_list_layout (
-    entity_name  VARCHAR(100) NOT NULL,
-    columns      JSON         NOT NULL,
-    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    entity_name        VARCHAR(100) NOT NULL,
+    columns             JSON         NOT NULL,
+    -- B048: default GLOBAL, para cuando esta entidad aparece como hijo de
+    -- CUALQUIER padre, de si el boton "Nuevo"/"Seleccionar registros
+    -- relacionados" se muestra en el panel de registros relacionados -
+    -- NULL (ninguna entidad configuro esto todavia) equivale a mostrado
+    -- (Access/Meta/Layout::$smallListShowCreateButton/
+    -- $smallListShowAttachButton). Una relacion padre-hijo especifica
+    -- puede pisar esto desde xplaya_relation_button_layout, mas abajo.
+    show_create_button  TINYINT(1)   NULL,
+    show_attach_button  TINYINT(1)   NULL,
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- B048, pedido de Cristian: "los botones ... son opcionales segun
+-- contexto del proceso y relacion padre-hijo" - excepcion puntual por
+-- (entidad PADRE, relacion) que pisa el default GLOBAL de arriba, "un
+-- apartado aparte de la entidad" inspirado en el Layout Manager de
+-- EspoCRM (Admin/SchemaSynchronizer::setRelationButtonLayout(), pantalla
+-- layout/relations). Sin llave foranea hacia xplaya_relation_definition
+-- (instruccion 8, y el mismo motivo que xplaya_entity_small_list_layout
+-- no la tiene hacia xplaya_entity_definition): esa tabla solo tiene fila
+-- para una relacion creada desde el Entity Manager, asi que una FK
+-- dejaria afuera toda relacion declarada en codigo. NULL en ambas
+-- columnas es "heredar" - a proposito nunca se persiste una fila con las
+-- dos en NULL (Access/Infrastructure/Persistence/PdoRelationButtonLayoutGateway::
+-- saveAll() borra esa fila en vez de guardarla).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_relation_button_layout (
+    parent_entity       VARCHAR(100) NOT NULL,
+    relation_name       VARCHAR(100) NOT NULL,
+    show_create_button  TINYINT(1)   NULL,
+    show_attach_button  TINYINT(1)   NULL,
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (parent_entity, relation_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------

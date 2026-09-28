@@ -62,6 +62,25 @@ final class Layout
      *        por EntityDetailPageController::relatedSections() (la tabla
      *        compacta del hijo) y por EntityPickerSearchController (el
      *        picker de registros relacionados (B041)).
+     * @param ?bool $smallListShowCreateButton Default GLOBAL, para
+     *        cuando esta entidad aparece como HIJO en el panel de
+     *        registros relacionados de CUALQUIER padre, de si el boton
+     *        "Nuevo {hijo}" se muestra (B048, pedido de Cristian: "los
+     *        botones ... son opcionales segun contexto del proceso y
+     *        relacion padre-hijo. Agrega a layout/small-list la opcion de
+     *        mostrar/ocultar estos botones"). null (el default, ninguna
+     *        entidad configuro esto todavia) equivale a true (mostrado) -
+     *        ver EntityDetailPageController::relatedSections(). Una
+     *        relacion padre-hijo ESPECIFICA puede pisar este default
+     *        (Access\Meta\RelationDefinition::$showCreateButton, "un
+     *        apartado aparte de la entidad" para eso), asi que este valor
+     *        es el piso, no la ultima palabra.
+     * @param ?bool $smallListShowAttachButton Mismo mecanismo que
+     *        $smallListShowCreateButton de arriba, para el boton
+     *        "Seleccionar registros relacionados" - a diferencia de ese,
+     *        este aplica a CUALQUIER relacion del panel, no solo a la que
+     *        tiene clave foranea (ver EntityDetailPageController::
+     *        relatedSections()).
      */
     public function __construct(
         public readonly array $listFields,
@@ -70,6 +89,8 @@ final class Layout
         public readonly ?array $smallDetailFields = null,
         public readonly array $listColumnWidths = [],
         public readonly array $smallListColumnWidths = [],
+        public readonly ?bool $smallListShowCreateButton = null,
+        public readonly ?bool $smallListShowAttachButton = null,
     ) {
     }
 }

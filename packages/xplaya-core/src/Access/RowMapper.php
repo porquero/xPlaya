@@ -7,12 +7,14 @@ namespace Xplaya\Core\Access;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\InvalidEnumValueException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
+use Xplaya\Core\Access\Exception\InvalidFieldPatternException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\LinkTemplate;
 
 /**
  * The camelCase/snake_case boundary, and the place the field mask is
@@ -123,6 +125,14 @@ final class RowMapper
                 $this->assertFormat($field, $value);
             }
 
+            // B035: independiente de $format - un campo puede tener los
+            // dos a la vez (Access\RowMapper::assertFormat() ya corrió
+            // arriba si correspondía) o el patrón solo, sin ningún
+            // $format. Mismo criterio de "vacío/null nunca se valida".
+            if ($field->validationPattern !== null && $value !== null && $value !== '') {
+                $this->assertPattern($field, $value);
+            }
+
             if ($field->type === FieldType::Enum && $field->enumOptions !== [] && $value !== null && $value !== '') {
                 $this->assertEnumValue($field, $value);
             }
@@ -210,18 +220,29 @@ final class RowMapper
     }
 
     /**
+     * Regex permisivo a propósito para "algo que parece un teléfono":
+     * dígitos, espacios, guiones, paréntesis y un "+" inicial opcional, 6
+     * a 20 caracteres - alcanza para rechazar un valor que claramente no
+     * es un teléfono ("abc") sin imponer un formato regional (código de
+     * país, cantidad exacta de dígitos) que esta instancia no pidió.
+     * Compartido por FieldFormat::Phone y por LinkTemplate::Tel/Whatsapp
+     * (B035) - un WhatsApp sigue siendo, en el fondo, un teléfono.
+     */
+    private const PHONE_PATTERN = '/^[+]?[0-9\s\-()]{6,20}$/';
+
+    /**
      * FILTER_VALIDATE_EMAIL para Correo - la misma validación que PHP usa
      * en cualquier otro lado del ecosistema, sin reinventar un regex de
-     * email (notoriamente fácil de hacer mal). Para Teléfono, un regex
-     * permisivo a propósito: dígitos, espacios, guiones, paréntesis y un
-     * "+" inicial opcional, 6 a 20 caracteres - alcanza para rechazar un
-     * valor que claramente no es un teléfono ("abc") sin imponer un
-     * formato regional (código de país, cantidad exacta de dígitos) que
-     * esta instancia no pidió. Para Web, FILTER_VALIDATE_URL exige un
-     * esquema explícito (http://, https://, etc.) - "google.com" sin
-     * esquema no pasa, a propósito: es lo que hace falta para que el link
-     * `<a href>` del detalle (entity/detail.html.twig) apunte a algún lado
-     * de verdad en vez de una ruta relativa rota.
+     * email (notoriamente fácil de hacer mal). Para Teléfono, self::
+     * PHONE_PATTERN. Para un Link (B035), la validación depende de la
+     * LinkTemplate elegida - Url exige FILTER_VALIDATE_URL con esquema
+     * explícito (http://, https://, etc.: "google.com" sin esquema no
+     * pasa, a propósito, es lo que hace falta para que el link `<a href>`
+     * del detalle apunte a algún lado de verdad), Mailto se valida igual
+     * que Correo, y Tel/Whatsapp igual que Teléfono. Un Link sin
+     * plantilla (fila sembrada antes de B035) se trata como
+     * LinkTemplate::Url, mismo comportamiento que ya tenía bajo el nombre
+     * "Web".
      */
     private function assertFormat(FieldDefinition $field, mixed $value): void
     {
@@ -232,12 +253,33 @@ final class RowMapper
 
         $valid = match ($format) {
             FieldFormat::Email => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
-            FieldFormat::Phone => is_string($value) && preg_match('/^[+]?[0-9\s\-()]{6,20}$/', $value) === 1,
-            FieldFormat::Url => is_string($value) && filter_var($value, FILTER_VALIDATE_URL) !== false,
+            FieldFormat::Phone => is_string($value) && preg_match(self::PHONE_PATTERN, $value) === 1,
+            FieldFormat::Link => match ($field->linkTemplate ?? LinkTemplate::Url) {
+                LinkTemplate::Mailto => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
+                LinkTemplate::Tel, LinkTemplate::Whatsapp => is_string($value) && preg_match(self::PHONE_PATTERN, $value) === 1,
+                LinkTemplate::Url => is_string($value) && filter_var($value, FILTER_VALIDATE_URL) !== false,
+            },
         };
 
         if (!$valid) {
-            throw new InvalidFieldFormatException($field->logicalName, $format);
+            throw new InvalidFieldFormatException($field->logicalName, $format, $field->linkTemplate);
+        }
+    }
+
+    /**
+     * B035: la expresión regular libre de FieldDefinition::
+     * $validationPattern, sin delimitadores en la base ('#' acá, elegido
+     * porque un patrón de usuario casi nunca necesita escapar '#' - a
+     * diferencia de '/', mucho más común en un patrón real). Ya se validó
+     * que COMPILA en Admin\SchemaSynchronizer::addField() antes de
+     * guardarse - acá solo se aplica. El modificador 'u' (UTF-8) cubre un
+     * valor con tildes/ñ sin que el administrador tenga que acordarse de
+     * pedirlo en su patrón.
+     */
+    private function assertPattern(FieldDefinition $field, mixed $value): void
+    {
+        if (!is_string($value) || @preg_match('#' . $field->validationPattern . '#u', $value) !== 1) {
+            throw new InvalidFieldPatternException($field->logicalName);
         }
     }
 

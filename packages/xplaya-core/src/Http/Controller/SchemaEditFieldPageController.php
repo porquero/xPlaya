@@ -97,6 +97,7 @@ final class SchemaEditFieldPageController
             'personalData' => $request->request->has('personalData'),
             'required' => $request->request->has('required'),
             'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
+            'helpText' => trim((string) $request->request->get('helpText', '')),
         ];
 
         try {
@@ -111,6 +112,7 @@ final class SchemaEditFieldPageController
                 $values['personalData'],
                 relaxToNullable: false,
                 requireNotNull: false,
+                helpText: $values['helpText'] === '' ? null : $values['helpText'],
             );
 
             $this->synchronizer->setFieldRequired(
@@ -138,8 +140,8 @@ final class SchemaEditFieldPageController
      * guardar es un no-op, nunca un cambio accidental (mismo criterio que
      * ya regía para 'notNull' antes de que "Requerido" lo reemplazara).
      *
-     * @param array{defaultValue: ?string, isPersonalData: bool, required: bool, requiredDefault: ?string, ...} $current
-     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string}
+     * @param array{defaultValue: ?string, isPersonalData: bool, required: bool, requiredDefault: ?string, helpText: ?string, ...} $current
+     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string}
      */
     private function valuesFromCurrent(array $current): array
     {
@@ -148,6 +150,7 @@ final class SchemaEditFieldPageController
             'personalData' => $current['isPersonalData'],
             'required' => $current['required'],
             'requiredDefault' => (string) ($current['requiredDefault'] ?? ''),
+            'helpText' => (string) ($current['helpText'] ?? ''),
         ];
     }
 }

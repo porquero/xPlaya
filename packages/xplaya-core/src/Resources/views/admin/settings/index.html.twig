@@ -22,6 +22,15 @@
                         {% endfor %}
                     </select>
                 </div>
+                {# Cada card de esta pantalla se guarda con su propio POST
+                   independiente (mismo criterio que B036 dejó pensado desde
+                   el principio, ver "Próximamente" más abajo) - los
+                   valores que ESTE form no edita viajan igual, ocultos, para
+                   que guardar "Moneda base" nunca borre "Formato de fecha"/
+                   "Formato de hora" (Http\Controller\SystemSettingsPageController
+                   siempre lee los tres del mismo POST). #}
+                <input type="hidden" name="dateFormat" value="{{ dateFormat.value }}">
+                <input type="hidden" name="timeFormat" value="{{ timeFormat.value }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_settings') }}">
                 <div class="col-auto">
                     <button type="submit" class="btn btn-primary"{% if currencies is empty %} disabled{% endif %}>Guardar</button>
@@ -42,12 +51,47 @@
         </div>
     </div>
 
+    <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title">Formato de fecha y hora</h3></div>
+        <div class="card-body">
+            <form method="post" action="{{ path('xplaya_admin_settings') }}" class="row g-3">
+                <div class="col-auto" style="min-width: 220px;">
+                    <label for="date-format" class="form-label">Formato de fecha</label>
+                    <select id="date-format" name="dateFormat" class="form-select">
+                        {% for option in dateFormatOptions %}
+                            <option value="{{ option.value }}" {% if option == dateFormat %}selected{% endif %}>{{ option.label() }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto" style="min-width: 220px;">
+                    <label for="time-format" class="form-label">Formato de hora</label>
+                    <select id="time-format" name="timeFormat" class="form-select">
+                        {% for option in timeFormatOptions %}
+                            <option value="{{ option.value }}" {% if option == timeFormat %}selected{% endif %}>{{ option.label() }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {# Mismo motivo que el hidden de arriba en la card de
+                   "Moneda base": este form no edita baseCurrencyId, pero
+                   igual lo reenvía para no borrarlo. #}
+                <input type="hidden" name="baseCurrencyId" value="{{ baseCurrencyId }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_settings') }}">
+                <div class="col-auto d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+            <small class="form-hint d-block mt-2">
+                Decide cómo se muestran los campos "Fecha"/"Hora"/"Fecha y hora" de cualquier entidad en los listados y en el detalle de un registro — nunca en el formulario de alta/edición, que siempre usa el selector nativo del navegador. Un valor sin configurar todavía usa Año-Mes-Día / 24 horas.
+            </small>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-header"><h3 class="card-title">Próximamente</h3></div>
         <div class="card-body">
             <p class="mb-0 text-secondary">
                 Otros valores globales — idioma, cantidad de decimales, formato de moneda, zona horaria,
-                separador de miles/decimales, formato de fecha — se van a ir agregando acá a medida que se implementen.
+                separador de miles/decimales — se van a ir agregando acá a medida que se implementen.
             </p>
         </div>
     </div>

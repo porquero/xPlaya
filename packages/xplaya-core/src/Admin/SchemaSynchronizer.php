@@ -15,16 +15,20 @@ use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\RelationButtonLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
+use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\JunctionNaming;
+use Xplaya\Core\Access\Meta\LinkTemplate;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\SchemaJob;
@@ -65,6 +69,15 @@ final class SchemaSynchronizer
         'Decimal' => [FieldType::String, FieldType::Text],
         'Bool' => [FieldType::Int],
         'DateTime' => [FieldType::String],
+        // B045: mismo motivo que 'DateTime' arriba - CAST(fecha AS CHAR)/
+        // CAST(hora AS CHAR) son deterministas y nunca pierden ni
+        // rechazan datos. Nada convierte HACIA Date/Time (no aparecen
+        // como clave acá) - misma razón que nada convierte hacia
+        // Int/Decimal/DateTime desde texto: una fila real podría no ser
+        // una fecha/hora válida, y el backfill fallaría a mitad de camino
+        // por un motivo que el tipo solo no permite predecir.
+        'Date' => [FieldType::String],
+        'Time' => [FieldType::String],
     ];
 
     private const LOCK_RESOURCE = 'xplaya_schema_sync';
@@ -82,6 +95,7 @@ final class SchemaSynchronizer
         private readonly ListLayoutGatewayInterface $listLayouts,
         private readonly SmallListLayoutGatewayInterface $smallListLayouts,
         private readonly SmallDetailLayoutGatewayInterface $smallDetailLayouts,
+        private readonly RelationButtonLayoutGatewayInterface $relationButtonLayouts,
         private readonly RelationGatewayInterface $relations,
         private readonly FieldEnumValueGatewayInterface $enumValues,
         private readonly DefaultRolePermissionGatewayInterface $defaultRolePermissions,
@@ -337,6 +351,10 @@ final class SchemaSynchronizer
         ?FieldFormat $format = null,
         ?string $label = null,
         ?string $labelPlural = null,
+        ?LinkTemplate $linkTemplate = null,
+        ?string $validationPattern = null,
+        ?string $helpText = null,
+        ?DatePrecision $datePrecision = null,
     ): string {
         if (in_array($type, self::UNSUPPORTED_FIELD_TYPES, true)) {
             throw new \InvalidArgumentException(sprintf(
@@ -346,7 +364,7 @@ final class SchemaSynchronizer
         }
 
         // $format es una pista de formato SOLO para texto corto (VARCHAR) -
-        // Teléfono/Correo no son un FieldType nuevo a propósito (ver
+        // Teléfono/Correo/Link no son un FieldType nuevo a propósito (ver
         // FieldFormat), así que este es el único lugar que impide colarlo
         // en un Int, un DateTime, etc.
         if ($format !== null && $type !== FieldType::String) {
@@ -355,6 +373,79 @@ final class SchemaSynchronizer
                 $format->value,
                 $type->name,
             ));
+        }
+
+        // B035: $linkTemplate es obligatorio para todo Link NUEVO (a
+        // diferencia de $format en general, que puede faltar) - un campo
+        // Link sin plantilla no tiene forma de saber cómo armar su link
+        // clickeable. La única excepción es una fila `Link` sembrada
+        // ANTES de B035 (imposible de crear por esta vía desde ahora), que
+        // cada consumidor trata como LinkTemplate::Url - ver el docblock
+        // de FieldFormat.
+        if ($linkTemplate !== null && $format !== FieldFormat::Link) {
+            throw new \InvalidArgumentException(sprintf(
+                'La plantilla de enlace "%s" solo aplica a un campo de tipo "Link".',
+                $linkTemplate->value,
+            ));
+        }
+
+        if ($format === FieldFormat::Link && $linkTemplate === null) {
+            throw new \InvalidArgumentException(
+                'Un campo "Link" necesita elegir una plantilla: correo (mailto:), teléfono (tel:), '
+                . 'web (https://) o WhatsApp.',
+            );
+        }
+
+        // Patrón de validación (regex) libre para cualquier campo de texto
+        // - eje ortogonal a $format (un campo puede tener los dos a la
+        // vez, ver Access\RowMapper::toColumns()). Se valida acá, al
+        // crear el campo, que el patrón COMPILE como regex - más vale
+        // rechazarlo ahora con un mensaje claro que descubrir recién en el
+        // primer guardado de un registro que el administrador escribió
+        // algo que ni siquiera es una expresión regular válida.
+        if ($validationPattern !== null) {
+            if (!in_array($type, [FieldType::String, FieldType::Text], true)) {
+                throw new \InvalidArgumentException(sprintf(
+                    'El patrón de validación solo aplica a campos de tipo "Texto corto" o "Texto largo", no a "%s".',
+                    $type->name,
+                ));
+            }
+
+            if (mb_strlen($validationPattern) > 255) {
+                throw new \InvalidArgumentException('El patrón de validación no puede superar los 255 caracteres.');
+            }
+
+            if (@preg_match('#' . $validationPattern . '#u', '') === false) {
+                throw new \InvalidArgumentException('El patrón de validación no es una expresión regular válida.');
+            }
+        }
+
+        // B044: texto de ayuda ("?") - a diferencia de $format/$linkTemplate/
+        // $validationPattern, no tiene ninguna restricción de $type: tiene
+        // sentido en cualquier campo (un Bool, un DateTime, un Enum, no solo
+        // texto). Solo se valida un largo máximo razonable para un texto que
+        // se muestra en un popover, nunca su contenido.
+        if ($helpText !== null && mb_strlen($helpText) > 500) {
+            throw new \InvalidArgumentException('El texto de ayuda no puede superar los 500 caracteres.');
+        }
+
+        // B045: $datePrecision solo tiene sentido en un campo "Fecha" -
+        // null en cualquier otro tipo, forzado acá (mismo criterio que
+        // $linkTemplate solo con FieldFormat::Link, más arriba). A
+        // diferencia de $linkTemplate (obligatorio para todo Link nuevo),
+        // acá SÍ hay un default razonable sin ninguna ambigüedad - "Fecha
+        // completa" es la lectura más natural de un campo Date sin nada
+        // elegido explícitamente - así que, a diferencia de Link, un
+        // valor ausente nunca se rechaza: se completa solo.
+        if ($datePrecision !== null && $type !== FieldType::Date) {
+            throw new \InvalidArgumentException(sprintf(
+                'La precisión de fecha solo aplica a un campo de tipo "Fecha", no a "%s".',
+                $type->name,
+            ));
+        }
+
+        if ($type === FieldType::Date) {
+            $datePrecision ??= DatePrecision::Full;
         }
 
         // TEXT/BLOB/GEOMETRY/JSON columns cannot carry a DEFAULT other than
@@ -409,7 +500,7 @@ final class SchemaSynchronizer
             );
         }
 
-        $fieldId = $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format);
+        $fieldId = $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format, $linkTemplate, $validationPattern, $helpText, $datePrecision);
 
         // Mismo "Nombre" opcional que createEntity(), mismo labelKey base
         // ('EntityName.fieldName') que field_new.html.twig ya construia
@@ -509,6 +600,7 @@ final class SchemaSynchronizer
         bool $required = false,
         ?string $requiredDefault = null,
         bool $isPersonalData = false,
+        ?string $helpText = null,
     ): void {
         $monedaLogicalName = $baseLogicalName . 'MonedaId';
         $convertidoLogicalName = $baseLogicalName . 'Convertido';
@@ -522,6 +614,7 @@ final class SchemaSynchronizer
             isPersonalData: $isPersonalData,
             label: $label,
             labelPlural: $labelPlural,
+            helpText: $helpText,
         );
 
         // Sin el `if ($required)` que tenia antes: setFieldRequired() se
@@ -655,6 +748,10 @@ final class SchemaSynchronizer
         ?string $defaultValue,
         bool $isPersonalData,
         ?FieldFormat $format = null,
+        ?LinkTemplate $linkTemplate = null,
+        ?string $validationPattern = null,
+        ?string $helpText = null,
+        ?DatePrecision $datePrecision = null,
     ): string {
         $entity = $this->schema->findEntityDefinitionByName($entityName)
             ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -717,6 +814,10 @@ final class SchemaSynchronizer
             $defaultValue,
             $isPersonalData,
             $format,
+            $linkTemplate,
+            $validationPattern,
+            $helpText,
+            $datePrecision,
         );
 
         $this->schema->markFieldReady($fieldId);
@@ -1258,6 +1359,7 @@ final class SchemaSynchronizer
         bool $isPersonalData,
         bool $relaxToNullable,
         bool $requireNotNull = false,
+        ?string $helpText = null,
     ): int {
         $entity = $this->schema->findEntityDefinitionByName($entityName)
             ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -1317,7 +1419,14 @@ final class SchemaSynchronizer
             $this->schema->modifyColumn($entity['tableName'], $field['columnName'], $type, $nullable, $newDefaultValue);
         }
 
-        $this->schema->updateFieldDefinition($field['id'], $newDefaultValue, $isPersonalData, $nullable);
+        // B044: mismo límite que addField() - texto puramente cosmético, sin
+        // relación con el DDL de arriba, así que se valida acá sin afectar
+        // nada de lo que $nullable/$newDefaultValue ya resolvieron.
+        if ($helpText !== null && mb_strlen($helpText) > 500) {
+            throw new \InvalidArgumentException('El texto de ayuda no puede superar los 500 caracteres.');
+        }
+
+        $this->schema->updateFieldDefinition($field['id'], $newDefaultValue, $isPersonalData, $nullable, $helpText);
 
         $this->entities->invalidate();
 
@@ -1367,7 +1476,7 @@ final class SchemaSynchronizer
      * since EntityMeta/FieldDefinition never carries it (nothing in the
      * engine reads it back - see FieldDefinition's docblock).
      *
-     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string}
+     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, helpText: ?string}
      */
     public function findFieldForEdit(string $entityName, string $logicalName): array
     {
@@ -1451,6 +1560,101 @@ final class SchemaSynchronizer
 
         $this->enumValues->updateValueLabel($valueId, $newLabel);
         $this->entities->invalidate();
+    }
+
+    /**
+     * Guarda en un solo golpe TODAS las etiquetas editadas del catálogo
+     * de un campo Lista, más (opcionalmente) un valor nuevo - la pantalla
+     * "Valores" (B046) pasa a tener un único botón "Guardar" para
+     * esto, en vez de un POST por fila (renameEnumValueLabel() vía un
+     * controlador propio que existió hasta acá) - Cristian encontró en
+     * vivo que la fila de "Agregar valor" tenía SU PROPIO botón "Guardar"
+     * aparte, y hacía falta acordarse de cuál tocar. "Borrar" queda igual
+     * que antes, sin pasar por acá (sigue siendo un botón + un controlador
+     * propio, ahora vía formaction/name="_csrf_token" sobre este mismo
+     * <form> - mismo patrón que las acciones masivas de B031/B033, nunca
+     * un <form> anidado).
+     *
+     * Valida TODO antes de escribir nada - si cualquier etiqueta queda
+     * vacía, o el valor nuevo es inválido/duplicado, no se escribe NADA,
+     * ni siquiera las etiquetas que sí estaban bien - y solo escribe las
+     * etiquetas que realmente cambiaron respecto a lo que ya había
+     * (mismo criterio de "diff real" que
+     * Http\EntityFormFields::onlyActualChanges()), para no pisar
+     * modified_at de filas que el administrador ni tocó.
+     *
+     * @param array<string, string> $labelsByValueId value id => etiqueta
+     *        tal como llega del formulario, para TODAS las filas ya
+     *        cargadas (cambiadas o no)
+     * @param string $newValue "Valor" del renglón "Agregar valor" - '' si
+     *        no se está agregando nada en este submit
+     * @param string $newLabel "Etiqueta" del mismo renglón - '' si no se
+     *        está agregando nada
+     */
+    public function saveEnumValues(
+        string $entityName,
+        string $logicalName,
+        array $labelsByValueId,
+        string $newValue,
+        string $newLabel,
+    ): void {
+        $field = $this->resolveEnumField($entityName, $logicalName);
+        $this->assertEnumFieldEditable($field, $logicalName);
+
+        $existing = $this->enumValues->valuesForField($field['id']);
+        $existingById = [];
+        foreach ($existing as $row) {
+            $existingById[$row['id']] = $row;
+        }
+
+        $changes = [];
+        foreach ($labelsByValueId as $valueId => $label) {
+            if (!isset($existingById[$valueId])) {
+                throw new \LogicException('El valor indicado no existe (o no pertenece a este campo).');
+            }
+
+            $label = trim((string) $label);
+            if ($label === '') {
+                throw new \InvalidArgumentException('La etiqueta no puede quedar vacía.');
+            }
+
+            if ($existingById[$valueId]['label'] !== $label) {
+                $changes[$valueId] = $label;
+            }
+        }
+
+        $newValue = trim($newValue);
+        $newLabel = trim($newLabel);
+        $addsValue = $newValue !== '' || $newLabel !== '';
+
+        if ($addsValue) {
+            if ($newValue === '' || $newLabel === '') {
+                throw new \InvalidArgumentException('El valor y la etiqueta son obligatorios.');
+            }
+
+            foreach ($existing as $row) {
+                if ($row['value'] === $newValue) {
+                    throw new \LogicException(sprintf('El valor "%s" ya existe en este campo.', $newValue));
+                }
+            }
+        }
+
+        // Recién acá, con todo validado, se escribe - nada queda a mitad
+        // de camino si algo de arriba hubiera fallado.
+        foreach ($changes as $valueId => $label) {
+            $this->enumValues->updateValueLabel($valueId, $label);
+        }
+
+        if ($addsValue) {
+            // Reusa addEnumValue() para el INSERT real (mismo id/sort_order
+            // que ya calcula ahí, e invalida el catálogo por su cuenta) -
+            // la validación de arriba está repetida a propósito, para que
+            // el error salga ANTES de tocar las etiquetas editadas, nunca
+            // después.
+            $this->addEnumValue($entityName, $logicalName, $newValue, $newLabel);
+        } else {
+            $this->entities->invalidate();
+        }
     }
 
     /**
@@ -1873,10 +2077,21 @@ final class SchemaSynchronizer
      * de la misma forma, assertValidColumnWidths()/columnsWithWidths() -
      * ver el docblock de setListColumns() sobre el pedido que los motiva.
      *
+     * $showCreateButton/$showAttachButton (B048, pedido de Cristian: "los
+     * botones ... son opcionales segun contexto del proceso y relacion
+     * padre-hijo. Agrega a layout/small-list la opcion de mostrar/ocultar
+     * estos botones") son el default GLOBAL de esta entidad como hijo,
+     * para CUALQUIER padre que la relacione - ver Access\Meta\Layout::
+     * $smallListShowCreateButton. null equivale a mostrado (true); una
+     * relacion padre-hijo especifica puede pisar este default desde
+     * setRelationButtonLayout() de mas abajo. Sin validacion propia mas
+     * alla del tipo: a diferencia de $columns, cualquier combinacion de
+     * los dos flags es valida.
+     *
      * @param array<int, string> $columns
      * @param array<string, ?string> $widths
      */
-    public function setSmallListColumns(string $entityName, array $columns, array $widths = []): void
+    public function setSmallListColumns(string $entityName, array $columns, array $widths = [], ?bool $showCreateButton = null, ?bool $showAttachButton = null): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -1886,12 +2101,73 @@ final class SchemaSynchronizer
         $this->assertValidListColumns($columns, $meta);
         $this->assertValidColumnWidths($widths, $columns);
 
-        $this->smallListLayouts->save($entityName, $this->columnsWithWidths($columns, $widths));
+        $this->smallListLayouts->save($entityName, $this->columnsWithWidths($columns, $widths), $showCreateButton, $showAttachButton);
 
         // Mismo bug fix que setListColumns(): EntityMeta::$smallListFields
         // viaja dentro de EntityMeta (CompositeEntityMetaProvider::
         // withSmallListColumns()) - sin invalidar, un get() posterior en
         // el mismo request/test seguiría viendo la lista vieja.
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Guarda, de un solo golpe, TODAS las excepciones puntuales de
+     * mostrar/ocultar boton de $parentEntity - la pantalla "layout/
+     * relations" (B048, "un apartado aparte de la entidad" que Cristian
+     * pidio, inspirado en el Layout Manager de EspoCRM) tiene un unico
+     * "Guardar" para todas sus relaciones a la vez, mismo criterio que
+     * saveEnumValues() (B046).
+     *
+     * Valida TODO antes de escribir nada: cada nombre de relacion en
+     * $settingsByRelationName tiene que ser una relacion ELEGIBLE de
+     * $parentEntity (misma condicion que Http\Controller\
+     * EntityDetailPageController::relatedSections() usa para decidir si
+     * una relacion entra al panel: HasMany por clave foranea, o ManyToMany
+     * administrada via Entity Manager - una relacion que nunca aparece en
+     * ese panel no tiene ningun boton que mostrar u ocultar), y tiene que
+     * cubrir TODAS las relaciones elegibles de $parentEntity, ni una de
+     * mas ni una de menos - el formulario de esa pantalla siempre manda
+     * su estado completo (mismo motivo que saveEnumValues() valida "todo o
+     * nada": esta pantalla no tiene forma de guardar una relacion sola).
+     *
+     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool}> $settingsByRelationName
+     */
+    public function setRelationButtonLayout(string $parentEntity, array $settingsByRelationName): void
+    {
+        if (!$this->entities->has($parentEntity)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $parentEntity));
+        }
+
+        $meta = $this->entities->get($parentEntity);
+        $eligibleNames = [];
+        foreach ($meta->relations as $relation) {
+            $isForeignKeyHasMany = $relation->type === RelationType::HasMany && $relation->viaTable === null;
+            $isManagedManyToMany = $relation->type === RelationType::ManyToMany && $relation->viaTable !== null && $relation->isManaged;
+
+            if ($isForeignKeyHasMany || $isManagedManyToMany) {
+                $eligibleNames[$relation->name] = true;
+            }
+        }
+
+        foreach ($settingsByRelationName as $relationName => $flags) {
+            if (!isset($eligibleNames[$relationName])) {
+                throw new \LogicException(sprintf('"%s" no es una relación con botones configurables en "%s".', $relationName, $parentEntity));
+            }
+        }
+
+        foreach (array_keys($eligibleNames) as $relationName) {
+            if (!isset($settingsByRelationName[$relationName])) {
+                throw new \LogicException(sprintf('Falta la relación "%s" en los datos enviados.', $relationName));
+            }
+        }
+
+        $this->relationButtonLayouts->saveAll($parentEntity, $settingsByRelationName);
+
+        // RelationDefinition::$showCreateButton/$showAttachButton viajan
+        // dentro de EntityMeta (Schema\CompositeEntityMetaProvider::
+        // withRelationButtonOverrides()) - sin invalidar, un get()
+        // posterior en el mismo request/test seguiría viendo los flags
+        // viejos.
         $this->entities->invalidate();
     }
 

@@ -54,4 +54,66 @@ final class PdoSystemSettingGateway implements SystemSettingGatewayInterface
             'baseCurrencyId' => $currencyId,
         ]);
     }
+
+    /** B045: mismo patron singleton que findBaseCurrencyId(). */
+    public function findDateFormat(): ?string
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT date_format
+             FROM {$this->naming->physical('system_setting')}
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => self::SINGLETON_ID]);
+        $value = $stmt->fetchColumn();
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /** B045: mismo upsert que saveBaseCurrencyId(), columna distinta. */
+    public function saveDateFormat(?string $format): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('system_setting')}
+                (id, date_format, created_at, modified_at)
+             VALUES (:id, :dateFormat, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE
+                date_format = VALUES(date_format),
+                modified_at = NOW()"
+        );
+        $stmt->execute([
+            'id' => self::SINGLETON_ID,
+            'dateFormat' => $format,
+        ]);
+    }
+
+    /** B045: mismo patron singleton que findBaseCurrencyId(). */
+    public function findTimeFormat(): ?string
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT time_format
+             FROM {$this->naming->physical('system_setting')}
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => self::SINGLETON_ID]);
+        $value = $stmt->fetchColumn();
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /** B045: mismo upsert que saveBaseCurrencyId(), columna distinta. */
+    public function saveTimeFormat(?string $format): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('system_setting')}
+                (id, time_format, created_at, modified_at)
+             VALUES (:id, :timeFormat, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE
+                time_format = VALUES(time_format),
+                modified_at = NOW()"
+        );
+        $stmt->execute([
+            'id' => self::SINGLETON_ID,
+            'timeFormat' => $format,
+        ]);
+    }
 }

@@ -42,6 +42,12 @@
 
             <form method="post" action="{{ path('xplaya_admin_schema_field_edit', { entity: entity, field: field }) }}">
                 <div class="mb-3">
+                    <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
+                    <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
+                    <small class="form-hint">Si lo completás, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier tipo de campo. A diferencia del resto de este formulario, esto no toca ninguna columna ni valida datos ya guardados.</small>
+                </div>
+
+                <div class="mb-3">
                     <label for="field-default" class="form-label">Valor por defecto</label>
                     <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}" {% if noDbDefault %}disabled{% endif %}>
                     {% if noDbDefault %}

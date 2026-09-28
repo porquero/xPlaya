@@ -201,6 +201,12 @@
                                                 <a href="mailto:{{ value }}">{{ value }}</a>
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'url' -%}
                                                 <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
+                                            {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'whatsapp' -%}
+                                                {# B035: el valor se guarda tal cual lo tipeo el administrador (digitos/espacios/guiones/parentesis/"+" inicial, mismo regex permisivo que Telefono) - wa.me necesita solo digitos, asi que se lo despoja aca de los separadores que el validador si permite. #}
+                                                <a href="https://wa.me/{{ value|replace({' ': '', '-': '', '(': '', ')': '', '+': ''}) }}" target="_blank" rel="noopener">{{ value }}</a>
+                                            {%- elseif dateDisplayValues[cell.name] is defined and dateDisplayValues[cell.name][value] is defined -%}
+                                                {# B045: campo Date/Time/DateTime - texto ya formateado segun "/admin/settings" (Http\Controller\EntityDetailPageController::dateDisplayValues()); el <input> nativo del formulario de edicion sigue usando el value crudo, esto es solo para la vista. #}
+                                                {{ dateDisplayValues[cell.name][value] }}
                                             {%- elseif enumLabels[cell.name] is defined and enumLabels[cell.name][value] is defined -%}
                                                 {{ enumLabels[cell.name][value] }}
                                             {%- elseif relationLabels[cell.name] is defined -%}
@@ -234,16 +240,29 @@
                        el caso FK (canCreateChild, calculado en
                        EntityDetailPageController::relatedSections()) - una
                        relacion ManyToMany queda fuera de esta version. #}
-                    {% if section.canCreateChild %}
+                    {#- B048, pedido de Cristian: "los botones ... son
+                       opcionales segun contexto del proceso y relacion
+                       padre-hijo" - section.showCreateButton/
+                       showAttachButton ya resuelven la cadena completa
+                       (excepcion de esta relacion puntual, o si no el
+                       default global de la entidad hija - ver
+                       EntityDetailPageController::relatedSections()). No es
+                       un control de seguridad: section.canCreateChild
+                       sigue siendo el permiso real para "Nuevo", esto solo
+                       decide si el botón aparece cuando el permiso ya lo
+                       permite. #}
+                    {% if section.canCreateChild and section.showCreateButton %}
                         <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#create-child-modal-{{ section.name }}">
                             <i class="ti ti-plus"></i>
                             Nuevo {{ label(section.targetEntity, section.targetEntity) }}
                         </button>
                     {% endif %}
-                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}">
-                        <i class="ti ti-link"></i>
-                        Seleccionar registros relacionados
-                    </button>
+                    {% if section.showAttachButton %}
+                        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}">
+                            <i class="ti ti-link"></i>
+                            Seleccionar registros relacionados
+                        </button>
+                    {% endif %}
                 </div>
             </div>
             <div class="table-responsive">
@@ -370,33 +389,35 @@
             </div>
         {% endif %}
 
-        <div class="modal modal-blur fade" id="attach-modal-{{ section.name }}" tabindex="-1">
-            <div class="modal-dialog modal-dialog-centered">
-                <form method="post" action="{{ path('xplaya_entity_relation_attach', { type: type, id: id, relationName: section.name }) }}" class="modal-content relation-attach-form">
-                    <div class="modal-header">
-                        <h5 class="modal-title">Seleccionar {{ label(type ~ '.' ~ section.name) }}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body">
-                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_attach') }}">
-                        {# "Solo disponibles" activado por defecto -
-                           oculta lo que ya pertenece a OTRO registro de esta
-                           misma relación, para no reasignarlo sin querer. #}
-                        <div class="form-check form-switch mb-3">
-                            <input class="form-check-input relation-picker-only-unassigned" type="checkbox" role="switch" id="only-unassigned-{{ section.name }}" checked>
-                            <label class="form-check-label" for="only-unassigned-{{ section.name }}">Solo disponibles</label>
+        {% if section.showAttachButton %}
+            <div class="modal modal-blur fade" id="attach-modal-{{ section.name }}" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                    <form method="post" action="{{ path('xplaya_entity_relation_attach', { type: type, id: id, relationName: section.name }) }}" class="modal-content relation-attach-form">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Seleccionar {{ label(type ~ '.' ~ section.name) }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
-                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="Escribí para buscar...">
-                        <div class="mb-3 d-flex flex-wrap gap-2 relation-selected-chips" id="chips-{{ section.name }}"></div>
-                        <div class="list-group relation-picker-results"></div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primary">Seleccionar</button>
-                    </div>
-                </form>
+                        <div class="modal-body">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_attach') }}">
+                            {# "Solo disponibles" activado por defecto -
+                               oculta lo que ya pertenece a OTRO registro de esta
+                               misma relación, para no reasignarlo sin querer. #}
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input relation-picker-only-unassigned" type="checkbox" role="switch" id="only-unassigned-{{ section.name }}" checked>
+                                <label class="form-check-label" for="only-unassigned-{{ section.name }}">Solo disponibles</label>
+                            </div>
+                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="Escribí para buscar...">
+                            <div class="mb-3 d-flex flex-wrap gap-2 relation-selected-chips" id="chips-{{ section.name }}"></div>
+                            <div class="list-group relation-picker-results"></div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Seleccionar</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-        </div>
+        {% endif %}
     {% endfor %}
 
     <p class="mt-3">

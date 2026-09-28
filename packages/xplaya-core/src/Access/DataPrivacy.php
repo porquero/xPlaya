@@ -182,6 +182,17 @@ final class DataPrivacy implements DataPrivacyInterface
             FieldType::Int, FieldType::Decimal => 0,
             FieldType::Bool => false,
             FieldType::DateTime => '1970-01-01 00:00:00',
+            // B045: agregados EXPLICITAMENTE en vez de dejarlos caer en el
+            // `default` de abajo - a diferencia de un String/Text/Enum,
+            // donde el placeholder generico "[Anonymized:id]" sigue siendo
+            // un valor de columna valido, una columna DATE/TIME real
+            // rechazaria ese texto de lleno (error de MySQL/MariaDB al
+            // hacer el UPDATE) para cualquier campo Date/Time NOT NULL
+            // marcado personal - el mismo tipo de "trampa silenciosa" que
+            // este match, exhaustivo salvo por su propio default, no
+            // detecta solo con agregar un FieldType nuevo.
+            FieldType::Date => '1970-01-01',
+            FieldType::Time => '00:00:00',
             default => sprintf('[Anonymized:%s]', $id),
         };
     }

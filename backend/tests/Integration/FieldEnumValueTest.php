@@ -189,4 +189,146 @@ final class FieldEnumValueTest extends KernelTestCase
         $this->expectException(\LogicException::class);
         $this->synchronizer->addEnumValue('Vendor', 'status', 'not_started', 'No iniciada');
     }
+
+    /**
+     * SchemaSynchronizer::saveEnumValues() (B046) - el botón
+     * "Guardar" único de la pantalla "Valores" que reemplaza al POST por
+     * fila (renameEnumValueLabel() vía un controlador propio, retirado).
+     */
+    public function test_save_enum_values_updates_several_labels_in_one_call(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'not_started', 'No iniciada');
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'in_progress', 'En curso');
+
+        $values = $this->synchronizer->enumValuesForField('Vendor', 'status');
+        $notStartedId = $values[0]['id'];
+        $inProgressId = $values[1]['id'];
+
+        $this->synchronizer->saveEnumValues('Vendor', 'status', [
+            $notStartedId => 'Sin iniciar',
+            $inProgressId => '🔥 En curso',
+        ], '', '');
+
+        $options = $this->entities->get('Vendor')->fieldByLogicalName('status')->enumOptions;
+        self::assertSame('Sin iniciar', $options[0]->label);
+        self::assertSame('🔥 En curso', $options[1]->label);
+    }
+
+    public function test_save_enum_values_also_adds_a_new_value_in_the_same_call(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'not_started', 'No iniciada');
+        $valueId = $this->synchronizer->enumValuesForField('Vendor', 'status')[0]['id'];
+
+        $this->synchronizer->saveEnumValues('Vendor', 'status', [
+            $valueId => 'Sin iniciar',
+        ], 'done', 'Terminado');
+
+        $options = $this->entities->get('Vendor')->fieldByLogicalName('status')->enumOptions;
+        self::assertCount(2, $options);
+        self::assertSame('Sin iniciar', $options[0]->label);
+        self::assertSame('done', $options[1]->value);
+        self::assertSame('Terminado', $options[1]->label);
+    }
+
+    public function test_save_enum_values_leaves_unchanged_labels_untouched(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'not_started', 'No iniciada');
+        $valueId = $this->synchronizer->enumValuesForField('Vendor', 'status')[0]['id'];
+
+        $before = $this->connection->fetchAssociative(
+            'SELECT modified_at FROM xplaya_field_enum_value WHERE id = ?',
+            [$valueId],
+        );
+
+        // Manda la MISMA etiqueta que ya tenía - no debería tocar la fila.
+        $this->synchronizer->saveEnumValues('Vendor', 'status', [
+            $valueId => 'No iniciada',
+        ], '', '');
+
+        $after = $this->connection->fetchAssociative(
+            'SELECT modified_at FROM xplaya_field_enum_value WHERE id = ?',
+            [$valueId],
+        );
+
+        self::assertSame($before['modified_at'], $after['modified_at']);
+    }
+
+    public function test_save_enum_values_rejects_an_empty_label_without_writing_anything(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'not_started', 'No iniciada');
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'in_progress', 'En curso');
+
+        $values = $this->synchronizer->enumValuesForField('Vendor', 'status');
+        $notStartedId = $values[0]['id'];
+        $inProgressId = $values[1]['id'];
+
+        try {
+            $this->synchronizer->saveEnumValues('Vendor', 'status', [
+                $notStartedId => 'Sin iniciar',
+                $inProgressId => '   ',
+            ], '', '');
+            self::fail('Expected an InvalidArgumentException.');
+        } catch (\InvalidArgumentException) {
+            // esperado
+        }
+
+        // Ni siquiera la etiqueta válida ($notStartedId) debería haberse
+        // escrito - todo se valida antes de tocar la base.
+        $options = $this->entities->get('Vendor')->fieldByLogicalName('status')->enumOptions;
+        self::assertSame('No iniciada', $options[0]->label);
+        self::assertSame('En curso', $options[1]->label);
+    }
+
+    public function test_save_enum_values_rejects_a_duplicate_new_value_without_writing_the_label_changes(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'not_started', 'No iniciada');
+        $valueId = $this->synchronizer->enumValuesForField('Vendor', 'status')[0]['id'];
+
+        try {
+            $this->synchronizer->saveEnumValues('Vendor', 'status', [
+                $valueId => 'Sin iniciar',
+            ], 'not_started', 'Duplicado');
+            self::fail('Expected a LogicException.');
+        } catch (\LogicException) {
+            // esperado
+        }
+
+        $options = $this->entities->get('Vendor')->fieldByLogicalName('status')->enumOptions;
+        self::assertCount(1, $options);
+        self::assertSame('No iniciada', $options[0]->label);
+    }
+
+    public function test_save_enum_values_rejects_a_value_id_that_does_not_belong_to_the_field(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addField('Vendor', 'priority', 'priority', FieldType::Enum, nullable: true);
+        $this->synchronizer->addEnumValue('Vendor', 'priority', 'high', 'Alta');
+        $priorityValueId = $this->synchronizer->enumValuesForField('Vendor', 'priority')[0]['id'];
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->saveEnumValues('Vendor', 'status', [
+            $priorityValueId => 'Lo que sea',
+        ], '', '');
+    }
+
+    public function test_save_enum_values_on_a_deprecated_field_is_rejected(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'not_started', 'No iniciada');
+        $valueId = $this->synchronizer->enumValuesForField('Vendor', 'status')[0]['id'];
+
+        $this->connection->executeStatement(
+            "UPDATE xplaya_field_definition SET deprecated = 1 WHERE column_name = 'status'",
+        );
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->saveEnumValues('Vendor', 'status', [
+            $valueId => 'Sin iniciar',
+        ], '', '');
+    }
 }
