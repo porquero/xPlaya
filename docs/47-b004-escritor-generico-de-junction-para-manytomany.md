@@ -216,6 +216,17 @@ ALTER TABLE xplaya_relation_definition
   "registros relacionados" ni botón de attach/detach** — a propósito, ver
   "Por qué esta arquitectura" arriba (`RelationDefinition::$isManaged`). Ya
   tienen su propia pantalla dentro del alta/edición de `User`.
+
+  **Corrección (reportado en vivo por Cristian, probando el CRUD de
+  `Role`):** esta última frase era cierta solo para `teams` — `User.roles`
+  quedó DECLARADO como no-administrado (correcto, evita la segunda ruta de
+  escritura) pero nunca ganó el mecanismo dedicado que este párrafo daba
+  por hecho; `HumanUserGatewayInterface` tenía `replaceUserTeams()` pero
+  ningún `replaceUserRoles()`, así que asignar un rol a un usuario no tenía
+  NINGÚN camino salvo SQL directo. Se agregó `replaceUserRoles()` (mismo
+  gateway, mismo shape que `replaceUserTeams()`) y una sección "Roles" en
+  `entity/_user_extra_fields.html.twig`, mismo picker multi-chip que
+  "Equipos" - ver la entrada correspondiente en `ESTADO.md`.
 - **El picker "Solo disponibles"/exclusión de ya-relacionados
   (`searchLabel()` con `excludeRelatedToType`/`onlyUnassignedTo`) no filtra
   nada para una relación `ManyToMany`** — esos dos mecanismos dependen de

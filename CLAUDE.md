@@ -161,6 +161,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | B046: pantalla "Valores" de un campo Lista pasa de TRES botones "Guardar" (uno por fila más "Agregar valor", aparte de "Origen de las opciones") a UNO solo - Cristian encontró en vivo la confusión real que eso generaba (creyó que se "borraba" una etiqueta con emoji al guardar, y era el botón equivocado) | `Admin/SchemaSynchronizer.php::saveEnumValues()` (nuevo, valida TODO antes de escribir nada, solo escribe etiquetas que cambiaron), `Http/Controller/SchemaFieldEnumValuesPageController.php` (POST ahora "guarda todo"), `Http/Controller/SchemaFieldEnumValueEditController.php` (borrado, ya no lo llama nada), `Resources/config/services.yaml`, `Resources/views/admin/schema/field_enum_values.html.twig` (un solo `<form>`, "Borrar" vía `formaction`/`name="_csrf_token"` por botón, mismo patrón que B031/B033, nunca un `<form>` anidado) |
 | B047: el ícono "?" de texto de ayuda (B044) en el formulario de alta/edición de un registro desalineaba horizontalmente la etiqueta (y por lo tanto el input, una fila más abajo) de un campo CON helpText respecto a sus vecinos SIN helpText en la misma fila del layout - Cristian lo encontró con captura | `Resources/views/entity/_form_fields.html.twig` (macro `help_icon()`: el botón se pinta SIEMPRE ahora, con `visibility: hidden` en vez de omitirse cuando no hay `helpText`, para que la etiqueta ocupe siempre la misma altura) |
 | B048: botones "Nuevo {hijo}"/"Seleccionar registros relacionados" del panel de registros relacionados pasan a ser opcionales - default GLOBAL por entidad hija en layout/small-list, más excepción puntual por relación padre-hijo en un apartado nuevo, "Botones de relaciones" (docs/72) | `Access/Meta/{Layout,RelationDefinition}.php`, `Access/Contract/{SmallListLayoutGatewayInterface,RelationButtonLayoutGatewayInterface}.php`, `Infrastructure/Persistence/{PdoSmallListLayoutGateway,PdoRelationButtonLayoutGateway}.php`, `Schema/CompositeEntityMetaProvider.php` (`withSmallListButtonDefaults()`/`withRelationButtonOverrides()`), `Admin/SchemaSynchronizer.php::setSmallListColumns()`/`setRelationButtonLayout()`, `Http/Controller/{SchemaEntityLayoutSmallListPageController,SchemaEntityLayoutRelationsPageController,EntityDetailPageController}.php`, `Resources/config/services.yaml`, `Resources/views/admin/schema/{entity_layout_small_list,entity_layout_relations,entity_detail}.html.twig`, `Resources/views/entity/detail.html.twig` |
+| B015: exportar registros a CSV desde el listado - primer permiso global de los 6 pendientes con función propia (`GlobalPermission::Export`, ahora `isEnforced()`), mismas columnas/búsqueda/ACL que el listado, en lotes para no cargar todo en memoria (docs/73) | `Access/Permission/GlobalPermission.php::isEnforced()`, `Http/Controller/{EntityExportController,EntityListPageController}.php`, `Resources/config/services.yaml`, `Resources/views/entity/list.html.twig` |
 | Catálogo de valores para campos `Enum` administrados, B007 (docs/43) | `Access/Meta/FieldEnumOption.php`, `Access/Contract/FieldEnumValueGatewayInterface.php`, `Infrastructure/Persistence/PdoFieldEnumValueGateway.php`, `Access/Exception/InvalidEnumValueException.php`, `Access/RowMapper.php::assertEnumValue()`, `Schema/DbEntityMetaProvider.php::enumOptionsByEntity()`, `Admin/SchemaSynchronizer.php::addEnumValue()`/`renameEnumValueLabel()`/`deleteEnumValue()`/`enumValuesForField()`, `Http/Controller/SchemaFieldEnumValue{s,Edit,Delete}*Controller.php`, `Resources/views/admin/schema/field_enum_values.html.twig` |
 | Marcar un campo como obligatorio también desde la edición, con backfill de filas en NULL (docs/44) — motor dormido, sin pantalla que lo exponga desde docs/45 | `Access/Contract/SchemaGatewayInterface.php::backfillNullColumn()`, `Infrastructure/Persistence/SchemaGateway.php`, `Admin/SchemaSynchronizer.php::editField()` |
 | "Requerido" como regla de negocio, separada de NOT NULL, con valor de respaldo opcional (docs/45) | `Access/Meta/FieldDefinition.php` (`$required`/`$requiredDefault`), `Access/Contract/{EntityDefinitionGatewayInterface,SchemaGatewayInterface}.php`, `Infrastructure/Persistence/SchemaGateway.php::updateFieldRequired()`, `Access/Exception/RequiredFieldMissingException.php`, `Access/RowMapper.php::toColumns()` (`enforceMissingRequired`), `Access/DataAccess.php::create()`/`update()`, `Admin/SchemaSynchronizer.php::setFieldRequired()`, `Http/EventListener/ApiExceptionListener.php`, `Http/Controller/Schema{Add,Edit}FieldPageController.php`, `Resources/views/admin/schema/{field_new,field_edit}.html.twig` |
@@ -1427,6 +1428,210 @@ justificación). Documentado en docs/72. Falta que corras la migración
 default global en layout/small-list y la excepción puntual en "Botones
 de relaciones".
 
+También implementado (B015, docs/73): "Continúa con B015" — el
+backlog nombraba 6 permisos globales sin aplicar (`user`, `export`,
+`massUpdate`, `groupEmailAccount`, `followerManagement`, `message`),
+ninguno con función propia que gobernar todavía (se descartó
+puntualmente que B031/B033 ya satisficieran `massUpdate`: sus
+acciones masivas reusan ACL fila por fila de `DataAccess::update()`/
+`delete()`, nunca una escritura masiva privilegiada). Presentada la
+elección a Cristian entre construir Exportar, Actualización masiva
+genérica, otro de los seis, o dejarlo en backlog, eligió **Exportar
+registros**.
+
+`Http\Controller\EntityExportController` nuevo (`GET /entities/
+{type}/export`): mismo `DataAccess::list()`, misma búsqueda ('q') y
+mismas columnas (`layout/list`) que `EntityListPageController` ya usa
+para la pantalla — sin su límite de página (`MAX_LIMIT`), recorrido en
+lotes de 500 filas hacia un `StreamedResponse`/`fputcsv()`, para no
+traer una tabla completa a memoria de una consulta. Duplica a
+propósito (mismo criterio de siempre entre "vistas" del módulo
+`Http\Controller`) los cuatro métodos de resolución de etiqueta que
+`EntityListPageController` ya tenía — `enumLabels`/`enumSourceLabels`/
+`relationLabels`/`dateDisplayValues` — recalculando los tres últimos
+POR LOTE porque deduplican por valor único dentro de las filas que
+reciben; no duplica `fieldFormats()` (teléfono/email/url) porque en
+CSV no hay links, el texto de la celda es el mismo con o sin formato.
+CSV con BOM UTF-8 y separador `;` (Excel en configuración regional
+español/latinoamericana usa la coma como separador decimal).
+
+El único permiso nuevo aplicado es `GlobalPermission::Export`
+(`isEnforced()` pasa a `true`) — chequeado con el mismo patrón que
+`EntityCreatePageController::applyUserExtras()` ya usa para
+`ROLE_ADMIN`: `Symfony\...\Security\Core\Exception\
+AccessDeniedException` (la de Symfony), 403 automático sin listener.
+`EntityListPageController` gana `canExport` (misma pregunta,
+duplicada a propósito, que el propio controlador de exportación
+vuelve a hacer al servir el archivo) y `entity/list.html.twig` un
+botón "Exportar" en `page_actions`, junto a "Nuevo", que conserva la
+búsqueda activa. Sin migración nueva — el permiso y
+`role_permission_global` ya existían, declarados sin aplicar desde el
+diseño original del catálogo (docs/09). A propósito el seed NO le da
+`export` a ningún rol, ni Administrator: sumar esa fila rompía dos
+tests existentes de `GlobalPermissionTest` (uno fija que Administrator
+no tiene `export` declarado en absoluto; el otro inserta su propia fila
+`role-admin`/`export` y esperaría chocar con la clave única
+`uq_role_permission_global` si el seed ya la tuviera) — activarlo por
+rol es una acción de configuración de Cristian desde
+`/admin/permissions/roles/{role}`, no algo que este cambio deba decidir.
+Documentado en docs/09 (tabla "Aplicado hoy" y nueva sección `export`)
+y docs/73. Verificado con `php -l`, balance Twig, barrido Regla 14 y
+`git status`. Falta activar `export` para el/los roles que
+corresponda, escribir el test de integración (403 sin permiso, CSV
+correcto, paginado por lotes sin perder/duplicar filas) contra
+`phpunit`/kernel real, y que confirmes en el navegador la descarga.
+
+Fix en vivo aparte (reportado por Cristian probando el CRUD de
+`Role`): crear un rol dejando `isSynthetic`/`grantsFullEntityAccess`
+SIN tildar tiraba `Incorrect integer value: '' for column
+'is_synthetic'`; tildarlo sí guardaba. Causa raíz confirmada leyendo
+el propio código de Doctrine DBAL: `RowMapper::toColumns()` entrega un
+`bool` PHP correcto, pero `Connection::insert()`/`update()` sin un
+array `$types` explícito bindea todo con `ParameterType::STRING`
+(`Connection::bindParameters()`) — `(string) false` es `''`, que
+MariaDB en modo estricto rechaza para `TINYINT(1) NOT NULL`; `(string)
+true` es `'1'`, por eso solo fallaba sin tildar. Fix en
+`Infrastructure/Persistence/DbalEntityGateway::insert()`/`update()`:
+castea cualquier `bool` de `$columns` a `int` antes de pasarlo a
+Doctrine. Es el único punto de escritura del motor genérico al que le
+faltaba este cast — los demás gateways de SQL a mano ya lo hacían a
+mano antes de `execute()`. Nunca había aparecido antes porque
+`Role.isSynthetic`/`grantsFullEntityAccess` son los primeros campos
+`Bool` `Standard` donde dejar "No" por defecto al crear es lo normal.
+
+También en vivo, gap real detectado explicando el motor de
+permisos: no existía NINGÚN camino (ni UI ni consola) para asignar un
+Role a un User — el panel genérico de "registros relacionados" lo
+excluye a propósito (`RelationDefinition::$isManaged=false`, B004) y
+el mecanismo dedicado que docs/47 daba por hecho ("ya tienen su
+propia pantalla, igual que Equipos") nunca se construyó para roles —
+`HumanUserGatewayInterface` tenía `replaceUserTeams()` pero ningún
+`replaceUserRoles()`. Confirmado con Cristian, se construyó ahora,
+mismo patrón que Equipos: `replaceUserRoles()` nuevo (mismo
+delete-then-selective-upsert transaccional que `replaceUserTeams()`,
+sobre `user_role`), sección "Roles" nueva en
+`entity/_user_extra_fields.html.twig` (mismo picker multi-chip,
+`data-target-entity="Role"`), escrita desde
+`applyUserExtras()` de Create/Edit junto a Equipos, y `userRoles()`
+nuevo en `EntityEditPageController` para precargar los chips. Doc
+corregido en docs/47 (la afirmación de que `User.roles` "ya tenía su
+propia pantalla" no era cierta).
+
+"Continúa con B005" (docs/74): el backlog lo tenía anotado como
+"`Uno a Uno` y self-relations" — como son dos features independientes
+se le presentaron a Cristian por separado y eligió **self-relations
+primero**. `Admin\SchemaSynchronizer::createRelation()`/
+`createManyToManyRelation()` ya no rechazan una self-relation ni una
+segunda relación entre el mismo par (los dos chequeos que lo impedían,
+"el caso simple primero" de docs/20, se sacaron); se agregó un guarda
+nuevo y específico: los dos nombres de una self-relation no pueden
+coincidir (si no, las dos `RelationDefinition` que genera la fila, al
+caer sobre la MISMA entidad, se pisarían en silencio —
+`EntityMeta::relation()` es una búsqueda lineal por nombre). Antes de
+sacar la restricción se investigó todo lo que dependía de ella para no
+introducir un bug silencioso, y apareció uno real:
+`DataAccess::fkColumnFor()` (la columna FK que `relate()` filtra para
+un `HasMany` sin junction) buscaba por tipo+entidad destino, ambiguo en
+cuanto una entidad tiene dos self-relations — se corrigió agregando
+`RelationDefinition::$counterpartName` (la relación recíproca EXACTA de
+la misma fila de `xplaya_relation_definition`), así `relate()` ya no
+adivina entre candidatos (mismo motivo llevó a corregir
+`CompositeEntityMetaProvider::withRelationButtonOverrides()`, que
+reconstruía un `RelationDefinition` sin `$counterpartName` al pisar sus
+dos flags de botón, B048). El picker de `searchLabel()`
+(`excludingAlreadyRelated()`/`onlyUnassignedTo()`, que solo recibe un
+tipo de entidad, nunca el nombre de una relación puntual) se queda con
+la búsqueda ambigua de antes pero ahora la rechaza explícitamente
+(`fkColumnForType()`) en vez de adivinar, degradando a una búsqueda sin
+filtrar — arreglarlo del todo requeriría hacer viajar el nombre de la
+relación por la URL/JS del picker, fuera de alcance de esta ronda.
+`SchemaSynchronizer::deleteRelation()` cambió de identificar la
+relación por PAR de entidades a identificarla por (entidad, nombre) —
+el par dejó de ser suficiente una vez que puede haber más de una
+relación entre las mismas dos entidades (`RelationGatewayInterface::
+findByName()` nuevo, `existsBetween()` eliminado por quedarse sin
+ningún llamador). Migración `database/migraciones/73-*.sql` saca el
+`UNIQUE KEY uq_relation_definition_pair` de `xplaya_relation_definition`.
+Tests nuevos en `SchemaSynchronizerTest` (self-relation permitida,
+mismo nombre rechazado, segunda relación entre el mismo par permitida,
+borrado por nombre desde cualquiera de los dos lados, y el test de
+regresión clave: dos self-relations sobre la misma entidad resuelven
+cada una su propia columna FK sin cruzarse) y los dos dobles de
+`RelationGatewayInterface` en `CompositeEntityMetaProviderTest`
+actualizados a la interfaz nueva. Verificado con `php -l`, barrido
+Regla 14 y `git status` — no se pudo correr `phpunit` real desde esta
+sesión (sin PHP en el entorno del bridge), así que falta correrlo antes
+de dar esto por cerrado, además de la migración 73 contra la base real
+y probar en el navegador. `Uno a Uno` (la otra mitad de docs/20 §5)
+queda para una ronda aparte, por elección de Cristian.
+
+Siguiendo docs/74, Cristian probó el flujo real en el navegador y
+reportó que el desplegable "entidad relacionada" de
+`/admin/schema/entities/{Entity}/relations/new` no dejaba elegir la
+propia entidad — `SchemaAddRelationPageController` armaba esa lista con
+un filtro `$name !== $entity` escrito para la restricción "sin
+self-relations" de antes de B005, nunca actualizado. Se sacó el
+filtro. Probando el flujo completo apareció además un gap real que el
+primer pase de B005 había dado por resuelto sin verificar en el
+navegador: la self-relation Muchos a Muchos (`createManyToManyRelation()`)
+sigue sin funcionar — `JunctionNaming::columnFor()` deriva el nombre de
+columna de la tabla puente del nombre de ENTIDAD, nunca de relación, así
+que las dos columnas de una self-relation siempre colisionan
+(`articulo_id`/`articulo_id`); el guarda `$columnA === $columnB` (ya
+existía) lo rechaza con un mensaje claro, así que no es un bug
+silencioso, pero el test que afirmaba lo contrario estaba mal y se
+corrigió. Uno a Muchos/Muchos a Uno (lo que docs/74 pedía probar) sí
+queda resuelto del todo; Muchos a Muchos consigo misma queda anotado
+como deuda técnica en docs/74.
+
+"Bien, vamos con la relación Uno a Uno" (docs/75): la segunda mitad de
+B005. Cristian eligió mostrar el lado recíproco como **campo simple,
+como BelongsTo** (frente a reusar el panel de "registros relacionados"
+que `HasMany`/`ManyToMany` ya tienen). Técnicamente, Uno a Uno es la
+MISMA columna FK que Uno a Muchos/Muchos a Uno (mismo `BelongsTo`, mismo
+picker, mismo formulario) más una restricción `UNIQUE` encima - lo
+único genuinamente nuevo es `RelationType::HasOne` (para que el detalle
+sepa que este lado es un campo, no un panel), `SchemaGatewayInterface::
+addUniqueKey()` (`ALTER TABLE ... ADD UNIQUE KEY` sobre una columna que
+ya existe - no había mecanismo para esto), y `SchemaSynchronizer::
+createOneToOneRelation()` (hermano de `createRelation()`: mismos
+guardas, más la UNIQUE después de provisionar la columna FK,
+`RelationGatewayInterface::insertOneToOne()` con
+`relation_type = 'OneToOne'`). `CompositeEntityMetaProvider::buildAll()`
+suma una rama para esa fila (lado `many_entity`: `BelongsTo` idéntico a
+`ManyToOne`; lado `one_entity`: `HasOne` en vez de `HasMany`, mismo
+`$counterpartName`); `DataAccess::relate()` extiende su condición de
+`HasMany` sin junction para incluir también `HasOne` - se resuelve
+exactamente igual (`relateViaForeignKey()`), la UNIQUE de la base es la
+que garantiza a lo sumo un resultado, `relate()` ni se entera. Para
+mostrar el campo, `EntityDetailPageController::oneToOneFields()` es
+nuevo (no podía reusar `relationLabels()`: un `BelongsTo` lee su valor
+de `$row` porque la columna vive en ESTA entidad, un `HasOne` no tiene
+columna propia - vive del lado `BelongsTo`, en la OTRA entidad - así
+que hace falta una consulta `relate()` con `limit:1`, el mismo patrón
+de "una fila con un filtro" que `relatedSections()` ya usa para
+`HasMany`/`ManyToMany`); se muestra en una franja fija nueva de
+`entity/detail.html.twig`, nunca dentro del layout configurable (que
+solo conoce columnas físicas, y `HasOne` no tiene ninguna - mismo
+criterio de "no configurable" que ya rige el panel de registros
+relacionados). El formulario de alta de relación suma dos direcciones
+espejadas (`oneToOneAsMany`/`oneToOneAsOne`, mismo patrón que
+`manyToOne`/`oneToMany`). Sin ninguna migración SQL: a diferencia de
+self-relations (sacaba un `UNIQUE KEY` global) o Muchos a Muchos (crea
+una tabla puente), Uno a Uno no toca el esquema global - cada `UNIQUE`
+es una `ALTER TABLE` por relación, disparada al crearla.
+`HasOne`/`HasMany` ya eran invisibles para los formularios de
+alta/edición sin ningún cambio (solo `BelongsTo` recibe tratamiento
+especial ahí) - no hizo falta ningún guarda nuevo para que Uno a Uno no
+sea editable desde el lado recíproco. Tests nuevos en
+`SchemaSynchronizerTest` (creación, self-relation con nombre repetido
+rechazada, restricción UNIQUE verificada contra la base real vía `SHOW
+INDEX`, `relate()` resolviendo el lado `HasOne` vacío y con un
+registro). Verificado con `php -l`, balance Twig, `node --check` sobre
+`app.js`, barrido Regla 14 y `git status` - de nuevo sin poder correr
+`phpunit` real desde esta sesión (sin PHP en el entorno del bridge);
+falta correrlo, y probar en el navegador.
+
 También implementado (docs/15): **plantilla visual Tabler** (MIT,
 https://tabler.io) sobre todas las pantallas — login, dashboard y el
 CRUD humano de registros de docs/14. Traída sin Node vía `bin/console
@@ -2306,14 +2511,19 @@ limpiarse solo el item de menú de una entidad que se borra (no existe
 anidarse dentro de otro (docs/28: dos niveles nada más, a propósito).
 El
 Entity Manager real (docs/17, docs/20) cubre crear entidad, agregar campo,
-declarar una relación Uno a Muchos/Muchos a Uno, y editar/borrar una
+declarar una relación Uno a Muchos/Muchos a Uno (docs/20), Muchos a Muchos
+(docs/47, B004, incluidas self-relations desde docs/74, B005), Uno a Uno
+(docs/75, B005 - self-relations, Muchos a Muchos y Uno a Uno completan
+las tres formas que docs/20 §0.1 había dejado fuera, salvo la self-relation
+Muchos a Muchos consigo misma, ver más abajo), y editar/borrar una
 entidad, campo o relación ya creados (docs/30 — editar acotado a lo que
 regla 11 permite: valor por defecto, dato personal, relajar NOT NULL a
-anulable; borrar siempre lógico, regla 9, sin cascada) y cambio de tipo de
-campo vía web (docs/31, sobre el mismo *expand and contract* de docs/10
-§8); falta reactivar algo borrado (docs/30 §0.4), catálogo de valores para
-`Enum`, y relaciones Muchos a Muchos/Uno a Uno o con self-relations
-(docs/20 §5).
+anulable; borrar siempre lógico, regla 9, sin cascada) y cambio de tipo
+de campo vía web (docs/31, sobre el mismo *expand and contract* de
+docs/10 §8); falta reactivar algo borrado (docs/30 §0.4), catálogo de
+valores para `Enum`, y la self-relation Muchos a Muchos consigo misma
+(deuda técnica, docs/74 - `JunctionNaming::columnFor()` deriva la
+columna del nombre de entidad, nunca de relación).
 De `SchemaSynchronizer` (docs/10 §6, §8): concurrencia entre instancias
 distintas (el lock de docs/10 §8 es de una sola instancia contra sí misma),
 rollback más allá de que `failed` sea terminal, un destino `NOT NULL` en

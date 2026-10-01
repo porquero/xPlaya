@@ -134,7 +134,7 @@ final class DbalEntityGateway implements EntityGatewayInterface
 
     public function insert(string $table, array $columns): void
     {
-        $this->connection->insert($table, $columns);
+        $this->connection->insert($table, self::castBooleansForStorage($columns));
     }
 
     public function update(string $table, string $id, array $columns): void
@@ -143,7 +143,46 @@ final class DbalEntityGateway implements EntityGatewayInterface
             return;
         }
 
-        $this->connection->update($table, $columns, ['id' => $id]);
+        $this->connection->update($table, self::castBooleansForStorage($columns), ['id' => $id]);
+    }
+
+    /**
+     * Bug reportado en vivo por Cristian (al crear un Role dejando
+     * `isSynthetic`/`grantsFullEntityAccess` sin tildar): un PHP `false`
+     * llega hasta acá tal cual desde RowMapper::toColumns() (un campo
+     * Bool en 'no' es simplemente `false`, nunca una cadena) porque ese
+     * es el tipo lógico correcto - pero Connection::insert()/update() de
+     * Doctrine, sin un array $types explícito, bindea cada valor con
+     * ParameterType::STRING (ver Connection::bindParameters()), y ligar
+     * un `false` PHP como STRING lo convierte en '' antes incluso de
+     * llegar al driver PDO. Con la columna física `TINYINT(1) NOT NULL`
+     * en modo estricto de MariaDB, eso revienta con "Incorrect integer
+     * value: '' for column ...". `true` no lo sufre porque `(string) true`
+     * es '1', un entero válido - por eso el bug solo aparecía al dejar el
+     * checkbox SIN tildar, nunca al tildarlo.
+     *
+     * Ningún otro gateway de este motor pisa este problema porque todos
+     * los demás (PdoRelationButtonLayoutGateway, PdoSmallListLayoutGateway,
+     * RolePermissionAdminGateway, ...) escriben SQL a mano con PDO directo
+     * y ya castean sus propios booleanos a int antes de bindValue/execute()
+     * - acá es la única escritura del motor genérico (DataAccess::create()/
+     * update(), para CUALQUIER entidad y CUALQUIER campo Bool Standard) que
+     * pasaba un array crudo a un helper de conveniencia de Doctrine sin
+     * castear nada, así que es el punto correcto para el fix: uno solo,
+     * en el límite físico con la base, en vez de en cada llamador.
+     *
+     * @param array<string, mixed> $columns
+     * @return array<string, mixed>
+     */
+    private static function castBooleansForStorage(array $columns): array
+    {
+        foreach ($columns as $column => $value) {
+            if (is_bool($value)) {
+                $columns[$column] = (int) $value;
+            }
+        }
+
+        return $columns;
     }
 
     public function softDelete(string $table, string $id): void

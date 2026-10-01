@@ -428,10 +428,14 @@ final class DataAccess implements DataAccessInterface
         // FK column that the reciprocal BelongsTo relation put on
         // $targetMeta). Previously, this second case was an
         // unconditional throw - nothing ever called relate() on this kind
-        // of relation, because there was no picker/panel yet.
-        if ($relation->type === RelationType::HasMany && $relation->viaTable === null) {
+        // of relation, because there was no picker/panel yet. B005: HasOne
+        // (createOneToOneRelation()) is resolved by the exact same filter -
+        // it never has a junction table either, the only difference is a
+        // UNIQUE constraint on that FK column that this query never has to
+        // know about, since it simply never sees more than one matching row.
+        if (($relation->type === RelationType::HasMany || $relation->type === RelationType::HasOne) && $relation->viaTable === null) {
             [$rows, $total] = $this->relateViaForeignKey(
-                $sourceEntityType, $targetMeta, $sourceId, $targetPredicate, $orderBy, $criteria,
+                $relation, $targetMeta, $sourceId, $targetPredicate, $orderBy, $criteria,
             );
         } else {
             [$rows, $total] = match ($relation->type) {
@@ -502,14 +506,14 @@ final class DataAccess implements DataAccessInterface
      * @return array{0: array<int, array<string, mixed>>, 1: int}
      */
     private function relateViaForeignKey(
-        string $sourceEntityType,
+        RelationDefinition $relation,
         EntityMeta $targetMeta,
         string $sourceId,
         ScopePredicate $targetPredicate,
         array $orderBy,
         QueryCriteria $criteria,
     ): array {
-        $filters = [$this->fkColumnFor($targetMeta, $sourceEntityType) => $sourceId];
+        $filters = [$this->fkColumnFor($targetMeta, $relation) => $sourceId];
 
         return [
             $this->gateway->fetchRows(
@@ -520,27 +524,64 @@ final class DataAccess implements DataAccessInterface
     }
 
     /**
-     * Finds, on $targetMeta, the physical FK column that points back at
-     * $sourceEntityType - the column createRelation() created
-     * alongside the reciprocal BelongsTo RelationDefinition it always adds
-     * to the "many" side. Safe to assume there is at most one: the schema
-     * refuses a second relation between the same pair of entities in
-     * either direction, so at most one BelongsTo on $targetMeta can ever
-     * target $sourceEntityType.
+     * Finds, on $targetMeta, the physical FK column that a HasMany/HasOne
+     * relation's RECIPROCAL BelongsTo put there - resolved directly by
+     * $relation->counterpartName (the reciprocal relation's own name from
+     * the same xplaya_relation_definition row), never by searching
+     * $targetMeta for "the" BelongsTo that matches type+targetEntity. That
+     * search used to be safe pre-B005, when the schema refused a second
+     * relation between the same pair of entities in either direction - a
+     * self-relation with two names (e.g. "padre"/"revisor" on the same
+     * entity) or any second relation between the same pair makes it
+     * genuinely ambiguous, so this never guesses between candidates. See
+     * fkColumnForType() for the one caller that still has to search by
+     * type (it never has a specific relation name to work from) and
+     * rejects ambiguity explicitly instead.
      */
-    private function fkColumnFor(EntityMeta $targetMeta, string $sourceEntityType): string
+    private function fkColumnFor(EntityMeta $targetMeta, RelationDefinition $relation): string
     {
-        foreach ($targetMeta->relations as $candidate) {
-            if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $sourceEntityType) {
-                return $targetMeta->columnFor($candidate->name . 'Id');
-            }
+        if ($relation->counterpartName === null) {
+            throw new \LogicException(sprintf(
+                'La relacion "%s" en "%s" no tiene un nombre de contraparte registrado - relate() no puede resolver su columna FK.',
+                $relation->name,
+                $targetMeta->name,
+            ));
         }
 
-        throw new \LogicException(sprintf(
-            '"%s" has no BelongsTo relation pointing back at "%s" - relate() cannot resolve the foreign key column.',
-            $targetMeta->name,
-            $sourceEntityType,
+        return $targetMeta->columnFor($relation->counterpartName . 'Id');
+    }
+
+    /**
+     * Mismo objetivo que fkColumnFor(), pero para excludingAlreadyRelated()/
+     * onlyUnassignedTo(): el picker (EntityPickerSearchController) solo les
+     * pasa un TIPO de entidad (excludeRelatedToType), nunca el nombre de
+     * una relacion puntual - hacerlo pasar el nombre exacto significaria
+     * tocar tambien la URL/JS del picker, fuera de alcance de B005. Sigue
+     * resolviendo por tipo+direccion como antes, pero ahora rechaza
+     * explicitamente la ambiguedad (mas de un candidato) en vez de adivinar
+     * el primero que encuentre en silencio: self-relations y relaciones
+     * multiples entre el mismo par (B005) hacen que esa ambiguedad sea
+     * real. Los dos llamadores ya degradan a busqueda sin filtrar ante
+     * \LogicException (mismo catch de siempre en searchLabel()).
+     */
+    private function fkColumnForType(EntityMeta $targetMeta, string $sourceEntityType): string
+    {
+        $matches = array_values(array_filter(
+            $targetMeta->relations,
+            static fn (RelationDefinition $candidate): bool => $candidate->type === RelationType::BelongsTo
+                && $candidate->targetEntity === $sourceEntityType,
         ));
+
+        if (count($matches) !== 1) {
+            throw new \LogicException(sprintf(
+                '"%s" tiene %d relacion(es) BelongsTo hacia "%s" - se necesita exactamente una para no adivinar.',
+                $targetMeta->name,
+                count($matches),
+                $sourceEntityType,
+            ));
+        }
+
+        return $targetMeta->columnFor($matches[0]->name . 'Id');
     }
 
     /** @return array{0: array<int, array<string, mixed>>, 1: int} */
@@ -644,7 +685,7 @@ final class DataAccess implements DataAccessInterface
      */
     private function excludingAlreadyRelated(EntityMeta $meta, string $relatedType, string $relatedId, ?QueryFragment $existing): QueryFragment
     {
-        $column = $meta->table . '.' . $this->fkColumnFor($meta, $relatedType);
+        $column = $meta->table . '.' . $this->fkColumnForType($meta, $relatedType);
 
         return $this->combineScope(
             $existing,
@@ -664,7 +705,7 @@ final class DataAccess implements DataAccessInterface
      */
     private function onlyUnassignedTo(EntityMeta $meta, string $relatedType, ?QueryFragment $existing): QueryFragment
     {
-        $column = $meta->table . '.' . $this->fkColumnFor($meta, $relatedType);
+        $column = $meta->table . '.' . $this->fkColumnForType($meta, $relatedType);
 
         return $this->combineScope($existing, sprintf('%s IS NULL', $column));
     }

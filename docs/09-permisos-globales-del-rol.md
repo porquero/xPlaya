@@ -1,7 +1,7 @@
 ---
 title: Permisos globales del rol — el tercer eje
 fecha: 2026-09-01
-estado: mecanismo implementado y verificado; "assignment" y "dataPrivacy" están aplicados
+estado: mecanismo implementado y verificado; "assignment", "dataPrivacy" y "export" (docs/73, B015) están aplicados
 ---
 
 # La regla que unifica los tres ejes
@@ -33,7 +33,7 @@ Los ocho parámetros están declarados en `Domain/Permission/GlobalPermission.ph
 | `assignment` | all · team · no | **sí** |
 | `user` | all · team · no | no |
 | `dataPrivacy` | yes · no | **sí** |
-| `export` | yes · no | no |
+| `export` | yes · no | **sí** (docs/73, B015) |
 | `massUpdate` | yes · no | no |
 | `groupEmailAccount` | yes · no | no |
 | `followerManagement` | yes · no | no |
@@ -70,6 +70,12 @@ Gobierna las dos operaciones de docs/08 §2: `viewPersonalData()` y `anonymizePe
 
 Sigue concedido solo a Administrator en el seed. Ley 21.719 (Chile) fue la que definió que el borrado es anonimización, no eliminación real, y que cada operación queda auditada — ver docs/08 §2 para el resto de las decisiones.
 
+# `export`, el tercer aplicado
+
+(B015, docs/73) Gobierna `Http\Controller\EntityExportController` (`GET /entities/{type}/export`): el CSV descargable de un listado, con la misma búsqueda ('q'), el mismo ACL de fila/campo y las mismas columnas de `layout/list` que ya usa la pantalla `/entities/{type}` - la única pregunta nueva que este permiso agrega es si al actor se le permite sacar esos datos del sistema como archivo, algo que ni el acceso de Lectura ni ningún otro permiso de entidad responde. Ver docs/73 para el resto del diseño (paginado en lotes, formato del CSV).
+
+A propósito, el seed NO le da `export` a ningún rol, ni siquiera Administrator - "sin establecer" deniega, igual que cualquier otro permiso global, y `GlobalPermissionTest::test_not_set_grants_nothing_because_nothing_encloses_it()` ya fija esto contra Administrator (usa `Export` como el permiso que "ningún rol del sistema declara"). Se activa por rol desde `/admin/permissions/roles/{role}`, la misma pantalla que ya lista los ocho parámetros - no hace falta ninguna migración para habilitarlo.
+
 # Lo que sigue pendiente
 
-Los otros seis parámetros (`user`, `export`, `massUpdate`, `groupEmailAccount`, `followerManagement`, `message`) esperan a que exista la función que gobiernan.
+Los otros cinco parámetros (`user`, `massUpdate`, `groupEmailAccount`, `followerManagement`, `message`) esperan a que exista la función que gobiernan.

@@ -1,0 +1,25 @@
+-- 73 · Self-relations y relaciones múltiples entre el mismo par (B005)
+-- Ver docs/74-self-relations-y-relaciones-multiples.md para el detalle
+-- completo del cambio de código. Este archivo es el SQL exacto para
+-- traer una base YA EXISTENTE al día - database/schema.sql ya refleja
+-- la forma final para una instalación nueva.
+--
+-- Idempotencia: NO - un DROP INDEX sobre un índice que ya no existe
+-- falla. Correr una sola vez por base.
+--
+-- Reemplazar el prefijo de tabla `xplaya_` si tu instalación usa otro
+-- (TableNaming::physical(), instrucción 12).
+--
+-- Antes de esto, xplaya_relation_definition tenía
+-- UNIQUE KEY uq_relation_definition_pair (many_entity, one_entity) -
+-- a lo sumo una relación por par de entidades, en cualquier orden. Eso
+-- bloqueaba tanto una self-relation con más de un nombre (p. ej.
+-- "padre"/"hijos" Y "revisor"/"revisados" sobre la misma entidad, ambas
+-- con many_entity = one_entity) como una segunda relación cualquiera
+-- entre el mismo par. Admin\SchemaSynchronizer::createRelation()/
+-- createManyToManyRelation() ya no piden esta garantía (regla eliminada
+-- explícitamente, ver esos métodos) - sacarla también de la base es
+-- necesario, no solo prolijo: sin este DROP, un segundo INSERT sobre el
+-- mismo par sigue rechazado por MySQL aunque el motor ya lo permita.
+ALTER TABLE xplaya_relation_definition
+    DROP INDEX uq_relation_definition_pair;

@@ -57,4 +57,22 @@ interface HumanUserGatewayInterface
      * @param array<int, string> $teamIds
      */
     public function replaceUserTeams(string $userId, array $teamIds): void;
+
+    /**
+     * Sets this user's role membership (`xplaya_user_role`) to exactly
+     * $roleIds - same shape and same reasoning as replaceUserTeams() right
+     * above, for the same underlying reason: User::relations() declares
+     * 'roles' as a ManyToMany with its own dedicated table, but
+     * RelationDefinition::$isManaged stays false for it on purpose
+     * (B004) precisely so the generic "related records"
+     * attach/detach panel never grows a second write path onto an
+     * identity table an administrator did not choose to expose that way -
+     * this method, called only from the admin-only "Usuario" section of
+     * the User create/edit forms (EntityCreatePageController/
+     * EntityEditPageController::applyUserExtras()), is the one dedicated
+     * path instead.
+     *
+     * @param array<int, string> $roleIds
+     */
+    public function replaceUserRoles(string $userId, array $roleIds): void;
 }

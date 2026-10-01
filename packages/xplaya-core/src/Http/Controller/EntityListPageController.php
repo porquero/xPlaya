@@ -15,6 +15,7 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\GlobalPermissionResolver;
 use Xplaya\Core\Access\Meta\DateDisplayFormat;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -22,6 +23,7 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
+use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
@@ -51,6 +53,7 @@ final class EntityListPageController
         private readonly TokenStorageInterface $tokenStorage,
         private readonly Environment $twig,
         private readonly SystemSettingsAdministrator $systemSettings,
+        private readonly GlobalPermissionResolver $globalPermissions,
     ) {
     }
 
@@ -130,6 +133,15 @@ final class EntityListPageController
             // fórmula configurada (EntityMeta::$formula === null,
             // B032) no hay nada que ejecutar, así que ni se ofrece.
             'canRunFormula' => $meta->formula !== null && $this->dataAccess->canEditAny($type, $actor),
+            // B015: gate del link "Exportar" - a diferencia de
+            // canCreate/canEditAny/canDeleteAny (ACL de ENTIDAD), este no
+            // pregunta nada sobre $type: es el permiso GLOBAL `export`
+            // del rol (GlobalPermission::Export), la misma pregunta que
+            // EntityExportController vuelve a hacer el mismo antes de
+            // servir el CSV - duplicada a proposito para no mostrar un
+            // link que el propio controlador de exportacion rechazaria
+            // con 403 al hacer clic.
+            'canExport' => $this->globalPermissions->grants($actor, GlobalPermission::Export),
         ]));
     }
 

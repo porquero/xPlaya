@@ -20,6 +20,21 @@ enum RelationType: string
     /** Reverse of BelongsTo, or a set held via a dedicated junction table (e.g. Account -> Contacts via account_contact). */
     case HasMany = 'hasMany';
 
+    /**
+     * B005 (Uno a Uno): the reciprocal side of a BelongsTo whose FK column
+     * carries a UNIQUE constraint (Admin\SchemaSynchronizer::
+     * createOneToOneRelation()) - same physical shape as HasMany/BelongsTo
+     * (a plain FK column on the OTHER entity, never on this one), but the
+     * UNIQUE constraint caps the reverse lookup at zero-or-one rows instead
+     * of a list. Resolved the same way HasMany-without-junction is
+     * (Access\DataAccess::relateViaForeignKey(), via $counterpartName) -
+     * relate() never assumes the DB constraint on its own, it just happens
+     * to never see more than one row back. Displayed as a plain field, not
+     * the "registros relacionados" panel HasMany/ManyToMany get - decision
+     * de Cristian (ver B005).
+     */
+    case HasOne = 'hasOne';
+
     /** Both sides carry a dedicated junction table with no natural "owning" side (account_contact, viewed from either end). */
     case ManyToMany = 'manyToMany';
 

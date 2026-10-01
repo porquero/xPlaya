@@ -583,6 +583,8 @@ document.addEventListener('DOMContentLoaded', function () {
         manyToOne: 'ti-arrows-join',
         oneToMany: 'ti-arrows-split',
         manyToMany: 'ti-arrows-exchange',
+        oneToOneAsMany: 'ti-arrow-narrow-right',
+        oneToOneAsOne: 'ti-arrow-narrow-left',
         '': 'ti-help-circle',
     };
 
@@ -593,6 +595,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var hasManyPrefix = document.getElementById('relation-hasManyName-prefix');
     var hasManyOwnerLabel = document.getElementById('relation-hasManyName-owner');
     var hasManySuffix = document.getElementById('relation-hasManyName-suffix');
+    var hasManySuffixPre = document.getElementById('relation-hasManyName-suffix-pre');
+    var hasManySuffixPost = document.getElementById('relation-hasManyName-suffix-post');
     var hasManyTargetLabel = document.getElementById('relation-hasManyName-target');
     var fkColumnGroup = document.getElementById('relation-fkColumn-group');
     var viaTableGroup = document.getElementById('relation-viaTable-group');
@@ -604,10 +608,14 @@ document.addEventListener('DOMContentLoaded', function () {
     // manyToMany no hay lado "muchos"/"uno" real - many/one acá son solo
     // "esta entidad"/"la otra", en el mismo orden que el controlador
     // manda a createManyToManyRelation(entityA=esta entidad, entityB=la otra).
+    // B005: oneToOneAsMany/oneToOneAsOne son el mismo par many/one que
+    // manyToOne/oneToMany - "muchos" acá solo significa "quien tiene la
+    // columna FK", nunca que admita mas de un registro (ver
+    // RelationGatewayInterface::insertOneToOne()).
     function sides() {
         var selected = otherEntity.options[otherEntity.selectedIndex];
         var other = (selected && selected.value ? selected.text : '') || 'la entidad relacionada';
-        if (direction.value === 'oneToMany') {
+        if (direction.value === 'oneToMany' || direction.value === 'oneToOneAsOne') {
             return { many: other, one: currentEntity };
         }
         return { many: currentEntity, one: other };
@@ -618,6 +626,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var s = sides();
         var isManyToMany = direction.value === 'manyToMany';
+        var isOneToOne = direction.value === 'oneToOneAsMany' || direction.value === 'oneToOneAsOne';
 
         if (fkColumnGroup) { fkColumnGroup.classList.toggle('d-none', isManyToMany); }
         if (viaTableGroup) { viaTableGroup.classList.toggle('d-none', !isManyToMany); }
@@ -627,13 +636,19 @@ document.addEventListener('DOMContentLoaded', function () {
         // manyToMany no tiene "campo que apunta a"/"colección que agrupa" -
         // solo "nombre de la relación en cada lado", así que el sufijo
         // FK-específico ("apunta a X" / "agrupa los Y relacionados") se
-        // oculta entero en vez de mostrar un texto que no aplica.
+        // oculta entero en vez de mostrar un texto que no aplica. Uno a
+        // uno SÍ tiene columna FK (igual que manyToOne/oneToMany), pero el
+        // lado recíproco es un campo singular, no una colección - el
+        // sufijo cambia de texto ("agrupa los ... relacionados" ->
+        // "identifica el/la ... relacionado") en vez de ocultarse.
         if (belongsPrefix) { belongsPrefix.textContent = isManyToMany ? 'Nombre de la relación en' : 'Nombre del campo en'; }
         if (belongsSuffix) { belongsSuffix.classList.toggle('d-none', isManyToMany); }
         if (belongsOwnerLabel) { belongsOwnerLabel.textContent = s.many; }
         if (belongsTargetLabel) { belongsTargetLabel.textContent = s.one; }
-        if (hasManyPrefix) { hasManyPrefix.textContent = isManyToMany ? 'Nombre de la relación en' : 'Nombre de la colección en'; }
+        if (hasManyPrefix) { hasManyPrefix.textContent = isManyToMany ? 'Nombre de la relación en' : (isOneToOne ? 'Nombre del campo en' : 'Nombre de la colección en'); }
         if (hasManySuffix) { hasManySuffix.classList.toggle('d-none', isManyToMany); }
+        if (hasManySuffixPre) { hasManySuffixPre.textContent = isOneToOne ? ', identifica el/la' : ', agrupa los'; }
+        if (hasManySuffixPost) { hasManySuffixPost.textContent = isOneToOne ? ' relacionado' : ' relacionados'; }
         if (hasManyOwnerLabel) { hasManyOwnerLabel.textContent = s.one; }
         if (hasManyTargetLabel) { hasManyTargetLabel.textContent = s.many; }
 
@@ -657,6 +672,15 @@ document.addEventListener('DOMContentLoaded', function () {
             preview.textContent = 'Completa el formulario para ver un resumen de la relación.';
             return;
         }
+
+        if (isOneToOne) {
+            preview.innerHTML = '<strong>' + s.many + '</strong> tendrá un campo <code>' + belongsToName.value + 'Id</code> ' +
+                '(columna <code>' + fkColumn.value + '</code>, con una restricción UNIQUE) que apunta a <strong>' + s.one + '</strong>. ' +
+                'Desde <strong>' + s.one + '</strong> vas a poder ver su <code>' + hasManyName.value + '</code> ' +
+                '(el ' + s.many + ' relacionado, como mucho uno).';
+            return;
+        }
+
         preview.innerHTML = '<strong>' + s.many + '</strong> tendrá un campo <code>' + belongsToName.value + 'Id</code> ' +
             '(columna <code>' + fkColumn.value + '</code>) que apunta a <strong>' + s.one + '</strong>. ' +
             'Desde <strong>' + s.one + '</strong> vas a poder listar sus <code>' + hasManyName.value + '</code> ' +

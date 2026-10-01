@@ -130,6 +130,24 @@ interface SchemaGatewayInterface
         ?DatePrecision $datePrecision = null,
     ): void;
 
+    /**
+     * ALTER TABLE ... ADD UNIQUE KEY on a single existing column (B005,
+     * Admin\SchemaSynchronizer::createOneToOneRelation()) - the one thing
+     * a OneToOne relation needs that a ManyToOne doesn't: the FK column is
+     * provisioned exactly like any BelongsTo's (provisionField(), nullable
+     * so the relation stays optional), then this adds the UNIQUE
+     * constraint on top, as a second, separate ALTER TABLE - same
+     * two-step reasoning as addColumn() followed by insertFieldDefinition()
+     * in provisionField(): DDL first, and if the UNIQUE add fails (a
+     * duplicate value already sitting in that column, in the impossible
+     * case it was provisioned before this call), no relation_definition
+     * row was written yet, nothing to clean up. NULL values never collide
+     * under MySQL/MariaDB's UNIQUE semantics (each NULL is distinct), so a
+     * OneToOne relation with no row pointing at a given "one" record is
+     * completely normal, not a constraint violation waiting to happen.
+     */
+    public function addUniqueKey(string $tableName, string $columnName): void;
+
     /** ALTER TABLE ... ADD COLUMN, always the instant shape - nullable, or NOT NULL with an explicit default. */
     public function addColumn(
         string $tableName,

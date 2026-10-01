@@ -22,9 +22,8 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
 /**
  * GET/POST /admin/schema/entities/{entity}/relations/new - la
  * administración de relaciones pedida, modelada en el estilo de
- * EspoCRM's Entity Manager (https://docs.espocrm.com/administration/entity-manager/#relationships),
- * sin self-relations y una sola relación por par de entidades en cualquiera
- * de sus tres formas. "Muchos a uno"/"Uno a muchos" delegan en
+ * EspoCRM's Entity Manager (https://docs.espocrm.com/administration/entity-manager/#relationships).
+ * "Muchos a uno"/"Uno a muchos" delegan en
  * SchemaSynchronizer::createRelation() (este controlador solo traduce "tipo
  * elegido desde $entity" a los parámetros manyEntity/oneEntity que ese
  * método espera - la columna FK termina en la tabla de la entidad
@@ -32,6 +31,18 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * createManyToManyRelation(), que además crea una tabla puente dedicada
  * nueva - $entity siempre es la primera entidad del par acá, el orden no
  * tiene significado real para ese método.
+ *
+ * B005: $otherEntities incluye a $entity - self-relations y una segunda
+ * relación entre el mismo par ya son válidas (ver SchemaSynchronizer::
+ * createRelation()/createManyToManyRelation()); antes de esa ronda esta
+ * lista lo excluía explícitamente, reflejando la restricción "el caso
+ * simple primero" que regía en ese momento.
+ *
+ * B005 (Uno a Uno): "oneToOneAsMany"/"oneToOneAsOne" delegan en
+ * createOneToOneRelation() - misma traducción "tipo elegido desde $entity"
+ * -> manyEntity/oneEntity que manyToOne/oneToMany ya hacen (oneToOneAsMany:
+ * $entity tiene la columna FK con UNIQUE; oneToOneAsOne: la tiene la otra
+ * entidad), simplemente con un método distinto del lado del synchronizer.
  */
 #[AsController]
 final class SchemaAddRelationPageController
@@ -58,11 +69,9 @@ final class SchemaAddRelationPageController
         // agrega cuando $entity termina siendo el lado "muchos"
         // (relationDirection = manyToOne). El otro lado (oneEntity) puede
         // ser cualquier entidad reconocida, gestionable o no - no hace
-        // falta habilitar personalización ahí para nada.
-        $otherEntities = array_values(array_filter(
-            array_keys($this->entities->all()),
-            static fn (string $name): bool => $name !== $entity,
-        ));
+        // falta habilitar personalización ahí para nada. B005: $entity
+        // mismo es una opción válida (self-relation) - ya no se excluye.
+        $otherEntities = array_values(array_keys($this->entities->all()));
         sort($otherEntities);
 
         if (!$request->isMethod('POST')) {
@@ -89,7 +98,7 @@ final class SchemaAddRelationPageController
 
         $error = null;
 
-        if (!in_array($values['direction'], ['manyToOne', 'oneToMany', 'manyToMany'], true)) {
+        if (!in_array($values['direction'], ['manyToOne', 'oneToMany', 'manyToMany', 'oneToOneAsMany', 'oneToOneAsOne'], true)) {
             $error = 'Elegí el tipo de relación.';
         }
 
@@ -101,6 +110,28 @@ final class SchemaAddRelationPageController
                     $values['otherEntity'],
                     $values['hasManyName'],
                     $values['viaTable'],
+                );
+
+                return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
+            } catch (\LogicException|\InvalidArgumentException $e) {
+                $error = $e->getMessage();
+            }
+        } elseif ($error === null && ($values['direction'] === 'oneToOneAsMany' || $values['direction'] === 'oneToOneAsOne')) {
+            // oneToOneAsMany: $entity tiene la clave (columna FK, UNIQUE) ->
+            // $entity es el lado "muchos" (BelongsTo). oneToOneAsOne: la
+            // clave la tiene la otra entidad -> $entity es el lado
+            // recíproco (HasOne).
+            [$manyEntity, $oneEntity] = $values['direction'] === 'oneToOneAsMany'
+                ? [$entity, $values['otherEntity']]
+                : [$values['otherEntity'], $entity];
+
+            try {
+                $this->synchronizer->createOneToOneRelation(
+                    $manyEntity,
+                    $oneEntity,
+                    $values['belongsToName'],
+                    $values['hasManyName'],
+                    $values['fkColumn'],
                 );
 
                 return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));

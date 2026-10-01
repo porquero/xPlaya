@@ -833,17 +833,18 @@ final class SchemaSynchronizer
 
     /**
      * Declares a One-to-Many/Many-to-One relationship between two
-     * entities - the only relation shape this phase supports,
-     * naming it the way EspoCRM's Entity Manager does for the same
-     * concept (https://docs.espocrm.com/administration/entity-manager/#relationships).
+     * entities, naming it the way EspoCRM's Entity Manager does for the
+     * same concept (https://docs.espocrm.com/administration/entity-manager/#relationships).
      * $manyEntity is the side that gets the FK column (e.g. 'Contact' in
-     * "Account tiene muchos Contact"); $oneEntity is the side referenced
-     * by it ('Account'). Deliberately administer-only for now: this
+     * "Account tiene muchos Contact"); $oneEntity is la side referenced
+     * by it ('Account') - pueden ser la MISMA entidad (self-relation,
+     * B005: p. ej. 'Categoria' BelongsTo 'Categoria' como "padre"/"hijos"),
+     * y ya no hace falta que sea la primera relacion entre ese par -
+     * B005 tambien saco esa restriccion ("el caso simple primero") que
+     * regia hasta aca. Deliberately administer-only for now: this
      * creates the FK field and the metadata that lets related()
      * and a future picker/panel UI resolve the relation, but builds no
-     * picker or panel of its own yet - and refuses a
-     * self-relation and a second relation between the same pair of
-     * entities (in either direction).
+     * picker or panel of its own yet.
      *
      * Reuses provisionField() directly - the exact DDL-first machinery
      * addField() itself uses - with FieldType::Id, which addField()'s own
@@ -862,13 +863,6 @@ final class SchemaSynchronizer
         string $hasManyRelationName,
         string $fkColumnName,
     ): void {
-        if ($manyEntity === $oneEntity) {
-            throw new \InvalidArgumentException(
-                'Una entidad no puede relacionarse consigo misma en esta fase - las '
-                . 'self-relations quedan fuera de alcance.',
-            );
-        }
-
         if (!$this->entities->has($manyEntity)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $manyEntity));
         }
@@ -881,15 +875,19 @@ final class SchemaSynchronizer
             throw new \InvalidArgumentException('Los dos nombres de relación son obligatorios.');
         }
 
-        // "Caso simple primero": una sola relación por par de
-        // entidades, sin importar la dirección - existsBetween() chequea
-        // las dos.
-        if ($this->relations->existsBetween($manyEntity, $oneEntity)) {
+        // B005: en una self-relation ($manyEntity === $oneEntity) los dos
+        // RelationDefinition que esta fila termina generando
+        // (CompositeEntityMetaProvider::buildAll()) caen sobre la MISMA
+        // entidad - si además compartieran nombre, colisionarían en
+        // silencio (EntityMeta::relation() se queda con el primero que
+        // encuentra). Esta es la única forma en la que un choque de
+        // nombres podía pasar desapercibido: contra cualquier OTRA
+        // entidad, los dos chequeos de más abajo (uno por lado) ya lo
+        // habrían detectado.
+        if ($manyEntity === $oneEntity && $belongsToRelationName === $hasManyRelationName) {
             throw new \LogicException(sprintf(
-                'Ya existe una relación entre "%s" y "%s" - por ahora esta fase permite una sola '
-                . 'relación por par de entidades.',
+                'Los dos nombres de relación no pueden ser iguales en una self-relation de "%s".',
                 $manyEntity,
-                $oneEntity,
             ));
         }
 
@@ -943,6 +941,121 @@ final class SchemaSynchronizer
     }
 
     /**
+     * B005: declares a One-to-One relationship between two entities -
+     * mismo mecanismo fisico que createRelation() (una columna FK
+     * provisionada por provisionField() en el lado "muchos"), mas una
+     * SEGUNDA alteracion (SchemaGatewayInterface::addUniqueKey()) sobre esa
+     * misma columna: es la restriccion UNIQUE, no el nombre del metodo, lo
+     * que hace que esta relacion sea de verdad Uno a Uno en vez de Uno a
+     * Muchos - a nivel de base y de CompositeEntityMetaProvider, el lado
+     * "muchos" sigue siendo un BelongsTo comun (misma columna, mismo
+     * formulario de edicion, mismo picker - Cristian no pidio nada distinto
+     * para ese lado). El lado reciproco recibe RelationType::HasOne en vez
+     * de HasMany, y se muestra como campo simple (no como el panel de
+     * "registros relacionados") - decision de Cristian, ver
+     * B005.
+     *
+     * $manyEntity/$oneEntity/$belongsToRelationName/$hasOneRelationName/
+     * $fkColumnName tienen exactamente el mismo significado que en
+     * createRelation() ("muchos" = quien tiene la columna fisica); mismos
+     * guardas (entidades existentes, nombres no vacios, choque de nombre
+     * propio o con un campo existente en cualquiera de los dos lados,
+     * choque de nombres en una self-relation). No hay guarda extra para
+     * self-relation especifico de OneToOne: el mismo guarda de
+     * createRelation() (nombres distintos cuando $manyEntity === $oneEntity)
+     * ya cubre el caso, y una self-relation Uno a Uno no tiene ningun
+     * problema de columnas colisionando (a diferencia de ManyToMany) porque
+     * sigue siendo una sola columna FK, igual que su equivalente Uno a
+     * Muchos.
+     */
+    public function createOneToOneRelation(
+        string $manyEntity,
+        string $oneEntity,
+        string $belongsToRelationName,
+        string $hasOneRelationName,
+        string $fkColumnName,
+    ): void {
+        if (!$this->entities->has($manyEntity)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $manyEntity));
+        }
+
+        if (!$this->entities->has($oneEntity)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $oneEntity));
+        }
+
+        if (trim($belongsToRelationName) === '' || trim($hasOneRelationName) === '') {
+            throw new \InvalidArgumentException('Los dos nombres de relación son obligatorios.');
+        }
+
+        // Mismo motivo que el guarda equivalente en createRelation(): en
+        // una self-relation los dos RelationDefinition que esta fila
+        // termina generando (CompositeEntityMetaProvider::buildAll()) caen
+        // sobre la MISMA entidad.
+        if ($manyEntity === $oneEntity && $belongsToRelationName === $hasOneRelationName) {
+            throw new \LogicException(sprintf(
+                'Los dos nombres de relación no pueden ser iguales en una self-relation de "%s".',
+                $manyEntity,
+            ));
+        }
+
+        $manyMeta = $this->entities->get($manyEntity);
+        $oneMeta = $this->entities->get($oneEntity);
+
+        if ($manyMeta->relation($belongsToRelationName) !== null || $manyMeta->fieldByLogicalName($belongsToRelationName) !== null) {
+            throw new \LogicException(sprintf(
+                '"%s" ya tiene un campo o relación llamado "%s".',
+                $manyEntity,
+                $belongsToRelationName,
+            ));
+        }
+
+        if ($oneMeta->relation($hasOneRelationName) !== null || $oneMeta->fieldByLogicalName($hasOneRelationName) !== null) {
+            throw new \LogicException(sprintf(
+                '"%s" ya tiene un campo o relación llamado "%s".',
+                $oneEntity,
+                $hasOneRelationName,
+            ));
+        }
+
+        // provisionField() hace su propio chequeo de colisión lógica/física
+        // sobre "{belongsToRelationName}Id" y $fkColumnName - no hace falta
+        // repetirlo acá.
+        $this->provisionField(
+            $manyEntity,
+            $belongsToRelationName . 'Id',
+            $fkColumnName,
+            FieldType::Id,
+            nullable: true,
+            defaultValue: null,
+            isPersonalData: false,
+        );
+
+        // La UNIQUE va DESPUES de provisionField() a proposito, nunca
+        // antes: si esta linea fallara (una condicion de carrera
+        // imposible hoy, la columna recien se creo y esta vacia, pero
+        // "todo o nada" es el mismo criterio que ya usa provisionField()
+        // internamente), la columna FK queda como un BelongsTo comun sin
+        // fila en xplaya_relation_definition todavia - inconsistente, pero
+        // recuperable borrando el campo a mano, nunca una relacion a medio
+        // registrar con una restriccion de base que no coincide con lo que
+        // el motor cree que existe.
+        $manyEntityRow = $this->schema->findEntityDefinitionByName($manyEntity)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $manyEntity));
+        $this->schema->addUniqueKey($manyEntityRow['tableName'], $fkColumnName);
+
+        $this->relations->insertOneToOne(
+            $this->ids->generate(),
+            $manyEntity,
+            $oneEntity,
+            $belongsToRelationName,
+            $hasOneRelationName,
+            $fkColumnName,
+        );
+
+        $this->entities->invalidate();
+    }
+
+    /**
      * B004: declares a Many-to-Many relationship between two entities,
      * self-service end to end - unlike createRelation() (which reuses an FK
      * column addField()/provisionField() already knows how to provision),
@@ -960,9 +1073,13 @@ final class SchemaSynchronizer
      * already owns - see that property's docblock.
      *
      * Same restrictions as createRelation(), applied to the unordered pair:
-     * no self-relation, no second relation between the same two entities
-     * (existsBetween() already checks both orderings), no name collision
-     * with an existing field or relation on either side. $viaTable is
+     * no name collision with an existing field or relation on either side
+     * (B005: a second relation between the same pair is allowed now - see
+     * createRelation()'s own docblock for why). A self-relation
+     * ($entityA === $entityB) is no longer rejected by this method
+     * directly, but still ends up rejected a few lines down - see the
+     * $columnA === $columnB guard's docblock for why a ManyToMany
+     * self-relation specifically isn't supported yet. $viaTable is
      * always a brand-new table (there is no "declare over an existing
      * junction table" mode in this round, per Q1) - its two columns are
      * never admin-chosen, they follow JunctionNaming::columnFor() exactly
@@ -978,13 +1095,6 @@ final class SchemaSynchronizer
         string $relationNameOnB,
         string $viaTable,
     ): void {
-        if ($entityA === $entityB) {
-            throw new \InvalidArgumentException(
-                'Una entidad no puede relacionarse consigo misma en esta fase - las '
-                . 'self-relations quedan fuera de alcance.',
-            );
-        }
-
         if (!$this->entities->has($entityA)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityA));
         }
@@ -1001,6 +1111,16 @@ final class SchemaSynchronizer
             throw new \InvalidArgumentException('El nombre de la tabla puente es obligatorio.');
         }
 
+        // B005: mismo motivo que en createRelation() - en una self-relation
+        // ($entityA === $entityB) los dos RelationDefinition de esta fila
+        // caen sobre la misma entidad, así que no pueden compartir nombre.
+        if ($entityA === $entityB && $relationNameOnA === $relationNameOnB) {
+            throw new \LogicException(sprintf(
+                'Los dos nombres de relación no pueden ser iguales en una self-relation de "%s".',
+                $entityA,
+            ));
+        }
+
         // 'entity_team' es la tabla puente generica que ya usa la relacion
         // "teams" de cualquier entidad (entity_type/entity_id/team_id) -
         // reservada para ese unico mecanismo, nunca disponible para una
@@ -1012,18 +1132,6 @@ final class SchemaSynchronizer
                 '"entity_team" es una tabla reservada del motor (la relación genérica "teams") - '
                 . 'elegí otro nombre para la tabla puente.',
             );
-        }
-
-        // "Caso simple primero": una sola relación por par de
-        // entidades, sin importar la dirección - existsBetween() chequea
-        // las dos.
-        if ($this->relations->existsBetween($entityA, $entityB)) {
-            throw new \LogicException(sprintf(
-                'Ya existe una relación entre "%s" y "%s" - por ahora esta fase permite una sola '
-                . 'relación por par de entidades.',
-                $entityA,
-                $entityB,
-            ));
         }
 
         $metaA = $this->entities->get($entityA);
@@ -1048,12 +1156,29 @@ final class SchemaSynchronizer
         $columnA = JunctionNaming::columnFor($entityA);
         $columnB = JunctionNaming::columnFor($entityB);
 
-        // No puede pasar salvo que $entityA === $entityB (ya rechazado
-        // arriba) - guarda igual contra un futuro cambio de
-        // JunctionNaming que hiciera colisionar dos nombres de entidad
-        // distintos sin que nadie lo note acá.
+        // B005: esto SÍ puede pasar ahora que una self-relation
+        // ($entityA === $entityB) ya no se rechaza más arriba -
+        // JunctionNaming::columnFor() deriva el nombre de columna SOLO del
+        // nombre de entidad, nunca del nombre de relación, así que las dos
+        // columnas de una self-relation Muchos a Muchos siempre colisionan
+        // (p. ej. 'articulo_id' y 'articulo_id') y la tabla puente
+        // resultante no podría distinguir un lado del otro. Arreglar esto
+        // de raíz - derivar las columnas del NOMBRE DE RELACIÓN en vez de
+        // del nombre de entidad para este caso, y hacer que
+        // relateViaJunction()/attachManyToMany()/detachManyToMany() sepan
+        // cuál usar por relación en vez de por tipo de entidad - queda
+        // fuera de esta ronda (ver B005): la self-relation Uno a
+        // Muchos/Muchos a Uno (createRelation(), más arriba en este mismo
+        // archivo) sí quedó resuelta del todo. Sigue protegiendo, de paso,
+        // contra un futuro cambio de JunctionNaming que hiciera colisionar
+        // dos nombres de entidad distintos sin que nadie lo note acá.
         if ($columnA === $columnB) {
-            throw new \LogicException('Las dos columnas de la tabla puente no pueden llamarse igual.');
+            throw new \LogicException(
+                $entityA === $entityB
+                    ? 'Una self-relation Muchos a Muchos todavía no está soportada (las dos columnas de la '
+                        . 'tabla puente colisionarían) - probá Uno a Muchos/Muchos a Uno en su lugar.'
+                    : 'Las dos columnas de la tabla puente no pueden llamarse igual.',
+            );
         }
 
         // DDL primero, metadata despues - mismo orden que createEntity()/
@@ -1766,24 +1891,32 @@ final class SchemaSynchronizer
     }
 
     /**
-     * Soft-deletes the relation between two entities (regla 9) -
-     * $entityA/$entityB en cualquier orden, igual que existsBetween(): al
-     * administrador no le importa cuál es el lado "muchos" para pedir el
-     * borrado, solo relaciona las dos páginas de detalle desde las que
-     * pudo haber llegado (la de many_entity o la de one_entity).
+     * Soft-deletes the relation named $relationName, as seen from
+     * $entity's own side (regla 9) - $entity puede ser cualquiera de los
+     * dos lados (el que tiene la columna FK, o el que la recibe), $relationName
+     * es el nombre de la relación TAL COMO aparece en el meta de $entity
+     * (RelationDefinition::$name), nunca el de la entidad de enfrente.
+     *
+     * B005: antes esto se pedía por PAR de entidades ($entityA, $entityB),
+     * suficiente mientras el esquema garantizaba una sola relación por
+     * par - una vez que eso deja de ser cierto (self-relations,
+     * relaciones múltiples entre el mismo par), el par ya no identifica
+     * una relación única: hace falta el nombre. RelationGatewayInterface::
+     * findByName() hace exactamente esa búsqueda (por entidad + nombre de
+     * relación, sin importar de qué lado del par está $entity).
      *
      * Deliberadamente NO borra ni deprecia el campo FK que createRelation()
      * provisionó (decisión de Cristian): después de esto, ese
-     * campo sigue existiendo como un campo `Id` normal en many_entity,
-     * visible y editable como cualquier otro.
+     * campo sigue existiendo como un campo `Id` normal en el lado
+     * "muchos", visible y editable como cualquier otro.
      */
-    public function deleteRelation(string $entityA, string $entityB): void
+    public function deleteRelation(string $entity, string $relationName): void
     {
-        $relation = $this->relations->findBetween($entityA, $entityB)
+        $relation = $this->relations->findByName($entity, $relationName)
             ?? throw new \LogicException(sprintf(
-                'No existe una relación entre "%s" y "%s".',
-                $entityA,
-                $entityB,
+                'No existe una relación llamada "%s" en "%s".',
+                $relationName,
+                $entity,
             ));
 
         $this->relations->delete($relation['id']);

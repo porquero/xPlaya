@@ -186,15 +186,65 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 continue;
             }
 
+            // B005 (Uno a Uno): mismo lado "muchos" que una fila
+            // 'ManyToOne' (BelongsTo comun, misma columna FK, mismo
+            // counterpartName) - lo unico que cambia es el lado reciproco,
+            // que recibe HasOne en vez de HasMany (EntityDetailPageController
+            // lo muestra como campo simple, no como panel de "registros
+            // relacionados" - ver oneToOneFields()). La restriccion UNIQUE
+            // en si vive solo en la base (SchemaGateway::addUniqueKey()),
+            // nunca en este RelationDefinition: relate() no la necesita
+            // para resolver correctamente, simplemente nunca ve mas de una
+            // fila.
+            if ($relation['relationType'] === 'OneToOne') {
+                if (isset($metaByName[$relation['manyEntity']])) {
+                    $metaByName[$relation['manyEntity']] = $this->withRelations($metaByName[$relation['manyEntity']], [
+                        new RelationDefinition(
+                            $relation['belongsToName'],
+                            RelationType::BelongsTo,
+                            $relation['oneEntity'],
+                            isManaged: true,
+                            counterpartName: $relation['hasManyName'],
+                        ),
+                    ]);
+                }
+
+                if (isset($metaByName[$relation['oneEntity']])) {
+                    $metaByName[$relation['oneEntity']] = $this->withRelations($metaByName[$relation['oneEntity']], [
+                        new RelationDefinition(
+                            $relation['hasManyName'],
+                            RelationType::HasOne,
+                            $relation['manyEntity'],
+                            isManaged: true,
+                            counterpartName: $relation['belongsToName'],
+                        ),
+                    ]);
+                }
+
+                continue;
+            }
+
             if (isset($metaByName[$relation['manyEntity']])) {
                 $metaByName[$relation['manyEntity']] = $this->withRelations($metaByName[$relation['manyEntity']], [
-                    new RelationDefinition($relation['belongsToName'], RelationType::BelongsTo, $relation['oneEntity'], isManaged: true),
+                    new RelationDefinition(
+                        $relation['belongsToName'],
+                        RelationType::BelongsTo,
+                        $relation['oneEntity'],
+                        isManaged: true,
+                        counterpartName: $relation['hasManyName'],
+                    ),
                 ]);
             }
 
             if (isset($metaByName[$relation['oneEntity']])) {
                 $metaByName[$relation['oneEntity']] = $this->withRelations($metaByName[$relation['oneEntity']], [
-                    new RelationDefinition($relation['hasManyName'], RelationType::HasMany, $relation['manyEntity'], isManaged: true),
+                    new RelationDefinition(
+                        $relation['hasManyName'],
+                        RelationType::HasMany,
+                        $relation['manyEntity'],
+                        isManaged: true,
+                        counterpartName: $relation['belongsToName'],
+                    ),
                 ]);
             }
         }
@@ -438,6 +488,13 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                     $relation->isManaged,
                     $flags['showCreateButton'],
                     $flags['showAttachButton'],
+                    // B005: preservar $counterpartName - esta reconstrucción
+                    // solo pisa los dos flags de botón, nunca debería vaciar
+                    // el nombre de la relación recíproca que fkColumnFor()
+                    // necesita (si se omitiera acá, cualquier relación con
+                    // un override de botón configurado perdería la columna
+                    // FK exacta y relate() volvería a tener que adivinar).
+                    $relation->counterpartName,
                 );
             },
             $meta->relations,

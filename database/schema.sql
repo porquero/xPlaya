@@ -513,14 +513,23 @@ CREATE TABLE xplaya_relation_definition (
     -- proposito (igual que field_definition.column_name) en vez de
     -- derivada de belongs_to_name - TableNaming no hace esa conversion.
     -- NULL para una fila 'ManyToMany' (B004, mas abajo) - esa forma no
-    -- agrega ninguna columna FK a ningun lado.
+    -- agrega ninguna columna FK a ningun lado. Para una fila 'OneToOne'
+    -- (B005) SI hay columna, igual que 'ManyToOne' - la diferencia entre
+    -- las dos vive solo en un UNIQUE KEY dinamico sobre esta misma columna
+    -- (Admin\SchemaSynchronizer::createOneToOneRelation() ->
+    -- SchemaGatewayInterface::addUniqueKey(), una ALTER TABLE por relacion,
+    -- nunca declarado aca porque no hay una columna fija a la que aplique).
     fk_column           VARCHAR(64)  NULL,
-    -- B004: 'ManyToOne' (unica forma hasta acá - insert(), belongs_to_name/
-    -- has_many_name/fk_column con su significado de siempre) o 'ManyToMany'
+    -- B004: 'ManyToOne' (insert() - belongs_to_name/has_many_name/
+    -- fk_column con su significado de siempre) o 'ManyToMany'
     -- (insertManyToMany() - fk_column queda NULL, via_table se completa,
     -- belongs_to_name/has_many_name pasan a significar "nombre de la
     -- relacion visto desde many_entity/one_entity", sin que ninguno de los
     -- dos sea realmente el lado "muchos" - el par no tiene orden real).
+    -- B005: tambien 'OneToOne' (insertOneToOne() - misma forma que
+    -- 'ManyToOne', mas el UNIQUE KEY dinamico de arriba; el lado
+    -- one_entity/has_many_name recibe RelationType::HasOne en vez de
+    -- HasMany en CompositeEntityMetaProvider::buildAll()).
     relation_type       VARCHAR(20)  NOT NULL DEFAULT 'ManyToOne',
     -- B004: nombre LOGICO (sin prefijo, igual que entity_definition.table_name)
     -- de la tabla puente dedicada que createManyToManyRelation() creó para
@@ -529,8 +538,14 @@ CREATE TABLE xplaya_relation_definition (
     created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted             TINYINT(1)   NOT NULL DEFAULT 0,
-    PRIMARY KEY (id),
-    UNIQUE KEY uq_relation_definition_pair (many_entity, one_entity)
+    PRIMARY KEY (id)
+    -- B005: hasta acá había un UNIQUE KEY uq_relation_definition_pair
+    -- (many_entity, one_entity) - a lo sumo una relación por par de
+    -- entidades, en cualquier orden. Se sacó para permitir self-relations
+    -- con más de un nombre (many_entity = one_entity, p. ej. "padre" y
+    -- "revisor" sobre la misma entidad) y, de paso, cualquier segunda
+    -- relación entre el mismo par - ver migraciones/73 y
+    -- Admin\SchemaSynchronizer::createRelation()/createManyToManyRelation().
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------

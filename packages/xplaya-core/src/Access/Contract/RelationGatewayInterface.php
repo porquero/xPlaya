@@ -27,27 +27,23 @@ interface RelationGatewayInterface
      *         One query for every relation ever declared, never one query
      *         per entity (same N+1 concern EntityFormulaGatewayInterface::
      *         findAll() already documents for CompositeEntityMetaProvider::all()).
-     *         relationType is 'ManyToOne' (insert()'s only shape until B004:
-     *         many_entity gets a BelongsTo field, one_entity gets a HasMany,
-     *         fkColumn is set, viaTable is null) or 'ManyToMany'
-     *         (insertManyToMany()'s shape: both entities get a ManyToMany
-     *         relation named for their own side, fkColumn is null, viaTable
-     *         is the dedicated junction table's logical name). For a
-     *         'ManyToOne' row belongsToName/manyEntity keep their original
-     *         meaning (the BelongsTo side); for a 'ManyToMany' row they hold
-     *         "the first entity of the pair" and "its own relation name" -
-     *         the pair is unordered, same as existsBetween()/findBetween()
-     *         already treat it.
+     *         relationType is 'ManyToOne' (insert()'s shape: many_entity
+     *         gets a BelongsTo field, one_entity gets a HasMany, fkColumn is
+     *         set, viaTable is null), 'ManyToMany' (insertManyToMany()'s
+     *         shape: both entities get a ManyToMany relation named for
+     *         their own side, fkColumn is null, viaTable is the dedicated
+     *         junction table's logical name), or 'OneToOne' (B005,
+     *         insertOneToOne()'s shape: many_entity gets a BelongsTo field
+     *         exactly like 'ManyToOne', one_entity gets a HasOne instead of
+     *         a HasMany, fkColumn is set AND carries a UNIQUE constraint,
+     *         viaTable is null). For a 'ManyToOne'/'OneToOne' row
+     *         belongsToName/manyEntity keep their original meaning (the
+     *         BelongsTo side); for a 'ManyToMany' row they hold "the first
+     *         entity of the pair" and "its own relation name" - the pair is
+     *         unordered, same as findBetween()/findByName() already treat
+     *         it.
      */
     public function findAll(): array;
-
-    /**
-     * Whether a relation already exists between these two entities, in
-     * EITHER direction - the "un relación por par de entidades" rule
-     * is about the unordered pair, not the ordered
-     * (manyEntity, oneEntity) columns, so this checks both orderings.
-     */
-    public function existsBetween(string $entityA, string $entityB): bool;
 
     /**
      * Inserts the relation row. Never validates that $manyEntity/$oneEntity
@@ -73,9 +69,9 @@ interface RelationGatewayInterface
      * ManyToMany RelationDefinition named for its own side, pointing at the
      * other entity, both sharing the same dedicated junction table. Same
      * division of responsibility as insert(): every validation
-     * (self-relation, existsBetween(), name collisions, the junction
-     * table's own DDL) is Admin\SchemaSynchronizer::createManyToManyRelation()'s
-     * job, done before this is ever reached.
+     * (name collisions, the junction table's own DDL) is
+     * Admin\SchemaSynchronizer::createManyToManyRelation()'s job, done
+     * before this is ever reached.
      */
     public function insertManyToMany(
         string $id,
@@ -87,14 +83,58 @@ interface RelationGatewayInterface
     ): void;
 
     /**
-     * Same pair lookup as existsBetween(), but returns the row instead of
-     * a boolean - Admin\SchemaSynchronizer::deleteRelation()
-     * needs the id to soft-delete, and the caller may know the pair in
-     * either order (a delete requested from either entity's detail page).
+     * Inserts a OneToOne relation row (B005) - relationType='OneToOne',
+     * fkColumn=$fkColumn (NOT NULL, unlike ManyToMany - this shape DOES
+     * have a physical FK column, exactly like insert()'s ManyToOne shape,
+     * with a UNIQUE constraint on it that
+     * Admin\SchemaSynchronizer::createOneToOneRelation() adds separately
+     * via SchemaGatewayInterface::addUniqueKey()), viaTable=NULL.
+     * $manyEntity/$oneEntity/$belongsToName/$hasOneName keep the exact
+     * same meaning insert() already gives them (the "many" side is the
+     * one that physically carries the FK column) - "many" here is a name
+     * inherited from the ManyToOne shape, not a claim that this relation
+     * actually allows more than one row: the UNIQUE constraint is what
+     * makes it a OneToOne instead of a ManyToOne, not this method's
+     * parameter names.
+     */
+    public function insertOneToOne(
+        string $id,
+        string $manyEntity,
+        string $oneEntity,
+        string $belongsToName,
+        string $hasOneName,
+        string $fkColumn,
+    ): void;
+
+    /**
+     * Row lookup for an UNORDERED pair of entities, en cualquier orden -
+     * no distingue cuál es el lado "muchos": útil solo cuando, como en
+     * createRelation()/createManyToManyRelation() antes de B005, se sabe
+     * que a lo sumo una relación puede existir entre ese par. Con
+     * relaciones múltiples entre el mismo par ya permitidas (B005), esto
+     * devuelve LA PRIMERA que encuentre si hay más de una - úsese
+     * findByName() en cualquier caso donde eso importe.
      *
      * @return array{id: string, manyEntity: string, oneEntity: string, belongsToName: string, hasManyName: string, fkColumn: string}|null
      */
     public function findBetween(string $entityA, string $entityB): ?array;
+
+    /**
+     * Encuentra la relación de $entity llamada $relationName - vista desde
+     * $entity, sin importar si $entity es el lado many_entity/belongs_to_name
+     * (BelongsTo, o cualquiera de los dos lados de un ManyToMany) o el lado
+     * one_entity/has_many_name (HasMany, o el otro lado de un ManyToMany).
+     * B005: la búsqueda que Admin\SchemaSynchronizer::deleteRelation()
+     * necesita una vez que el PAR de entidades deja de identificar una
+     * única relación (self-relations, relaciones múltiples entre el mismo
+     * par) - a diferencia de findBetween(), nunca es ambigua, porque un
+     * nombre de relación es único dentro del meta de una misma entidad
+     * (createRelation()/createManyToManyRelation() ya lo garantizan al
+     * crearla).
+     *
+     * @return array{id: string, manyEntity: string, oneEntity: string, belongsToName: string, hasManyName: string, fkColumn: ?string}|null
+     */
+    public function findByName(string $entity, string $relationName): ?array;
 
     /**
      * Soft-deletes the relation (CLAUDE.md regla 9) - never touches the

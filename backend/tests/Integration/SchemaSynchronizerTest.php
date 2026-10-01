@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
@@ -792,6 +793,226 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     // ------------------------------------------------------------------
+    // B005 - Self-relations y relaciones múltiples entre el mismo par.
+    // "El caso simple primero" (self-relation prohibida, una sola relación
+    // por par) regía desde el principio - esta ronda saca las dos
+    // restricciones a la vez, porque una self-relation sin la segunda ya
+    // sería degenerada (solo tendría sentido una jerarquía por entidad).
+    // ------------------------------------------------------------------
+
+    public function test_creating_a_self_relation_is_allowed(): void
+    {
+        $this->synchronizer->createEntity('Categoria', 'categoria');
+
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'padre', 'hijos', 'padre_id');
+
+        $categoria = $this->entities->get('Categoria');
+        $padre = $categoria->relation('padre');
+        $hijos = $categoria->relation('hijos');
+
+        self::assertNotNull($padre);
+        self::assertSame(RelationType::BelongsTo, $padre->type);
+        self::assertSame('Categoria', $padre->targetEntity);
+
+        self::assertNotNull($hijos);
+        self::assertSame(RelationType::HasMany, $hijos->type);
+        self::assertSame('Categoria', $hijos->targetEntity);
+
+        self::assertSame('padre_id', $categoria->columnFor('padreId'));
+    }
+
+    /**
+     * Mismo motivo que la versión ManyToMany de este test: los dos
+     * RelationDefinition de una self-relation caen sobre la MISMA
+     * entidad, así que no pueden compartir nombre.
+     */
+    public function test_creating_a_self_relation_with_the_same_name_on_both_sides_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Categoria', 'categoria');
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'igual', 'igual', 'igual_id');
+    }
+
+    public function test_creating_a_second_relation_between_the_same_pair_is_allowed(): void
+    {
+        $this->synchronizer->createEntity('Padre', 'padre');
+        $this->synchronizer->createEntity('Hijo', 'hijo');
+        $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
+
+        // Segunda relación entre el MISMO par ('Hijo', 'Padre'), con otro
+        // nombre y otra columna - antes rechazada por existsBetween(),
+        // ahora permitida.
+        $this->synchronizer->createRelation('Hijo', 'Padre', 'padrino', 'ahijados', 'padrino_id');
+
+        self::assertNotNull($this->entities->get('Hijo')->relation('padrino'));
+        self::assertNotNull($this->entities->get('Padre')->relation('ahijados'));
+        // La primera relación sigue intacta - no se pisan entre sí.
+        self::assertNotNull($this->entities->get('Hijo')->relation('papa'));
+        self::assertNotNull($this->entities->get('Padre')->relation('hijos'));
+    }
+
+    /**
+     * El caso real que justifica sacar la regla de un solo relación por
+     * par: DOS self-relations distintas sobre la misma entidad
+     * ("padre"/"hijos" y "revisor"/"revisados"), cada una con su propia
+     * columna FK. Antes de esta ronda, Access\DataAccess::fkColumnFor()
+     * encontraba la columna FK buscando "la" relación BelongsTo que
+     * apunta de vuelta a la entidad de origen - con dos BelongsTo
+     * apuntando a la MISMA entidad, esa búsqueda es ambigua y podía
+     * devolver la columna equivocada en silencio. Este test prueba que
+     * relate() resuelve cada relación por su propia columna
+     * (RelationDefinition::$counterpartName), nunca por una búsqueda a
+     * ciegas - si el fix se rompiera, "hijos" y "revisados" devolverían
+     * las mismas filas (las de la columna que la búsqueda ambigua elija
+     * primero) en vez de cada una las suyas.
+     */
+    public function test_relate_resolves_the_correct_fk_column_with_two_self_relations_on_the_same_entity(): void
+    {
+        $this->synchronizer->createEntity('Categoria', 'categoria');
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'padre', 'hijos', 'padre_id');
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'revisor', 'revisados', 'revisor_id');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        $raiz = $this->dataAccess->create('Categoria', ['name' => 'Raíz'], $camila);
+        $hijaUno = $this->dataAccess->create('Categoria', ['name' => 'Hija Uno', 'padreId' => $raiz], $camila);
+        $hijaDos = $this->dataAccess->create('Categoria', ['name' => 'Hija Dos', 'padreId' => $raiz, 'revisorId' => $hijaUno], $camila);
+
+        $hijos = $this->dataAccess->relate('Categoria', $raiz, 'hijos', new QueryCriteria(), $camila);
+        $hijosIds = array_map(static fn (array $row): string => $row['id'], $hijos->rows);
+        self::assertEqualsCanonicalizing([$hijaUno, $hijaDos], $hijosIds, 'via padre_id');
+
+        $revisados = $this->dataAccess->relate('Categoria', $hijaUno, 'revisados', new QueryCriteria(), $camila);
+        $revisadosIds = array_map(static fn (array $row): string => $row['id'], $revisados->rows);
+        self::assertSame([$hijaDos], $revisadosIds, 'via revisor_id - nunca via padre_id, aunque ambas apunten a Categoria');
+    }
+
+    /**
+     * Regresión puntual: `CompositeEntityMetaProvider::
+     * withRelationButtonOverrides()` reconstruye un `RelationDefinition`
+     * nuevo para pisar SOLO los dos flags de botón (B048) - si esa
+     * reconstrucción olvidara `$counterpartName`, la relación con el
+     * override perdería la columna FK exacta que `relate()` necesita
+     * (B005) y volvería a fallar/adivinar. Self-relation a propósito:
+     * es el caso donde adivinar mal se nota.
+     */
+    public function test_relation_button_layout_override_does_not_break_fk_resolution_on_a_self_relation(): void
+    {
+        $this->synchronizer->createEntity('Categoria', 'categoria');
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'padre', 'hijos', 'padre_id');
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'revisor', 'revisados', 'revisor_id');
+
+        $this->synchronizer->setRelationButtonLayout('Categoria', [
+            'hijos' => ['showCreateButton' => false, 'showAttachButton' => true],
+        ]);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $raiz = $this->dataAccess->create('Categoria', ['name' => 'Raíz'], $camila);
+        $hija = $this->dataAccess->create('Categoria', ['name' => 'Hija', 'padreId' => $raiz], $camila);
+
+        $hijos = $this->dataAccess->relate('Categoria', $raiz, 'hijos', new QueryCriteria(), $camila);
+        $hijosIds = array_map(static fn (array $row): string => $row['id'], $hijos->rows);
+        self::assertSame([$hija], $hijosIds, 'el override de botón no debe romper la resolución de la columna FK');
+    }
+
+    // ------------------------------------------------------------------
+    // B005: Uno a Uno (createOneToOneRelation())
+    // ------------------------------------------------------------------
+
+    public function test_creating_a_one_to_one_relation_is_allowed(): void
+    {
+        $this->synchronizer->createEntity('Person', 'person');
+        $this->synchronizer->createEntity('Passport', 'passport');
+
+        $this->synchronizer->createOneToOneRelation('Passport', 'Person', 'owner', 'passport', 'owner_id');
+
+        $passport = $this->entities->get('Passport');
+        $person = $this->entities->get('Person');
+
+        $owner = $passport->relation('owner');
+        $passportOnPerson = $person->relation('passport');
+
+        self::assertNotNull($owner);
+        self::assertSame(RelationType::BelongsTo, $owner->type, 'el lado con la columna FK sigue siendo un BelongsTo comun, igual que Uno a Muchos');
+        self::assertSame('Person', $owner->targetEntity);
+
+        self::assertNotNull($passportOnPerson);
+        self::assertSame(RelationType::HasOne, $passportOnPerson->type, 'el lado reciproco es HasOne, no HasMany');
+        self::assertSame('Passport', $passportOnPerson->targetEntity);
+
+        self::assertSame('owner_id', $passport->columnFor('ownerId'));
+
+        $indexes = $this->connection->fetchAllAssociative('SHOW INDEX FROM xplaya_passport WHERE Column_name = ?', ['owner_id']);
+        self::assertNotEmpty($indexes, 'la columna FK debe tener un indice');
+        self::assertSame('0', (string) $indexes[0]['Non_unique'], 'el indice sobre la columna FK debe ser UNIQUE - es lo que distingue Uno a Uno de Uno a Muchos');
+    }
+
+    /**
+     * Mismo motivo que la version Uno a Muchos de este test: los dos
+     * RelationDefinition de una self-relation caen sobre la MISMA
+     * entidad, asi que no pueden compartir nombre - tambien vale para
+     * Uno a Uno.
+     */
+    public function test_creating_a_one_to_one_relation_with_the_same_name_on_both_sides_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Empleado', 'empleado');
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->createOneToOneRelation('Empleado', 'Empleado', 'igual', 'igual', 'igual_id');
+    }
+
+    /**
+     * La razon de ser de Uno a Uno frente a Uno a Muchos: la base
+     * rechaza un segundo registro que apunte al mismo "uno", algo que
+     * Uno a Muchos permite sin problema. Sin el UNIQUE KEY que
+     * createOneToOneRelation() agrega (SchemaGatewayInterface::
+     * addUniqueKey()), esta prueba fallaria (el segundo create()
+     * pasaria sin error).
+     */
+    public function test_one_to_one_relation_enforces_uniqueness_at_the_database_level(): void
+    {
+        $this->synchronizer->createEntity('Person', 'person');
+        $this->synchronizer->createEntity('Passport', 'passport');
+        $this->synchronizer->createOneToOneRelation('Passport', 'Person', 'owner', 'passport', 'owner_id');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $ana = $this->dataAccess->create('Person', ['name' => 'Ana'], $camila);
+        $this->dataAccess->create('Passport', ['name' => 'Pasaporte 1', 'ownerId' => $ana], $camila);
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->dataAccess->create('Passport', ['name' => 'Pasaporte 2', 'ownerId' => $ana], $camila);
+    }
+
+    /**
+     * relate() sobre el lado HasOne usa el mismo camino que un HasMany
+     * sin junction (relateViaForeignKey(), via $counterpartName) - este
+     * test prueba que efectivamente encuentra el unico registro
+     * relacionado, y una lista vacia cuando todavia no hay ninguno,
+     * sin que haga falta ningun cambio en el motor para "capar" el
+     * resultado a un elemento (la restriccion UNIQUE en la base ya lo
+     * garantiza sola).
+     */
+    public function test_relate_resolves_the_has_one_side_of_a_one_to_one_relation(): void
+    {
+        $this->synchronizer->createEntity('Person', 'person');
+        $this->synchronizer->createEntity('Passport', 'passport');
+        $this->synchronizer->createOneToOneRelation('Passport', 'Person', 'owner', 'passport', 'owner_id');
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $ana = $this->dataAccess->create('Person', ['name' => 'Ana'], $camila);
+        $bruno = $this->dataAccess->create('Person', ['name' => 'Bruno'], $camila);
+        $pasaporte = $this->dataAccess->create('Passport', ['name' => 'Pasaporte de Ana', 'ownerId' => $ana], $camila);
+
+        $sinPasaporte = $this->dataAccess->relate('Person', $bruno, 'passport', new QueryCriteria(), $camila);
+        self::assertSame([], $sinPasaporte->rows, 'Bruno todavia no tiene pasaporte asociado');
+
+        $conPasaporte = $this->dataAccess->relate('Person', $ana, 'passport', new QueryCriteria(), $camila);
+        $ids = array_map(static fn (array $row): string => $row['id'], $conPasaporte->rows);
+        self::assertSame([$pasaporte], $ids);
+    }
+
+    // ------------------------------------------------------------------
     // Editar/borrar una entidad, campo o relación ya creados
     // ------------------------------------------------------------------
 
@@ -937,9 +1158,10 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->createEntity('Hijo', 'hijo');
         $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
 
-        // El pedido puede llegar en cualquier orden de par - deleteRelation()
-        // se resuelve igual que existsBetween()/findBetween().
-        $this->synchronizer->deleteRelation('Padre', 'Hijo');
+        // B005: el pedido se identifica por (entidad, nombre de relación),
+        // no por par - puede pedirse desde cualquiera de los dos lados,
+        // usando el nombre tal como aparece en SU PROPIO meta.
+        $this->synchronizer->deleteRelation('Padre', 'hijos');
 
         self::assertNull($this->entities->get('Hijo')->relation('papa'), 'la relación ya no existe en meta.relations');
         self::assertNull($this->entities->get('Padre')->relation('hijos'), 'tampoco del lado "uno"');
@@ -953,13 +1175,29 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame(1, (int) $relation['deleted']);
     }
 
+    /**
+     * B005: pedido desde el OTRO lado del par (el "muchos", con el nombre
+     * BelongsTo) - findByName() no distingue de qué lado se pregunta.
+     */
+    public function test_deleting_a_relation_from_the_belongs_to_side_works_too(): void
+    {
+        $this->synchronizer->createEntity('Padre', 'padre');
+        $this->synchronizer->createEntity('Hijo', 'hijo');
+        $this->synchronizer->createRelation('Hijo', 'Padre', 'papa', 'hijos', 'papa_id');
+
+        $this->synchronizer->deleteRelation('Hijo', 'papa');
+
+        self::assertNull($this->entities->get('Hijo')->relation('papa'));
+        self::assertNull($this->entities->get('Padre')->relation('hijos'));
+    }
+
     public function test_deleting_an_unknown_relation_is_rejected(): void
     {
         $this->synchronizer->createEntity('Padre', 'padre');
         $this->synchronizer->createEntity('Hijo', 'hijo');
 
         $this->expectException(\LogicException::class);
-        $this->synchronizer->deleteRelation('Padre', 'Hijo');
+        $this->synchronizer->deleteRelation('Padre', 'hijos');
     }
 
     public function test_editing_a_field_updates_default_value_and_personal_data(): void
@@ -1740,22 +1978,59 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame('Articulo', $articulosRelation->targetEntity);
     }
 
-    public function test_creating_a_many_to_many_relation_with_itself_is_rejected(): void
+    /**
+     * B005: a diferencia de `createRelation()` (Uno a Muchos/Muchos a
+     * Uno), una self-relation Muchos a Muchos SIGUE rechazada - no por el
+     * guarda de self-relation (ya sacado), sino porque
+     * `JunctionNaming::columnFor()` deriva el nombre de columna del
+     * nombre de ENTIDAD, nunca del nombre de relación: las dos columnas
+     * de la tabla puente de una self-relation siempre colisionan
+     * ('articulo_id' y 'articulo_id'), y una tabla puente así no podría
+     * distinguir un lado del otro. Documentado como pendiente en B005
+     * - resolverlo requiere derivar las columnas por nombre de relación
+     * y enseñarle a `relateViaJunction()`/`attachManyToMany()`/
+     * `detachManyToMany()` a elegir la columna por relación, no por tipo
+     * de entidad.
+     */
+    public function test_creating_a_many_to_many_self_relation_is_rejected_due_to_junction_column_collision(): void
     {
         $this->synchronizer->createEntity('Articulo', 'articulo');
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\LogicException::class);
         $this->synchronizer->createManyToManyRelation('Articulo', 'relacionados', 'Articulo', 'relacionadosTambien', 'articulo_articulo');
     }
 
-    public function test_creating_a_second_relation_between_the_same_pair_is_rejected_for_many_to_many_too(): void
+    /**
+     * B005: los dos nombres de una self-relation no pueden coincidir -
+     * los dos RelationDefinition que genera esta fila caen sobre la MISMA
+     * entidad, así que compartir nombre los haría indistinguibles
+     * (EntityMeta::relation() se quedaría con el primero, en silencio).
+     */
+    public function test_creating_a_many_to_many_self_relation_with_the_same_name_on_both_sides_is_rejected(): void
+    {
+        $this->synchronizer->createEntity('Articulo', 'articulo');
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->createManyToManyRelation('Articulo', 'relacionados', 'Articulo', 'relacionados', 'articulo_articulo');
+    }
+
+    /**
+     * B005: una segunda relación (con otro nombre) entre el mismo par ya
+     * es válida - antes esto era la regla "una sola relación por par"
+     * ("el caso simple primero"), sacada a propósito en esta ronda.
+     */
+    public function test_creating_a_second_many_to_many_relation_between_the_same_pair_is_allowed(): void
     {
         $this->synchronizer->createEntity('Articulo', 'articulo');
         $this->synchronizer->createEntity('Etiqueta', 'etiqueta');
         $this->synchronizer->createManyToManyRelation('Articulo', 'etiquetas', 'Etiqueta', 'articulos', 'articulo_etiqueta');
 
-        $this->expectException(\LogicException::class);
         $this->synchronizer->createManyToManyRelation('Etiqueta', 'otraVez', 'Articulo', 'otraVezTambien', 'otra_tabla');
+
+        $etiqueta = $this->entities->get('Etiqueta');
+        self::assertNotNull($etiqueta->relation('articulos'), 'la primera relación sigue viva');
+        self::assertNotNull($etiqueta->relation('otraVez'), 'la segunda, entre el mismo par, también');
+        self::assertNotNull($this->entities->get('Articulo')->relation('otraVezTambien'));
     }
 
     public function test_creating_a_many_to_many_relation_rejects_the_reserved_entity_team_table_name(): void

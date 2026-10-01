@@ -179,6 +179,7 @@ final class EntityEditPageController
                     'fieldsByName' => array_column($fields, null, 'name'),
                     'layoutRows' => $formMeta->detailLayout->rows,
                     'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
+                    'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
                     'error' => null,
                     'notice' => 'No realizaste ninguna modificación.',
                     'parentContext' => $parentContext,
@@ -200,6 +201,7 @@ final class EntityEditPageController
                         'fieldsByName' => array_column($fields, null, 'name'),
                         'layoutRows' => $formMeta->detailLayout->rows,
                         'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
+                        'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
                         'error' => $e->getMessage(),
                         'notice' => null,
                         'parentContext' => $parentContext,
@@ -237,6 +239,7 @@ final class EntityEditPageController
             'fieldsByName' => array_column($fields, null, 'name'),
             'layoutRows' => $formMeta->detailLayout->rows,
             'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
+            'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
             'error' => null,
             'notice' => null,
             'parentContext' => $parentContext,
@@ -291,6 +294,9 @@ final class EntityEditPageController
         $teamIds = array_values(array_unique(array_map('strval', $request->request->all('_teamIds'))));
         $this->humanUsers->replaceUserTeams($userId, $teamIds);
 
+        $roleIds = array_values(array_unique(array_map('strval', $request->request->all('_roleIds'))));
+        $this->humanUsers->replaceUserRoles($userId, $roleIds);
+
         return $notices;
     }
 
@@ -318,6 +324,33 @@ final class EntityEditPageController
 
         return array_map(
             static fn (array $team): array => ['id' => (string) $team['id'], 'label' => (string) ($team['name'] ?? $team['id'])],
+            $result->rows,
+        );
+    }
+
+    /**
+     * Mismo mecanismo que userTeams() de arriba, para la relacion 'roles'
+     * (viaTable: 'user_role') que UserDefinition tambien declara - misma
+     * lectura generica DataAccess::relate()/relateViaJunction(), solo la
+     * ESCRITURA tiene su propio camino (HumanUserGatewayInterface::
+     * replaceUserRoles(), ver applyUserExtras() de arriba).
+     *
+     * @return array<int, array{id: string, label: string}>
+     */
+    private function userRoles(string $userId, UserContext $actor): array
+    {
+        if (!$this->entities->has('Role')) {
+            return [];
+        }
+
+        try {
+            $result = $this->dataAccess->relate('User', $userId, 'roles', new QueryCriteria(limit: 50), $actor);
+        } catch (AccessException|\InvalidArgumentException) {
+            return [];
+        }
+
+        return array_map(
+            static fn (array $role): array => ['id' => (string) $role['id'], 'label' => (string) ($role['name'] ?? $role['id'])],
             $result->rows,
         );
     }

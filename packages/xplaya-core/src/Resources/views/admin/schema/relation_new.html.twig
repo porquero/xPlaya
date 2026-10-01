@@ -41,6 +41,8 @@
                                 <option value="manyToOne" {% if values.direction == 'manyToOne' %}selected{% endif %}>Muchos a uno</option>
                                 <option value="oneToMany" {% if values.direction == 'oneToMany' %}selected{% endif %}>Uno a muchos</option>
                                 <option value="manyToMany" {% if values.direction == 'manyToMany' %}selected{% endif %}>Muchos a muchos</option>
+                                <option value="oneToOneAsMany" {% if values.direction == 'oneToOneAsMany' %}selected{% endif %}>Uno a uno (esta entidad tiene la clave)</option>
+                                <option value="oneToOneAsOne" {% if values.direction == 'oneToOneAsOne' %}selected{% endif %}>Uno a uno (la otra entidad tiene la clave)</option>
                             </select>
                         </div>
 
@@ -70,7 +72,7 @@
 
                     <div class="mb-3">
                         <label for="relation-hasManyName" class="form-label">
-                            <span id="relation-hasManyName-prefix">Nombre de la colección en</span> <strong id="relation-hasManyName-owner">—</strong><span id="relation-hasManyName-suffix">, agrupa los <strong id="relation-hasManyName-target">—</strong> relacionados</span>
+                            <span id="relation-hasManyName-prefix">Nombre de la colección en</span> <strong id="relation-hasManyName-owner">—</strong><span id="relation-hasManyName-suffix"><span id="relation-hasManyName-suffix-pre">, agrupa los</span> <strong id="relation-hasManyName-target">—</strong><span id="relation-hasManyName-suffix-post"> relacionados</span></span>
                         </label>
                         <input type="text" id="relation-hasManyName" name="hasManyName" class="form-control" value="{{ values.hasManyName }}" placeholder="p. ej. hijos" required>
                     </div>

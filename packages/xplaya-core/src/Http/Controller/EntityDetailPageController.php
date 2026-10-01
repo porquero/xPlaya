@@ -91,6 +91,7 @@ final class EntityDetailPageController
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'moneyFields' => $this->moneyFields($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
+            'oneToOneFields' => $this->oneToOneFields($meta, $type, $id, $actor),
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
         ]));
     }
@@ -329,6 +330,73 @@ final class EntityDetailPageController
         }
 
         return $labels;
+    }
+
+    /**
+     * B005: el lado HasOne de una relación Uno a Uno se muestra como campo
+     * simple - decisión explícita de Cristian frente a reusar el panel de
+     * "registros relacionados" que HasMany/ManyToMany reciben en
+     * relatedSections() (ver B005). A diferencia
+     * de relationLabels() (que resuelve una columna FK que YA está en
+     * $row, porque BelongsTo vive físicamente en ESTA entidad), un HasOne
+     * no tiene columna propia - la columna FK vive del lado BelongsTo, en
+     * la OTRA entidad - así que no hay forma de leerlo de $row: hace falta
+     * su propia consulta relate() con limit:1, la misma que relatedSections()
+     * ya usa para HasMany/ManyToMany, salvo que acá a lo sumo puede haber
+     * una fila (la restricción UNIQUE en la base lo garantiza, aunque esta
+     * consulta ni siquiera depende de eso: simplemente toma la primera y
+     * única fila que encuentre).
+     *
+     * Sin field_definition propio, este "campo" no puede vivir dentro de
+     * $meta->detailLayout (esa configuración solo conoce columnas reales) -
+     * se muestra en su propia franja fija en el template, igual que
+     * relatedSections() ya hace para su propio panel, nunca como parte del
+     * layout administrable.
+     *
+     * @return list<array{name: string, targetEntity: string, label: ?string}>
+     */
+    private function oneToOneFields(EntityMeta $meta, string $type, string $id, UserContext $actor): array
+    {
+        $fields = [];
+
+        foreach ($meta->relations as $relation) {
+            if ($relation->type !== RelationType::HasOne) {
+                continue;
+            }
+
+            try {
+                $result = $this->dataAccess->relate($type, $id, $relation->name, new QueryCriteria(limit: 1), $actor);
+            } catch (AccessException) {
+                // Mismo criterio que relatedSections(): el lado destino fue
+                // borrado sin cascada, se omite el campo en vez de romper
+                // toda la página.
+                continue;
+            } catch (\InvalidArgumentException) {
+                // EntityMeta::columnFor() sobre el campo FK, borrado
+                // directamente del lado BelongsTo sin borrar la relación -
+                // mismo criterio de nuevo.
+                continue;
+            }
+
+            $targetRow = $result->rows[0] ?? null;
+            $label = null;
+
+            if ($targetRow !== null) {
+                $targetMeta = $this->entities->get($relation->targetEntity);
+                $labelField = $targetMeta->layout->listFields[0] ?? null;
+                if ($labelField !== null && isset($targetRow[$labelField])) {
+                    $label = (string) $targetRow[$labelField];
+                }
+            }
+
+            $fields[] = [
+                'name' => $relation->name,
+                'targetEntity' => $relation->targetEntity,
+                'label' => $label,
+            ];
+        }
+
+        return $fields;
     }
 
     /**

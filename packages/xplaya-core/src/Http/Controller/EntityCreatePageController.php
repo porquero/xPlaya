@@ -614,6 +614,9 @@ final class EntityCreatePageController
         $teamIds = array_values(array_unique(array_map('strval', $request->request->all('_teamIds'))));
         $this->humanUsers->replaceUserTeams($userId, $teamIds);
 
+        $roleIds = array_values(array_unique(array_map('strval', $request->request->all('_roleIds'))));
+        $this->humanUsers->replaceUserRoles($userId, $roleIds);
+
         return $notices;
     }
 }

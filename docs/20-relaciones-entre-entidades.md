@@ -186,14 +186,19 @@ declarada acá, ni falta que le haga: las dos terminan siendo el mismo
   no tiene un widget de relación) — llenarlo a mano con el id real
   funciona, pero no hay buscador ni panel de "Contactos de esta cuenta".
   Es la profundidad de UI que Cristian pidió dejar para después (§0.2).
-- **Muchos a Muchos y Uno a Uno**: EspoCRM los ofrece, el motor (`RelationType`)
-  no tiene ni una tabla de junction genérica para relaciones
-  administradas ni un caso `OneToOne` — quedaría para un capítulo aparte
-  si hace falta.
-- **Self-relations y relaciones múltiples entre el mismo par** (p. ej.
+- ~~**Muchos a Muchos y Uno a Uno**: EspoCRM los ofrece, el motor
+  (`RelationType`) no tiene ni una tabla de junction genérica para
+  relaciones administradas ni un caso `OneToOne` — quedaría para un
+  capítulo aparte si hace falta.~~ Los dos se resolvieron, cada uno en su
+  propio capítulo: Muchos a Muchos en docs/47 (B004, con la self-relation
+  específica de esa forma detectada después y documentada en docs/74 -
+  B005), Uno a Uno en docs/75 (B005).
+- ~~**Self-relations y relaciones múltiples entre el mismo par** (p. ej.
   "Task.parentTaskId" o dos FKs distintas entre las mismas dos
   entidades): explícitamente rechazadas por `createRelation()` en esta
-  ronda (§0.3) — el caso simple primero.
+  ronda (§0.3) — el caso simple primero.~~ Resuelto en docs/74 (B005):
+  las dos restricciones se sacaron juntas de `createRelation()`/
+  `createManyToManyRelation()`.
 - **Editar o borrar una relación ya creada**: no existe todavía, mismo
   estado que "editar/borrar una entidad o campo" en el Entity Manager
   general (ver el "Falta" de CLAUDE.md).

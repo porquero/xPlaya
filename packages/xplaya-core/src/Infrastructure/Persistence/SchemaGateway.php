@@ -423,6 +423,30 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         ]);
     }
 
+    public function addUniqueKey(string $tableName, string $columnName): void
+    {
+        $this->assertIdentifier($tableName);
+        $this->assertIdentifier($columnName);
+
+        $physical = $this->naming->physical($tableName);
+
+        // Nombre de indice concatenado a partir de identificadores ya
+        // validados (assertIdentifier() de arriba) - mismo criterio que
+        // createJunctionTable() para uq_%s. $columnName solo, nunca
+        // $tableName incluido en el nombre del indice fisico: dos
+        // relaciones OneToOne sobre la misma tabla nunca comparten columna
+        // FK (cada una provisiona la suya propia via provisionField()), asi
+        // que no hace falta desambiguar mas.
+        $sql = sprintf(
+            'ALTER TABLE `%s` ADD UNIQUE KEY `uq_%s` (`%s`)',
+            $physical,
+            $columnName,
+            $columnName,
+        );
+
+        $this->pdo->exec($sql);
+    }
+
     public function addColumn(
         string $tableName,
         string $columnName,

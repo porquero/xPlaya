@@ -45,31 +45,6 @@ final class RelationGateway implements RelationGatewayInterface
         return $rows;
     }
 
-    public function existsBetween(string $entityA, string $entityB): bool
-    {
-        // Placeholders unicos para cada aparicion, no reutilizados - PDO
-        // con emulacion de prepares desactivada no admite un mismo
-        // ":nombre" dos veces en la misma sentencia.
-        $stmt = $this->pdo->prepare(
-            "SELECT 1
-             FROM {$this->naming->physical('relation_definition')}
-             WHERE deleted = 0
-               AND (
-                   (many_entity = :m1 AND one_entity = :o1)
-                   OR (many_entity = :m2 AND one_entity = :o2)
-               )
-             LIMIT 1"
-        );
-        $stmt->execute([
-            'm1' => $entityA,
-            'o1' => $entityB,
-            'm2' => $entityB,
-            'o2' => $entityA,
-        ]);
-
-        return (bool) $stmt->fetchColumn();
-    }
-
     public function insert(
         string $id,
         string $manyEntity,
@@ -116,6 +91,29 @@ final class RelationGateway implements RelationGatewayInterface
         ]);
     }
 
+    public function insertOneToOne(
+        string $id,
+        string $manyEntity,
+        string $oneEntity,
+        string $belongsToName,
+        string $hasOneName,
+        string $fkColumn,
+    ): void {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('relation_definition')}
+                (id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column, relation_type, via_table, created_at, modified_at, deleted)
+             VALUES (:id, :manyEntity, :oneEntity, :belongsToName, :hasOneName, :fkColumn, 'OneToOne', NULL, NOW(), NOW(), 0)"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'manyEntity' => $manyEntity,
+            'oneEntity' => $oneEntity,
+            'belongsToName' => $belongsToName,
+            'hasOneName' => $hasOneName,
+            'fkColumn' => $fkColumn,
+        ]);
+    }
+
     public function findBetween(string $entityA, string $entityB): ?array
     {
         $stmt = $this->pdo->prepare(
@@ -133,6 +131,42 @@ final class RelationGateway implements RelationGatewayInterface
             'o1' => $entityB,
             'm2' => $entityB,
             'o2' => $entityA,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($row === false) {
+            return null;
+        }
+
+        return [
+            'id' => $row['id'],
+            'manyEntity' => $row['many_entity'],
+            'oneEntity' => $row['one_entity'],
+            'belongsToName' => $row['belongs_to_name'],
+            'hasManyName' => $row['has_many_name'],
+            'fkColumn' => $row['fk_column'],
+        ];
+    }
+
+    public function findByName(string $entity, string $relationName): ?array
+    {
+        // Placeholders unicos para cada aparicion, mismo motivo que el
+        // resto de esta clase (emulacion de prepares desactivada).
+        $stmt = $this->pdo->prepare(
+            "SELECT id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column
+             FROM {$this->naming->physical('relation_definition')}
+             WHERE deleted = 0
+               AND (
+                   (many_entity = :e1 AND belongs_to_name = :n1)
+                   OR (one_entity = :e2 AND has_many_name = :n2)
+               )
+             LIMIT 1"
+        );
+        $stmt->execute([
+            'e1' => $entity,
+            'n1' => $relationName,
+            'e2' => $entity,
+            'n2' => $relationName,
         ]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 

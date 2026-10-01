@@ -38,4 +38,27 @@
     <div class="list-group relation-picker-results"></div>
 </div>
 
+{#
+    Roles - mismo patrón que "Equipos" arriba, mismo motivo (B004,
+    RelationDefinition::$isManaged=false a propósito para 'roles': el
+    panel genérico de "registros relacionados" nunca escribe user_role,
+    así que esta sección es el único camino de escritura,
+    HumanUserGatewayInterface::replaceUserRoles(), vía
+    EntityCreatePageController/EntityEditPageController::applyUserExtras()).
+#}
+<div class="mb-3">
+    <label class="form-label">Roles</label>
+    <div class="mb-2 d-flex flex-wrap gap-2 relation-selected-chips" id="user-extra-roles-chips">
+        {% for role in userRoles %}
+            <span class="badge bg-blue-lt d-inline-flex align-items-center gap-1 p-2">
+                <span>{{ role.label }}</span>
+                <input type="hidden" name="_roleIds[]" value="{{ role.id }}" data-chip-id="{{ role.id }}">
+                <button type="button" class="btn-close" style="font-size:.55rem" aria-label="Quitar"></button>
+            </span>
+        {% endfor %}
+    </div>
+    <input type="text" class="form-control relation-picker-search" data-target-entity="Role" data-multi-chips="user-extra-roles-chips" placeholder="Escribí para buscar...">
+    <div class="list-group relation-picker-results"></div>
+</div>
+
 <input type="hidden" name="_userExtrasPresent" value="1">

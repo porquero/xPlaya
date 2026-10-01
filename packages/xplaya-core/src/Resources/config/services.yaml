@@ -398,6 +398,7 @@ services:
     Xplaya\Core\Http\Controller\EntityDeletePageController: ~
     Xplaya\Core\Http\Controller\EntityBulkDeletePageController: ~
     Xplaya\Core\Http\Controller\EntityBulkRunFormulaPageController: ~
+    Xplaya\Core\Http\Controller\EntityExportController: ~
 
     # Franja fija de auditoría del detalle: reasignar "Usuario asignado" y
     # reemplazar "Equipos" sin pasar por el formulario de edición completo.

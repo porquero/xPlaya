@@ -44,6 +44,28 @@ final class RelationDefinition
         public readonly bool $isManaged = false,
         public readonly ?bool $showCreateButton = null,
         public readonly ?bool $showAttachButton = null,
+        /**
+         * B005 (self-relations y relaciones multiples entre el mismo par):
+         * para una relacion BelongsTo o HasMany declarada por
+         * Admin\SchemaSynchronizer::createRelation() (fkColumn != null en
+         * xplaya_relation_definition), el nombre logico de la relacion
+         * RECIPROCA del mismo par - lo que belongs_to_name/has_many_name
+         * significan el uno para el otro en esa misma fila. Antes de esto,
+         * Access\DataAccess::relate() encontraba la columna FK buscando,
+         * por tipo y entidad destino, "la" relacion BelongsTo que apunta de
+         * vuelta - seguro mientras el esquema garantizaba una sola relacion
+         * por par; una vez que eso deja de ser cierto (un self-relation con
+         * dos nombres distintos, p. ej. "padre"/"revisor" sobre la misma
+         * entidad, o dos relaciones normales entre el mismo par), esa
+         * busqueda por tipo+entidad puede encontrar mas de un candidato y
+         * elegir el equivocado en silencio. Con este nombre, relate() ya
+         * sabe exactamente que columna FK usar sin tener que adivinar entre
+         * varias - ver DataAccess::fkColumnFor(). Null para toda relacion
+         * ManyToMany/LinkParent/PolymorphicChildren (nunca pasan por ese
+         * camino) y para toda relacion hardcodeada en una *Definition de
+         * codigo (ninguna de esas es HasMany-sin-junction hoy).
+         */
+        public readonly ?string $counterpartName = null,
     ) {
     }
 

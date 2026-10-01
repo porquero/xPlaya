@@ -169,11 +169,6 @@ final class CompositeEntityMetaProviderTest extends TestCase
                 return [];
             }
 
-            public function existsBetween(string $entityA, string $entityB): bool
-            {
-                return false;
-            }
-
             public function insert(
                 string $id,
                 string $manyEntity,
@@ -182,6 +177,40 @@ final class CompositeEntityMetaProviderTest extends TestCase
                 string $hasManyName,
                 string $fkColumn,
             ): void {
+            }
+
+            public function insertManyToMany(
+                string $id,
+                string $entityA,
+                string $relationNameOnA,
+                string $entityB,
+                string $relationNameOnB,
+                string $viaTable,
+            ): void {
+            }
+
+            public function insertOneToOne(
+                string $id,
+                string $manyEntity,
+                string $oneEntity,
+                string $belongsToName,
+                string $hasOneName,
+                string $fkColumn,
+            ): void {
+            }
+
+            public function findBetween(string $entityA, string $entityB): ?array
+            {
+                return null;
+            }
+
+            public function findByName(string $entity, string $relationName): ?array
+            {
+                return null;
+            }
+
+            public function delete(string $id): void
+            {
             }
         };
     }
@@ -332,11 +361,6 @@ final class CompositeEntityMetaProviderTest extends TestCase
                     ]];
                 }
 
-                public function existsBetween(string $entityA, string $entityB): bool
-                {
-                    return false;
-                }
-
                 public function insert(string $id, string $manyEntity, string $oneEntity, string $belongsToName, string $hasManyName, string $fkColumn): void
                 {
                 }
@@ -345,7 +369,16 @@ final class CompositeEntityMetaProviderTest extends TestCase
                 {
                 }
 
+                public function insertOneToOne(string $id, string $manyEntity, string $oneEntity, string $belongsToName, string $hasOneName, string $fkColumn): void
+                {
+                }
+
                 public function findBetween(string $entityA, string $entityB): ?array
+                {
+                    return null;
+                }
+
+                public function findByName(string $entity, string $relationName): ?array
                 {
                     return null;
                 }

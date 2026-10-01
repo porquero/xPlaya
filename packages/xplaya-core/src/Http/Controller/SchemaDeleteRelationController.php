@@ -23,9 +23,13 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * borrado lógico de una relación
  * (SchemaSynchronizer::deleteRelation(), regla 9). {entity} es la página
  * desde la que se pidió el borrado - puede ser el lado "muchos" o el lado
- * "uno", da lo mismo: se resuelve {relation} contra el EntityMeta de
- * {entity} para encontrar la entidad del otro lado antes de llamar a
- * deleteRelation(), que ya acepta el par en cualquier orden.
+ * "uno", da lo mismo - y {relation} es el nombre de la relación TAL COMO
+ * aparece en el meta de {entity} (RelationDefinition::$name). Se valida
+ * primero contra el EntityMeta de {entity} (404 si no existe) y después
+ * se pasa tal cual a deleteRelation() - desde B005 ya no alcanza con
+ * resolver solo el PAR de entidades (self-relations y relaciones
+ * múltiples entre el mismo par hacen que el par, por sí solo, ya no
+ * identifique una única relación).
  *
  * El campo FK que la relación había provisionado NO se toca
  * (decisión de Cristian) - sigue existiendo como campo normal en la
@@ -60,7 +64,7 @@ final class SchemaDeleteRelationController
         }
 
         try {
-            $this->synchronizer->deleteRelation($entity, $relationDefinition->targetEntity);
+            $this->synchronizer->deleteRelation($entity, $relation);
             $request->getSession()->getFlashBag()->add('success', sprintf('Relación "%s" borrada.', $relation));
         } catch (\LogicException $e) {
             $request->getSession()->getFlashBag()->add('error', $e->getMessage());

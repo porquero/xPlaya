@@ -158,4 +158,63 @@ final class HumanUserGateway implements HumanUserGatewayInterface
             throw $e;
         }
     }
+
+    /**
+     * Mismo delete-then-selective-upsert que replaceUserTeams() arriba,
+     * calcada a `xplaya_user_role` en vez de `xplaya_user_team` - la
+     * clave unica de (user_id, role_id) tampoco incluye `deleted`, mismo
+     * motivo para el UPDATE-antes-que-INSERT, misma transaccion unica
+     * para que una escritura parcial no deje la membresia de roles a
+     * medio actualizar.
+     *
+     * @param array<int, string> $roleIds
+     */
+    public function replaceUserRoles(string $userId, array $roleIds): void
+    {
+        $this->pdo->beginTransaction();
+
+        try {
+            $table = $this->naming->physical('user_role');
+
+            $sql = "UPDATE {$table} SET deleted = 1 WHERE user_id = :userId AND deleted = 0";
+            $params = ['userId' => $userId];
+
+            if ($roleIds !== []) {
+                $placeholders = [];
+                foreach ($roleIds as $i => $roleId) {
+                    $placeholders[] = ":keep{$i}";
+                    $params["keep{$i}"] = $roleId;
+                }
+                $sql .= ' AND role_id NOT IN (' . implode(', ', $placeholders) . ')';
+            }
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+
+            foreach ($roleIds as $roleId) {
+                $existsStmt = $this->pdo->prepare(
+                    "SELECT COUNT(*) FROM {$table} WHERE user_id = :userId AND role_id = :roleId"
+                );
+                $existsStmt->execute(['userId' => $userId, 'roleId' => $roleId]);
+
+                if ((int) $existsStmt->fetchColumn() > 0) {
+                    $updateStmt = $this->pdo->prepare(
+                        "UPDATE {$table} SET deleted = 0 WHERE user_id = :userId AND role_id = :roleId"
+                    );
+                    $updateStmt->execute(['userId' => $userId, 'roleId' => $roleId]);
+                    continue;
+                }
+
+                $insertStmt = $this->pdo->prepare(
+                    "INSERT INTO {$table} (user_id, role_id, deleted) VALUES (:userId, :roleId, 0)"
+                );
+                $insertStmt->execute(['userId' => $userId, 'roleId' => $roleId]);
+            }
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
 }

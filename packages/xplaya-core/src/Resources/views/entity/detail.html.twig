@@ -225,6 +225,37 @@
         </div>
     </div>
 
+    {# B005: campo simple para el lado HasOne de una relación Uno a Uno -
+       decisión de Cristian frente a reusar el panel de "registros
+       relacionados" de más abajo (ver
+       Http\Controller\EntityDetailPageController::oneToOneFields()). Sin
+       columna física propia, no puede vivir dentro del layout
+       configurable de más arriba - se muestra en su propia franja fija,
+       siempre en el mismo lugar, igual que el panel de registros
+       relacionados tampoco es configurable. #}
+    {% if oneToOneFields is not empty %}
+        <div class="card mt-3">
+            <div class="card-body">
+                <div class="row g-3">
+                    {% for field in oneToOneFields %}
+                        <div class="col-12 col-md-4">
+                            <div class="datagrid-item">
+                                <div class="datagrid-title">{{ label(type ~ '.' ~ field.name) }}</div>
+                                <div class="datagrid-content">
+                                    {%- if field.label is null -%}
+                                        <span class="text-muted">—</span>
+                                    {%- else -%}
+                                        {{ field.label }}
+                                    {%- endif -%}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
     {# Panel de registros relacionados - uno por cada relación
        HasMany sin tabla de junction. ManyToMany queda fuera de
        esta ronda. #}

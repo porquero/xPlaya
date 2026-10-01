@@ -15,11 +15,12 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
  * there is no broader scope for it to inherit from, unlike a field, which
  * inherits from its entity.
  *
- * Only Assignment and DataPrivacy are enforced today, because those are
- * the only ones whose subject already exists in the engine. The rest are
- * declared here on purpose: the catalogue is the design, and a permission
- * that exists in the model but has no consumer yet is honest, while one
- * that is enforced against a feature that does not exist is theatre.
+ * Assignment, DataPrivacy and (B015) Export are enforced today, because
+ * those are the only ones whose subject already exists in the engine. The
+ * rest are declared here on purpose: the catalogue is the design, and a
+ * permission that exists in the model but has no consumer yet is honest,
+ * while one that is enforced against a feature that does not exist is
+ * theatre.
  */
 enum GlobalPermission: string
 {
@@ -42,7 +43,10 @@ enum GlobalPermission: string
      */
     case DataPrivacy = 'dataPrivacy';
 
-    /** Export records. yes/no. Not enforced yet: there is no export. */
+    /**
+     * Export records to CSV.
+     * yes/no. ENFORCED (B015) - see Http\Controller\EntityExportController.
+     */
     case Export = 'export';
 
     /** Mass-update records. yes/no. Not enforced yet: there is no mass update. */
@@ -83,7 +87,7 @@ enum GlobalPermission: string
     public function isEnforced(): bool
     {
         return match ($this) {
-            self::Assignment, self::DataPrivacy => true,
+            self::Assignment, self::DataPrivacy, self::Export => true,
             default => false,
         };
     }

@@ -25,6 +25,36 @@
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_small_list') }}">
         <div id="hidden-columns"></div>
 
+        {# B048, pedido de Cristian: "los botones ... son opcionales segun
+           contexto del proceso y relacion padre-hijo. Agrega a layout/
+           small-list la opcion de mostrar/ocultar estos botones" - default
+           GLOBAL para esta entidad como hijo de CUALQUIER padre. Una
+           relacion padre-hijo especifica puede pisar esto desde su propio
+           apartado ("Botones de relaciones", dropdown Layout de la
+           entidad PADRE) - este es el piso, no la ultima palabra. #}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Botones en el panel del padre</h3></div>
+            <div class="card-body">
+                <p class="text-secondary">
+                    Controla los botones del panel de registros relacionados cuando <strong>{{ label(meta.name) }}</strong>
+                    aparece como hijo de cualquier padre. Una relación padre-hijo puntual puede pisar esto desde
+                    su propio "Botones de relaciones" (menú Layout de la entidad padre).
+                </p>
+                <div class="mb-2">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="showCreateButton" value="1" {% if showCreateButton %}checked{% endif %}>
+                        <span class="form-check-label">Mostrar "Nuevo {{ label(meta.name, meta.name) }}"</span>
+                    </label>
+                </div>
+                <div class="mb-0">
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="showAttachButton" value="1" {% if showAttachButton %}checked{% endif %}>
+                        <span class="form-check-label">Mostrar "Seleccionar registros relacionados"</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
         <div class="row row-cards">
             <div class="col-md-6">
                 <div class="card mb-3">
@@ -62,36 +92,6 @@
                             <li class="list-group-item text-secondary" id="available-empty">No quedan campos disponibles - ya están todos en la tabla compacta.</li>
                         {% endfor %}
                     </ul>
-                </div>
-            </div>
-        </div>
-
-        {# B048, pedido de Cristian: "los botones ... son opcionales segun
-           contexto del proceso y relacion padre-hijo. Agrega a layout/
-           small-list la opcion de mostrar/ocultar estos botones" - default
-           GLOBAL para esta entidad como hijo de CUALQUIER padre. Una
-           relacion padre-hijo especifica puede pisar esto desde su propio
-           apartado ("Botones de relaciones", dropdown Layout de la
-           entidad PADRE) - este es el piso, no la ultima palabra. #}
-        <div class="card mb-3">
-            <div class="card-header"><h3 class="card-title">Botones en el panel del padre</h3></div>
-            <div class="card-body">
-                <p class="text-secondary">
-                    Controla los botones del panel de registros relacionados cuando <strong>{{ label(meta.name) }}</strong>
-                    aparece como hijo de cualquier padre. Una relación padre-hijo puntual puede pisar esto desde
-                    su propio "Botones de relaciones" (menú Layout de la entidad padre).
-                </p>
-                <div class="mb-2">
-                    <label class="form-check">
-                        <input type="checkbox" class="form-check-input" name="showCreateButton" value="1" {% if showCreateButton %}checked{% endif %}>
-                        <span class="form-check-label">Mostrar "Nuevo {{ label(meta.name, meta.name) }}"</span>
-                    </label>
-                </div>
-                <div class="mb-0">
-                    <label class="form-check">
-                        <input type="checkbox" class="form-check-input" name="showAttachButton" value="1" {% if showAttachButton %}checked{% endif %}>
-                        <span class="form-check-label">Mostrar "Seleccionar registros relacionados"</span>
-                    </label>
                 </div>
             </div>
         </div>
