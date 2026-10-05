@@ -74,6 +74,20 @@ página/búsqueda visible, la barra sigue oculta hasta tildar 1+, y
 `limit`/`offset`/`q` siguen viajando como hidden para volver a la misma
 vista al terminar.
 
+## Seguimiento: el aviso de error incluye el motivo real
+
+Cristian ejecutó la acción con una fórmula rota (`related('cliente').name`
+- `.propiedad` sobre el arreglo que devuelve `related()`) y el aviso solo
+decía "1 registro no se pudo procesar (sin permiso de edición sobre esa
+fila, ya no existe, o la fórmula falló...)": el `catch (AccessException)`
+descartaba el mensaje y no quedaba nada en ningún log. Ahora el
+controller guarda `$e->getMessage()` por cada fallo, los agrupa por motivo
+(una fórmula rota falla igual en todas las filas) y el aviso lista hasta 3
+motivos distintos con su cantidad de registros, más "y N motivos más" si
+hay otros. El texto es el mismo que ya muestra el formulario de edición
+inline, y Twig lo escapa. No se agregó logger: el controller no tiene uno
+inyectado y Monolog no está instalado.
+
 ## Qué NO se tocó (fuera de alcance)
 
 - Sigue sin existir "aplicar a todo lo que matchea la búsqueda en todas

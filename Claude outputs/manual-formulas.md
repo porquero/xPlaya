@@ -1,0 +1,212 @@
+# Fórmulas: guía de referencia
+
+Esta guía es para quien configura fórmulas desde la pantalla
+**Schema → (elegir entidad) → Fórmulas**, no un documento de ingeniería
+(para eso están los `docs/19` y `docs/53` del repo, que cuentan cómo se
+construyó el motor).
+
+## Cómo está armado
+
+Una entidad tiene **un solo script de fórmula**, que corre tanto al crear
+un registro como al guardarlo. El script es una lista de líneas, una por
+campo:
+
+```
+campo: expresión
+```
+
+Reglas del formato:
+
+- Las líneas vacías y las que empiezan con `#` se ignoran (sirven como
+  comentario).
+- Cada línea necesita el `:` separando el nombre del campo de la
+  expresión; si falta, o si falta alguno de los dos lados, da error al
+  guardar.
+- Un mismo campo no puede aparecer dos veces en el script.
+- Las líneas se evalúan **de arriba hacia abajo**, y cada una puede usar
+  el resultado de las que vinieron antes. Por ejemplo, si una línea
+  calcula `subtotal` y la siguiente usa `subtotal` en su expresión, toma
+  el valor recién calculado, no el que tenía el registro antes de
+  guardar.
+- En la expresión solo podés nombrar campos que existan de verdad en esa
+  misma entidad (los que no son internos del sistema). Cualquier otro
+  nombre da error de "variable no válida" al guardar — no hay forma de
+  inventar una variable suelta.
+
+## Operadores disponibles
+
+El motor es el lenguaje de expresiones de Symfony, así que además de las
+funciones propias (más abajo) tenés disponibles los operadores
+estándar:
+
+- **Concatenar texto**: `~` (no es `+` ni `.`)
+- **Aritméticos**: `+` `-` `*` `/` `%` (resto) `**` (potencia)
+- **Comparación**: `==` `===` (idéntico, compara también el tipo) `!=`
+  `!==` `<` `>` `<=` `>=`
+- **Lógicos**: `and` / `or` / `not` (también sirven `&&` `||` `!`)
+- **Condicional (ternario)**: `condición ? valorSiVerdadero : valorSiFalso`
+  — también existe la forma corta `valor ?: 'default'` (da `valor` si no
+  es "falsy", si no da `'default'`)
+- **Coalesce**: `a ?? b` → da `a` si no es `null`, si no da `b` (ver la
+  advertencia más abajo sobre `related()`)
+- **Acceso seguro**: `objeto?.propiedad` → da `null` en vez de error si
+  `objeto` es `null`, en lugar de cortar la fórmula entera
+- **Pertenencia**: `in` / `not in`
+- **Rango numérico**: `numero in 1..10` (¿está entre 1 y 10?)
+- **Texto**: `matches` (coincide con una expresión regular), `contains`,
+  `starts with`, `ends with`
+- **Bit a bit**: `&` `|` `^` (uso infrecuente en una fórmula de negocio,
+  pero disponibles)
+- **Acceso a datos de `related()`**: `['clave']` o `.clave` (las dos
+  formas funcionan igual)
+
+### Ejemplos de concatenación
+
+```
+nombreCompleto: firstName ~ ' ' ~ lastName
+```
+
+```
+etiqueta: codigo ~ ' - ' ~ upper(nombre)
+```
+
+### Ejemplos algebraicos
+
+```
+montoConImpuesto: monto * 1.19
+```
+
+```
+descuentoAplicado: round(monto * 0.1, 2)
+```
+
+```
+porcentajeAvance: round(tareasCompletadas / tareasTotales * 100, 1)
+```
+
+### Ejemplos con condicional
+
+```
+estadoVencimiento: diasVencido > 30 ? 'Crítico' : (diasVencido > 0 ? 'Vencido' : 'Al día')
+```
+
+```
+descripcionFinal: coalesce(descripcionManual, descripcionAutomatica, 'Sin descripción')
+```
+
+### Ejemplo con texto (`matches`, `starts with`)
+
+```
+emailValido: email matches '/^[^@]+@[^@]+\.[^@]+$/' ? 'sí' : 'no'
+```
+
+```
+esCorporativo: correo ends with '@playa.cl'
+```
+
+## Funciones disponibles
+
+| Función | Qué hace |
+|---|---|
+| `upper(texto)` | pasa a mayúsculas |
+| `lower(texto)` | pasa a minúsculas |
+| `trim(texto)` | saca espacios al principio y al final |
+| `round(numero, decimales)` | redondea (`decimales` es opcional, por default 0) |
+| `abs(numero)` | valor absoluto |
+| `coalesce(a, b, c, ...)` | el primer valor que no sea nulo ni vacío |
+| `now()` | fecha y hora actual, formato `2026-10-03 14:30:00` |
+| `related(nombre)` | trae un valor de un registro relacionado (ver abajo) |
+
+No hay más funciones que estas — en particular, no hay PHP libre ni forma
+de ejecutar código arbitrario: es una decisión de seguridad a propósito,
+porque quien administra el Schema ya tiene permisos elevados.
+
+## `related()`: leer datos de otro registro
+
+`related()` sirve para traer un dato de un registro **relacionado**, no
+del registro que se está guardando. Tiene dos formas de uso, según qué
+tipo de vínculo sea:
+
+### 1. Una relación real (belongsTo o linkParent)
+
+Si la entidad tiene una relación declarada — por ejemplo un contacto que
+pertenece a una empresa — se llama `related('nombreDeLaRelación')`,
+usando el nombre de la relación (no el de la columna):
+
+```
+nombreEmpresa: related('empresa') ? related('empresa')['razonSocial'] : null
+```
+
+Importante: solo se pueden leer relaciones **belongsTo** y **linkParent**
+(las que viven como una columna en el propio registro, tipo "este
+contacto apunta a esa empresa"). Las relaciones inversas — hasMany,
+muchos a muchos, hijos polimórficos — no se pueden leer desde una
+fórmula, porque no hay una única columna de la que partir. Si lo
+intentás, da error al guardar.
+
+### 2. Un campo "Lista con entidad fuente" (catálogos chicos, como Moneda)
+
+Si el campo es de tipo catálogo con entidad fuente (el que se usa para
+listas chicas tipo Moneda, en vez del buscador modal), se llama
+`related('nombreDelCampo')` — ahí el nombre que se pasa es el del **campo
+mismo**, no el de una relación:
+
+```
+montoConvertido: related('montoMonedaId') ? monto * related('montoMonedaId')['tasaConversion'] : null
+```
+
+Este es, de hecho, el ejemplo real que usa el campo tipo Moneda del
+sistema para convertir un monto a la tasa de la moneda elegida.
+
+### La advertencia importante: `??` no alcanza con `related()`
+
+`related()` devuelve `null` cuando todavía no hay nada seleccionado. La
+tentación natural es escribir:
+
+```
+montoConvertido: monto * (related('montoMonedaId')['tasaConversion'] ?? 0)
+```
+
+**Esto puede fallar** cuando el `['clave']` está metido adentro de una
+cuenta más grande (acá, dentro de una multiplicación): el `??` del
+lenguaje de expresiones solo "sabe" protegerte de un `null` cuando el
+acceso `['clave']` es *directamente* todo el lado izquierdo del `??`, no
+cuando está un nivel más adentro. La forma que sí funciona siempre es el
+condicional explícito, llamando `related()` dos veces — una para
+preguntar, otra para usar el valor:
+
+```
+montoConvertido: related('montoMonedaId') ? monto * related('montoMonedaId')['tasaConversion'] : null
+```
+
+Usá siempre este patrón (`related(x) ? ... related(x) ... : null`) en
+vez de `??` cuando el resultado de `related()` participa de una cuenta
+más grande.
+
+### Otros detalles de `related()`
+
+- Si no hay nada seleccionado todavía, devuelve `null` (no es un error).
+- Si el registro relacionado fue borrado o ya no existe, también
+  devuelve `null`.
+- Lee siempre con acceso completo, sin importar los permisos de quien
+  está creando o editando el registro — el resultado de la fórmula no
+  puede depender de quién la dispara, igual que un trigger de base de
+  datos. Aun así, nunca puede leer un campo marcado como interno del
+  sistema (por ejemplo una contraseña), esa barrera no se salta nunca.
+
+## Recalcular fórmulas en registros que ya existen
+
+Si agregás o cambiás una fórmula después de que ya había registros
+cargados, esos registros no se actualizan solos. Para eso está la acción
+masiva **"Ejecutar fórmula"** en el listado de la entidad: tildá los
+registros, elegí la acción, y recalcula los campos derivados de cada uno
+sin tocar el resto de sus datos. Solo aparece si la entidad tiene una
+fórmula configurada y tenés permiso de edición.
+
+## Dónde mirar si esto no alcanza
+
+- `docs/19-campos-calculados.md` — diseño original del motor.
+- `docs/53-formula-unica-al-crear-y-guardar.md` — por qué hoy es un solo
+  script (y no uno "al crear" y otro "al guardar", como al principio).
+- `docs/54-ejecutar-formula-en-bloque.md` — la acción masiva mencionada
+  arriba.

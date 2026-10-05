@@ -50,7 +50,9 @@ use Xplaya\Core\Security\UserContextFactory;
  * de alcance de este actor, ya borrado, inexistente, o cuya fórmula
  * falla al evaluar para ESA fila puntual (FormulaException también
  * extiende AccessException, ver su propio docblock) cuenta como fallo sin
- * frenar el resto del lote.
+ * frenar el resto del lote. El aviso de error incluye el mensaje real de
+ * cada fallo, agrupado por motivo (antes solo decía "sin permiso, ya no
+ * existe o la fórmula falló", sin distinguir cuál de las tres).
  */
 #[AsController]
 final class EntityBulkRunFormulaPageController
@@ -115,12 +117,22 @@ final class EntityBulkRunFormulaPageController
 
         $updated = 0;
         $failed = 0;
+        // Motivo del fallo => cuántos registros fallaron por ese mismo
+        // motivo. Una fórmula rota falla igual en todas las filas: agrupar
+        // evita repetir el mismo mensaje N veces.
+        /** @var array<string, int> $failureReasons */
+        $failureReasons = [];
         foreach ($ids as $id) {
             try {
                 $this->dataAccess->update($type, $id, [], $actor);
                 ++$updated;
-            } catch (AccessException) {
+            } catch (AccessException $e) {
                 ++$failed;
+                $reason = trim($e->getMessage());
+                if ($reason === '') {
+                    $reason = 'sin detalle';
+                }
+                $failureReasons[$reason] = ($failureReasons[$reason] ?? 0) + 1;
             }
         }
 
@@ -132,11 +144,27 @@ final class EntityBulkRunFormulaPageController
             ));
         }
         if ($failed > 0) {
+            // Los motivos más frecuentes primero; tope de 3 distintos para
+            // que el aviso no ocupe media pantalla si cada fila falla por
+            // algo diferente. El mensaje viaja tal cual lo trae la
+            // excepción (mismo texto que ya muestra el formulario de
+            // edición inline), Twig lo escapa al renderizar.
+            arsort($failureReasons);
+            $shown = array_slice($failureReasons, 0, 3, true);
+            $parts = [];
+            foreach ($shown as $reason => $count) {
+                $parts[] = sprintf('%s (%d registro%s)', $reason, $count, $count === 1 ? '' : 's');
+            }
+            $hidden = count($failureReasons) - count($shown);
+
             $request->getSession()->getFlashBag()->add('error', sprintf(
-                '%d registro%s no se pudo%s procesar (sin permiso de edición sobre esa fila, ya no existe, o la fórmula falló para ese registro).',
+                '%d registro%s no se pudo%s procesar. Motivo%s: %s%s',
                 $failed,
                 $failed === 1 ? '' : 's',
                 $failed === 1 ? '' : 'n',
+                count($shown) === 1 ? '' : 's',
+                implode(' | ', $parts),
+                $hidden > 0 ? sprintf(' | y %d motivo%s más', $hidden, $hidden === 1 ? '' : 's') : '',
             ));
         }
 

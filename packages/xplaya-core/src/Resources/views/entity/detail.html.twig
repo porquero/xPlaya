@@ -284,8 +284,8 @@
                        permite. #}
                     {% if section.canCreateChild and section.showCreateButton %}
                         <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#create-child-modal-{{ section.name }}">
-                            <i class="ti ti-plus"></i>
-                            Nuevo {{ label(section.targetEntity, section.targetEntity) }}
+                            <i class="ti ti-plus"></i>&nbsp;
+                            {{ label(section.targetEntity, section.targetEntity) }}
                         </button>
                     {% endif %}
                     {% if section.showAttachButton %}
@@ -409,7 +409,7 @@
                 <div class="modal-dialog modal-dialog-centered modal-lg">
                     <div class="modal-content">
                         <div class="modal-header">
-                            <h5 class="modal-title">Nuevo {{ label(section.targetEntity, section.targetEntity) }}</h5>
+                            <h5 class="modal-title">{{ label(section.targetEntity, section.targetEntity) }}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body p-0">
