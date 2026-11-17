@@ -70,6 +70,80 @@ final class MenuAdministrator
     }
 
     /**
+     * Deja la entidad dentro del grupo con esa etiqueta, creándolo (visible
+     * para todos los roles) si todavía no existe. Se puede repetir sin
+     * efectos de más: si el grupo ya existe lo reutiliza, y si la entidad ya
+     * está en él no la mueve. Es lo que usa Setup IA para ordenar bajo un
+     * mismo módulo lo que crea un plan.
+     */
+    public function placeEntityInGroup(string $groupLabel, string $icon, string $entityType): void
+    {
+        $groupLabel = trim($groupLabel);
+        $icon = trim($icon);
+
+        if ($groupLabel === '') {
+            throw new \InvalidArgumentException('El nombre del módulo no puede estar vacío.');
+        }
+
+        if ($icon === '') {
+            throw new \InvalidArgumentException('El ícono no puede estar vacío.');
+        }
+
+        [$groupId, $itemId, $itemParent, $adminOnly] = $this->locate($groupLabel, $entityType);
+
+        if ($itemId === null) {
+            throw new \LogicException(sprintf('La entidad "%s" no tiene ítem de menú.', $entityType));
+        }
+
+        if ($groupId === null) {
+            $this->menu->createGroup($groupLabel, $icon, false);
+            [$groupId, , , $adminOnly] = $this->locate($groupLabel, $entityType);
+            if ($groupId === null) {
+                throw new \LogicException(sprintf('No se pudo crear el grupo de menú "%s".', $groupLabel));
+            }
+        }
+
+        if ($adminOnly) {
+            throw new \InvalidArgumentException(sprintf('El grupo de menú "%s" es solo para administradores; elige otro nombre de módulo.', $groupLabel));
+        }
+
+        if ($itemParent !== $groupId) {
+            $this->menu->moveToGroup($itemId, $groupId);
+        }
+    }
+
+    /**
+     * @return array{0: ?string, 1: ?string, 2: ?string, 3: bool} id del grupo con esa etiqueta, id del ítem de la
+     *         entidad, id de su padre actual y si el grupo es solo de administradores
+     */
+    private function locate(string $groupLabel, string $entityType): array
+    {
+        $groupId = null;
+        $adminOnly = false;
+        $itemId = null;
+        $itemParent = null;
+
+        foreach ($this->menu->findTree(includeHidden: true) as $row) {
+            if ($row['kind'] === 'group' && mb_strtolower($row['labelDefault']) === mb_strtolower($groupLabel)) {
+                $groupId ??= $row['id'];
+                $adminOnly = $adminOnly || $row['requiresAdmin'];
+            }
+            if ($row['kind'] === 'entity' && $row['entityType'] === $entityType) {
+                $itemId = $row['id'];
+                $itemParent = null;
+            }
+            foreach ($row['children'] as $child) {
+                if (is_array($child) && ($child['kind'] ?? null) === 'entity' && ($child['entityType'] ?? null) === $entityType) {
+                    $itemId = (string) $child['id'];
+                    $itemParent = $row['id'];
+                }
+            }
+        }
+
+        return [$groupId, $itemId, $itemParent, $adminOnly];
+    }
+
+    /**
      * Un link personalizado nuevo: 'kind' = 'link', al final del
      * nivel superior, visible - mismo lugar de aterrizaje que
      * createGroup()/appendEntityItem(), se mueve a un grupo después desde

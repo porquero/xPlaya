@@ -6,6 +6,7 @@ namespace Xplaya\Core\Infrastructure\Persistence;
 
 use PDO;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
+use Xplaya\Core\Access\Contract\PhysicalTableCatalogInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
@@ -24,7 +25,7 @@ use Xplaya\Core\Infrastructure\SchemaJobStateMachine;
  * DDL - splitting the interfaces was about the Access/Contract boundary,
  * not about needing two implementations.
  */
-final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGatewayInterface
+final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGatewayInterface, PhysicalTableCatalogInterface
 {
     public function __construct(
         private readonly PDO $pdo,
@@ -282,6 +283,19 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         );
 
         $this->pdo->exec($sql);
+    }
+
+    /**
+     * Tablas que existen de verdad en la base (SHOW TABLES). Metadatos del
+     * esquema, igual que describeColumns(): lo usa Setup IA para que un plan
+     * no reutilice el nombre de una tabla del sistema.
+     */
+    public function physicalTableNames(): array
+    {
+        $stmt = $this->pdo->query('SHOW TABLES');
+        $names = $stmt === false ? [] : $stmt->fetchAll(PDO::FETCH_COLUMN, 0);
+
+        return array_values(array_map('strval', $names));
     }
 
     public function describeColumns(string $tableName): array

@@ -1,0 +1,296 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Admin\SetupIa;
+
+use Xplaya\Core\Access\Meta\DatePrecision;
+use Xplaya\Core\Access\Meta\FieldFormat;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\LinkTemplate;
+use Xplaya\Core\Admin\MenuAdministrator;
+use Xplaya\Core\Admin\SchemaSynchronizer;
+
+/**
+ * Ejecuta un plan ya validado, UNA operación por llamada, traduciendo cada
+ * operación del catálogo al método público de SchemaSynchronizer que
+ * corresponde. No sabe de HTTP ni de sesión: recibe un PlanRun y devuelve el
+ * PlanRun con el resultado de la operación que intentó. Quien lo llama
+ * (la pantalla, ronda 3) guarda el PlanRun entre llamadas.
+ *
+ * Antes de cada operación vuelve a validar contra el esquema REAL de ese
+ * momento (que ya incluye lo aplicado hasta ahí), así un plan que se validó
+ * hace un rato, o que el usuario editó después de un fallo, no ejecuta a ciegas.
+ *
+ * SchemaSynchronizer es la única puerta hacia la base: este ejecutor no
+ * escribe SQL ni toca gateways.
+ */
+final class SetupPlanExecutor
+{
+    public function __construct(
+        private readonly SchemaSynchronizer $schema,
+        private readonly SchemaSnapshotBuilder $snapshots,
+        private readonly SetupPlanValidator $validator,
+        private readonly MenuAdministrator $menu,
+    ) {
+    }
+
+    /**
+     * Intenta la siguiente operación pendiente (o reintenta la fallida) y
+     * devuelve el PlanRun actualizado. Si el plan ya terminó, lo devuelve igual.
+     */
+    public function step(PlanRun $run): PlanRun
+    {
+        $op = $run->next();
+        if ($op === null) {
+            return $run;
+        }
+
+        $blocking = $this->blockingIssues($run, $op);
+        if ($blocking !== []) {
+            return $run->withResult(OperationResult::failed($op->id, implode(' ', $blocking)));
+        }
+
+        try {
+            $this->apply($op, $run->plan->module);
+        } catch (\Throwable $e) {
+            return $run->withResult(OperationResult::failed($op->id, $e->getMessage() !== '' ? $e->getMessage() : $e::class));
+        }
+
+        return $run->withResult(OperationResult::done($op->id, $this->describe($op)));
+    }
+
+    /**
+     * Valida lo que falta del plan (desde $op en adelante) contra el esquema
+     * real y se queda solo con los errores de $op: los de operaciones
+     * posteriores se mostrarán cuando les toque, ya con el esquema actualizado.
+     *
+     * @return array<int, string>
+     */
+    private function blockingIssues(PlanRun $run, PlanOperation $op): array
+    {
+        $remaining = [];
+        $found = false;
+        foreach ($run->plan->operations as $candidate) {
+            $found = $found || $candidate->id === $op->id;
+            if ($found) {
+                $remaining[] = $candidate;
+            }
+        }
+
+        $plan = new SetupPlan($run->plan->summary, $remaining, $run->plan->assumptions, $run->plan->unsupported, $run->plan->module);
+        $issues = $this->validator->validate($plan, $this->snapshots->build());
+
+        $messages = [];
+        foreach ($issues as $issue) {
+            if ($issue->operationId === $op->id) {
+                $messages[] = sprintf('[%s] %s', $issue->code, $issue->message);
+            }
+        }
+
+        return $messages;
+    }
+
+    /** @param array{name: string, icon: string}|null $module */
+    private function apply(PlanOperation $op, ?array $module): void
+    {
+        $a = $op->args;
+
+        switch ($op->op) {
+            case 'createEntity':
+                $this->schema->createEntity(
+                    $op->string('name'),
+                    $op->string('table'),
+                    supportsOwnScope: $this->bool($a, 'ownScope', true),
+                    supportsTeamScope: $this->bool($a, 'teamScope', true),
+                    editableByDefault: $this->bool($a, 'editableByDefault', false),
+                    label: $this->text($a, 'label'),
+                    labelPlural: $this->text($a, 'labelPlural'),
+                );
+                break;
+
+            case 'enableCustomization':
+                $this->schema->enableCustomization($op->string('name'));
+                break;
+
+            case 'addField':
+                [$type, $format] = $this->fieldType($op->string('type'));
+                $this->schema->addField(
+                    $op->string('entity'),
+                    $op->string('name'),
+                    $op->string('column'),
+                    $type,
+                    $this->bool($a, 'nullable', true),
+                    defaultValue: $this->text($a, 'default'),
+                    isPersonalData: $this->bool($a, 'personalData', false),
+                    format: $format,
+                    label: $this->text($a, 'label'),
+                    labelPlural: $this->text($a, 'labelPlural'),
+                    linkTemplate: $this->text($a, 'linkTemplate') !== null ? LinkTemplate::from((string) $this->text($a, 'linkTemplate')) : null,
+                    validationPattern: $this->text($a, 'validationPattern'),
+                    helpText: $this->text($a, 'helpText'),
+                    datePrecision: $this->text($a, 'datePrecision') !== null ? DatePrecision::from((string) $this->text($a, 'datePrecision')) : null,
+                );
+                break;
+
+            case 'addCurrencyField':
+                $this->schema->addCurrencyField(
+                    $op->string('entity'),
+                    $op->string('baseName'),
+                    $op->string('baseColumn'),
+                    label: $this->text($a, 'label'),
+                    labelPlural: $this->text($a, 'labelPlural'),
+                    required: $this->bool($a, 'required', false),
+                    requiredDefault: $this->text($a, 'requiredDefault'),
+                    isPersonalData: $this->bool($a, 'personalData', false),
+                    helpText: $this->text($a, 'helpText'),
+                );
+                break;
+
+            case 'addEnumValue':
+                $this->schema->addEnumValue($op->string('entity'), $op->string('field'), $op->string('value'), $op->string('label'));
+                break;
+
+            case 'setFieldEnumSource':
+                $this->schema->setFieldEnumSource($op->string('entity'), $op->string('field'), $op->string('sourceEntity'));
+                break;
+
+            case 'setFieldRequired':
+                $this->schema->setFieldRequired($op->string('entity'), $op->string('field'), $this->bool($a, 'required', false), $this->text($a, 'requiredDefault'));
+                break;
+
+            case 'createRelation':
+                $this->schema->createRelation($op->string('manyEntity'), $op->string('oneEntity'), $op->string('belongsToName'), $op->string('hasManyName'), $op->string('fkColumn'));
+                break;
+
+            case 'createOneToOneRelation':
+                $this->schema->createOneToOneRelation($op->string('manyEntity'), $op->string('oneEntity'), $op->string('belongsToName'), $op->string('hasManyName'), $op->string('fkColumn'));
+                break;
+
+            case 'createManyToManyRelation':
+                $this->schema->createManyToManyRelation($op->string('entityA'), $op->string('nameOnA'), $op->string('entityB'), $op->string('nameOnB'), $op->string('viaTable'));
+                break;
+
+            case 'setEntityFormula':
+                $this->schema->setEntityFormula($op->string('entity'), $op->string('script'));
+                break;
+
+            case 'setListColumns':
+                $this->schema->setListColumns($op->string('entity'), $this->columns($a), $this->widths($a));
+                break;
+
+            case 'setSmallListColumns':
+                $this->schema->setSmallListColumns($op->string('entity'), $this->columns($a), $this->widths($a));
+                break;
+
+            case 'setDetailLayout':
+                $this->schema->setDetailLayout($op->string('entity'), $this->rows($a));
+                break;
+
+            case 'setSmallDetailLayout':
+                $this->schema->setSmallDetailLayout($op->string('entity'), $this->rows($a));
+                break;
+
+            case 'addEntityToModule':
+                if ($module === null) {
+                    throw new \LogicException('El plan no declara "modulo".');
+                }
+                $this->menu->placeEntityInGroup($module['name'], $module['icon'], $op->string('entity'));
+                break;
+
+            default:
+                throw new \LogicException(sprintf('Operación "%s" sin ejecutor.', $op->op));
+        }
+    }
+
+    /** @return array{0: FieldType, 1: ?FieldFormat} tipo del plan => tipo interno y formato */
+    private function fieldType(string $planType): array
+    {
+        return match ($planType) {
+            'string' => [FieldType::String, null],
+            'phone' => [FieldType::String, FieldFormat::Phone],
+            'email' => [FieldType::String, FieldFormat::Email],
+            'link' => [FieldType::String, FieldFormat::Link],
+            'text' => [FieldType::Text, null],
+            'int' => [FieldType::Int, null],
+            'decimal' => [FieldType::Decimal, null],
+            'bool' => [FieldType::Bool, null],
+            'date' => [FieldType::Date, null],
+            'time' => [FieldType::Time, null],
+            'datetime' => [FieldType::DateTime, null],
+            'enum' => [FieldType::Enum, null],
+            default => throw new \InvalidArgumentException(sprintf('Tipo de campo desconocido "%s".', $planType)),
+        };
+    }
+
+    /** @param array<string, mixed> $args */
+    private function bool(array $args, string $key, bool $default): bool
+    {
+        return is_bool($args[$key] ?? null) ? $args[$key] : $default;
+    }
+
+    /** @param array<string, mixed> $args */
+    private function text(array $args, string $key): ?string
+    {
+        $value = $args[$key] ?? null;
+
+        return is_string($value) ? $value : null;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<int, string>
+     */
+    private function columns(array $args): array
+    {
+        return array_values(array_filter($args['columns'] ?? [], 'is_string'));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, ?string>
+     */
+    private function widths(array $args): array
+    {
+        $widths = [];
+        foreach (is_array($args['widths'] ?? null) ? $args['widths'] : [] as $field => $width) {
+            $widths[(string) $field] = is_string($width) && $width !== '' ? $width : null;
+        }
+
+        return $widths;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<int, array{cells: array<int, array<string, mixed>>}>
+     */
+    private function rows(array $args): array
+    {
+        return array_values(is_array($args['rows'] ?? null) ? $args['rows'] : []);
+    }
+
+    private function describe(PlanOperation $op): string
+    {
+        $a = $op->args;
+        $s = static fn (string $key): string => isset($a[$key]) && is_string($a[$key]) ? $a[$key] : '';
+
+        return match ($op->op) {
+            'createEntity' => sprintf('Entidad "%s" creada.', $s('name')),
+            'enableCustomization' => sprintf('"%s" habilitada para personalizar.', $s('name')),
+            'addField' => sprintf('Campo "%s" agregado a "%s".', $s('name'), $s('entity')),
+            'addCurrencyField' => sprintf('Campo de moneda "%s" agregado a "%s" (con su moneda y su valor convertido).', $s('baseName'), $s('entity')),
+            'addEnumValue' => sprintf('Valor "%s" agregado a "%s.%s".', $s('value'), $s('entity'), $s('field')),
+            'setFieldEnumSource' => sprintf('"%s.%s" ahora toma sus valores de "%s".', $s('entity'), $s('field'), $s('sourceEntity')),
+            'setFieldRequired' => sprintf('Obligatoriedad de "%s.%s" actualizada.', $s('entity'), $s('field')),
+            'createRelation', 'createOneToOneRelation' => sprintf('Relación "%s" entre "%s" y "%s" creada.', $s('belongsToName'), $s('manyEntity'), $s('oneEntity')),
+            'createManyToManyRelation' => sprintf('Relación muchos a muchos entre "%s" y "%s" creada.', $s('entityA'), $s('entityB')),
+            'setEntityFormula' => sprintf('Fórmula de "%s" guardada.', $s('entity')),
+            'setListColumns' => sprintf('Columnas del listado de "%s" definidas.', $s('entity')),
+            'setSmallListColumns' => sprintf('Columnas del listado compacto de "%s" definidas.', $s('entity')),
+            'setDetailLayout' => sprintf('Diseño del detalle de "%s" guardado.', $s('entity')),
+            'setSmallDetailLayout' => sprintf('Diseño del formulario compacto de "%s" guardado.', $s('entity')),
+            'addEntityToModule' => sprintf('"%s" agregada al menú del módulo.', $s('entity')),
+            default => 'Operación ejecutada.',
+        };
+    }
+}

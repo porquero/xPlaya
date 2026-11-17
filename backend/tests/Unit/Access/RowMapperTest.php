@@ -191,7 +191,7 @@ final class RowMapperTest extends TestCase
         $mapper = $this->mapper();
 
         self::assertSame(
-            ['workEmail' => 'ana@example.com'],
+            ['work_email' => 'ana@example.com'],
             $mapper->toColumns($meta, ['workEmail' => 'ana@example.com'], ['workEmail']),
         );
 

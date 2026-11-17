@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "resumen": "Plan parecido al de la carnicería pero con otros nombres, y con errores a propósito para ver cómo se muestran (sirve aunque ya hayas ejecutado el otro).",
+  "operaciones": [
+    {
+      "id": "op1",
+      "op": "createEntity",
+      "motivo": "Los cortes y articulos que vende la carnicería",
+      "args": {
+        "name": "Articulo",
+        "table": "articulo",
+        "label": "Artículo",
+        "labelPlural": "Artículos"
+      }
+    },
+    {
+      "id": "op2",
+      "op": "addField",
+      "motivo": "Para clasificar cada articulo",
+      "args": {
+        "entity": "Articulo",
+        "name": "categoria",
+        "column": "categoria",
+        "type": "enum",
+        "label": "Categoría"
+      }
+    },
+    {
+      "id": "op3",
+      "op": "addEnumValue",
+      "motivo": "Primera categoría",
+      "args": {
+        "entity": "Articulo",
+        "field": "noExiste",
+        "value": "res",
+        "label": "Res"
+      }
+    },
+    {
+      "id": "op4",
+      "op": "addEnumValue",
+      "motivo": "Segunda categoría",
+      "args": {
+        "entity": "Articulo",
+        "field": "categoria",
+        "value": "cerdo",
+        "label": "Cerdo"
+      }
+    },
+    {
+      "id": "op5",
+      "op": "addField",
+      "motivo": "Existencias en kilos",
+      "args": {
+        "entity": "Articulo",
+        "name": "stockKg",
+        "column": "stock_kg",
+        "type": "decimal",
+        "nullable": false,
+        "label": "Stock (kg)"
+      }
+    },
+    {
+      "id": "op6",
+      "op": "addCurrencyField",
+      "motivo": "Precio de venta con su moneda y su valor convertido",
+      "args": {
+        "entity": "Articulo",
+        "baseName": "precioVenta",
+        "baseColumn": "precio_venta",
+        "label": "Precio de venta"
+      }
+    },
+    {
+      "id": "op7",
+      "op": "createEntity",
+      "motivo": "Quién abastece cada articulo",
+      "args": {
+        "name": "Surtidor",
+        "table": "surtidor",
+        "label": "Surtidor",
+        "labelPlural": "Surtidores"
+      }
+    },
+    {
+      "id": "op8",
+      "op": "addField",
+      "motivo": "Contacto del surtidor",
+      "args": {
+        "entity": "Surtidor",
+        "name": "telefono",
+        "column": "telefono",
+        "type": "phone",
+        "label": "Teléfono"
+      }
+    },
+    {
+      "id": "op9",
+      "op": "createRelation",
+      "motivo": "Un surtidor abastece muchos artículos",
+      "args": {
+        "manyEntity": "Articulo",
+        "oneEntity": "Surtidores",
+        "belongsToName": "surtidor",
+        "hasManyName": "articulos",
+        "fkColumn": "surtidor_id"
+      }
+    },
+    {
+      "id": "op10",
+      "op": "setEntityFormula",
+      "motivo": "Conservar la conversión de moneda y dejar el detalle en mayúsculas",
+      "args": {
+        "entity": "Articulo",
+        "script": "detail: upper(name)"
+      }
+    },
+    {
+      "id": "op11",
+      "op": "setListColumns",
+      "motivo": "Qué se ve en el listado de artículos",
+      "args": {
+        "entity": "Articulo",
+        "columns": [
+          "name",
+          "stockKg",
+          "categoria",
+          "nombreInventado"
+        ],
+        "widths": {
+          "name": "40%"
+        }
+      }
+    },
+    {
+      "id": "op12",
+      "op": "setDetailLayout",
+      "motivo": "Cómo se ordena la ficha del artículo",
+      "args": {
+        "entity": "Articulo",
+        "rows": [
+          {
+            "cells": [
+              {
+                "type": "field",
+                "name": "name",
+                "width": 6
+              },
+              {
+                "type": "field",
+                "name": "categoria",
+                "width": 6
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "type": "field",
+                "name": "stockKg",
+                "width": 6
+              },
+              {
+                "type": "field",
+                "name": "precioVenta",
+                "width": 6
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "supuestos": [
+    "El precio se guarda con su moneda y se convierte a la moneda base del sistema.",
+    "El stock se lleva en kilos."
+  ],
+  "noSoportado": [
+    {
+      "requerimiento": "Alertas automáticas de stock bajo",
+      "alternativa": "Ordenar el listado por stock y revisarlo a mano."
+    }
+  ]
+}

@@ -8,8 +8,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
+use Xplaya\Core\Access\Contract\FieldEnumValueGatewayInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\RelationButtonLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface;
@@ -124,10 +126,14 @@ final class CompositeEntityMetaProviderTest extends TestCase
 
             public function findAll(): array
             {
-                return $this->columnsByEntity;
+                // Forma actual del contrato: columnas + los dos flags globales (B048), sin excepciones aquí.
+                return array_map(
+                    static fn (array $columns): array => ['columns' => $columns, 'showCreateButton' => null, 'showAttachButton' => null],
+                    $this->columnsByEntity,
+                );
             }
 
-            public function save(string $entityName, array $columns): void
+            public function save(string $entityName, array $columns, ?bool $showCreateButton = null, ?bool $showAttachButton = null): void
             {
             }
         };
@@ -158,6 +164,59 @@ final class CompositeEntityMetaProviderTest extends TestCase
     private function fakeCache(): ArrayAdapter
     {
         return new ArrayAdapter();
+    }
+
+    private function dbProvider(EntityDefinitionGatewayInterface $gateway): DbEntityMetaProvider
+    {
+        return new DbEntityMetaProvider($gateway, $this->fakeEnumValues());
+    }
+
+    /** Ninguno de estos tests define campos enum con catálogo: siempre vacío. */
+    private function fakeEnumValues(): FieldEnumValueGatewayInterface
+    {
+        return new class implements FieldEnumValueGatewayInterface {
+            public function findAllActive(): array
+            {
+                return [];
+            }
+
+            public function valuesForField(string $fieldDefinitionId): array
+            {
+                return [];
+            }
+
+            public function valueExistsForField(string $fieldDefinitionId, string $value): bool
+            {
+                return false;
+            }
+
+            public function insertValue(string $id, string $fieldDefinitionId, string $value, string $label, int $sortOrder): void
+            {
+            }
+
+            public function updateValueLabel(string $id, string $label): void
+            {
+            }
+
+            public function deleteValue(string $id): void
+            {
+            }
+        };
+    }
+
+    /** Ningún test configura excepciones de botones de relación: siempre vacío. */
+    private function fakeRelationButtonLayouts(): RelationButtonLayoutGatewayInterface
+    {
+        return new class implements RelationButtonLayoutGatewayInterface {
+            public function findAll(): array
+            {
+                return [];
+            }
+
+            public function saveAll(string $parentEntity, array $settingsByRelationName): void
+            {
+            }
+        };
     }
 
     /** Nunca declara relaciones en estos tests - siempre vacío. */
@@ -219,7 +278,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([
+            $this->dbProvider($this->fakeGateway([
                 ['id' => 'ent-1', 'name' => 'Vendor', 'tableName' => 'vendor', 'supportsOwnScope' => false, 'supportsTeamScope' => false],
             ])),
             $this->fakeFormulas(),
@@ -228,6 +287,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeListLayouts(),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -253,7 +313,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway(
+            $this->dbProvider($this->fakeGateway(
                 [['id' => 'ent-1', 'name' => 'Task', 'tableName' => 'task_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
                 ['ent-1' => [
                     ['logicalName' => 'taxId', 'column' => 'tax_id', 'type' => 'string', 'nullable' => true, 'isPersonalData' => false],
@@ -265,6 +325,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             $this->fakeListLayouts(),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -291,7 +352,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway(
+            $this->dbProvider($this->fakeGateway(
                 [['id' => 'ent-1', 'name' => 'Task', 'tableName' => 'task_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
                 ['ent-1' => [
                     ['logicalName' => 'taxId', 'column' => 'tax_id', 'type' => 'string', 'nullable' => true, 'isPersonalData' => false],
@@ -305,12 +366,15 @@ final class CompositeEntityMetaProviderTest extends TestCase
             ]]),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
         $task = $composite->get('Task');
 
-        self::assertContains('taxId', $task->layout->listFields, 'el campo agregado sigue entrando a la lista, sin ancho propio');
+        // Un layout/list guardado REEMPLAZA la lista entera (ver test_list_layout_columns_replace_list_fields_entirely):
+        // el campo agregado no entra a la lista, pero el ancho configurado de "name" sí sobrevive.
+        self::assertSame(['name'], $task->layout->listFields, 'el layout/list guardado define las columnas de la lista');
         self::assertSame(['name' => '120px'], $task->layout->listColumnWidths, 'el ancho de "name" configurado en layout/list sobrevive el merge de extraFields');
     }
 
@@ -331,7 +395,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new LabelDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway(
+            $this->dbProvider($this->fakeGateway(
                 [['id' => 'ent-1', 'name' => 'Label', 'tableName' => 'label_v2', 'supportsOwnScope' => false, 'supportsTeamScope' => false]],
                 ['ent-1' => [
                     ['logicalName' => 'notes', 'column' => 'notes', 'type' => 'string', 'nullable' => true, 'isPersonalData' => false],
@@ -409,6 +473,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
                 {
                 }
             },
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -419,13 +484,14 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -437,13 +503,14 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -461,13 +528,14 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(['Task' => ['name', 'assignedUserId']]),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -489,7 +557,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
@@ -499,6 +567,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             ]]),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -513,7 +582,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
@@ -523,6 +592,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
             ]]),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -537,13 +607,14 @@ final class CompositeEntityMetaProviderTest extends TestCase
     {
         $composite = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $this->fakeListLayouts(['OtherEntity' => ['x']]),
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $this->fakeCache(),
         );
 
@@ -581,13 +652,14 @@ final class CompositeEntityMetaProviderTest extends TestCase
 
         $first = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $countingListLayouts,
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $sharedCache,
         );
         $first->get('Task');
@@ -595,13 +667,14 @@ final class CompositeEntityMetaProviderTest extends TestCase
 
         $second = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $countingListLayouts,
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $sharedCache,
         );
         $second->get('Task');
@@ -610,13 +683,14 @@ final class CompositeEntityMetaProviderTest extends TestCase
         $second->invalidate();
         $third = new CompositeEntityMetaProvider(
             new EntityRegistry([new TaskDefinition()]),
-            new DbEntityMetaProvider($this->fakeGateway([])),
+            $this->dbProvider($this->fakeGateway([])),
             $this->fakeFormulas(),
             $this->fakeRelations(),
             $this->fakeLayouts(),
             $countingListLayouts,
             $this->fakeSmallListLayouts(),
             $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
             $sharedCache,
         );
         $third->get('Task');

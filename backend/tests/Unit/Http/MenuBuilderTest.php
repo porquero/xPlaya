@@ -322,6 +322,26 @@ final class MenuBuilderTest extends TestCase
             public function appendEntityItem(string $entityType): void
             {
             }
+
+            public function createGroup(string $labelDefault, string $icon, bool $requiresAdmin): void
+            {
+            }
+
+            public function createLink(string $labelDefault, string $icon, bool $requiresAdmin, string $url): void
+            {
+            }
+
+            public function updateItem(string $id, string $labelDefault, string $icon, bool $requiresAdmin, ?string $url = null): void
+            {
+            }
+
+            public function delete(string $id): void
+            {
+            }
+
+            public function moveToGroup(string $id, ?string $groupId): void
+            {
+            }
         };
 
         $labelGateway = new class implements LabelGatewayInterface {

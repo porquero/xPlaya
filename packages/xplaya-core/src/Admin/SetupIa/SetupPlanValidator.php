@@ -1,0 +1,921 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Admin\SetupIa;
+
+use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
+use Xplaya\Core\Access\Exception\FormulaException;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldEnumOption;
+use Xplaya\Core\Access\Meta\FieldFormat;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\Layout;
+use Xplaya\Core\Access\Meta\RelationDefinition;
+use Xplaya\Core\Access\Meta\RelationType;
+
+/**
+ * Revisa un plan YA bien formado (SetupPlanParser cubrió V1-V4) contra la
+ * foto del esquema, sin tocar la base: recorre las operaciones en orden
+ * sobre un SimulatedSchema, de modo que cada una se valide contra lo que
+ * las anteriores habrían creado. Cubre V5-V15 del contrato
+ * (docs/setup-ia-contrato-del-plan.md).
+ *
+ * Una operación con errores NO aplica su efecto a la simulación; para no
+ * llenar la pantalla de errores en cascada, lo que depende de algo que
+ * ya falló se omite en silencio (la causa raíz ya está reportada).
+ */
+final class SetupPlanValidator
+{
+    public const MAX_OPERATIONS = 60;
+    public const MAX_NEW_ENTITIES = 10;
+
+    private const RE_ENTITY = '/^[A-Z][A-Za-z0-9]{0,63}$/';
+    private const RE_PHYSICAL = '/^[a-z][a-z0-9_]{0,47}$/';
+    private const RE_LOGICAL = '/^[a-z][A-Za-z0-9]{0,63}$/';
+    private const RE_WIDTH = '/^\d+(?:\.\d+)?(?:px|%)$/';
+
+    private const RESERVED_COLUMNS = ['id', 'created_at', 'modified_at', 'created_by_id', 'modified_by_id', 'deleted', 'assigned_user_id'];
+    private const RESERVED_NAMES = ['id', 'createdAt', 'modifiedAt', 'createdById', 'modifiedById', 'deleted', 'assignedUserId'];
+
+    /** Tipo de campo del plan => [tipo interno, formato]. */
+    private const FIELD_TYPES = [
+        'string' => ['string', null],
+        'phone' => ['string', 'phone'],
+        'email' => ['string', 'email'],
+        'link' => ['string', 'url'],
+        'text' => ['text', null],
+        'int' => ['int', null],
+        'decimal' => ['decimal', null],
+        'bool' => ['bool', null],
+        'date' => ['date', null],
+        'time' => ['time', null],
+        'datetime' => ['datetime', null],
+        'enum' => ['enum', null],
+    ];
+
+    private const LINK_TEMPLATES = ['mailto', 'tel', 'url', 'whatsapp'];
+    private const DATE_PRECISIONS = ['full', 'month'];
+
+    /** @var array<int, PlanIssue> */
+    private array $issues = [];
+
+    /** @var array<string, string> entidad => id de la operación fallida que la crea */
+    private array $poisonedEntities = [];
+
+    /** @var array<string, string> "Entidad.miembro" => id de la operación fallida que lo crea */
+    private array $poisonedMembers = [];
+
+    /** @var array<string, string> entidad => id de la operación que la habilita más adelante */
+    private array $laterEnables = [];
+
+    /** @var array<string, string> entidad => id de la operación que ya la agregó al módulo */
+    private array $placedInModule = [];
+
+    /** @var array{name: string, icon: string}|null */
+    private ?array $module = null;
+
+    public function __construct(private readonly FormulaEvaluatorInterface $formulas)
+    {
+    }
+
+    /** @return array<int, PlanIssue> */
+    public function validate(SetupPlan $plan, SchemaSnapshot $snapshot): array
+    {
+        $this->issues = [];
+        $this->poisonedEntities = [];
+        $this->poisonedMembers = [];
+        $this->laterEnables = [];
+        $this->placedInModule = [];
+        $this->module = $plan->module;
+
+        $sim = SimulatedSchema::fromSnapshot($snapshot);
+
+        if (count($plan->operations) > self::MAX_OPERATIONS) {
+            $this->plan('V15', sprintf('El plan tiene %d operaciones y el máximo es %d. Divídelo en dos planes.', count($plan->operations), self::MAX_OPERATIONS));
+        }
+
+        $newEntities = 0;
+        foreach ($plan->operations as $op) {
+            if ($op->op === 'createEntity') {
+                ++$newEntities;
+                $sim->planEntity($op->string('name'), $op->id);
+            }
+            if ($op->op === 'enableCustomization') {
+                $this->laterEnables[$op->string('name')] ??= $op->id;
+            }
+        }
+        if ($newEntities > self::MAX_NEW_ENTITIES) {
+            $this->plan('V15', sprintf('El plan crea %d entidades nuevas y el máximo es %d.', $newEntities, self::MAX_NEW_ENTITIES));
+        }
+
+        foreach ($plan->operations as $op) {
+            $before = count($this->issues);
+
+            match ($op->op) {
+                'createEntity' => $this->createEntity($op, $sim),
+                'enableCustomization' => $this->enableCustomization($op, $sim),
+                'addField' => $this->addField($op, $sim),
+                'addCurrencyField' => $this->addCurrencyField($op, $sim),
+                'addEnumValue' => $this->addEnumValue($op, $sim),
+                'setFieldEnumSource' => $this->setFieldEnumSource($op, $sim),
+                'setFieldRequired' => $this->setFieldRequired($op, $sim),
+                'createRelation' => $this->createRelation($op, $sim, false),
+                'createOneToOneRelation' => $this->createRelation($op, $sim, true),
+                'createManyToManyRelation' => $this->createManyToMany($op, $sim),
+                'setEntityFormula' => $this->setEntityFormula($op, $sim),
+                'setListColumns', 'setSmallListColumns' => $this->listColumns($op, $sim),
+                'setDetailLayout', 'setSmallDetailLayout' => $this->detailLayout($op, $sim),
+                'addEntityToModule' => $this->addEntityToModule($op, $sim),
+                default => null,
+            };
+
+            if (count($this->issues) > $before) {
+                $this->markFailed($op);
+            }
+        }
+
+        return $this->issues;
+    }
+
+    // ---------------------------------------------------------------- entidades
+
+    private function createEntity(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $name = $op->string('name');
+        $table = $op->string('table');
+
+        $ok = $this->format($op, 'name', $name, self::RE_ENTITY, 'Mayúscula inicial y solo letras o dígitos, p. ej. "Producto"');
+        $ok = $this->format($op, 'table', $table, self::RE_PHYSICAL, 'minúsculas, dígitos y "_", empezando por letra, p. ej. "producto"') && $ok;
+
+        if ($ok && $sim->has($name)) {
+            $ok = $this->fail($op, 'V7', sprintf('La entidad "%s" ya existe.', $name));
+        }
+        if ($ok && $sim->hasTable($table)) {
+            $ok = $this->fail($op, 'V7', sprintf('La tabla "%s" ya está en uso por otra entidad, una relación o el sistema.', $table));
+        }
+
+        if (!$ok) {
+            return;
+        }
+
+        $sim->addEntity($name, $table, $this->bool($op, 'ownScope', true), $this->bool($op, 'teamScope', true));
+    }
+
+    private function enableCustomization(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $name = $op->string('name');
+        if (!$this->requireEntity($op, $sim, $name, 'name')) {
+            return;
+        }
+        if (!$sim->isCodeDefined($name)) {
+            $this->fail($op, 'V6', sprintf('"%s" no es una entidad de código: las entidades creadas desde xPlaya ya son personalizables y no necesitan esta operación.', $name));
+
+            return;
+        }
+        if ($sim->isCustomizable($name)) {
+            $this->fail($op, 'V6', sprintf('"%s" ya está habilitada para personalizar.', $name));
+
+            return;
+        }
+
+        $sim->openCustomization($name);
+    }
+
+    // -------------------------------------------------------------------- campos
+
+    private function addField(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $name = $op->string('name');
+        $column = $op->string('column');
+        $uiType = $op->string('type');
+
+        $ok = $this->requireCustomizable($op, $sim, $entity);
+        $ok = $this->format($op, 'name', $name, self::RE_LOGICAL, 'minúscula inicial en camelCase, p. ej. "precioCosto"') && $ok;
+        $ok = $this->format($op, 'column', $column, self::RE_PHYSICAL, 'minúsculas, dígitos y "_", p. ej. "precio_costo"') && $ok;
+
+        if (!isset(self::FIELD_TYPES[$uiType])) {
+            $ok = $this->fail($op, 'V10', sprintf('Tipo de campo desconocido "%s". Permitidos: %s.', $uiType, implode(', ', array_keys(self::FIELD_TYPES))));
+        }
+
+        if ($ok && $sim->has($entity)) {
+            $ok = $this->checkNewMember($op, $sim, $entity, $name, $column);
+        }
+
+        $ok = $this->fieldOptions($op, $uiType, $ok);
+
+        if (!$ok) {
+            return;
+        }
+
+        [$type, $format] = self::FIELD_TYPES[$uiType];
+        $sim->addField($entity, $sim->newField($name, $column, $type, $format, $this->bool($op, 'nullable', true)));
+    }
+
+    /** Reglas V9 y V10: nulabilidad, defaults y opciones que dependen del tipo. */
+    private function fieldOptions(PlanOperation $op, string $uiType, bool $ok): bool
+    {
+        if (!isset(self::FIELD_TYPES[$uiType])) {
+            return $ok;
+        }
+
+        $nullable = $this->bool($op, 'nullable', true);
+        $default = $op->has('default') ? $op->string('default') : null;
+        $internal = self::FIELD_TYPES[$uiType][0];
+
+        if ($internal === 'text' && !$nullable) {
+            $ok = $this->fail($op, 'V9', 'Un campo "text" no puede ser obligatorio (NOT NULL): la base no admite valor por defecto en columnas de texto largo. Déjalo nullable o usa "string".');
+        }
+        if (in_array($internal, ['text', 'enum'], true) && $default !== null) {
+            $ok = $this->fail($op, 'V9', sprintf('Un campo "%s" no puede tener "default" al crearlo.', $uiType));
+        }
+        if ($internal === 'enum' && !$nullable) {
+            $ok = $this->fail($op, 'V9', 'Un campo "enum" siempre se crea nullable: sus valores se cargan después de crearlo.');
+        }
+        if (!$nullable && $default === null && !in_array($internal, ['text', 'enum'], true)) {
+            $ok = $this->fail($op, 'V9', 'Un campo con "nullable": false necesita un "default" explícito.');
+        }
+        if ($default !== null && !$this->defaultFitsType($internal, $default)) {
+            $ok = $this->fail($op, 'V9', sprintf('El "default" "%s" no corresponde a un campo "%s".', $default, $uiType));
+        }
+
+        if ($op->has('linkTemplate')) {
+            if ($uiType !== 'link') {
+                $ok = $this->fail($op, 'V10', '"linkTemplate" solo aplica a campos de tipo "link".');
+            } elseif (!in_array($op->string('linkTemplate'), self::LINK_TEMPLATES, true)) {
+                $ok = $this->fail($op, 'V10', sprintf('"linkTemplate" debe ser uno de: %s.', implode(', ', self::LINK_TEMPLATES)));
+            }
+        } elseif ($uiType === 'link') {
+            $ok = $this->fail($op, 'V10', 'Un campo "link" necesita "linkTemplate" (' . implode(', ', self::LINK_TEMPLATES) . ').');
+        }
+
+        if ($op->has('datePrecision')) {
+            if ($uiType !== 'date') {
+                $ok = $this->fail($op, 'V10', '"datePrecision" solo aplica a campos de tipo "date".');
+            } elseif (!in_array($op->string('datePrecision'), self::DATE_PRECISIONS, true)) {
+                $ok = $this->fail($op, 'V10', sprintf('"datePrecision" debe ser uno de: %s.', implode(', ', self::DATE_PRECISIONS)));
+            }
+        }
+
+        if ($op->has('validationPattern')) {
+            $pattern = $op->string('validationPattern');
+            if (!in_array($uiType, ['string', 'phone', 'email', 'link', 'text'], true)) {
+                $ok = $this->fail($op, 'V10', '"validationPattern" solo aplica a campos de texto.');
+            } elseif (mb_strlen($pattern) > 255) {
+                $ok = $this->fail($op, 'V10', '"validationPattern" no puede superar 255 caracteres.');
+            } elseif (@preg_match('#' . $pattern . '#u', '') === false) {
+                $ok = $this->fail($op, 'V10', '"validationPattern" no es una expresión regular válida.');
+            }
+        }
+
+        if ($op->has('helpText') && mb_strlen($op->string('helpText')) > 500) {
+            $ok = $this->fail($op, 'V10', '"helpText" no puede superar 500 caracteres.');
+        }
+
+        return $ok;
+    }
+
+    private function defaultFitsType(string $internal, string $default): bool
+    {
+        return match ($internal) {
+            'int' => preg_match('/^-?\d+$/', $default) === 1,
+            'decimal' => is_numeric($default),
+            'bool' => in_array($default, ['0', '1'], true),
+            'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $default) === 1,
+            'time' => preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $default) === 1,
+            'datetime' => preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/', $default) === 1,
+            default => true,
+        };
+    }
+
+    private function addCurrencyField(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $base = $op->string('baseName');
+        $column = $op->string('baseColumn');
+
+        $ok = $this->requireCustomizable($op, $sim, $entity);
+        $ok = $this->format($op, 'baseName', $base, self::RE_LOGICAL, 'minúscula inicial en camelCase, p. ej. "precioVenta"') && $ok;
+        $ok = $this->format($op, 'baseColumn', $column, self::RE_PHYSICAL, 'minúsculas, dígitos y "_", p. ej. "precio_venta"') && $ok;
+
+        if (!$sim->has('Moneda')) {
+            $ok = $this->fail($op, 'V6', 'Un campo de moneda necesita la entidad "Moneda", que no existe en este sistema.');
+        }
+
+        $moneda = $base . 'MonedaId';
+        $convertido = $base . 'Convertido';
+        $monedaCol = $this->snake($moneda);
+        $convertidoCol = $this->snake($convertido);
+
+        if ($ok && $sim->has($entity)) {
+            $ok = $this->checkNewMember($op, $sim, $entity, $base, $column);
+            $ok = $this->checkNewMember($op, $sim, $entity, $moneda, $monedaCol) && $ok;
+            $ok = $this->checkNewMember($op, $sim, $entity, $convertido, $convertidoCol) && $ok;
+            if ($column === $monedaCol || $column === $convertidoCol) {
+                $ok = $this->fail($op, 'V7', sprintf('La columna "%s" choca con una de las columnas que este campo crea solo.', $column));
+            }
+        }
+
+        if ($op->has('helpText') && mb_strlen($op->string('helpText')) > 500) {
+            $ok = $this->fail($op, 'V10', '"helpText" no puede superar 500 caracteres.');
+        }
+
+        if (!$ok) {
+            return;
+        }
+
+        $sim->addField($entity, $sim->newField($base, $column, 'decimal', null, true));
+        $enum = $sim->newField($moneda, $monedaCol, 'enum', null, true);
+        $enum['enumSource'] = 'Moneda';
+        $sim->addField($entity, $enum);
+        $sim->addField($entity, $sim->newField($convertido, $convertidoCol, 'decimal', null, true, true));
+
+        if ($this->bool($op, 'required', false)) {
+            $sim->setRequired($entity, $base, true);
+        }
+
+        $line = sprintf('%s: related("%s") ? %s * related("%s")[\'tasaConversion\'] : null', $convertido, $moneda, $base, $moneda);
+        $existing = $sim->formula($entity);
+        $sim->setFormula($entity, $existing === null ? $line : rtrim($existing) . "\n" . $line);
+    }
+
+    private function addEnumValue(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $fieldName = $op->string('field');
+        $value = $op->string('value');
+        $label = $op->string('label');
+
+        $field = $this->requireField($op, $sim, $entity, $fieldName);
+        if ($field === null) {
+            return;
+        }
+
+        $ok = true;
+        if (($field['type'] ?? null) !== 'enum') {
+            $ok = $this->fail($op, 'V11', sprintf('"%s.%s" no es un campo "enum"; solo estos aceptan valores.', $entity, $fieldName));
+        } elseif (($field['enumSource'] ?? null) !== null) {
+            $ok = $this->fail($op, 'V11', sprintf('"%s.%s" toma sus valores de la entidad "%s"; un campo no puede tener valores propios y entidad fuente a la vez.', $entity, $fieldName, $field['enumSource']));
+        } else {
+            foreach ($field['enumValues'] ?? [] as $existing) {
+                if (($existing['value'] ?? null) === $value) {
+                    $ok = $this->fail($op, 'V11', sprintf('El valor "%s" ya existe en "%s.%s".', $value, $entity, $fieldName));
+                    break;
+                }
+            }
+        }
+
+        if (trim($value) === '' || mb_strlen($value) > 100) {
+            $ok = $this->fail($op, 'V11', '"value" no puede estar vacío ni superar 100 caracteres.');
+        }
+        if (trim($label) === '' || mb_strlen($label) > 255) {
+            $ok = $this->fail($op, 'V11', '"label" no puede estar vacío ni superar 255 caracteres.');
+        }
+
+        if ($ok) {
+            $sim->addEnumValue($entity, $fieldName, $value, $label);
+        }
+    }
+
+    private function setFieldEnumSource(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $fieldName = $op->string('field');
+        $source = $op->string('sourceEntity');
+
+        $field = $this->requireField($op, $sim, $entity, $fieldName);
+        $sourceExists = $this->requireEntity($op, $sim, $source, 'sourceEntity');
+        if ($field === null || !$sourceExists) {
+            return;
+        }
+
+        if (($field['type'] ?? null) !== 'enum') {
+            $this->fail($op, 'V11', sprintf('"%s.%s" no es un campo "enum".', $entity, $fieldName));
+
+            return;
+        }
+        if (($field['enumValues'] ?? []) !== []) {
+            $this->fail($op, 'V11', sprintf('"%s.%s" ya tiene valores propios; un campo no puede tener valores propios y entidad fuente a la vez.', $entity, $fieldName));
+
+            return;
+        }
+        if (($field['enumSource'] ?? null) !== null) {
+            $this->fail($op, 'V11', sprintf('"%s.%s" ya tiene la entidad fuente "%s".', $entity, $fieldName, $field['enumSource']));
+
+            return;
+        }
+
+        $sim->setEnumSource($entity, $fieldName, $source);
+    }
+
+    private function setFieldRequired(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $fieldName = $op->string('field');
+
+        if ($this->requireField($op, $sim, $entity, $fieldName) === null) {
+            return;
+        }
+
+        $required = $this->bool($op, 'required', false);
+        if (!$required && $op->has('requiredDefault')) {
+            $this->fail($op, 'V9', '"requiredDefault" solo tiene sentido cuando "required" es true.');
+
+            return;
+        }
+
+        $sim->setRequired($entity, $fieldName, $required);
+    }
+
+    // ----------------------------------------------------------------- relaciones
+
+    private function createRelation(PlanOperation $op, SimulatedSchema $sim, bool $oneToOne): void
+    {
+        $many = $op->string('manyEntity');
+        $one = $op->string('oneEntity');
+        $belongsTo = $op->string('belongsToName');
+        $hasMany = $op->string('hasManyName');
+        $fk = $op->string('fkColumn');
+
+        $ok = $this->requireCustomizable($op, $sim, $many, 'manyEntity');
+        $ok = $this->requireEntity($op, $sim, $one, 'oneEntity') && $ok;
+        $ok = $this->format($op, 'belongsToName', $belongsTo, self::RE_LOGICAL, 'minúscula inicial en camelCase, p. ej. "cliente"') && $ok;
+        $ok = $this->format($op, 'hasManyName', $hasMany, self::RE_LOGICAL, 'minúscula inicial en camelCase, p. ej. "cotizaciones"') && $ok;
+        $ok = $this->format($op, 'fkColumn', $fk, self::RE_PHYSICAL, 'minúsculas, dígitos y "_", p. ej. "cliente_id"') && $ok;
+
+        if ($ok && $many === $one && ($belongsTo === $hasMany || $hasMany === $belongsTo . 'Id')) {
+            $ok = $this->fail($op, 'V12', 'En una relación de una entidad consigo misma, "belongsToName" y "hasManyName" deben ser distintos (y "hasManyName" no puede ser "belongsToNameId").');
+        }
+
+        if ($ok) {
+            // La FK entra como un campo "{belongsToName}Id" en el lado "muchos".
+            $ok = $this->checkNewMember($op, $sim, $many, $belongsTo, $fk, 'V12', true);
+            $ok = $this->checkNewMember($op, $sim, $one, $hasMany, null, 'V12') && $ok;
+        }
+
+        if (!$ok) {
+            return;
+        }
+
+        $sim->addField($many, $sim->newField($belongsTo . 'Id', $fk, 'id', null, true));
+        $sim->addRelation($many, ['name' => $belongsTo, 'type' => 'belongsTo', 'target' => $one, 'viaTable' => null]);
+        $sim->addRelation($one, ['name' => $hasMany, 'type' => $oneToOne ? 'hasOne' : 'hasMany', 'target' => $many, 'viaTable' => null]);
+    }
+
+    private function createManyToMany(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $a = $op->string('entityA');
+        $b = $op->string('entityB');
+        $nameA = $op->string('nameOnA');
+        $nameB = $op->string('nameOnB');
+        $via = $op->string('viaTable');
+
+        $ok = $this->requireEntity($op, $sim, $a, 'entityA');
+        $ok = $this->requireEntity($op, $sim, $b, 'entityB') && $ok;
+        $ok = $this->format($op, 'nameOnA', $nameA, self::RE_LOGICAL, 'minúscula inicial en camelCase, p. ej. "etiquetas"') && $ok;
+        $ok = $this->format($op, 'nameOnB', $nameB, self::RE_LOGICAL, 'minúscula inicial en camelCase, p. ej. "productos"') && $ok;
+        $ok = $this->format($op, 'viaTable', $via, self::RE_PHYSICAL, 'minúsculas, dígitos y "_", p. ej. "producto_etiqueta"') && $ok;
+
+        if ($ok && $a === $b && $nameA === $nameB) {
+            $ok = $this->fail($op, 'V12', 'En una relación de una entidad consigo misma, "nameOnA" y "nameOnB" deben ser distintos.');
+        }
+        if ($ok) {
+            $ok = $this->checkNewMember($op, $sim, $a, $nameA, null, 'V12');
+            $ok = $this->checkNewMember($op, $sim, $b, $nameB, null, 'V12') && $ok;
+            if ($sim->hasTable($via)) {
+                $ok = $this->fail($op, 'V7', sprintf('La tabla "%s" ya está en uso por otra entidad, una relación o el sistema.', $via));
+            }
+        }
+
+        if (!$ok) {
+            return;
+        }
+
+        $sim->addRelation($a, ['name' => $nameA, 'type' => 'manyToMany', 'target' => $b, 'viaTable' => $via]);
+        $sim->addRelation($b, ['name' => $nameB, 'type' => 'manyToMany', 'target' => $a, 'viaTable' => $via]);
+    }
+
+    // ------------------------------------------------------------------- fórmulas
+
+    private function setEntityFormula(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $script = $op->string('script');
+
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+
+        $ok = true;
+
+        // addCurrencyField (o una fórmula existente) ya dejó líneas: este script
+        // las reemplazaría enteras, así que tiene que repetirlas.
+        $existing = $sim->formula($entity);
+        if ($existing !== null) {
+            $kept = $this->formulaTargets($script);
+            foreach ($this->formulaTargets($existing) as $target) {
+                if (!in_array($target, $kept, true)) {
+                    $ok = $this->fail($op, 'V13', sprintf('La entidad "%s" ya tiene una fórmula para "%s" y este script la borraría. Incluye también esa línea (o toda la fórmula actual) en "script".', $entity, $target));
+                }
+            }
+        }
+
+        foreach ($this->relatedReferences($script) as $name) {
+            if (!$this->isReadableRelated($sim, $entity, $name)) {
+                $ok = $this->fail($op, 'V13', sprintf('related("%s"): "%s" no es una relación belongsTo ni un campo enum con entidad fuente de "%s".', $name, $name, $entity));
+            }
+        }
+
+        if ($ok) {
+            try {
+                $this->formulas->validate($script, $this->syntheticMeta($sim, $entity));
+            } catch (FormulaException $e) {
+                $ok = $this->fail($op, 'V13', $e->getMessage());
+            }
+        }
+
+        if ($ok) {
+            $sim->setFormula($entity, $script);
+        }
+    }
+
+    /** @return array<int, string> */
+    private function formulaTargets(string $script): array
+    {
+        $targets = [];
+        foreach (preg_split('/\r\n|\r|\n/', $script) ?: [] as $raw) {
+            $line = trim($raw);
+            if ($line === '' || str_starts_with($line, '#') || !str_contains($line, ':')) {
+                continue;
+            }
+            $targets[] = trim(explode(':', $line, 2)[0]);
+        }
+
+        return $targets;
+    }
+
+    /** @return array<int, string> */
+    private function relatedReferences(string $script): array
+    {
+        preg_match_all('/related\(\s*([\'"])([A-Za-z0-9_]+)\1\s*\)/', $script, $matches);
+
+        return array_values(array_unique($matches[2]));
+    }
+
+    private function isReadableRelated(SimulatedSchema $sim, string $entity, string $name): bool
+    {
+        $relation = $sim->relation($entity, $name);
+        if ($relation !== null) {
+            return in_array($relation['type'] ?? null, ['belongsTo', 'linkParent'], true);
+        }
+
+        $field = $sim->field($entity, $name);
+
+        return $field !== null && ($field['type'] ?? null) === 'enum' && ($field['enumSource'] ?? null) !== null;
+    }
+
+    /** EntityMeta mínimo con el estado simulado, solo para que el evaluador parsee el script. */
+    private function syntheticMeta(SimulatedSchema $sim, string $entity): EntityMeta
+    {
+        $fields = [];
+        foreach ($sim->fields($entity) as $field) {
+            $type = FieldType::tryFrom((string) ($field['type'] ?? '')) ?? FieldType::String;
+            $options = [];
+            foreach ($field['enumValues'] ?? [] as $v) {
+                $options[] = new FieldEnumOption((string) $v['value'], (string) $v['label']);
+            }
+            $format = ($field['format'] ?? null) !== null ? FieldFormat::tryFrom((string) $field['format']) : null;
+            $fields[] = new FieldDefinition(
+                logicalName: (string) $field['name'],
+                column: (string) $field['column'],
+                type: $type,
+                visibility: FieldVisibility::Standard,
+                nullable: (bool) ($field['nullable'] ?? true),
+                format: $format,
+                enumOptions: $options,
+                enumSourceEntity: $field['enumSource'] ?? null,
+            );
+        }
+
+        $relations = [];
+        foreach ($sim->relations($entity) as $relation) {
+            $type = RelationType::tryFrom((string) ($relation['type'] ?? ''));
+            if ($type === null) {
+                continue;
+            }
+            $relations[] = new RelationDefinition((string) $relation['name'], $type, (string) $relation['target'], $relation['viaTable'] ?? null);
+        }
+
+        return new EntityMeta(
+            $entity,
+            $sim->table($entity),
+            $sim->ownScope($entity),
+            $sim->teamScope($entity),
+            $fields,
+            $relations,
+            new Layout([], []),
+            $sim->formula($entity),
+        );
+    }
+
+    // -------------------------------------------------------------------- vistas
+
+    private function addEntityToModule(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+
+        if ($this->module === null) {
+            $this->fail($op, 'V16', 'Esta operación necesita que el plan declare "modulo" (con su "nombre"); agrégalo o quita la operación.');
+
+            return;
+        }
+
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+
+        if (isset($this->placedInModule[$entity])) {
+            $this->fail($op, 'V16', sprintf('"%s" ya se agregó al módulo en la operación "%s".', $entity, $this->placedInModule[$entity]));
+
+            return;
+        }
+
+        $this->placedInModule[$entity] = $op->id;
+    }
+
+    private function listColumns(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+
+        $columns = is_array($op->args['columns'] ?? null) ? $op->args['columns'] : [];
+        $seen = [];
+        foreach ($columns as $column) {
+            if (is_string($column) && $sim->field($entity, $column) === null && isset($this->poisonedMembers[$entity . '.' . $column])) {
+                continue; // lo reportó la operación que no pudo crear ese campo
+            }
+            if (!is_string($column) || $sim->field($entity, $column) === null) {
+                $this->fail($op, 'V14', sprintf('"%s" no es un campo de "%s" (en este punto del plan).', is_string($column) ? $column : gettype($column), $entity));
+                continue;
+            }
+            if (isset($seen[$column])) {
+                $this->fail($op, 'V14', sprintf('El campo "%s" aparece más de una vez en "columns".', $column));
+            }
+            $seen[$column] = true;
+        }
+
+        $widths = is_array($op->args['widths'] ?? null) ? $op->args['widths'] : [];
+        foreach ($widths as $name => $width) {
+            if (!isset($seen[(string) $name])) {
+                $this->fail($op, 'V14', sprintf('"widths" nombra "%s", que no está en "columns".', (string) $name));
+            }
+            if ($width !== null && $width !== '' && (!is_string($width) || preg_match(self::RE_WIDTH, $width) !== 1)) {
+                $this->fail($op, 'V14', sprintf('El ancho de "%s" debe verse como "120px" o "20%%".', (string) $name));
+            }
+        }
+    }
+
+    private function detailLayout(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+
+        $rows = is_array($op->args['rows'] ?? null) ? $op->args['rows'] : [];
+        $seen = [];
+
+        foreach (array_values($rows) as $index => $row) {
+            $cells = is_array($row) ? ($row['cells'] ?? null) : null;
+            if (!is_array($cells) || $cells === []) {
+                $this->fail($op, 'V14', sprintf('La fila %d necesita al menos una celda ("cells").', $index + 1));
+                continue;
+            }
+
+            $sum = 0;
+            foreach ($cells as $cell) {
+                if (!is_array($cell) || !isset($cell['type'], $cell['width'])) {
+                    $this->fail($op, 'V14', sprintf('Cada celda de la fila %d necesita "type" y "width".', $index + 1));
+                    continue;
+                }
+                $width = $cell['width'];
+                if (!is_int($width) || $width < 1 || $width > 12) {
+                    $this->fail($op, 'V14', sprintf('El ancho de una celda de la fila %d debe ser un entero entre 1 y 12.', $index + 1));
+                    continue;
+                }
+                $sum += $width;
+
+                if (in_array($cell['type'], ['separator', 'spacer'], true)) {
+                    continue;
+                }
+                if ($cell['type'] !== 'field') {
+                    $this->fail($op, 'V14', sprintf('Tipo de celda desconocido "%s" (usa "field", "separator" o "spacer").', is_string($cell['type']) ? $cell['type'] : gettype($cell['type'])));
+                    continue;
+                }
+
+                $name = $cell['name'] ?? null;
+                if (is_string($name) && $sim->field($entity, $name) === null && isset($this->poisonedMembers[$entity . '.' . $name])) {
+                    continue; // lo reportó la operación que no pudo crear ese campo
+                }
+                if (!is_string($name) || $sim->field($entity, $name) === null) {
+                    $this->fail($op, 'V14', sprintf('"%s" no es un campo de "%s" (en este punto del plan).', is_string($name) ? $name : gettype($name), $entity));
+                    continue;
+                }
+                if (isset($seen[$name])) {
+                    $this->fail($op, 'V14', sprintf('El campo "%s" aparece más de una vez en el layout.', $name));
+                }
+                $seen[$name] = true;
+            }
+
+            if ($sum > 12) {
+                $this->fail($op, 'V14', sprintf('La fila %d suma %d columnas y el máximo es 12.', $index + 1, $sum));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------- helpers
+
+    private function plan(string $code, string $message): void
+    {
+        $this->issues[] = new PlanIssue(null, $code, $message);
+    }
+
+    /** Registra un error y devuelve false, para encadenar con `$ok = ... && $ok`. */
+    private function fail(PlanOperation $op, string $code, string $message): bool
+    {
+        $this->issues[] = new PlanIssue($op->id, $code, $message);
+
+        return false;
+    }
+
+    private function bool(PlanOperation $op, string $key, bool $default): bool
+    {
+        $value = $op->args[$key] ?? null;
+
+        return is_bool($value) ? $value : $default;
+    }
+
+    private function format(PlanOperation $op, string $key, string $value, string $regex, string $hint): bool
+    {
+        if (preg_match($regex, $value) === 1) {
+            return true;
+        }
+
+        return $this->fail($op, 'V5', sprintf('"%s" ("%s") no tiene un formato válido: %s.', $key, $value, $hint));
+    }
+
+    private function snake(string $camel): string
+    {
+        return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $camel));
+    }
+
+    /**
+     * La entidad tiene que existir en este punto del plan. Si no existe pero un
+     * createEntity posterior la crea, el mensaje lo dice: es el error de orden
+     * más común de un plan generado.
+     */
+    private function requireEntity(PlanOperation $op, SimulatedSchema $sim, string $entity, string $arg = 'entity'): bool
+    {
+        if ($sim->has($entity)) {
+            return true;
+        }
+        if (isset($this->poisonedEntities[$entity])) {
+            return false;
+        }
+
+        $later = $sim->plannedBy($entity);
+        $hint = $later !== null ? sprintf(' La crea la operación "%s", que va más adelante: muévela antes.', $later) : '';
+
+        return $this->fail($op, 'V6', sprintf('"%s" ("%s") no existe en este punto del plan.%s', $arg, $entity, $hint));
+    }
+
+    private function requireCustomizable(PlanOperation $op, SimulatedSchema $sim, string $entity, string $arg = 'entity'): bool
+    {
+        if (!$this->requireEntity($op, $sim, $entity, $arg)) {
+            return false;
+        }
+        if ($sim->isCustomizable($entity)) {
+            return true;
+        }
+
+        $later = $this->laterEnables[$entity] ?? null;
+        $hint = $later !== null
+            ? sprintf(' La habilita la operación "%s", que va más adelante: muévela antes.', $later)
+            : ' Agrega antes una operación enableCustomization.';
+
+        return $this->fail($op, 'V6', sprintf('"%s" no permite agregarle campos todavía.%s', $entity, $hint));
+    }
+
+    /**
+     * @return array<string, mixed>|null el campo simulado, o null si ya se reportó el motivo
+     */
+    private function requireField(PlanOperation $op, SimulatedSchema $sim, string $entity, string $fieldName): ?array
+    {
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return null;
+        }
+
+        $field = $sim->field($entity, $fieldName);
+        if ($field !== null) {
+            return $field;
+        }
+        if (isset($this->poisonedMembers[$entity . '.' . $fieldName])) {
+            return null;
+        }
+
+        $this->fail($op, 'V8', sprintf('"%s" no es un campo de "%s" en este punto del plan.', $fieldName, $entity));
+
+        return null;
+    }
+
+    /**
+     * Colisiones de un campo o relación nuevo: nombre, columna, nombres
+     * reservados, y el par relación "x" / campo "xId".
+     */
+    private function checkNewMember(PlanOperation $op, SimulatedSchema $sim, string $entity, string $name, ?string $column, string $code = 'V7', bool $withFkField = false): bool
+    {
+        if (!$sim->has($entity)) {
+            return true;
+        }
+
+        $ok = true;
+        $names = $withFkField ? [$name, $name . 'Id'] : [$name];
+
+        foreach ($names as $candidate) {
+            if (in_array($candidate, self::RESERVED_NAMES, true)) {
+                $ok = $this->fail($op, $code, sprintf('"%s" es un nombre reservado del sistema.', $candidate));
+            } elseif ($sim->hasMember($entity, $candidate)) {
+                $ok = $this->fail($op, $code, sprintf('"%s" ya existe en "%s" como campo o relación.', $candidate, $entity));
+            } elseif (str_ends_with($candidate, 'Id') && $sim->relation($entity, substr($candidate, 0, -2)) !== null) {
+                $ok = $this->fail($op, $code, sprintf('"%s" choca con el campo que ya crea la relación "%s".', $candidate, substr($candidate, 0, -2)));
+            }
+        }
+
+        // Un campo/relación "x" también choca si ya existe el campo "xId" de una relación.
+        if (!$withFkField && $sim->relation($entity, $name) === null) {
+            $fk = $sim->field($entity, $name . 'Id');
+            if ($fk !== null && ($fk['type'] ?? null) === 'id') {
+                $ok = $this->fail($op, $code, sprintf('"%s" choca con la relación que ya usa el campo "%sId".', $name, $name));
+            }
+        }
+
+        if ($column !== null) {
+            if (in_array($column, self::RESERVED_COLUMNS, true)) {
+                $ok = $this->fail($op, $code, sprintf('La columna "%s" está reservada por el sistema.', $column));
+            } elseif ($sim->hasColumn($entity, $column)) {
+                $ok = $this->fail($op, $code, sprintf('La columna "%s" ya existe en "%s".', $column, $entity));
+            }
+        }
+
+        return $ok;
+    }
+
+    /** Anota qué quedó sin crearse porque la operación falló (para silenciar cascadas). */
+    private function markFailed(PlanOperation $op): void
+    {
+        $a = $op->args;
+        $str = static fn (string $key): ?string => isset($a[$key]) && is_string($a[$key]) ? $a[$key] : null;
+
+        switch ($op->op) {
+            case 'createEntity':
+                if ($str('name') !== null) {
+                    $this->poisonedEntities[$str('name')] ??= $op->id;
+                }
+                break;
+            case 'addField':
+                $this->poisonMember($op, $str('entity'), $str('name'));
+                break;
+            case 'addCurrencyField':
+                $base = $str('baseName');
+                if ($base !== null) {
+                    $this->poisonMember($op, $str('entity'), $base);
+                    $this->poisonMember($op, $str('entity'), $base . 'MonedaId');
+                    $this->poisonMember($op, $str('entity'), $base . 'Convertido');
+                }
+                break;
+            case 'createRelation':
+            case 'createOneToOneRelation':
+                $this->poisonMember($op, $str('manyEntity'), $str('belongsToName'));
+                $this->poisonMember($op, $str('oneEntity'), $str('hasManyName'));
+                break;
+            case 'createManyToManyRelation':
+                $this->poisonMember($op, $str('entityA'), $str('nameOnA'));
+                $this->poisonMember($op, $str('entityB'), $str('nameOnB'));
+                break;
+            default:
+                break;
+        }
+    }
+
+    private function poisonMember(PlanOperation $op, ?string $entity, ?string $member): void
+    {
+        if ($entity !== null && $member !== null) {
+            $this->poisonedMembers[$entity . '.' . $member] ??= $op->id;
+        }
+    }
+}

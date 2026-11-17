@@ -1,0 +1,255 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Tests\Integration;
+
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Admin\SetupIa\OperationResult;
+use Xplaya\Core\Admin\SetupIa\PlanRun;
+use Xplaya\Core\Admin\SetupIa\SetupPlan;
+use Xplaya\Core\Admin\SetupIa\SetupPlanExecutor;
+use Xplaya\Core\Admin\SetupIa\SetupPlanParser;
+
+/**
+ * Setup IA, ronda 2 (B050): SetupPlanExecutor ejecuta un plan completo,
+ * operación por operación, contra una base real y a través del contenedor.
+ * El plan de carnicería es el caso de la idea original: un inventario armado
+ * sobre las piezas de xPlaya sin escribir código.
+ *
+ * Fixture reload copiado de FieldEnumValueTest::reloadFixtures().
+ */
+final class SetupPlanExecutorTest extends KernelTestCase
+{
+    private Connection $connection;
+    private SetupPlanExecutor $executor;
+    private EntityMetaProviderInterface $entities;
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+
+        $this->connection = $container->get('test.xplaya.connection');
+        $this->executor = $container->get('test.xplaya.setup_plan_executor');
+        $this->entities = $container->get(EntityMetaProviderInterface::class);
+
+        $this->reloadFixtures();
+    }
+
+    private function reloadFixtures(): void
+    {
+        $database = dirname(__DIR__, 3) . '/database';
+
+        foreach (['schema.sql', 'seed_demo.sql'] as $file) {
+            $sql = file_get_contents($database . '/' . $file);
+            self::assertIsString($sql, "cannot read {$file}");
+
+            if ($file === 'schema.sql') {
+                foreach ($this->connection->fetchFirstColumn('SHOW TABLES') as $table) {
+                    $this->connection->executeStatement("DROP TABLE IF EXISTS `{$table}`");
+                }
+            }
+
+            $sql = preg_replace('/--.*$/m', '', $sql) ?? '';
+            foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+                $this->connection->executeStatement($statement);
+            }
+        }
+
+        $this->entities->invalidate();
+    }
+
+    /** @param array<int, array{0: string, 1: string, 2: array<string, mixed>}> $ops */
+    private function plan(array $ops): SetupPlan
+    {
+        $json = json_encode([
+            'version' => 1,
+            'resumen' => 'plan de prueba',
+            'operaciones' => array_map(
+                static fn (array $o): array => ['id' => $o[0], 'op' => $o[1], 'motivo' => 'prueba', 'args' => (object) $o[2]],
+                $ops,
+            ),
+            'supuestos' => [],
+            'noSoportado' => [],
+        ], JSON_THROW_ON_ERROR);
+
+        $parsed = (new SetupPlanParser())->parse($json);
+        self::assertNotNull($parsed->plan, 'el plan de prueba debe pasar el parser');
+
+        return $parsed->plan;
+    }
+
+    /** @return array<int, array{0: string, 1: string, 2: array<string, mixed>}> */
+    private function butcherShopOps(): array
+    {
+        $currencyLine = "precioVentaConvertido: related(\"precioVentaMonedaId\") ? precioVenta * related(\"precioVentaMonedaId\")['tasaConversion'] : null";
+
+        return [
+            ['op1', 'createEntity', ['name' => 'Producto', 'table' => 'producto', 'label' => 'Producto', 'labelPlural' => 'Productos']],
+            ['op2', 'addField', ['entity' => 'Producto', 'name' => 'categoria', 'column' => 'categoria', 'type' => 'enum', 'label' => 'Categoría']],
+            ['op3', 'addEnumValue', ['entity' => 'Producto', 'field' => 'categoria', 'value' => 'res', 'label' => 'Res']],
+            ['op4', 'addEnumValue', ['entity' => 'Producto', 'field' => 'categoria', 'value' => 'cerdo', 'label' => 'Cerdo']],
+            ['op5', 'addField', ['entity' => 'Producto', 'name' => 'stockKg', 'column' => 'stock_kg', 'type' => 'decimal', 'nullable' => false, 'default' => '0', 'label' => 'Stock (kg)']],
+            ['op6', 'addCurrencyField', ['entity' => 'Producto', 'baseName' => 'precioVenta', 'baseColumn' => 'precio_venta', 'label' => 'Precio de venta']],
+            ['op7', 'createEntity', ['name' => 'Proveedor', 'table' => 'proveedor']],
+            ['op8', 'addField', ['entity' => 'Proveedor', 'name' => 'telefono', 'column' => 'telefono', 'type' => 'phone']],
+            ['op9', 'createRelation', ['manyEntity' => 'Producto', 'oneEntity' => 'Proveedor', 'belongsToName' => 'proveedor', 'hasManyName' => 'productos', 'fkColumn' => 'proveedor_id']],
+            ['op10', 'setEntityFormula', ['entity' => 'Producto', 'script' => $currencyLine . "\ndetail: upper(name)"]],
+            ['op11', 'setListColumns', ['entity' => 'Producto', 'columns' => ['name', 'categoria', 'stockKg', 'precioVenta'], 'widths' => ['name' => '40%']]],
+            ['op12', 'setDetailLayout', ['entity' => 'Producto', 'rows' => [
+                ['cells' => [['type' => 'field', 'name' => 'name', 'width' => 6], ['type' => 'field', 'name' => 'categoria', 'width' => 6]]],
+                ['cells' => [['type' => 'field', 'name' => 'stockKg', 'width' => 6], ['type' => 'field', 'name' => 'precioVenta', 'width' => 6]]],
+            ]]],
+        ];
+    }
+
+    private function runToEnd(PlanRun $run): PlanRun
+    {
+        for ($guard = 0; $guard < 100 && !$run->isFinished() && $run->failure() === null; ++$guard) {
+            $run = $this->executor->step($run);
+        }
+
+        return $run;
+    }
+
+    /** @return array<string, string> id => estado, para mostrar algo útil si el test falla */
+    private static function statuses(PlanRun $run): array
+    {
+        $out = [];
+        foreach ($run->plan->operations as $op) {
+            $result = $run->resultOf($op->id);
+            $out[$op->id] = $run->statusOf($op->id) . ($result !== null && !$result->isDone() ? ' — ' . $result->message : '');
+        }
+
+        return $out;
+    }
+
+    public function test_butcher_shop_plan_runs_end_to_end(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan($this->butcherShopOps())));
+
+        self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
+        self::assertSame(12, $run->doneCount());
+
+        $producto = $this->entities->get('Producto');
+        self::assertNotNull($producto->fieldByLogicalName('categoria'));
+        self::assertCount(2, $producto->fieldByLogicalName('categoria')->enumOptions);
+        self::assertNotNull($producto->fieldByLogicalName('stockKg'));
+        self::assertNotNull($producto->fieldByLogicalName('precioVenta'));
+        self::assertNotNull($producto->fieldByLogicalName('precioVentaMonedaId'));
+        self::assertNotNull($producto->fieldByLogicalName('precioVentaConvertido'));
+        self::assertNotNull($producto->fieldByLogicalName('proveedorId'));
+        self::assertNotNull($producto->relation('proveedor'));
+        self::assertStringContainsString('precioVentaConvertido', (string) $producto->formula);
+        self::assertStringContainsString('upper(name)', (string) $producto->formula);
+        self::assertSame(['name', 'categoria', 'stockKg', 'precioVenta'], $producto->layout->listFields);
+
+        $proveedor = $this->entities->get('Proveedor');
+        self::assertNotNull($proveedor->fieldByLogicalName('telefono'));
+        self::assertNotNull($proveedor->relation('productos'));
+    }
+
+    public function test_failing_operation_stops_and_keeps_what_was_applied(): void
+    {
+        $ops = $this->butcherShopOps();
+        // op3 usa un campo que no existe: la revalidación la frena antes de tocar nada.
+        $ops[2] = ['op3', 'addEnumValue', ['entity' => 'Producto', 'field' => 'noExiste', 'value' => 'res', 'label' => 'Res']];
+
+        $run = $this->runToEnd(new PlanRun($this->plan($ops)));
+
+        self::assertFalse($run->isFinished());
+        self::assertSame('hecha', $run->statusOf('op1'));
+        self::assertSame('hecha', $run->statusOf('op2'));
+        self::assertSame('fallida', $run->statusOf('op3'));
+        self::assertSame('pendiente', $run->statusOf('op4'));
+        self::assertSame('pendiente', $run->statusOf('op12'));
+        self::assertStringContainsString('noExiste', (string) $run->failure()?->message);
+
+        // Lo anterior sigue aplicado; lo posterior no se tocó.
+        self::assertTrue($this->entities->has('Producto'));
+        self::assertNotNull($this->entities->get('Producto')->fieldByLogicalName('categoria'));
+        self::assertFalse($this->entities->has('Proveedor'));
+
+        // Reintentar sin cambios no avanza ni rompe nada.
+        $again = $this->executor->step($run);
+        self::assertSame('fallida', $again->statusOf('op3'));
+        self::assertSame(2, $again->doneCount());
+    }
+
+    public function test_resume_after_editing_the_failed_operation(): void
+    {
+        $ops = $this->butcherShopOps();
+        $ops[2] = ['op3', 'addEnumValue', ['entity' => 'Producto', 'field' => 'noExiste', 'value' => 'res', 'label' => 'Res']];
+        $failed = $this->runToEnd(new PlanRun($this->plan($ops)));
+        self::assertSame('op3', $failed->next()?->id);
+
+        $resumed = $failed->withEditedPlan($this->plan($this->butcherShopOps()));
+        $run = $this->runToEnd($resumed);
+
+        self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
+        self::assertSame(12, $run->doneCount());
+        self::assertTrue($this->entities->has('Proveedor'));
+    }
+
+    public function test_revalidation_rejects_a_plan_that_no_longer_fits_the_real_schema(): void
+    {
+        // El plan se escribió asumiendo que "Producto" no existía, pero ya existe.
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Producto', 'table' => 'producto']],
+        ])));
+        self::assertTrue($run->isFinished());
+
+        $second = $this->executor->step(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Producto', 'table' => 'otra_tabla']],
+        ])));
+
+        self::assertSame('fallida', $second->statusOf('op1'));
+        self::assertStringContainsString('V7', (string) $second->failure()?->message);
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM xplaya_entity_definition WHERE name = 'Producto'"));
+    }
+
+    public function test_finished_plan_is_returned_unchanged(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Producto', 'table' => 'producto']],
+        ])));
+
+        self::assertSame($run, $this->executor->step($run));
+        self::assertSame(OperationResult::DONE, $run->statusOf('op1'));
+    }
+
+    public function test_entities_are_placed_under_the_plan_module_in_the_menu(): void
+    {
+        $plan = (new SetupPlanParser())->parse(json_encode([
+            'version' => 1,
+            'resumen' => 'plan de prueba',
+            'modulo' => ['nombre' => 'Carnicería', 'icono' => 'package'],
+            'operaciones' => [
+                ['id' => 'op1', 'op' => 'createEntity', 'motivo' => 'x', 'args' => ['name' => 'Producto', 'table' => 'producto']],
+                ['id' => 'op2', 'op' => 'createEntity', 'motivo' => 'x', 'args' => ['name' => 'Proveedor', 'table' => 'proveedor']],
+                ['id' => 'op3', 'op' => 'addEntityToModule', 'motivo' => 'x', 'args' => ['entity' => 'Producto']],
+                ['id' => 'op4', 'op' => 'addEntityToModule', 'motivo' => 'x', 'args' => ['entity' => 'Proveedor']],
+            ],
+            'supuestos' => [],
+            'noSoportado' => [],
+        ], JSON_THROW_ON_ERROR))->plan;
+        self::assertNotNull($plan);
+
+        $run = $this->runToEnd(new PlanRun($plan));
+
+        self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
+
+        $groups = $this->connection->fetchAllAssociative("SELECT id, requires_admin, icon FROM xplaya_menu_item WHERE kind = 'group' AND label_default = 'Carnicería' AND deleted = 0");
+        self::assertCount(1, $groups, 'un solo grupo, aunque dos entidades se agreguen');
+        self::assertSame('0', (string) $groups[0]['requires_admin'], 'el módulo es visible para todos los roles');
+        self::assertSame('package', $groups[0]['icon']);
+
+        foreach (['Producto', 'Proveedor'] as $entity) {
+            $parent = $this->connection->fetchOne('SELECT parent_id FROM xplaya_menu_item WHERE entity_type = ? AND deleted = 0', [$entity]);
+            self::assertSame($groups[0]['id'], $parent, "{$entity} debe quedar dentro del módulo");
+        }
+    }
+}

@@ -326,10 +326,10 @@ INSERT INTO xplaya_moneda (id, name, detail, codigo, tasa_conversion, created_at
 INSERT INTO xplaya_system_setting (id, base_currency_id, created_at, modified_at) VALUES
     (1, 'moneda-clp', NOW(), NOW());
 
--- "codigo" como listFields[0] de Moneda (en vez de "name") - ver el
--- comentario de la misma fila en database/schema.sql para el porque.
-INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
-    ('Moneda', '["codigo","name","tasaConversion"]', NOW(), NOW());
+-- La vista lista de Moneda ("codigo" como listFields[0]) ya se siembra en
+-- database/schema.sql (seccion 5d); repetirla aca chocaba con su PRIMARY KEY
+-- al cargar schema.sql + seed_demo.sql, que es lo que hace cada test de
+-- integracion (Duplicate entry 'Moneda' for key 'xplaya_entity_list_layout').
 
 -- Alta automatica de permisos que SchemaSynchronizer::createEntity()
 -- dispara para todo rol con grants_full_entity_access=1
@@ -351,3 +351,11 @@ INSERT INTO xplaya_menu_item
     (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
 VALUES
     ('menu-admin-settings', 'menu-admin', 'route', NULL, 'xplaya_admin_settings', NULL, 'Admin.settings', 'Configuración general', 'settings-2', 1, 1, 5);
+
+-- Setup IA (B051): la pantalla donde se pega, valida y ejecuta un plan de
+-- configuracion (docs/78). Solo administradores. active_route_prefix cubre
+-- sus rutas hijas (validate/start/step/resume/reset).
+INSERT INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
+VALUES
+    ('menu-admin-setup-ia', 'menu-admin', 'route', NULL, 'xplaya_admin_setup_ia', 'xplaya_admin_setup_ia', 'Admin.setupIa', 'Setup IA', 'sparkles', 1, 1, 6);

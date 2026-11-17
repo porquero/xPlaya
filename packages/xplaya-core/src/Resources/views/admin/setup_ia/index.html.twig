@@ -1,0 +1,508 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Setup IA — xPlaya{% endblock %}
+
+{% block page_title %}Setup IA{% endblock %}
+
+{% block content %}
+    {#- Pantalla de cuatro pasos (B051). Esta ronda no trae IA: el paso 1
+        queda como aviso y el plan se pega a mano o se carga un ejemplo. El
+        script de abajo vive inline, igual que el de field_enum_values: es
+        lógica exclusiva de esta pantalla. Los datos entran por atributos
+        data-* para poder dejar el script dentro de {% verbatim %}. -#}
+    <div id="setup-ia"
+         data-csrf="{{ csrf_token('xplaya_admin_setup_ia') }}"
+         data-url-validate="{{ path('xplaya_admin_setup_ia_validate') }}"
+         data-url-start="{{ path('xplaya_admin_setup_ia_start') }}"
+         data-url-step="{{ path('xplaya_admin_setup_ia_step') }}"
+         data-url-resume="{{ path('xplaya_admin_setup_ia_resume') }}"
+         data-url-generate="{{ path('xplaya_admin_setup_ia_generate') }}"
+         data-url-reset="{{ path('xplaya_admin_setup_ia_reset') }}"
+         data-samples="{{ samples|json_encode|e('html_attr') }}"
+         data-initial-state="{{ initialState|json_encode|e('html_attr') }}"
+         data-initial-plan="{{ initialPlan|json_encode|e('html_attr') }}">
+
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">1. Instrucción</h3></div>
+            <div class="card-body">
+                <textarea class="form-control" id="instruction-text" rows="4" maxlength="4000"
+                          placeholder="Ej.: implementa un sistema de inventario para mi carnicería"></textarea>
+                <div class="d-flex align-items-center gap-3 mt-2">
+                    <button type="button" id="btn-generate" class="btn btn-primary">Generar plan con IA</button>
+                    <span class="d-flex align-items-center gap-2 text-muted small" id="generate-status" role="status" aria-live="polite">
+                        <span class="spinner-border spinner-border-sm text-primary d-none" id="generate-spinner" aria-hidden="true"></span>
+                        <span id="generate-status-text"></span>
+                    </span>
+                </div>
+                <div id="generate-alert" class="mt-2"></div>
+                <small class="form-hint d-block mt-2">
+                    La IA propone un plan en el paso 2; nada se ejecuta hasta que lo aceptes. También puedes pegar
+                    un plan a mano o cargar uno de los ejemplos.
+                </small>
+            </div>
+        </div>
+
+        <div class="card mb-3" id="step-plan">
+            <div class="card-header"><h3 class="card-title">2. Plan: revísalo y modifícalo</h3></div>
+            <div class="card-body">
+                <div class="row g-2 align-items-end mb-2">
+                    <div class="col-auto" style="min-width: 320px;">
+                        <label for="sample-select" class="form-label">Cargar un ejemplo</label>
+                        <select id="sample-select" class="form-select">
+                            <option value="">— Elegir —</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button type="button" id="btn-validate" class="btn btn-outline-primary">Validar</button>
+                    </div>
+                    <div class="col text-muted small" id="validate-status"></div>
+                </div>
+                <textarea id="plan-text" class="form-control font-monospace" rows="18" spellcheck="false"
+                          placeholder='{ "version": 1, "resumen": "…", "operaciones": [ … ], "supuestos": [], "noSoportado": [] }'></textarea>
+                <div id="validation-result" class="mt-3"></div>
+                <div class="mt-3 d-flex gap-2">
+                    <button type="button" id="btn-accept" class="btn btn-primary" disabled>Aceptar y ejecutar</button>
+                    <button type="button" id="btn-resume" class="btn btn-warning d-none">Reanudar con el plan editado</button>
+                    <button type="button" id="btn-retry" class="btn btn-outline-secondary d-none">Reintentar sin cambios</button>
+                    <button type="button" id="btn-new" class="btn btn-outline-danger d-none">Nuevo plan</button>
+                </div>
+                <small class="form-hint d-block mt-2" id="accept-hint">
+                    "Aceptar y ejecutar" se habilita cuando el plan pasa la validación. Cada cambio que hagas
+                    en el texto lo vuelve a validar.
+                </small>
+            </div>
+        </div>
+
+        <div class="card mb-3 d-none" id="step-run">
+            <div class="card-header"><h3 class="card-title">3. Ejecución</h3></div>
+            <div class="card-body">
+                <div class="progress mb-3"><div class="progress-bar" id="run-bar" style="width: 0%"></div></div>
+                <div class="text-muted mb-2" id="run-summary"></div>
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table">
+                        <thead><tr><th style="width: 90px;">Id</th><th>Operación</th><th style="width: 130px;">Estado</th><th>Detalle</th></tr></thead>
+                        <tbody id="run-rows"></tbody>
+                    </table>
+                </div>
+                <div id="run-alert" class="mt-3"></div>
+                <small class="form-hint d-block mt-2">
+                    Los cambios de esquema no se pueden deshacer: si una operación falla, las anteriores quedan
+                    aplicadas. Corrige el plan (sin tocar las operaciones ya hechas) y reanuda.
+                </small>
+            </div>
+        </div>
+    </div>
+
+    {% verbatim %}
+    <script>
+        (function () {
+            var root = document.getElementById('setup-ia');
+            if (!root) {
+                return;
+            }
+
+            var csrf = root.dataset.csrf;
+            var urls = {
+                validate: root.dataset.urlValidate,
+                start: root.dataset.urlStart,
+                step: root.dataset.urlStep,
+                resume: root.dataset.urlResume,
+                generate: root.dataset.urlGenerate,
+                reset: root.dataset.urlReset
+            };
+
+            function readData(name) {
+                try {
+                    return JSON.parse(root.dataset[name]);
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            var samples = readData('samples') || [];
+            var initialState = readData('initialState');
+            var initialPlan = readData('initialPlan');
+
+            var planText = document.getElementById('plan-text');
+            var sampleSelect = document.getElementById('sample-select');
+            var validateStatus = document.getElementById('validate-status');
+            var validationResult = document.getElementById('validation-result');
+            var btnValidate = document.getElementById('btn-validate');
+            var btnAccept = document.getElementById('btn-accept');
+            var btnResume = document.getElementById('btn-resume');
+            var btnRetry = document.getElementById('btn-retry');
+            var btnNew = document.getElementById('btn-new');
+            var instruction = document.getElementById('instruction-text');
+            var btnGenerate = document.getElementById('btn-generate');
+            var generateSpinner = document.getElementById('generate-spinner');
+            var generateStatus = document.getElementById('generate-status-text');
+            var generateAlert = document.getElementById('generate-alert');
+            var acceptHint = document.getElementById('accept-hint');
+            var stepRun = document.getElementById('step-run');
+            var runBar = document.getElementById('run-bar');
+            var runSummary = document.getElementById('run-summary');
+            var runRows = document.getElementById('run-rows');
+            var runAlert = document.getElementById('run-alert');
+
+            // 'edit' (aún sin aceptar), 'running', 'stopped' (falló o quedó a medias), 'done'
+            var mode = 'edit';
+            var validateTimer = null;
+            var validateSeq = 0;
+            var lastState = null;
+
+            function el(tag, className, text) {
+                var node = document.createElement(tag);
+                if (className) {
+                    node.className = className;
+                }
+                if (text !== undefined) {
+                    node.textContent = text;
+                }
+                return node;
+            }
+
+            function clear(node) {
+                while (node.firstChild) {
+                    node.removeChild(node.firstChild);
+                }
+            }
+
+            function post(url, body) {
+                body = body || {};
+                body._csrf_token = csrf;
+
+                return fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify(body)
+                }).then(function (response) {
+                    return response.text().then(function (text) {
+                        var data = null;
+                        try {
+                            data = JSON.parse(text);
+                        } catch (e) {
+                            data = null;
+                        }
+                        return { status: response.status, data: data };
+                    });
+                }).catch(function () {
+                    return { status: 0, data: null };
+                });
+            }
+
+            function failureText(result, fallback) {
+                if (result.data && result.data.error) {
+                    return result.data.error;
+                }
+                if (result.status === 0) {
+                    return 'No se pudo conectar con el servidor.';
+                }
+                if (result.status === 403) {
+                    return 'La sesión expiró o no tienes permiso. Recarga la página.';
+                }
+                return fallback + ' (HTTP ' + result.status + ').';
+            }
+
+            function showAlert(container, kind, text, issues) {
+                clear(container);
+                var box = el('div', 'alert alert-' + kind, text);
+                box.setAttribute('role', 'alert');
+                if (issues && issues.length) {
+                    box.appendChild(renderIssues(issues));
+                }
+                container.appendChild(box);
+            }
+
+            function renderIssues(issues) {
+                var list = el('ul', 'mb-0 mt-2');
+                issues.forEach(function (issue) {
+                    var item = el('li');
+                    var where = issue.operationId ? issue.operationId : 'plan';
+                    item.appendChild(el('span', 'badge bg-red-lt me-2', issue.code));
+                    item.appendChild(el('strong', null, where + ': '));
+                    item.appendChild(document.createTextNode(issue.message));
+                    list.appendChild(item);
+                });
+                return list;
+            }
+
+            // ---------------------------------------------------------- validar
+
+            function validateNow() {
+                var text = planText.value;
+                var seq = ++validateSeq;
+
+                if (text.trim() === '') {
+                    clear(validationResult);
+                    validateStatus.textContent = '';
+                    btnAccept.disabled = true;
+                    return;
+                }
+
+                validateStatus.textContent = 'Validando…';
+                post(urls.validate, { plan: text }).then(function (result) {
+                    if (seq !== validateSeq || mode !== 'edit') {
+                        return;
+                    }
+                    validateStatus.textContent = '';
+
+                    if (!result.data || typeof result.data.valid !== 'boolean') {
+                        btnAccept.disabled = true;
+                        showAlert(validationResult, 'danger', failureText(result, 'No se pudo validar el plan'));
+                        return;
+                    }
+
+                    btnAccept.disabled = !result.data.valid;
+                    if (!result.data.valid) {
+                        showAlert(validationResult, 'danger', 'El plan tiene ' + result.data.issues.length + ' problema(s):', result.data.issues);
+                        return;
+                    }
+
+                    showAlert(validationResult, 'success', 'El plan es válido: ' + result.data.operationCount + ' operación(es). ' + (result.data.summary || '') + (result.data.module ? ' Módulo del menú: «' + result.data.module + '».' : ''));
+                    var box = validationResult.firstChild;
+                    appendList(box, 'Supuestos que hizo el plan', result.data.assumptions);
+                    appendList(box, 'Lo que este plan no cubre', (result.data.unsupported || []).map(function (u) {
+                        return u.requerimiento + ' — ' + u.alternativa;
+                    }));
+                });
+            }
+
+            function appendList(box, title, items) {
+                if (!items || !items.length) {
+                    return;
+                }
+                box.appendChild(el('div', 'mt-2 fw-bold', title));
+                var list = el('ul', 'mb-0');
+                items.forEach(function (text) {
+                    list.appendChild(el('li', null, text));
+                });
+                box.appendChild(list);
+            }
+
+            function scheduleValidate() {
+                if (mode !== 'edit') {
+                    return;
+                }
+                btnAccept.disabled = true;
+                clearTimeout(validateTimer);
+                validateTimer = setTimeout(validateNow, 700);
+            }
+
+            // ------------------------------------------------------- ejecución
+
+            var BADGES = {
+                pendiente: 'bg-secondary-lt',
+                ejecutando: 'bg-blue-lt',
+                hecha: 'bg-green-lt',
+                fallida: 'bg-red-lt'
+            };
+
+            function renderState(state, runningId) {
+                lastState = state;
+                stepRun.classList.remove('d-none');
+                var percent = state.total > 0 ? Math.round(state.done * 100 / state.total) : 0;
+                runBar.style.width = percent + '%';
+                runSummary.textContent = state.done + ' de ' + state.total + ' operaciones hechas. ' + (state.summary || '');
+
+                clear(runRows);
+                state.operations.forEach(function (op) {
+                    var status = op.id === runningId ? 'ejecutando' : op.status;
+                    var row = el('tr');
+                    row.appendChild(el('td', 'text-muted', op.id));
+                    var what = el('td');
+                    what.appendChild(el('code', null, op.op));
+                    what.appendChild(el('div', 'text-muted small', op.motivo));
+                    row.appendChild(what);
+                    var statusCell = el('td');
+                    statusCell.appendChild(el('span', 'badge ' + (BADGES[status] || ''), status));
+                    row.appendChild(statusCell);
+                    var detail = el('td', op.status === 'fallida' ? 'text-danger' : 'text-muted', op.message);
+                    row.appendChild(detail);
+                    runRows.appendChild(row);
+                });
+            }
+
+            function nextPendingId(state) {
+                for (var i = 0; i < state.operations.length; i++) {
+                    if (state.operations[i].status !== 'hecha') {
+                        return state.operations[i].id;
+                    }
+                }
+                return null;
+            }
+
+            function setMode(next) {
+                mode = next;
+                var editing = next === 'edit' || next === 'stopped';
+                planText.readOnly = !editing;
+                sampleSelect.disabled = next !== 'edit';
+                btnValidate.disabled = next !== 'edit';
+                btnGenerate.disabled = next !== 'edit';
+                instruction.readOnly = next !== 'edit';
+                btnAccept.classList.toggle('d-none', next !== 'edit');
+                btnResume.classList.toggle('d-none', next !== 'stopped');
+                btnRetry.classList.toggle('d-none', next !== 'stopped');
+                btnNew.classList.toggle('d-none', next === 'edit' || next === 'running');
+                acceptHint.classList.toggle('d-none', next !== 'edit');
+                btnResume.disabled = false;
+                btnRetry.disabled = false;
+            }
+
+            function stopped(state) {
+                setMode('stopped');
+                btnRetry.textContent = state.failedId ? 'Reintentar sin cambios' : 'Continuar';
+                if (state.failedId) {
+                    var failedOp = state.operations.filter(function (o) { return o.id === state.failedId; })[0];
+                    showAlert(runAlert, 'danger', 'La operación ' + state.failedId + ' falló y la ejecución se detuvo: ' + (failedOp ? failedOp.message : ''));
+                } else {
+                    showAlert(runAlert, 'warning', 'Hay un plan a medias en esta sesión. Puedes continuarlo.');
+                }
+            }
+
+            function finished(state) {
+                setMode('done');
+                showAlert(runAlert, 'success', 'Plan ejecutado: ' + state.done + ' operación(es) aplicadas. Recarga la página para ver las entidades nuevas en el menú.');
+            }
+
+            function runLoop() {
+                setMode('running');
+                clear(runAlert);
+
+                function next() {
+                    var state = lastState;
+                    renderState(state, nextPendingId(state));
+
+                    return post(urls.step, {}).then(function (result) {
+                        if (!result.data || !result.data.state) {
+                            setMode('stopped');
+                            showAlert(runAlert, 'danger', failureText(result, 'No se pudo ejecutar la operación'));
+                            return;
+                        }
+
+                        var newState = result.data.state;
+                        renderState(newState, null);
+                        if (newState.finished) {
+                            finished(newState);
+                        } else if (newState.failedId) {
+                            stopped(newState);
+                        } else {
+                            return next();
+                        }
+                    });
+                }
+
+                return next();
+            }
+
+            // --------------------------------------------------------- eventos
+
+            planText.addEventListener('input', scheduleValidate);
+            btnValidate.addEventListener('click', validateNow);
+
+            sampleSelect.addEventListener('change', function () {
+                var chosen = samples.filter(function (s) { return s.key === sampleSelect.value; })[0];
+                if (chosen) {
+                    planText.value = chosen.plan;
+                    validateNow();
+                }
+            });
+
+            btnGenerate.addEventListener('click', function () {
+                if (instruction.value.trim() === '') {
+                    showAlert(generateAlert, 'warning', 'Escribe qué necesitas que configure el sistema.');
+                    return;
+                }
+                if (planText.value.trim() !== '' && !window.confirm('Esto reemplaza el plan que tienes en el paso 2. ¿Continuar?')) {
+                    return;
+                }
+
+                clear(generateAlert);
+                btnGenerate.disabled = true;
+                generateStatus.textContent = 'La IA está diseñando el plan… puede tardar un minuto.';
+                generateSpinner.classList.remove('d-none');
+
+                post(urls.generate, { instruction: instruction.value }).then(function (result) {
+                    generateStatus.textContent = '';
+                    generateSpinner.classList.add('d-none');
+                    btnGenerate.disabled = mode !== 'edit';
+
+                    if (!result.data || typeof result.data.plan !== 'string') {
+                        showAlert(generateAlert, 'danger', failureText(result, 'No se pudo generar el plan'));
+                        return;
+                    }
+
+                    planText.value = result.data.plan;
+                    validateNow();
+                    if (result.data.valid) {
+                        showAlert(generateAlert, 'success', 'Plan generado' + (result.data.attempts > 1 ? ' (la IA corrigió su primer intento)' : '') + '. Revísalo en el paso 2 antes de ejecutarlo.');
+                    } else {
+                        showAlert(generateAlert, 'warning', 'La IA no logró un plan válido tras ' + result.data.attempts + ' intento(s). Está en el paso 2 con sus problemas para que lo corrijas a mano:', result.data.issues);
+                    }
+                });
+            });
+
+            btnAccept.addEventListener('click', function () {
+                btnAccept.disabled = true;
+                post(urls.start, { plan: planText.value }).then(function (result) {
+                    if (!result.data || !result.data.state) {
+                        btnAccept.disabled = false;
+                        showAlert(validationResult, 'danger', failureText(result, 'No se pudo aceptar el plan'), result.data && result.data.issues);
+                        return;
+                    }
+                    lastState = result.data.state;
+                    runLoop();
+                });
+            });
+
+            btnResume.addEventListener('click', function () {
+                btnResume.disabled = true;
+                post(urls.resume, { plan: planText.value }).then(function (result) {
+                    btnResume.disabled = false;
+                    if (!result.data || !result.data.state) {
+                        showAlert(runAlert, 'danger', failureText(result, 'No se pudo reanudar'), result.data && result.data.issues);
+                        return;
+                    }
+                    lastState = result.data.state;
+                    runLoop();
+                });
+            });
+
+            btnRetry.addEventListener('click', function () {
+                if (lastState) {
+                    runLoop();
+                }
+            });
+
+            btnNew.addEventListener('click', function () {
+                btnNew.disabled = true;
+                post(urls.reset, {}).then(function () {
+                    window.location.reload();
+                });
+            });
+
+            // ---------------------------------------------------------- arranque
+
+            samples.forEach(function (sample) {
+                var option = document.createElement('option');
+                option.value = sample.key;
+                option.textContent = sample.label;
+                sampleSelect.appendChild(option);
+            });
+
+            if (initialState) {
+                planText.value = typeof initialPlan === 'string' ? initialPlan : '';
+                lastState = initialState;
+                renderState(initialState, null);
+                if (initialState.finished) {
+                    finished(initialState);
+                } else {
+                    stopped(initialState);
+                }
+            } else {
+                setMode('edit');
+            }
+        })();
+    </script>
+    {% endverbatim %}
+{% endblock %}

@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "resumen": "Inventario de carnicería: productos con categoría, stock y precio en moneda, y su proveedor.",
+  "modulo": {
+    "nombre": "Carnicería",
+    "icono": "package"
+  },
+  "operaciones": [
+    {
+      "id": "op1",
+      "op": "createEntity",
+      "motivo": "Los cortes y productos que vende la carnicería",
+      "args": {
+        "name": "Producto",
+        "table": "producto",
+        "label": "Producto",
+        "labelPlural": "Productos"
+      }
+    },
+    {
+      "id": "op2",
+      "op": "addField",
+      "motivo": "Para clasificar cada producto",
+      "args": {
+        "entity": "Producto",
+        "name": "categoria",
+        "column": "categoria",
+        "type": "enum",
+        "label": "Categoría"
+      }
+    },
+    {
+      "id": "op3",
+      "op": "addEnumValue",
+      "motivo": "Primera categoría",
+      "args": {
+        "entity": "Producto",
+        "field": "categoria",
+        "value": "res",
+        "label": "Res"
+      }
+    },
+    {
+      "id": "op4",
+      "op": "addEnumValue",
+      "motivo": "Segunda categoría",
+      "args": {
+        "entity": "Producto",
+        "field": "categoria",
+        "value": "cerdo",
+        "label": "Cerdo"
+      }
+    },
+    {
+      "id": "op5",
+      "op": "addField",
+      "motivo": "Existencias en kilos",
+      "args": {
+        "entity": "Producto",
+        "name": "stockKg",
+        "column": "stock_kg",
+        "type": "decimal",
+        "nullable": false,
+        "default": "0",
+        "label": "Stock (kg)"
+      }
+    },
+    {
+      "id": "op6",
+      "op": "addCurrencyField",
+      "motivo": "Precio de venta con su moneda y su valor convertido",
+      "args": {
+        "entity": "Producto",
+        "baseName": "precioVenta",
+        "baseColumn": "precio_venta",
+        "label": "Precio de venta"
+      }
+    },
+    {
+      "id": "op7",
+      "op": "createEntity",
+      "motivo": "Quién abastece cada producto",
+      "args": {
+        "name": "Proveedor",
+        "table": "proveedor",
+        "label": "Proveedor",
+        "labelPlural": "Proveedores"
+      }
+    },
+    {
+      "id": "op8",
+      "op": "addField",
+      "motivo": "Contacto del proveedor",
+      "args": {
+        "entity": "Proveedor",
+        "name": "telefono",
+        "column": "telefono",
+        "type": "phone",
+        "label": "Teléfono"
+      }
+    },
+    {
+      "id": "op9",
+      "op": "createRelation",
+      "motivo": "Un proveedor abastece muchos productos",
+      "args": {
+        "manyEntity": "Producto",
+        "oneEntity": "Proveedor",
+        "belongsToName": "proveedor",
+        "hasManyName": "productos",
+        "fkColumn": "proveedor_id"
+      }
+    },
+    {
+      "id": "op10",
+      "op": "setEntityFormula",
+      "motivo": "Conservar la conversión de moneda y dejar el detalle en mayúsculas",
+      "args": {
+        "entity": "Producto",
+        "script": "precioVentaConvertido: related(\"precioVentaMonedaId\") ? precioVenta * related(\"precioVentaMonedaId\")['tasaConversion'] : null\ndetail: upper(name)"
+      }
+    },
+    {
+      "id": "op11",
+      "op": "setListColumns",
+      "motivo": "Qué se ve en el listado de productos",
+      "args": {
+        "entity": "Producto",
+        "columns": [
+          "name",
+          "categoria",
+          "stockKg",
+          "precioVenta"
+        ],
+        "widths": {
+          "name": "40%"
+        }
+      }
+    },
+    {
+      "id": "op12",
+      "op": "setDetailLayout",
+      "motivo": "Cómo se ordena la ficha del producto",
+      "args": {
+        "entity": "Producto",
+        "rows": [
+          {
+            "cells": [
+              {
+                "type": "field",
+                "name": "name",
+                "width": 6
+              },
+              {
+                "type": "field",
+                "name": "categoria",
+                "width": 6
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "type": "field",
+                "name": "stockKg",
+                "width": 6
+              },
+              {
+                "type": "field",
+                "name": "precioVenta",
+                "width": 6
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "op13",
+      "op": "addEntityToModule",
+      "motivo": "Dejar Producto dentro del menú del módulo",
+      "args": {
+        "entity": "Producto"
+      }
+    },
+    {
+      "id": "op14",
+      "op": "addEntityToModule",
+      "motivo": "Dejar Proveedor dentro del menú del módulo",
+      "args": {
+        "entity": "Proveedor"
+      }
+    }
+  ],
+  "supuestos": [
+    "El precio se guarda con su moneda y se convierte a la moneda base del sistema.",
+    "El stock se lleva en kilos."
+  ],
+  "noSoportado": [
+    {
+      "requerimiento": "Alertas automáticas de stock bajo",
+      "alternativa": "Ordenar el listado por stock y revisarlo a mano."
+    }
+  ]
+}

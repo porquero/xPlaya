@@ -63,6 +63,14 @@ services:
         alias: Xplaya\Core\Admin\SchemaSynchronizer
         public: true
 
+    # Setup IA (B050): el test de integracion ejecuta un plan completo.
+    test.xplaya.setup_plan_executor:
+        alias: Xplaya\Core\Admin\SetupIa\SetupPlanExecutor
+        public: true
+    test.xplaya.setup_snapshot_builder:
+        alias: Xplaya\Core\Admin\SetupIa\SchemaSnapshotBuilder
+        public: true
+
     # Fase 2: el test de cambio de tipo de campo necesita
     # tomar el lock manualmente para probar que la seccion critica de
     # SchemaSynchronizer respeta un Symfony\Component\Lock real - no hay

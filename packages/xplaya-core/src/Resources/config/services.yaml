@@ -506,6 +506,70 @@ services:
     Xplaya\Core\Admin\MenuAdministrator: ~
     Xplaya\Core\Admin\SystemSettingsAdministrator: ~
 
+    # Setup IA (B049): foto del esquema + lectura y validacion de un plan.
+    # Solo lectura - ninguno de los tres escribe en la base ni llama a
+    # SchemaSynchronizer (eso es el ejecutor, B050).
+    # Las tablas reales las lee SchemaGateway (ya autorizada a tocar el
+    # catalogo de esquema); no se agrega ningun servicio nuevo con PDO.
+    Xplaya\Core\Access\Contract\PhysicalTableCatalogInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\SchemaGateway
+    Xplaya\Core\Admin\SetupIa\SchemaSnapshotBuilder:
+        arguments:
+            # Mismo locale default que SchemaSynchronizer: las etiquetas de
+            # la foto salen en el idioma de la instancia, no el de sesion.
+            $defaultLocale: '%xplaya_core.default_locale%'
+    Xplaya\Core\Admin\SetupIa\SetupPlanParser: ~
+    Xplaya\Core\Admin\SetupIa\SetupPlanValidator: ~
+    # Ejecutor (B050): el unico de los cuatro que escribe, y solo a traves de
+    # SchemaSynchronizer.
+    Xplaya\Core\Admin\SetupIa\SetupPlanExecutor: ~
+    Xplaya\Core\Admin\SetupIa\SetupPlanChecker: ~
+
+    # Generador de plan con IA (B052). La unica pieza que habla con un
+    # proveedor son AnthropicCompletion y OpenRouterCompletion; cual se usa lo
+    # decide AI_PROVIDER en ConfiguredAiCompletion. La clave y el
+    # modelo salen solo de variables de entorno del servidor (sin ellas, el
+    # generador responde con un mensaje claro y el resto de la pantalla sigue
+    # funcionando con planes pegados a mano).
+    Xplaya\Core\Infrastructure\Ai\AnthropicCompletion:
+        arguments:
+            $http: '@http_client'
+            $apiKey: '%env(default::ANTHROPIC_API_KEY)%'
+            $model: '%env(default::SETUP_IA_MODEL)%'
+    Xplaya\Core\Infrastructure\Ai\OpenRouterCompletion:
+        arguments:
+            $http: '@http_client'
+            $apiKey: '%env(default::OPENROUTER_API_KEY)%'
+            $model: '%env(default::OPENROUTER_MODEL)%'
+    # Selector: AI_PROVIDER=claude (por defecto) | openrouter.
+    Xplaya\Core\Infrastructure\Ai\ConfiguredAiCompletion:
+        arguments:
+            $claude: '@Xplaya\Core\Infrastructure\Ai\AnthropicCompletion'
+            $openRouter: '@Xplaya\Core\Infrastructure\Ai\OpenRouterCompletion'
+            $provider: '%env(default::AI_PROVIDER)%'
+    Xplaya\Core\Access\Contract\AiCompletionInterface:
+        alias: Xplaya\Core\Infrastructure\Ai\ConfiguredAiCompletion
+    Xplaya\Core\Admin\SetupIa\SchemaSnapshotSource:
+        alias: Xplaya\Core\Admin\SetupIa\SchemaSnapshotBuilder
+    Xplaya\Core\Admin\SetupIa\SetupPlanPrompt:
+        factory: ['Xplaya\Core\Admin\SetupIa\SetupPlanPrompt', 'fromResources']
+    Xplaya\Core\Admin\SetupIa\AiPlanGenerator: ~
+    Xplaya\Core\Admin\SetupIa\PlanGeneratorInterface:
+        alias: Xplaya\Core\Admin\SetupIa\AiPlanGenerator
+
+    # Setup IA (B051): pantalla de administracion (solo ROLE_ADMIN). Los
+    # tres helpers de Http/SetupIa son compartidos por los controladores.
+    Xplaya\Core\Http\SetupIa\SetupIaPayload: ~
+    Xplaya\Core\Http\SetupIa\SetupIaRunStore: ~
+    Xplaya\Core\Http\SetupIa\SetupIaPresenter: ~
+    Xplaya\Core\Http\Controller\SetupIaPageController: ~
+    Xplaya\Core\Http\Controller\SetupIaValidateController: ~
+    Xplaya\Core\Http\Controller\SetupIaGenerateController: ~
+    Xplaya\Core\Http\Controller\SetupIaStartController: ~
+    Xplaya\Core\Http\Controller\SetupIaStepController: ~
+    Xplaya\Core\Http\Controller\SetupIaResumeController: ~
+    Xplaya\Core\Http\Controller\SetupIaResetController: ~
+
     # ------------------------------------------------------------------
     # Comandos de consola
     # ------------------------------------------------------------------

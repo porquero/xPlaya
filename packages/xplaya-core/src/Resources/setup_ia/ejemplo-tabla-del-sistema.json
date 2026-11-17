@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "resumen": "Sucursales y etiquetas. La operación op3 usa la tabla \"label\", que ya es del sistema: el validador la rechaza antes de ejecutar. Cambia \"table\" de op3 a \"etiqueta\" y el plan queda válido.",
+  "operaciones": [
+    {
+      "id": "op1",
+      "op": "createEntity",
+      "motivo": "Los locales de la empresa",
+      "args": {
+        "name": "Sucursal",
+        "table": "sucursal",
+        "label": "Sucursal",
+        "labelPlural": "Sucursales"
+      }
+    },
+    {
+      "id": "op2",
+      "op": "addField",
+      "motivo": "Dónde queda cada sucursal",
+      "args": {
+        "entity": "Sucursal",
+        "name": "ciudad",
+        "column": "ciudad",
+        "type": "string",
+        "label": "Ciudad"
+      }
+    },
+    {
+      "id": "op3",
+      "op": "createEntity",
+      "motivo": "Etiquetas para clasificar (la tabla \"label\" ya existe en el sistema)",
+      "args": {
+        "name": "Etiqueta",
+        "table": "label",
+        "label": "Etiqueta",
+        "labelPlural": "Etiquetas"
+      }
+    },
+    {
+      "id": "op4",
+      "op": "addField",
+      "motivo": "Color de la etiqueta",
+      "args": {
+        "entity": "Etiqueta",
+        "name": "color",
+        "column": "color",
+        "type": "string",
+        "label": "Color"
+      }
+    },
+    {
+      "id": "op5",
+      "op": "setListColumns",
+      "motivo": "Qué se ve en el listado de sucursales",
+      "args": {
+        "entity": "Sucursal",
+        "columns": ["name", "ciudad"]
+      }
+    }
+  ],
+  "supuestos": [
+    "Cada sucursal tiene un nombre y una ciudad."
+  ],
+  "noSoportado": []
+}

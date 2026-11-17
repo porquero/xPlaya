@@ -1,0 +1,148 @@
+# Setup IA: contrato del plan (versión para evaluar)
+
+Este documento define el formato del **plan**: el texto estructurado que la IA devuelve en el paso 2 y que xPlaya muestra, valida y ejecuta en los pasos 3 y 4. Es una propuesta para revisar, no está implementada.
+
+## 1. La idea en simple
+
+El plan es una **lista ordenada de operaciones**. Cada operación hace una sola cosa sobre xPlaya (crear una entidad, agregar un campo, crear una relación) y lleva una frase de motivo que lee el usuario. Si una operación se borra o se edita en el paso 3, el resto del plan se vuelve a validar. Nada se ejecuta hasta que el usuario acepta.
+
+La IA recibe tres cosas, todas de solo lectura:
+
+1. El **bloque de contexto** (`setup-ia-contexto-xplaya.md`): qué puede hacer xPlaya.
+2. La **foto del esquema actual**: qué entidades, campos y relaciones existen hoy (solo estructura, nunca registros). La genera el sistema en cada solicitud, ver la sección 2.
+3. La **instrucción** del usuario.
+
+## 2. Foto del esquema actual
+
+Se arma por sistema, sin intervención del usuario, desde el mismo catálogo que xPlaya ya usa para funcionar (`EntityMetaProviderInterface`). Ese catálogo solo conoce las entidades de xPlaya, las de código y las creadas desde Entity Manager, así que cualquier tabla ajena a xPlaya queda fuera por construcción.
+
+El catálogo ya se invalida cada vez que se modifica el esquema (`invalidate()`), por lo que la foto nunca queda desactualizada. Por eso no se mantiene un archivo aparte: un archivo sumaría una segunda copia que podría quedar desfasada ante un cambio hecho por una migración SQL directa.
+
+Contenido de la foto, por entidad: nombre, etiqueta, campos (nombre, tipo, obligatorio, valores de Lista o entidad fuente), relaciones (nombre, tipo, entidad destino) y el script de fórmula si existe. Más la moneda base. Los campos internos (contraseñas, banderas de administrador) no se incluyen.
+
+## 3. Forma del plan
+
+```json
+{
+  "version": 1,
+  "resumen": "Inventario básico para una carnicería: productos, categorías y movimientos de stock.",
+  "operaciones": [
+    {
+      "id": "op1",
+      "op": "createEntity",
+      "motivo": "Los productos que vende la carnicería.",
+      "args": { "name": "Producto", "table": "producto", "label": "Producto", "labelPlural": "Productos" }
+    },
+    {
+      "id": "op2",
+      "op": "addField",
+      "motivo": "Código interno para identificar cada producto.",
+      "args": { "entity": "Producto", "name": "sku", "column": "sku", "type": "string", "label": "SKU" }
+    },
+    {
+      "id": "op3",
+      "op": "createRelation",
+      "motivo": "Cada producto pertenece a una categoría.",
+      "args": {
+        "manyEntity": "Producto", "oneEntity": "Categoria",
+        "belongsToName": "categoria", "hasManyName": "productos", "fkColumn": "categoria_id"
+      }
+    }
+  ],
+  "supuestos": ["Se vende por kilo o por unidad; el precio se maneja en la moneda base."],
+  "noSoportado": [
+    { "requerimiento": "Stock calculado a partir de los movimientos",
+      "alternativa": "Campo stockActual editable en Producto" }
+  ]
+}
+```
+
+Reglas de la forma: `version` es 1. `id` es único dentro del plan (`op1`, `op2`...). `motivo` es obligatorio y en una sola frase. `supuestos` y `noSoportado` pueden ir vacíos, pero siempre presentes. El orden de `operaciones` es el orden de ejecución.
+
+## 4. Operaciones permitidas
+
+La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son opcionales.
+
+| `op` | Argumentos | Qué hace |
+|---|---|---|
+| `createEntity` | `name`, `table`, `label?`, `labelPlural?`, `ownScope?` (true), `teamScope?` (true), `editableByDefault?` (false) | Crea una entidad nueva con `name` y `detail` incluidos |
+| `enableCustomization` | `name` | Permite agregar campos a una entidad definida en código (hoy solo Task) |
+| `addField` | `entity`, `name`, `column`, `type`, `nullable?` (true), `default?`, `personalData?` (false), `label?`, `labelPlural?`, `helpText?`, `linkTemplate?`, `validationPattern?`, `datePrecision?` | Agrega un campo |
+| `addCurrencyField` | `entity`, `baseName`, `baseColumn`, `label?`, `required?`, `requiredDefault?`, `personalData?`, `helpText?` | Agrega un campo Moneda (monto, moneda y valor convertido) |
+| `addEnumValue` | `entity`, `field`, `value`, `label` | Agrega una opción fija a un campo Lista |
+| `setFieldEnumSource` | `entity`, `field`, `sourceEntity` | Hace que un campo Lista tome sus opciones de otra entidad |
+| `setFieldRequired` | `entity`, `field`, `required`, `requiredDefault?` | Marca un campo como obligatorio |
+| `createRelation` | `manyEntity`, `oneEntity`, `belongsToName`, `hasManyName`, `fkColumn` | Relación uno a muchos |
+| `createOneToOneRelation` | los mismos que `createRelation` | Relación uno a uno |
+| `createManyToManyRelation` | `entityA`, `nameOnA`, `entityB`, `nameOnB`, `viaTable` | Relación muchos a muchos con tabla puente |
+| `setEntityFormula` | `entity`, `script` | Guarda la fórmula de la entidad (una línea `campo: expresión` por campo) |
+| `setListColumns` | `entity`, `columns`, `widths?` | Columnas del listado |
+| `setSmallListColumns` | `entity`, `columns`, `widths?` | Columnas de la tabla compacta del hijo |
+| `setDetailLayout` | `entity`, `rows` | Distribución del detalle y el formulario |
+| `setSmallDetailLayout` | `entity`, `rows` | Distribución del formulario compacto del modal |
+
+Valores válidos de `type`: `string`, `phone`, `email`, `link`, `text`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, `enum`. `linkTemplate`: `mailto`, `tel`, `url`, `whatsapp`. `datePrecision`: `full`, `month`.
+
+## 5. Validaciones antes de ejecutar
+
+Se corren al recibir el plan y de nuevo después de cada edición del usuario. Cada error indica la operación (`id`) y el motivo. Con un solo error el botón "Ejecutar" queda desactivado.
+
+**Forma**
+
+- V1. JSON válido, `version` igual a 1, todas las claves presentes.
+- V2. `op` pertenece a la lista de la sección 4.
+- V3. Cada operación trae todos sus argumentos obligatorios y ninguno desconocido.
+- V4. Los `id` no se repiten.
+- V5. Formato de nombres (reglas del contrato, más estrictas que el motor a propósito): `name` de entidad en PascalCase ASCII; `table` y `column` con `^[a-z][a-z0-9_]*$`; nombres de campo y de relación en camelCase.
+
+**Contra el esquema**
+
+- V6. Se valida contra un **estado simulado**: la foto del esquema actual más lo que van creando las operaciones anteriores del mismo plan. Una operación solo puede referirse a lo que existe en ese estado.
+- V7. Un `createEntity`, `addField` o nombre de relación no puede repetir un nombre que ya exista en esa entidad (incluye el campo `{belongsToName}Id` que crea una relación).
+- V8. Una entidad o campo referido por una operación posterior debe haberse creado antes en el plan o existir en la foto.
+
+**Campos**
+
+- V9. `nullable: false` exige `default`; el tipo `text` no admite `default` ni NOT NULL.
+- V10. `linkTemplate` solo con `type: link` (y es obligatorio ahí); `datePrecision` solo con `date`; `validationPattern` solo con `string` o `text`, máximo 255 caracteres y debe compilar como expresión regular; `helpText` máximo 500.
+- V11. `addEnumValue` solo sobre campos `enum`; el `value` no se repite dentro del campo. Un campo `enum` usa valores fijos o una entidad fuente, no ambos.
+
+**Relaciones**
+
+- V12. En una autorrelación (`manyEntity` igual a `oneEntity`), los dos nombres deben ser distintos. `fkColumn` y `viaTable` no pueden chocar con columnas o tablas existentes. Una relación uno a uno no se repite para el mismo par de nombres.
+
+**Fórmulas**
+
+- V13. Cada línea tiene la forma `campo: expresión`; el campo destino existe y no es interno; la expresión compila (se reutiliza el validador de fórmulas que ya existe en xPlaya); `related('x')` apunta a una relación del lado "muchos" o a un campo Lista con entidad fuente.
+
+**Vistas**
+
+- V14. Todo campo nombrado en `columns` o `rows` existe en la entidad; los anchos de celda son enteros de 1 a 12 y cada fila suma como máximo 12; un campo no aparece dos veces en el mismo detalle.
+
+**Límites**
+
+- V15. Como máximo 60 operaciones y 10 entidades nuevas por plan (valores iniciales, ajustables).
+
+## 6. Ejecución
+
+Las operaciones se ejecutan una por una, en orden. Cada una pasa por los estados `pendiente`, `ejecutando`, `hecha` o `fallida`. La pantalla muestra el avance en vivo.
+
+- **Si una operación falla**, la ejecución se detiene en ella. Las anteriores quedan aplicadas (los cambios de esquema no se pueden deshacer) y las siguientes quedan `pendiente`. El usuario ve cuáles se aplicaron y por qué falló la otra.
+- **Reanudar**: el usuario corrige la operación fallida (o la borra) y reanuda. Se vuelve a validar desde la fallida contra el esquema real, que ya incluye lo aplicado, y las operaciones hechas no se repiten.
+- Solo un usuario administrador puede abrir Setup IA y ejecutar un plan.
+
+## 7. Cómo calza con los cuatro pasos de la pantalla
+
+1. **Instrucción**: un cuadro de texto. Se envía a la IA junto con el bloque de contexto y la foto del esquema.
+2. **Plan**: la IA devuelve el JSON; xPlaya lo valida y lo muestra en un editor de texto, con las listas de `supuestos` y `noSoportado` aparte.
+3. **Aceptar o modificar**: el usuario edita el JSON directamente (borrar, cambiar argumentos, reordenar). Cada cambio dispara las validaciones y los errores se listan con el `id` de la operación afectada.
+4. **Ejecutar**: avance operación por operación, con la opción de reanudar descrita arriba.
+
+## 8. Decisiones tomadas
+
+1. **Foto del esquema**: generada por el sistema en cada solicitud desde el catálogo de xPlaya, sin archivo aparte (sección 2).
+2. **Edición del plan**: editor de JSON en esta versión.
+3. **Historial**: sin historial por ahora; no hay tabla nueva ni migración.
+4. **Clave del proveedor de IA**: interna, sin pantalla de configuración. Se lee de una variable de entorno del servidor (por ejemplo en `backend/.env.local`), nunca de la base de datos.
+5. **Límites**: 60 operaciones y 10 entidades nuevas por plan.
+6. **Permisos y menú**: los resuelve el sistema como hoy (acceso total a los roles configurados así, ítem de menú al final); el plan no interviene.
