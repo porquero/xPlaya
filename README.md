@@ -4,7 +4,138 @@ Motor de CRM propio (cuentas, contactos, tareas) con permisos granulares por rol
 
 ## Estado actual
 
-El esquema de base de datos y el diseño de la capa de acceso están aprobados. El motor de permisos (`ScopeResolver` + `FieldSecurity`) tiene una primera implementación real, verificada contra MariaDB con los 3 requisitos de validación del prototipo — ver `docs/05`. Lo que falta para tener el prototipo completo corriendo en tu máquina es instalar Composer/PHP/MariaDB en tu WSL (no pude hacerlo por ti — ver `docs/06` para el porqué exacto y los comandos) y, una vez instalado, construir `DataAccess` (la fachada CRUD completa), que necesita Doctrine DBAL.
+El motor corre completo: autenticación de personas (formulario) y de servicio (token), motor de permisos, API HTTP genérica, administración de esquema, menú, fórmulas y Setup IA (configuración asistida por IA). `CLAUDE.md` § Estado actual tiene el detalle pieza por pieza.
+
+## Puesta en marcha después de clonar desde GitHub
+
+### Requisitos
+
+- Git y acceso a internet (Composer y el instalador de assets descargan paquetes).
+- PHP 8.2 o superior, con las extensiones `pdo_mysql`, `mbstring`, `xml`, `curl`, `zip`, `bcmath` y `dom`.
+- Composer 2.
+- MariaDB 10.6+ o MySQL 8.
+
+En Debian/Ubuntu/WSL, `docs/06` trae los comandos `apt` exactos.
+
+### 1. Clonar e instalar dependencias
+
+```
+git clone https://github.com/porquero/xPlaya.git
+cd xPlaya/backend
+composer install
+```
+
+El motor vive en `packages/xplaya-core` y `backend/` lo toma como paquete local, así que un solo `composer install` en `backend/` deja todo listo.
+
+### 2. Crear las bases de datos
+
+Una base para desarrollo (`xplaya`) y otra descartable para los tests (`xplaya_test`). Cambia la clave por una tuya:
+
+```
+mysql -u root -p -e "CREATE DATABASE xplaya CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p -e "CREATE DATABASE xplaya_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p -e "CREATE USER 'xplaya'@'localhost' IDENTIFIED BY 'CAMBIA_ESTA_CLAVE';"
+mysql -u root -p -e "GRANT ALL PRIVILEGES ON xplaya.* TO 'xplaya'@'localhost';"
+mysql -u root -p -e "GRANT ALL PRIVILEGES ON xplaya_test.* TO 'xplaya'@'localhost';"
+```
+
+Carga el esquema y los datos iniciales (desde `backend/`):
+
+```
+mysql -u xplaya -p xplaya -e "source ../database/schema.sql"
+mysql -u xplaya -p xplaya -e "source ../database/seed_demo.sql"
+```
+
+- `schema.sql` ya trae el esquema en su forma final. Los archivos de `database/migraciones/` sirven solo para actualizar una base que ya existía; en una instalación nueva no se ejecutan.
+- `seed_demo.sql` carga roles, usuarios de ejemplo, el menú lateral y datos de demostración (un CRM B2B de ejemplo). Sin él el menú queda vacío.
+- La forma `-e "source ..."` funciona igual en PowerShell, CMD, Linux y macOS.
+
+### 3. Configurar el entorno
+
+Crea `backend/.env.local`. Es un archivo personal que Git ignora, y ahí van tus datos reales:
+
+```
+APP_ENV=dev
+APP_DEBUG=1
+APP_SECRET=una-cadena-aleatoria-larga
+DATABASE_URL="mysql://xplaya:CAMBIA_ESTA_CLAVE@127.0.0.1:3306/xplaya?serverVersion=10.11.14-MariaDB&charset=utf8mb4"
+```
+
+- Una forma de generar `APP_SECRET`: `php -r "echo bin2hex(random_bytes(16));"`.
+- Ajusta `serverVersion` a tu servidor (por ejemplo `8.0.36` para MySQL 8).
+- `backend/.env` trae valores de ejemplo (`USUARIO`, `BASEDATOS`). `.env.local` los reemplaza, así que no necesitas editar `.env`.
+- Para los tests de integración, `backend/.env.test` apunta a la base `xplaya_test`. Ajusta ahí el usuario y la clave de tu entorno, sin subir tu clave real a Git.
+
+### 4. Descargar los assets de la interfaz
+
+La interfaz usa Tabler, que se descarga con AssetMapper y no queda versionado en el repositorio:
+
+```
+php bin/console importmap:install
+```
+
+### 5. Crear tu primer usuario administrador
+
+Los usuarios del seed nacen sin contraseña. Elige uno (por ejemplo `camila.soto@example.com`), asígnale una contraseña y otórgale el privilegio de administración:
+
+```
+php bin/console xplaya:user:set-password camila.soto@example.com
+php bin/console xplaya:user:set-admin camila.soto@example.com
+```
+
+El segundo comando habilita las pantallas de `/admin` (esquema, menú, Setup IA).
+
+### 6. Arrancar
+
+Desde `backend/`:
+
+```
+php -S 127.0.0.1:8000 -t public
+```
+
+Abre http://127.0.0.1:8000/login e ingresa con el email y la contraseña del paso anterior.
+
+### 7. Verificar la instalación
+
+Desde `backend/`:
+
+```
+vendor/bin/phpunit --testsuite unit
+vendor/bin/phpunit --testsuite integration
+```
+
+Los tests de integración borran y recrean las tablas de `xplaya_test`, nunca las de `xplaya`. Para revisar las reglas de dependencias entre capas, desde la raíz del repositorio:
+
+```
+backend/vendor/bin/deptrac analyse --config-file=deptrac.yaml
+```
+
+En Windows usa barras invertidas (`vendor\bin\phpunit`).
+
+### Setup IA (opcional)
+
+La pantalla `/admin/setup-ia` permite escribir un requerimiento y recibir un plan de configuración propuesto por una IA, revisarlo y ejecutarlo. Sin clave de IA la pantalla funciona igual con planes pegados a mano. Para activar la generación, agrega al `backend/.env.local` las variables del proveedor que elijas:
+
+```
+AI_PROVIDER=claude                    # claude (por defecto) | openrouter
+ANTHROPIC_API_KEY=sk-ant-...          # con AI_PROVIDER=claude
+SETUP_IA_MODEL=claude-sonnet-5-5      # opcional
+OPENROUTER_API_KEY=sk-or-...          # con AI_PROVIDER=openrouter
+OPENROUTER_MODEL=anthropic/claude-sonnet-4.6   # opcional
+```
+
+Las claves viven solo en el servidor. Los detalles están en `docs/79`.
+
+### Problemas frecuentes
+
+| Síntoma | Qué revisar |
+|---|---|
+| La pantalla se ve sin estilos | Falta `php bin/console importmap:install` (paso 4). |
+| Un cambio en `.env.local` o en la configuración no surte efecto | Ejecuta `php bin/console cache:clear` (y `--env=test` para los tests). |
+| El login rechaza a un usuario del seed | Asígnale contraseña con `xplaya:user:set-password` (paso 5). |
+| `/admin/...` responde acceso denegado | Falta `xplaya:user:set-admin` para ese usuario (paso 5). |
+| Error de conexión a la base | Revisa `DATABASE_URL` en `.env.local`: usuario, clave, nombre de la base y `serverVersion`. |
+| El menú lateral aparece vacío | Falta cargar `seed_demo.sql` (paso 2). |
 
 ## Orden de lectura sugerido
 
