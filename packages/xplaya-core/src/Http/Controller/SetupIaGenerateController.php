@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Xplaya\Core\Access\Contract\AiProviderInfoInterface;
 use Xplaya\Core\Access\Exception\AiUnavailableException;
 use Xplaya\Core\Admin\SetupIa\PlanGeneratorInterface;
 use Xplaya\Core\Http\SetupIa\SetupIaPayload;
@@ -28,6 +29,7 @@ final class SetupIaGenerateController
         private readonly SetupIaPayload $payload,
         private readonly PlanGeneratorInterface $generator,
         private readonly SetupIaPresenter $presenter,
+        private readonly AiProviderInfoInterface $ai,
     ) {
     }
 
@@ -42,7 +44,7 @@ final class SetupIaGenerateController
         if ($request->hasSession()) {
             $request->getSession()->save();
         }
-        @set_time_limit(300);
+        @set_time_limit(600);
 
         try {
             $result = $this->generator->generate($this->payload->instructionText($data));
@@ -56,6 +58,7 @@ final class SetupIaGenerateController
             'plan' => $result->planText,
             'valid' => $result->isValid(),
             'attempts' => $result->attempts,
+            'provider' => $this->ai->describe(),
             'issues' => $this->presenter->issues($result->issues),
         ]);
     }

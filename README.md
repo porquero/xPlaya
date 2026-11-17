@@ -120,6 +120,7 @@ La pantalla `/admin/setup-ia` permite escribir un requerimiento y recibir un pla
 AI_PROVIDER=claude                    # claude (por defecto) | openrouter
 ANTHROPIC_API_KEY=sk-ant-...          # con AI_PROVIDER=claude
 SETUP_IA_MODEL=claude-sonnet-5-5      # opcional
+SETUP_IA_EFFORT=medium                # opcional: low | medium | high | xhigh | max | off
 OPENROUTER_API_KEY=sk-or-...          # con AI_PROVIDER=openrouter
 OPENROUTER_MODEL=anthropic/claude-sonnet-4.6   # opcional
 ```

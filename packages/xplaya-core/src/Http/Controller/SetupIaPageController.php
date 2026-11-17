@@ -10,6 +10,7 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
+use Xplaya\Core\Access\Contract\AiProviderInfoInterface;
 use Xplaya\Core\Http\SetupIa\SetupIaPresenter;
 use Xplaya\Core\Http\SetupIa\SetupIaRunStore;
 
@@ -34,6 +35,7 @@ final class SetupIaPageController
         private readonly SetupIaRunStore $runs,
         private readonly SetupIaPresenter $presenter,
         private readonly Environment $twig,
+        private readonly AiProviderInfoInterface $ai,
     ) {
     }
 
@@ -54,6 +56,7 @@ final class SetupIaPageController
 
         return new Response($this->twig->render('@XplayaCore/admin/setup_ia/index.html.twig', [
             'samples' => $samples,
+            'aiProvider' => $this->ai->describe(),
             'initialState' => $run !== null ? $this->presenter->state($run) : null,
             'initialPlan' => $run !== null
                 ? json_encode($run->plan->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)

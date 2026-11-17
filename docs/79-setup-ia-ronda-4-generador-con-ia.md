@@ -53,7 +53,7 @@ cambiar un alias en `services.yaml`.
 El plan nunca se ejecuta solo: queda en el editor y la persona debe pulsar
 "Aceptar y ejecutar". La sesión se libera antes de llamar a la IA para no
 bloquear otras pestañas, y el controlador sube el límite de tiempo de PHP a
-300 s (una generación larga puede tardar más de 30 s).
+600 s (una generación larga puede tardar más de 30 s, y el reintento hace una segunda llamada).
 
 ## Configuración (en el servidor, nunca en pantalla ni en la base)
 
@@ -66,11 +66,22 @@ AI_PROVIDER=claude                    # claude (por defecto) | openrouter
 # AI_PROVIDER=claude  (API de Anthropic)
 ANTHROPIC_API_KEY=sk-ant-...
 SETUP_IA_MODEL=claude-sonnet-5-5      # opcional; ese es el valor por defecto
+SETUP_IA_EFFORT=medium                # opcional: low | medium (defecto) | high | xhigh | max | off
 
 # AI_PROVIDER=openrouter  (openrouter.ai)
 OPENROUTER_API_KEY=sk-or-...
 OPENROUTER_MODEL=anthropic/claude-sonnet-4.6   # opcional; formato proveedor/modelo
 ```
+
+`SETUP_IA_EFFORT` controla cuánto razona Claude antes de responder. Los modelos
+recientes (Sonnet 5.5 en adelante) razonan por defecto con esfuerzo `high`, y esos
+tokens cuentan contra el límite de salida: con un requerimiento grande podían
+agotar los tokens antes de terminar de escribir el plan y la respuesta llegaba
+cortada. Con `medium` el razonamiento es menor y el plan cabe. Si cambias a un
+modelo que no acepta el parámetro, usa `off` y no se envía. La llamada a Claude pide hasta
+24.000 tokens de salida. Ambos proveedores esperan hasta 270 s; si se agota, el
+mensaje dice que el proveedor tardó más de lo permitido (los modelos gratuitos de
+OpenRouter suelen ser lentos) y ya no habla de falla de conexión.
 
 Cada proveedor tiene su propia clave y su propio modelo, porque los IDs no son
 intercambiables (en Anthropic `claude-sonnet-5-5`; en OpenRouter
@@ -95,6 +106,17 @@ viaja como primer mensaje) y se tratan igual los errores con estado 4xx/5xx, un
 error dentro de una respuesta 200, el corte por largo (`finish_reason: length`)
 y la respuesta vacía. Sumar un proveedor nuevo es crear su clase y agregar una
 entrada en `ConfiguredAiCompletion`.
+
+### Qué muestra la pantalla
+
+Bajo el botón "Generar plan con IA" aparece una línea con el proveedor y el modelo
+activos, por ejemplo `IA: Claude · claude-sonnet-5-5 · esfuerzo medium` o
+`IA: OpenRouter · anthropic/claude-sonnet-4.6`. Al terminar, la alerta verde repite
+"Plan generado con …". Si falta la clave del proveedor elegido, la línea lo avisa
+("· falta OPENROUTER_API_KEY"), y un `AI_PROVIDER` inválido aparece como el mensaje
+de error correspondiente. Nunca se muestra la clave. Cada proveedor implementa
+`AiProviderInfoInterface` (`describe()`), y `ConfiguredAiCompletion` delega en el
+que esté activo.
 
 ## Cierre del hueco de tablas del sistema
 

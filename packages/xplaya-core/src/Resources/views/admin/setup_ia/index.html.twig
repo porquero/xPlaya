@@ -34,6 +34,7 @@
                         <span id="generate-status-text"></span>
                     </span>
                 </div>
+                <small class="text-muted d-block mt-1" id="ai-provider">IA: {{ aiProvider }}</small>
                 <div id="generate-alert" class="mt-2"></div>
                 <small class="form-hint d-block mt-2">
                     La IA propone un plan en el paso 2; nada se ejecuta hasta que lo aceptes. También puedes pegar
@@ -435,7 +436,7 @@
                     planText.value = result.data.plan;
                     validateNow();
                     if (result.data.valid) {
-                        showAlert(generateAlert, 'success', 'Plan generado' + (result.data.attempts > 1 ? ' (la IA corrigió su primer intento)' : '') + '. Revísalo en el paso 2 antes de ejecutarlo.');
+                        showAlert(generateAlert, 'success', 'Plan generado' + (typeof result.data.provider === 'string' ? ' con ' + result.data.provider : '') + (result.data.attempts > 1 ? ' (la IA corrigió su primer intento)' : '') + '. Revísalo en el paso 2 antes de ejecutarlo.');
                     } else {
                         showAlert(generateAlert, 'warning', 'La IA no logró un plan válido tras ' + result.data.attempts + ' intento(s). Está en el paso 2 con sus problemas para que lo corrijas a mano:', result.data.issues);
                     }

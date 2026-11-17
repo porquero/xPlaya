@@ -536,6 +536,7 @@ services:
             $http: '@http_client'
             $apiKey: '%env(default::ANTHROPIC_API_KEY)%'
             $model: '%env(default::SETUP_IA_MODEL)%'
+            $effort: '%env(default::SETUP_IA_EFFORT)%'
     Xplaya\Core\Infrastructure\Ai\OpenRouterCompletion:
         arguments:
             $http: '@http_client'
@@ -548,6 +549,9 @@ services:
             $openRouter: '@Xplaya\Core\Infrastructure\Ai\OpenRouterCompletion'
             $provider: '%env(default::AI_PROVIDER)%'
     Xplaya\Core\Access\Contract\AiCompletionInterface:
+        alias: Xplaya\Core\Infrastructure\Ai\ConfiguredAiCompletion
+    # Lo que la pantalla muestra como "IA: proveedor · modelo".
+    Xplaya\Core\Access\Contract\AiProviderInfoInterface:
         alias: Xplaya\Core\Infrastructure\Ai\ConfiguredAiCompletion
     Xplaya\Core\Admin\SetupIa\SchemaSnapshotSource:
         alias: Xplaya\Core\Admin\SetupIa\SchemaSnapshotBuilder

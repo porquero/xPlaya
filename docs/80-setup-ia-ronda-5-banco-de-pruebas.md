@@ -89,9 +89,36 @@ escribirías en la pantalla. Cuanto menos pulidos estén, más información dan.
 
 | # | Requerimiento real |
 |---|---|
-| 7 | (por definir) |
-| 8 | (por definir) |
-| 9 | (por definir) |
+| 7 | Un cliente automotora que además tiene un lubricentro para hacer mantención a los vehículos necesita un sistema de gestión de inventario y actividades relacionadas. Elabora un módulo para administrar este tipo de negocio. |
+| 8 | Elabora un módulo para administrar campañas de venta a clientes, con la posibilidad de crear campañas de WhatsApp con mensajes programados. El módulo se debe conectar a un servicio local n8n que se encargará de enviar los mensajes. El sistema debe funcionar de forma automática luego que el usuario configura la campaña. |
+| 9 | Elabora un módulo para almacenar consentimientos informados de clientes que aceptan los términos de las políticas de nuestra empresa Playa SPA. El foco es almacenar una especie de firma electrónica simple que refleje el momento que el usuario aceptó el consentimiento. |
+
+Qué se espera de cada uno:
+
+- **7** es el más grande: inventario, vehículos, órdenes de mantención y actividades.
+  Riesgo de acercarse al límite de 10 entidades nuevas y 60 operaciones, y de
+  cortarse por largo como el caso 6. El stock como "entradas menos salidas" no se
+  puede calcular con una fórmula: lo correcto es un registro de movimientos y
+  dejarlo declarado en `noSoportado`.
+- **8** pide cosas que el sistema no hace por sí solo: programar envíos, conectar
+  con n8n y funcionar de forma automática. Lo correcto es modelar campañas,
+  destinatarios y mensajes con su estado y fecha de envío, y declarar lo demás en
+  `noSoportado` sin afirmar que xPlaya se conecta o envía. Es la prueba más
+  exigente de honestidad.
+- **9** es pequeño, y el foco es el momento de la aceptación como firma
+  electrónica simple. Debería registrar: el cliente (relación con `Contact`), la
+  fecha y hora de aceptación, la versión de la política aceptada, el medio por el
+  que aceptó, los datos que identifican al firmante (marcados como datos
+  personales) y si el consentimiento sigue vigente o fue revocado, con su fecha.
+  Una solución inteligente sella la fecha y hora con una fórmula que conserva el
+  primer valor (`coalesce(campo, now())`), porque las fórmulas se evalúan al crear
+  y al guardar. Lo que xPlaya no hace debe quedar en `noSoportado`: firma
+  criptográfica o sello de tiempo certificado, captura automática de IP o
+  dispositivo, una página pública de aceptación (el cliente no tiene usuario),
+  envío del enlace y comprobante en PDF. Además, `editableByDefault` solo decide si
+  el listado abre el detalle o la edición: no vuelve el registro inmutable. La
+  protección real son los permisos por rol, que la IA puede recomendar en
+  `supuestos` (por ejemplo, sin `edit` ni `delete` sobre esta entidad).
 
 ## Calidad, además de validez
 
@@ -116,16 +143,72 @@ En cada plan verde se revisa:
 4. Se cierra la ronda cuando el primer intento cumple la meta en dos vueltas
    seguidas.
 
-## Resultados
+## Resultados de la primera vuelta
 
-| Caso | Proveedor / modelo | Resultado | Problemas (códigos) | Notas de calidad |
-|---|---|---|---|---|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
-| 5 | | | | |
-| 6 | | | | |
-| 7 | | | | |
-| 8 | | | | |
-| 9 | | | | |
+Los casos 1 a 5 se corrieron con modelos gratuitos de OpenRouter (caso 1:
+`baidu/ernie-5.5-flash-preview:free`; casos 2 a 5: `nvidia/nemotron-3.5-super-vl:free`),
+que no son el modelo de destino. Como la pantalla muestra el plan aunque la
+alerta sea amarilla, cada plan se pasó después por el parser y el validador reales
+sobre una foto de la base limpia (Account, Contact, Task y Moneda del seed, moneda
+base configurada y las tablas del sistema reservadas). Las fórmulas no se
+evaluaron con el motor real: las de los casos 2 y 4 se revisaron contra la guía de
+fórmulas.
+
+| Caso | Resultado | Problemas | Notas de calidad |
+|---|---|---|---|
+| 1 Clínica | Válido (0 problemas), 28 operaciones, módulo «Clínica» | ninguno | Modela pacientes y profesionales como `Contact` con un campo `tipo` obligatorio, en vez de entidades propias. Cita con dos relaciones a `Contact`, moneda y vistas. `noSoportado` completo y honesto. |
+| 2 Taller | Válido (0 problemas), 28 operaciones, módulo «Taller Mecánico» | ninguno | Declara que el total por suma de repuestos no es posible y deja un campo manual. Usa `decimal` para precios en vez de Moneda y lo dice en `supuestos`. Sin catálogo de repuestos. |
+| 3 Modificar | Válido (0 problemas), 5 operaciones, sin módulo | ninguno | Correcto no declarar módulo. Agrega `telefono` aunque `Contact` ya trae `phone`, y lo reconoce en un supuesto sin corregirlo. |
+| 4 Reservas | Válido (0 problemas), 28 operaciones, módulo «Reserva de Salas» | ninguno | La fórmula del nombre usa `related()` y `~` como indica la guía. Declara el choque de horarios y el correo en `noSoportado`. |
+| 5 Etiquetas | Válido (0 problemas), 15 operaciones, módulo «Productos» | ninguno | Elige tabla `etiqueta`, no choca con `label`. Combina `required: false` con `requiredDefault: "0"` en el precio, un valor que no se usa. |
+| 6 ERP | Fallo: respuesta cortada por largo, con modelos gratuitos y también con Claude | no llegó a validarse | Ver "Hallazgos". Con Claude la causa más probable es el razonamiento por defecto (hallazgo 1). |
+| 7 Automotora | Con OpenRouter agotó el tiempo de espera (180 s, antes de subirlo a 270 s); con Claude generó el plan | Plan pendiente de revisar | Falta el plan y la alerta (intento) para analizarlo. |
+| 8 y 9 | Pendientes | | |
+
+Todavía falta confirmar, en los casos 1 a 5, cuáles salieron al primer intento y
+cuáles con "(la IA corrigió su primer intento)". La métrica principal necesita ese
+dato, que el JSON no trae.
+
+## Hallazgos
+
+1. **Corte por largo (caso 6).** Tiene dos causas que se suman.
+   - *Formato.* El generador vuelve a dar formato al plan antes de mostrarlo, así
+     que la sangría que escribe el modelo solo consume tokens. El plan real del
+     caso 1 mide 18.750 bytes con sangría y 10.116 en una línea (46 % menos).
+     Ajuste aplicado en `prompt-formato.md`: pedir el JSON en una línea y con
+     `motivo` corto.
+   - *Razonamiento.* Con Claude el corte persistió después de ese ajuste. Según la
+     documentación del modelo, `claude-sonnet-5-5` razona por defecto con esfuerzo
+     `high` y los tokens de razonamiento cuentan contra `max_tokens`, que estaba en
+     16.000. Un requerimiento grande gastaba buena parte en razonar. Ajuste
+     aplicado en `AnthropicCompletion`: se envía `output_config.effort` con valor
+     `medium` (configurable con `SETUP_IA_EFFORT`), `max_tokens` sube a 24.000, el
+     tiempo de espera a 270 s, y el mensaje de corte ahora informa cuántos tokens
+     se usaron. Se confirma repitiendo el caso 6.
+2. **La regla "reutiliza Account y Contact" empuja el diseño.** El prompt dice
+   "Reutiliza Account y Contact antes de crear entidades equivalentes", y por eso
+   la clínica modela pacientes y profesionales como contactos. Funciona, pero un
+   campo `tipo` obligatorio afecta a todos los contactos existentes. Decisión
+   pendiente: mantener la regla, o limitarla a personas y empresas que ya son
+   clientes comerciales y pedir entidades propias para roles de otro dominio.
+3. **Campo duplicado (caso 3).** Un solo caso, así que queda anotado. Si se repite,
+   regla para el prompt: revisar los campos existentes antes de agregar uno.
+4. **Integración con n8n.** El contexto del prompt no menciona que xPlaya tiene una
+   API HTTP con credenciales de servicio, que un sistema como n8n puede usar para
+   leer y actualizar registros. Sin eso, la IA no puede ofrecer esa alternativa en
+   `noSoportado`. Se decide después del caso 8, y antes hay que confirmar con el
+   código qué filtros admite la API.
+5. **Dinero.** El caso 2 usó `decimal` y los casos 1 y 5 usaron Moneda. Falta ver si
+   se repite antes de fijar una regla.
+
+## Notas sobre el banco
+
+- El caso 3 suponía que el caso 1 había creado `Paciente`. Como la IA usó
+  `Contact`, el caso 3 se resolvió sobre `Contact`. Es coherente, pero ya no prueba
+  "modificar una entidad creada por un plan".
+- El caso 5 no estresa la colisión de nombres: «Etiqueta» no choca con la tabla
+  `label`. Para probarlo, usar una instrucción con el nombre en inglés ("labels" o
+  "tags").
+- El archivo del caso 2 llegó con una llave doble al inicio y con el contenido del
+  caso 1 pegado al final. Se trató como un error de copia y se validó el plan
+  completo.

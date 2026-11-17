@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Tests\Unit\Infrastructure;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Xplaya\Core\Access\Exception\AiUnavailableException;
@@ -123,5 +124,49 @@ final class OpenRouterCompletionTest extends TestCase
 
         $this->expectException(AiUnavailableException::class);
         $client->complete('sys', [['role' => 'user', 'content' => 'hola']]);
+    }
+
+    public function test_a_slow_provider_is_reported_as_a_delay_not_a_connection_failure(): void
+    {
+        $http = new MockHttpClient(static function (): never {
+            throw new TransportException('Max duration was reached for "https://example.test/".');
+        });
+        $client = new OpenRouterCompletion($http, 'sk-test', null);
+
+        try {
+            $client->complete('sys', [['role' => 'user', 'content' => 'hola']]);
+            self::fail('debía fallar por demora');
+        } catch (AiUnavailableException $e) {
+            self::assertStringContainsString('tardó más de 270 segundos', $e->getMessage());
+            self::assertStringNotContainsString('No se pudo contactar', $e->getMessage());
+        }
+    }
+
+    public function test_a_real_connection_failure_keeps_its_own_message(): void
+    {
+        $http = new MockHttpClient(static function (): never {
+            throw new TransportException('Could not resolve host');
+        });
+        $client = new OpenRouterCompletion($http, 'sk-test', null);
+
+        $this->expectException(AiUnavailableException::class);
+        $this->expectExceptionMessage('No se pudo contactar');
+        $client->complete('sys', [['role' => 'user', 'content' => 'hola']]);
+    }
+
+    public function test_it_describes_the_provider_and_model(): void
+    {
+        $http = new MockHttpClient();
+
+        self::assertSame('OpenRouter · ' . OpenRouterCompletion::DEFAULT_MODEL, (new OpenRouterCompletion($http, 'sk-or-test'))->describe());
+        self::assertSame('OpenRouter · openai/gpt-5.2', (new OpenRouterCompletion($http, 'sk-or-test', 'openai/gpt-5.2'))->describe());
+    }
+
+    public function test_the_description_warns_when_the_key_is_missing_and_never_shows_it(): void
+    {
+        $http = new MockHttpClient();
+
+        self::assertStringContainsString('falta OPENROUTER_API_KEY', (new OpenRouterCompletion($http, ''))->describe());
+        self::assertStringNotContainsString('sk-or-secreta', (new OpenRouterCompletion($http, 'sk-or-secreta'))->describe());
     }
 }

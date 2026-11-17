@@ -6,6 +6,7 @@ namespace Xplaya\Tests\Unit\Infrastructure;
 
 use PHPUnit\Framework\TestCase;
 use Xplaya\Core\Access\Contract\AiCompletionInterface;
+use Xplaya\Core\Access\Contract\AiProviderInfoInterface;
 use Xplaya\Core\Access\Exception\AiUnavailableException;
 use Xplaya\Core\Infrastructure\Ai\ConfiguredAiCompletion;
 
@@ -61,5 +62,46 @@ final class ConfiguredAiCompletionTest extends TestCase
             self::assertStringContainsString('gemini', $e->getMessage());
             self::assertStringContainsString('openrouter', $e->getMessage());
         }
+    }
+
+    private function described(string $answer, string $description): AiCompletionInterface
+    {
+        return new class ($answer, $description) implements AiCompletionInterface, AiProviderInfoInterface {
+            public function __construct(private readonly string $answer, private readonly string $description)
+            {
+            }
+
+            public function complete(string $system, array $messages): string
+            {
+                return $this->answer;
+            }
+
+            public function describe(): string
+            {
+                return $this->description;
+            }
+        };
+    }
+
+    public function test_it_describes_the_active_provider(): void
+    {
+        $claude = $this->described('c', 'Claude · modelo-c');
+        $openRouter = $this->described('o', 'OpenRouter · modelo-o');
+
+        self::assertSame('Claude · modelo-c', (new ConfiguredAiCompletion($claude, $openRouter, null))->describe());
+        self::assertSame('OpenRouter · modelo-o', (new ConfiguredAiCompletion($claude, $openRouter, 'openrouter'))->describe());
+    }
+
+    public function test_the_description_of_an_invalid_provider_explains_the_problem(): void
+    {
+        $text = (new ConfiguredAiCompletion($this->fake('c'), $this->fake('o'), 'gemini'))->describe();
+
+        self::assertStringContainsString('AI_PROVIDER', $text);
+        self::assertStringContainsString('gemini', $text);
+    }
+
+    public function test_a_provider_without_a_description_falls_back_to_a_generic_label(): void
+    {
+        self::assertSame('IA', (new ConfiguredAiCompletion($this->fake('c'), $this->fake('o'), 'claude'))->describe());
     }
 }

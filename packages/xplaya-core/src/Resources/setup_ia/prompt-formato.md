@@ -1,6 +1,6 @@
 ## FORMATO DE SALIDA
 
-Responde SOLO con un objeto JSON válido: sin texto antes ni después, sin bloques de código ni comillas invertidas. El objeto tiene exactamente estas claves:
+Responde SOLO con un objeto JSON válido: sin texto antes ni después, sin bloques de código ni comillas invertidas. Escríbelo en una sola línea, sin sangría ni saltos de línea (el sistema le da formato después), y mantén cada `motivo` en una frase corta: así un plan grande cabe completo en la respuesta. El objeto tiene exactamente estas claves:
 
 ```
 {
