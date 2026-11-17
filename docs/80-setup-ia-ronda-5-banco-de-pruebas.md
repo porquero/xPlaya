@@ -161,9 +161,10 @@ fórmulas.
 | 3 Modificar | Válido (0 problemas), 5 operaciones, sin módulo | ninguno | Correcto no declarar módulo. Agrega `telefono` aunque `Contact` ya trae `phone`, y lo reconoce en un supuesto sin corregirlo. |
 | 4 Reservas | Válido (0 problemas), 28 operaciones, módulo «Reserva de Salas» | ninguno | La fórmula del nombre usa `related()` y `~` como indica la guía. Declara el choque de horarios y el correo en `noSoportado`. |
 | 5 Etiquetas | Válido (0 problemas), 15 operaciones, módulo «Productos» | ninguno | Elige tabla `etiqueta`, no choca con `label`. Combina `required: false` con `requiredDefault: "0"` en el precio, un valor que no se usa. |
-| 6 ERP | Fallo: respuesta cortada por largo, con modelos gratuitos y también con Claude | no llegó a validarse | Ver "Hallazgos". Con Claude la causa más probable es el razonamiento por defecto (hallazgo 1). |
-| 7 Automotora | Con OpenRouter agotó el tiempo de espera (180 s, antes de subirlo a 270 s); con Claude generó el plan | Plan pendiente de revisar | Falta el plan y la alerta (intento) para analizarlo. |
-| 8 y 9 | Pendientes | | |
+| 6 ERP | Primera corrida: cortada por largo (modelos gratuitos y Claude). Segunda corrida con Claude, ya con esfuerzo `medium` y 24.000 tokens: plan válido (0 problemas), 58 operaciones, 9 entidades, módulo «Constructora» | ninguno | Respeta el límite de 60 operaciones y 10 entidades y lo declara en `supuestos` ("el modelo es una base"). Clientes, proveedores y subcontratistas son `Account` con un campo `tipo`; empleados tienen entidad propia. Montos en Moneda. El stock calculado, los reportes, las aprobaciones y los adjuntos van en `noSoportado` con alternativa. No define vistas de lista ni de detalle (quedan las de por defecto). |
+| 7 Automotora | Con OpenRouter agotó el tiempo de espera (180 s, antes de subirlo a 270 s). Con Claude: plan válido (0 problemas), 60 operaciones, 6 entidades, módulo «Lubricentro». Validado suponiendo que `Cliente`, `Vehiculo` y `Proveedor` ya existen en la base, como el plan lo da por hecho | ninguno | Cubre solo el lubricentro: repuestos, movimientos de inventario, servicios, órdenes con líneas y datos de mantención en `Vehiculo`. No menciona la parte de automotora (inventario de vehículos en venta), ni en `supuestos` ni en `noSoportado`. Honesto con el stock, el total de la orden, las alertas y el descuento automático. Recomienda permisos (mecánicos con nivel `own` o `team`). Gasta 2 operaciones en reescribir la fórmula de conversión de moneda, que el sistema ya agrega; 6 más en colocar entidades en el menú; sin vistas por el límite. |
+| 8 Campañas | Pendiente | | |
+| 9 Consentimientos | Con OpenRouter (`dots-studio/dots-3-note-preview:free`): plan válido (0 problemas), 10 operaciones, módulo «Consentimientos» | ninguno | Declara módulo con una sola entidad, como pide la regla nueva. Débil como firma electrónica: la fecha de aceptación es un campo que la persona escribe (obligatorio), sin sello automático; la "firma" es un texto libre; no marca el nombre del firmante como dato personal; el supuesto "Account (tipo cliente)" nombra un campo `tipo` que no existe en la base limpia; relaciona con `Account` y no con `Contact`; `noSoportado` vacío y sin recomendar permisos. Repetir con Claude. |
 
 Todavía falta confirmar, en los casos 1 a 5, cuáles salieron al primer intento y
 cuáles con "(la IA corrigió su primer intento)". La métrica principal necesita ese
@@ -184,7 +185,7 @@ dato, que el JSON no trae.
      aplicado en `AnthropicCompletion`: se envía `output_config.effort` con valor
      `medium` (configurable con `SETUP_IA_EFFORT`), `max_tokens` sube a 24.000, el
      tiempo de espera a 270 s, y el mensaje de corte ahora informa cuántos tokens
-     se usaron. Se confirma repitiendo el caso 6.
+     se usaron. **Confirmado**: el caso 6 repetido con Claude generó el plan completo.
 2. **La regla "reutiliza Account y Contact" empuja el diseño.** El prompt dice
    "Reutiliza Account y Contact antes de crear entidades equivalentes", y por eso
    la clínica modela pacientes y profesionales como contactos. Funciona, pero un
@@ -198,7 +199,39 @@ dato, que el JSON no trae.
    leer y actualizar registros. Sin eso, la IA no puede ofrecer esa alternativa en
    `noSoportado`. Se decide después del caso 8, y antes hay que confirmar con el
    código qué filtros admite la API.
-5. **Dinero.** El caso 2 usó `decimal` y los casos 1 y 5 usaron Moneda. Falta ver si
+5. **Las operaciones `addEntityToModule` gastan presupuesto.** En el caso 6, 9 de las
+   58 operaciones (15 %) solo colocan una entidad en el menú, con el límite en 60.
+   El plan quedó corto en campos (sin fechas de proyecto ni número y estado de
+   factura) y la IA lo reconoce en los supuestos. Opción a evaluar, que cambiaría
+   el contrato: que declarar `modulo` coloque todas las entidades nuevas del plan
+   automáticamente, y dejar `addEntityToModule` solo para excluir o mover una.
+   Queda como propuesta; no es una decisión de ajuste de prompt.
+6. **Campos que llena la fórmula (caso 9).** El plan pedía la fecha de aceptación
+   obligatoria, así que la escribe la persona. Revisando el motor: al crear, la
+   validación de "Requerido" corre antes que la fórmula, y la fórmula sobrescribe
+   siempre lo que asigna; al guardar, ve la fila almacenada. Con eso, un campo
+   `datetime` anulable con `campo: coalesce(campo, now())` sella la hora del
+   servidor al crear y conserva el primer valor después, y un campo que llena la
+   fórmula no debe ser Requerido. **Ajuste aplicado** en el bloque de contexto
+   (sección de fórmulas), con la advertencia de que es una constancia simple y no
+   una firma criptográfica. Se confirma repitiendo el caso 9 con Claude.
+7. **Detalles del caso 9 que quedan anotados** (un solo caso): el nombre de una
+   persona no se marcó como dato personal (la regla del prompt cita teléfono,
+   correo y RUT, y en el seed los nombres de `Contact` sí lo son); un supuesto
+   nombró un campo que no existe; y se eligió `Account` para clientes personas
+   cuando `Contact` encaja mejor. Se reevalúan con la corrida de Claude.
+8. **Cobertura del requerimiento (caso 7).** El pedido mencionaba una automotora y un
+   lubricentro con "inventario y actividades". El plan cubrió solo el lubricentro y
+   no dijo que dejaba fuera el resto, aunque llegó exactamente al límite de 60
+   operaciones. En el caso 6 la IA sí declaró que el modelo era "una base". Si se
+   repite, regla para el prompt: cuando una parte del requerimiento no cabe, nombrarla
+   en `supuestos`.
+9. **Fórmulas de moneda repetidas (caso 7).** Las operaciones 50 y 51 vuelven a
+   escribir la línea de conversión que `addCurrencyField` ya agregó (el validador
+   exige conservarla si se reescribe la fórmula, V13, pero no pide reescribirla sin
+   necesidad). Cuesta 2 de 60 operaciones. Se anota; con los 3 casos de moneda
+   restantes se decide si el contexto debe decir que la línea ya está.
+10. **Dinero.** El caso 2 usó `decimal` y los casos 1 y 5 usaron Moneda. Falta ver si
    se repite antes de fijar una regla.
 
 ## Notas sobre el banco

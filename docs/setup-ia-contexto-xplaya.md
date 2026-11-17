@@ -63,6 +63,8 @@ Operadores: `~` (concatenar), `+ - * / % **`, comparaciones, `and`/`or`/`not`, t
 
 Límite importante: una fórmula **solo calcula campos del propio registro**. No suma ni cuenta registros hijos, no actualiza otra entidad y no lee relaciones inversas ni muchos a muchos. Un stock "entradas menos salidas" no se puede derivar automáticamente; márcalo en "No soportado" y propone el registro de movimientos más un campo editable.
 
+Campos que llena la fórmula: la fórmula **sobrescribe siempre** los campos que asigna, al crear y al guardar, y la validación de "Requerido" corre **antes** que la fórmula. Por eso no marques `Requerido` un campo que calcula la fórmula: exigiría que la persona lo escribiera. Para registrar el momento exacto de una acción (aceptación, firma, recepción, cierre) usa un campo `datetime` anulable con `campo: coalesce(campo, now())`: lo sella con la hora del servidor al crear y conserva ese primer valor en cada guardado posterior. Esa hora la pone el sistema, no la persona, y vale como constancia simple del momento, sin firma criptográfica ni sello de tiempo certificado.
+
 ### 6. Vistas (opcionales; el sistema genera valores por defecto)
 
 - `setDetailLayout(entity, rows)`: grilla de 12 columnas; cada fila lleva celdas `{type: field|separator|spacer, name, width 1-12}`; el ancho de cada fila suma máximo 12.
