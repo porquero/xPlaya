@@ -155,3 +155,120 @@ html:not([data-bs-theme="dark"]) .theme-icon-to-light {
     padding-block: 0.25rem;
     border-bottom: 2px solid var(--tblr-border-color, #dce1e7);
 }
+
+/* ---- Contraste y affordance --------------------------------------------
+   Criterios: texto 4.5:1, bordes de controles e iconos 3:1, foco visible, y
+   que lo interactivo se distinga de lo informativo sin depender solo del
+   color. Bloques independientes: cada uno se puede quitar sin afectar a los
+   demás. */
+
+/* 1. Controles de entrada: borde con contraste suficiente contra la tarjeta. */
+:root {
+    --xp-control-border: #7b8794;
+    --xp-link: #0a58ca;
+    --xp-action: #c9440b;      /* naranja de marca oscurecido: texto blanco >= 4.5:1 */
+    --xp-readonly-bg: #eef1f5;
+}
+html[data-bs-theme="dark"] {
+    --xp-control-border: #7f8b9b;
+    --xp-link: #6ea8fe;
+    --xp-readonly-bg: #1a2735;
+}
+.form-control,
+.form-select,
+.form-check-input {
+    border-color: var(--xp-control-border);
+}
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--tblr-primary);
+    box-shadow: 0 0 0 .25rem rgba(var(--tblr-primary-rgb), .25);
+}
+.form-label {
+    font-weight: 600;
+}
+
+/* 2. Jerarquía de botones: primario relleno, secundario con borde firme,
+   y ambos con estado hover visible. */
+.btn-primary {
+    --tblr-btn-bg: var(--xp-action);
+    --tblr-btn-border-color: var(--xp-action);
+    --tblr-btn-hover-bg: #a83808;
+    --tblr-btn-hover-border-color: #a83808;
+    --tblr-btn-active-bg: #8f3006;
+    --tblr-btn-active-border-color: #8f3006;
+    --tblr-btn-color: #fff;
+}
+.btn-outline-secondary {
+    --tblr-btn-border-color: var(--xp-control-border);
+    --tblr-btn-color: var(--tblr-body-color);
+    --tblr-btn-hover-bg: var(--tblr-body-color);
+    --tblr-btn-hover-color: var(--tblr-bg-surface);
+    --tblr-btn-hover-border-color: var(--tblr-body-color);
+}
+.btn:focus-visible,
+.nav-link:focus-visible,
+.dropdown-item:focus-visible,
+a:focus-visible {
+    outline: 3px solid rgba(var(--tblr-primary-rgb), .6);
+    outline-offset: 2px;
+}
+
+/* 3. Enlaces: color propio, distinto del de acción, y subrayado para que no
+   dependan solo del color. Excluye botones, menú y tarjetas de acceso. */
+body .page-body a:not(.btn):not(.nav-link):not(.dropdown-item):not(.card-link):not(.page-link):not(.btn-close) {
+    color: var(--xp-link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    text-decoration-thickness: 1px;
+}
+body .page-body a:not(.btn):not(.nav-link):not(.dropdown-item):not(.card-link):not(.page-link):not(.btn-close):hover {
+    text-decoration-thickness: 2px;
+}
+
+/* 4. Sidebar: estado activo y hover reconocibles (barra lateral + fondo). */
+.navbar-vertical .nav-link,
+.navbar-vertical .dropdown-item {
+    border-left: 3px solid transparent;
+}
+.navbar-vertical .nav-link:hover,
+.navbar-vertical .dropdown-item:hover {
+    background: rgba(255, 255, 255, .08);
+}
+.navbar-vertical .nav-item.active > .nav-link,
+.navbar-vertical .dropdown-item.active {
+    background: rgba(255, 255, 255, .14);
+    border-left-color: var(--tblr-primary);
+    font-weight: 600;
+    color: #fff;
+}
+
+/* 5. Informativo vs interactivo: en el detalle la etiqueta es secundaria y
+   el valor pesa más; un campo no editable se ve atenuado, sin borde de input. */
+.datagrid-title {
+    color: var(--tblr-secondary);
+}
+.datagrid-content {
+    font-weight: 500;
+}
+form .form-control-plaintext {
+    background: var(--xp-readonly-bg);
+    padding: .4375rem .75rem;
+    border: 1px dashed var(--xp-control-border);
+    color: var(--tblr-secondary);
+}
+.form-control:disabled,
+.form-select:disabled {
+    background: var(--xp-readonly-bg);
+    color: var(--tblr-secondary);
+}
+
+/* 6. Tabla: cabecera diferenciada y fila bajo el cursor resaltada. */
+.table thead th {
+    color: var(--tblr-body-color);
+    background: var(--xp-readonly-bg);
+    border-bottom: 2px solid var(--xp-control-border);
+}
+.table-hover > tbody > tr:hover > * {
+    background: rgba(var(--tblr-primary-rgb), .06);
+}
