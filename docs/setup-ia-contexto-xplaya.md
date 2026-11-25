@@ -86,7 +86,7 @@ Flujos de trabajo o automatizaciones, notificaciones y correo, reportes o dashbo
 
 ### 10. Criterios de diseño
 
-Reutiliza Account y Contact antes de crear entidades equivalentes. Modela cada hecho repetido (movimientos, ventas, visitas) como su propia entidad relacionada, no como campos acumulados. Usa nombres de dominio en español para etiquetas y camelCase en inglés o español sin tildes para nombres lógicos. Marca `personalData` en teléfono, correo, RUT y similares.
+Reutiliza Account y Contact antes de crear entidades equivalentes. Modela cada hecho repetido (movimientos, ventas, visitas) como su propia entidad relacionada, no como campos acumulados. Usa nombres de dominio en español para etiquetas y camelCase en inglés o español sin tildes para nombres lógicos. Marca `personalData` en teléfono, correo, RUT y similares. Si el requerimiento pide dejar constancia del momento en que algo ocurre (aceptación, firma, recepción, cierre), no crees un campo de fecha que la persona escriba ni lo marques Requerido: usa un `datetime` anulable sellado por la fórmula con `campo: coalesce(campo, now())` (ver sección de fórmulas).
 
 ### Ejemplo breve: inventario para una carnicería
 

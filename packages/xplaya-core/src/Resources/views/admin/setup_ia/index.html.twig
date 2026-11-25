@@ -6,7 +6,7 @@
 
 {% block content %}
     {#- Pantalla de cuatro pasos (B051). Esta ronda no trae IA: el paso 1
-        queda como aviso y el plan se pega a mano o se carga un ejemplo. El
+        queda como aviso y el plan se pega a mano. El
         script de abajo vive inline, igual que el de field_enum_values: es
         lógica exclusiva de esta pantalla. Los datos entran por atributos
         data-* para poder dejar el script dentro de {% verbatim %}. -#}
@@ -18,7 +18,6 @@
          data-url-resume="{{ path('xplaya_admin_setup_ia_resume') }}"
          data-url-generate="{{ path('xplaya_admin_setup_ia_generate') }}"
          data-url-reset="{{ path('xplaya_admin_setup_ia_reset') }}"
-         data-samples="{{ samples|json_encode|e('html_attr') }}"
          data-initial-state="{{ initialState|json_encode|e('html_attr') }}"
          data-initial-plan="{{ initialPlan|json_encode|e('html_attr') }}">
 
@@ -38,7 +37,7 @@
                 <div id="generate-alert" class="mt-2"></div>
                 <small class="form-hint d-block mt-2">
                     La IA propone un plan en el paso 2; nada se ejecuta hasta que lo aceptes. También puedes pegar
-                    un plan a mano o cargar uno de los ejemplos.
+                    un plan a mano.
                 </small>
             </div>
         </div>
@@ -47,12 +46,6 @@
             <div class="card-header"><h3 class="card-title">2. Plan: revísalo y modifícalo</h3></div>
             <div class="card-body">
                 <div class="row g-2 align-items-end mb-2">
-                    <div class="col-auto" style="min-width: 320px;">
-                        <label for="sample-select" class="form-label">Cargar un ejemplo</label>
-                        <select id="sample-select" class="form-select">
-                            <option value="">— Elegir —</option>
-                        </select>
-                    </div>
                     <div class="col-auto">
                         <button type="button" id="btn-validate" class="btn btn-outline-primary">Validar</button>
                     </div>
@@ -120,12 +113,10 @@
                 }
             }
 
-            var samples = readData('samples') || [];
             var initialState = readData('initialState');
             var initialPlan = readData('initialPlan');
 
             var planText = document.getElementById('plan-text');
-            var sampleSelect = document.getElementById('sample-select');
             var validateStatus = document.getElementById('validate-status');
             var validationResult = document.getElementById('validation-result');
             var btnValidate = document.getElementById('btn-validate');
@@ -337,7 +328,6 @@
                 mode = next;
                 var editing = next === 'edit' || next === 'stopped';
                 planText.readOnly = !editing;
-                sampleSelect.disabled = next !== 'edit';
                 btnValidate.disabled = next !== 'edit';
                 btnGenerate.disabled = next !== 'edit';
                 instruction.readOnly = next !== 'edit';
@@ -393,6 +383,9 @@
                     });
                 }
 
+                renderState(lastState, nextPendingId(lastState));
+                stepRun.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
                 return next();
             }
 
@@ -400,14 +393,6 @@
 
             planText.addEventListener('input', scheduleValidate);
             btnValidate.addEventListener('click', validateNow);
-
-            sampleSelect.addEventListener('change', function () {
-                var chosen = samples.filter(function (s) { return s.key === sampleSelect.value; })[0];
-                if (chosen) {
-                    planText.value = chosen.plan;
-                    validateNow();
-                }
-            });
 
             btnGenerate.addEventListener('click', function () {
                 if (instruction.value.trim() === '') {
@@ -483,13 +468,6 @@
             });
 
             // ---------------------------------------------------------- arranque
-
-            samples.forEach(function (sample) {
-                var option = document.createElement('option');
-                option.value = sample.key;
-                option.textContent = sample.label;
-                sampleSelect.appendChild(option);
-            });
 
             if (initialState) {
                 planText.value = typeof initialPlan === 'string' ? initialPlan : '';

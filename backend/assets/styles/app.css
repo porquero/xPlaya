@@ -267,7 +267,7 @@ form .form-control-plaintext {
 .table thead th {
     color: var(--tblr-body-color);
     background: var(--xp-readonly-bg);
-    border-bottom: 2px solid var(--xp-control-border);
+    border-bottom: 0;
 }
 .table-hover > tbody > tr:hover > * {
     background: rgba(var(--tblr-primary-rgb), .06);
