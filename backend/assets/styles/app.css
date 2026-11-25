@@ -542,3 +542,13 @@ html[data-bs-theme="dark"] {
 .btn-link:hover {
     color: var(--tblr-body-color);
 }
+
+/* Ítems del sidebar (y de sus submenús) con esquinas redondeadas al
+   iluminarse; el submenú se separa un poco del borde para que la curva se vea. */
+.navbar-vertical .nav-link,
+.navbar-vertical .dropdown-item {
+    border-radius: .5rem;
+}
+.navbar-vertical .dropdown-menu .dropdown-item {
+    margin-right: .5rem;
+}
