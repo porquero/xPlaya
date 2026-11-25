@@ -283,15 +283,13 @@
                        decide si el botón aparece cuando el permiso ya lo
                        permite. #}
                     {% if section.canCreateChild and section.showCreateButton %}
-                        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#create-child-modal-{{ section.name }}">
-                            <i class="ti ti-plus"></i>&nbsp;
-                            {{ label(section.targetEntity, section.targetEntity) }}
+                        <button type="button" class="btn btn-icon btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#create-child-modal-{{ section.name }}" title="Nuevo: {{ label(section.targetEntity, section.targetEntity) }}" aria-label="Nuevo: {{ label(section.targetEntity, section.targetEntity) }}">
+                            <i class="ti ti-plus"></i>
                         </button>
                     {% endif %}
                     {% if section.showAttachButton %}
-                        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}">
+                        <button type="button" class="btn btn-icon btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}" title="Seleccionar registros relacionados" aria-label="Seleccionar registros relacionados">
                             <i class="ti ti-link"></i>
-                            Seleccionar registros relacionados
                         </button>
                     {% endif %}
                 </div>
@@ -339,7 +337,7 @@
                                 {% endif %}
                                 <td class="w-1 text-nowrap">
                                     {% if section.canEditChild %}
-                                        <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="modal" data-bs-target="#edit-child-modal-{{ section.name }}-{{ related.id }}" title="Editar">
+                                        <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="modal" data-bs-target="#edit-child-modal-{{ section.name }}-{{ related.id }}" title="Editar" aria-label="Editar">
                                             <i class="ti ti-pencil"></i>
                                         </button>
                                     {% endif %}

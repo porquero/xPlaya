@@ -272,3 +272,273 @@ form .form-control-plaintext {
 .table-hover > tbody > tr:hover > * {
     background: rgba(var(--tblr-primary-rgb), .06);
 }
+
+/* ---- Paleta reducida y movimiento ---------------------------------------
+   Regla: neutro por defecto y UN solo acento (el naranja de marca) para la
+   acción principal y el estado activo. El rojo queda reservado a errores y a
+   acciones destructivas al confirmar (hover). Todo lo demás se distingue por
+   peso, fondo neutro, borde y subrayado, no por color. */
+
+:root {
+    --xp-link: inherit;
+    --xp-link-hover: var(--xp-action);
+    --xp-chip-bg: #eef1f5;
+    --xp-chip-color: #3b4756;
+}
+html[data-bs-theme="dark"] {
+    --xp-link: inherit;
+    --xp-chip-bg: #223041;
+    --xp-chip-color: #c9d3df;
+}
+
+/* Etiquetas e indicadores: todos neutros, salvo rojo para errores. */
+[class*="bg-"][class*="-lt"]:not(.bg-red-lt) {
+    background-color: var(--xp-chip-bg) !important;
+    color: var(--xp-chip-color) !important;
+}
+.badge {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* Botones: solo el primario lleva color. El resto, contorno neutro. */
+.btn-outline-primary,
+.btn-outline-success,
+.btn-outline-warning,
+.btn-outline-info,
+.btn-outline-danger {
+    --tblr-btn-color: var(--tblr-body-color);
+    --tblr-btn-border-color: var(--xp-control-border);
+    --tblr-btn-hover-bg: var(--tblr-body-color);
+    --tblr-btn-hover-color: var(--tblr-bg-surface);
+    --tblr-btn-hover-border-color: var(--tblr-body-color);
+    --tblr-btn-active-bg: var(--tblr-body-color);
+    --tblr-btn-active-color: var(--tblr-bg-surface);
+}
+/* Destructivo: neutro en reposo, rojo solo cuando el cursor está encima. */
+.btn-outline-danger:hover,
+.btn-outline-danger:focus-visible {
+    --tblr-btn-hover-bg: var(--tblr-danger);
+    --tblr-btn-hover-border-color: var(--tblr-danger);
+    --tblr-btn-hover-color: #fff;
+}
+.btn-warning,
+.btn-success {
+    --tblr-btn-bg: var(--tblr-body-color);
+    --tblr-btn-border-color: var(--tblr-body-color);
+    --tblr-btn-color: var(--tblr-bg-surface);
+    --tblr-btn-hover-bg: var(--tblr-body-color);
+    --tblr-btn-hover-border-color: var(--tblr-body-color);
+    --tblr-btn-hover-color: var(--tblr-bg-surface);
+}
+
+/* Enlaces: mismo color del texto, subrayado fino; el acento aparece al pasar. */
+body .page-body a:not(.btn):not(.nav-link):not(.dropdown-item):not(.card-link):not(.page-link):not(.btn-close):hover {
+    color: var(--xp-link-hover);
+}
+
+/* Estado del texto: sin verdes/amarillos decorativos. */
+.text-success, .text-warning, .text-info, .text-blue, .text-orange, .text-green {
+    color: var(--tblr-secondary) !important;
+}
+
+/* Sidebar: fondo plano; el acento queda solo en la barra del ítem activo. */
+.navbar-vertical .nav-item.active > .nav-link,
+.navbar-vertical .dropdown-item.active {
+    background: rgba(255, 255, 255, .1);
+}
+
+/* Cabeceras y tarjetas sobrias: sin sombras de color. */
+.card {
+    box-shadow: 0 1px 2px rgba(18, 32, 46, .06);
+}
+
+/* ---- Movimiento (sutil, y desactivado si el sistema lo pide) ----------- */
+@media (prefers-reduced-motion: no-preference) {
+    .btn,
+    .form-control,
+    .form-select,
+    .nav-link,
+    .dropdown-item,
+    .navbar-vertical .nav-link,
+    .badge,
+    body .page-body a,
+    .card-link,
+    .card {
+        transition: background-color .15s ease, color .15s ease, border-color .15s ease,
+                    box-shadow .15s ease, transform .15s ease;
+    }
+    .btn:active {
+        transform: translateY(1px);
+    }
+    .card-link:hover {
+        transform: translateY(-2px);
+    }
+    .table-hover > tbody > tr > * {
+        transition: background-color .12s ease;
+    }
+    /* Entrada de pantalla y de menús desplegables. */
+    .page-body > .container-xl {
+        animation: xp-fade-up .22s ease-out backwards;
+    }
+    .dropdown-menu.show {
+        animation: xp-fade-in .14s ease-out backwards;
+    }
+    .alert {
+        animation: xp-fade-down .2s ease-out backwards;
+    }
+    /* Solo opacidad en menús: Popper posiciona con transform y no hay que pisarlo. */
+    @keyframes xp-fade-in {
+        from { opacity: 0; }
+        to   { opacity: 1; }
+    }
+    @keyframes xp-fade-up {
+        from { opacity: 0; transform: translateY(6px); }
+        to   { opacity: 1; transform: none; }
+    }
+    @keyframes xp-fade-down {
+        from { opacity: 0; transform: translateY(-4px); }
+        to   { opacity: 1; transform: none; }
+    }
+}
+
+/* Sidebar con el mismo fondo del sitio (claro u oscuro según el tema). El
+   <aside> declara data-bs-theme="dark"; aquí se resuelven los colores desde
+   la raíz para que sigan al tema de la página y no al del aside. */
+:root {
+    --xp-site-bg: var(--tblr-body-bg);
+    --xp-site-fg: var(--tblr-body-color);
+    --xp-site-muted: var(--tblr-secondary);
+}
+.navbar-vertical {
+    background: var(--xp-site-bg);
+    color: var(--xp-site-fg);
+    border-right: 1px solid var(--tblr-border-color);
+    --tblr-navbar-color: var(--xp-site-fg);
+    --tblr-navbar-hover-color: var(--xp-site-fg);
+    --tblr-navbar-active-color: var(--xp-site-fg);
+}
+.navbar-vertical .navbar-brand a,
+.navbar-vertical .nav-link,
+.navbar-vertical .dropdown-item {
+    color: var(--xp-site-fg);
+}
+.navbar-vertical .dropdown-menu {
+    background: transparent;
+    border: 0;
+}
+.navbar-vertical .nav-link:hover,
+.navbar-vertical .dropdown-item:hover {
+    background: color-mix(in srgb, var(--xp-site-fg) 7%, transparent);
+    color: var(--xp-site-fg);
+}
+.navbar-vertical .nav-item.active > .nav-link,
+.navbar-vertical .dropdown-item.active {
+    background: color-mix(in srgb, var(--xp-site-fg) 11%, transparent);
+    color: var(--xp-site-fg);
+    border-left-color: var(--tblr-primary);
+}
+.navbar-vertical .navbar-toggler {
+    border-color: var(--xp-control-border);
+}
+.navbar-vertical .navbar-toggler-icon {
+    filter: none;
+}
+
+/* Paneles de registros relacionados: acciones secundarias discretas y tabla
+   sin fondo propio, para que se lea como parte de la tarjeta que la contiene. */
+.card-actions .btn-icon {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-color: transparent;
+    color: var(--tblr-secondary);
+    background: transparent;
+}
+.card-actions .btn-icon:hover,
+.card-actions .btn-icon:focus-visible {
+    border-color: var(--xp-control-border);
+    color: var(--tblr-body-color);
+    background: var(--xp-chip-bg);
+    --tblr-btn-hover-bg: var(--xp-chip-bg);
+    --tblr-btn-hover-color: var(--tblr-body-color);
+}
+.card > .table-responsive .card-table thead th,
+.card > .card-table thead th {
+    background: transparent;
+    border-bottom: 1px solid var(--tblr-border-color);
+    color: var(--tblr-secondary);
+    font-weight: 500;
+}
+
+/* Submenú del sidebar: el texto nunca se vuelve blanco al seleccionar. */
+.navbar-vertical .dropdown-menu {
+    --tblr-dropdown-link-color: var(--xp-site-fg);
+    --tblr-dropdown-link-hover-color: var(--xp-site-fg);
+    --tblr-dropdown-link-active-color: var(--xp-site-fg);
+    --tblr-dropdown-link-hover-bg: transparent;
+    --tblr-dropdown-link-active-bg: transparent;
+    --bs-dropdown-link-color: var(--xp-site-fg);
+    --bs-dropdown-link-hover-color: var(--xp-site-fg);
+    --bs-dropdown-link-active-color: var(--xp-site-fg);
+}
+.navbar-vertical .dropdown-item:active,
+.navbar-vertical .dropdown-item:focus,
+.navbar-vertical .nav-link:active,
+.navbar-vertical .nav-link:focus,
+.navbar-vertical .nav-link.show {
+    color: var(--xp-site-fg);
+    background: color-mix(in srgb, var(--xp-site-fg) 11%, transparent);
+}
+
+/* ---- Formularios --------------------------------------------------------
+   Etiqueta pegada a su campo, casilla debajo de su etiqueta, y bordes de
+   campo suaves: el campo se distingue por un relleno apenas más claro que la
+   tarjeta, de modo que no compita en jerarquía con el contenido. */
+:root {
+    --xp-field-border: #c8d0da;
+    --xp-field-bg: #f7f9fb;
+}
+html[data-bs-theme="dark"] {
+    --xp-field-border: #3a4859;
+    --xp-field-bg: #1a2735;
+}
+.form-control,
+.form-select {
+    border-color: var(--xp-field-border);
+    background-color: var(--xp-field-bg);
+}
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--tblr-bg-surface);
+    border-color: var(--tblr-primary);
+}
+.form-check-input {
+    border-color: var(--xp-control-border);
+}
+.form-label {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    min-height: 1.25rem;
+    margin-bottom: .3125rem;
+    line-height: 1.25;
+}
+.field-help-icon {
+    line-height: 1;
+    vertical-align: middle;
+    color: var(--tblr-secondary);
+    text-decoration: none;
+}
+.field-help-icon:hover {
+    color: var(--tblr-body-color);
+}
+.btn-link {
+    color: var(--tblr-secondary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.btn-link:hover {
+    color: var(--tblr-body-color);
+}
