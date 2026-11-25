@@ -104,6 +104,7 @@
                         </div>
                         <details class="mt-2">
                             <summary class="small">Ver JSON</summary>
+                            <button type="button" class="btn btn-sm btn-outline-secondary mt-2 btn-copy-json">Copiar JSON</button>
                             <pre class="mt-2 mb-0 small border rounded p-2" style="max-height: 24rem; overflow: auto;">{{ item.planJson }}</pre>
                         </details>
                     </div>
@@ -489,6 +490,40 @@
                 btnNew.disabled = true;
                 post(urls.reset, {}).then(function () {
                     window.location.reload();
+                });
+            });
+
+            function copyText(text) {
+                if (navigator.clipboard && window.isSecureContext) {
+                    return navigator.clipboard.writeText(text);
+                }
+                return new Promise(function (resolve, reject) {
+                    var area = document.createElement('textarea');
+                    area.value = text;
+                    area.style.position = 'fixed';
+                    area.style.opacity = '0';
+                    document.body.appendChild(area);
+                    area.select();
+                    var ok = false;
+                    try {
+                        ok = document.execCommand('copy');
+                    } catch (e) {
+                        ok = false;
+                    }
+                    document.body.removeChild(area);
+                    return ok ? resolve() : reject();
+                });
+            }
+
+            Array.prototype.forEach.call(document.querySelectorAll('.btn-copy-json'), function (button) {
+                button.addEventListener('click', function () {
+                    var pre = button.parentNode.querySelector('pre');
+                    copyText(pre ? pre.textContent : '').then(function () {
+                        button.textContent = 'Copiado';
+                    }, function () {
+                        button.textContent = 'No se pudo copiar';
+                    });
+                    setTimeout(function () { button.textContent = 'Copiar JSON'; }, 2000);
                 });
             });
 
