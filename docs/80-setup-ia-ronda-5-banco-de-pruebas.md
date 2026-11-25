@@ -238,6 +238,8 @@ dato, que el JSON no trae.
 11. **Sello de hora no aplicado (caso 9, dos corridas).** La regla de `coalesce(campo, now())` está en la sección de fórmulas y ni el modelo gratuito ni Claude la usaron. Hipótesis: solo se lee al decidir fórmulas, no al decidir campos. **Ajuste aplicado**: una frase en la regla de modelado (junto a `personalData`) que dispara la regla cuando el requerimiento pide constancia del momento de algo, con remisión a la sección de fórmulas. Se confirma repitiendo el caso 9 con Claude: debe aparecer `fechaAceptacion` anulable, sin Requerido, y una línea `fechaAceptacion: coalesce(fechaAceptacion, now())` en la fórmula (que además debe conservar la línea de `name`).
 12. **Detalles del caso 8 anotados** (un solo caso): alternativa que promete un prellenado inexistente, `toString()` en fórmula y posible campo duplicado en `Account`. Pendiente: confirmar la alerta y el validador.
 
+13. **Distribución por defecto de detalle y detalle compacto (fuera del prompt).** Una entidad sin layout guardado ya no muestra un campo por fila: `DetailLayout::fallbackFromFieldNames()` agrupa de a 3 campos (ancho 4) en el detalle y de a 2 (ancho 6) en el detalle compacto, siempre con ancho 12 / N aunque la última fila quede incompleta o haya un solo campo. Es cálculo del sistema, la IA y el ejecutor no intervienen, y un layout guardado desde el editor sigue mandando. Afecta a toda entidad sin layout guardado, incluidas Account y Contact. El compacto mantiene los mismos campos de antes. Test nuevo: `DetailLayoutTest` (PHP puro).
+
 ## Notas sobre el banco
 
 - El caso 3 suponía que el caso 1 había creado `Paciente`. Como la IA usó

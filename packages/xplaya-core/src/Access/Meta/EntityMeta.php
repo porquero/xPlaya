@@ -152,7 +152,7 @@ final class EntityMeta
 
         $this->smallListFields = $layout->smallListFields ?? $defaultSmallFields;
         $this->smallDetailLayout = $smallDetailLayout
-            ?? DetailLayout::fallbackFromFieldNames($layout->smallDetailFields ?? $defaultSmallFields);
+            ?? DetailLayout::fallbackFromFieldNames($layout->smallDetailFields ?? $defaultSmallFields, DetailLayout::DEFAULT_SMALL_FIELDS_PER_ROW);
     }
 
     public function fieldByLogicalName(string $logicalName): ?FieldDefinition

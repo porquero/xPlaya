@@ -29,6 +29,12 @@ namespace Xplaya\Core\Access\Meta;
  */
 final class DetailLayout
 {
+    /** Campos por fila del fallback del detalle/formulario completo. */
+    public const DEFAULT_FIELDS_PER_ROW = 3;
+
+    /** Campos por fila del fallback del formulario compacto. */
+    public const DEFAULT_SMALL_FIELDS_PER_ROW = 2;
+
     /** @param array<int, DetailLayoutRow> $rows */
     private function __construct(
         public readonly array $rows,
@@ -36,9 +42,9 @@ final class DetailLayout
     }
 
     /**
-     * El fallback trivial: una columna, un campo por fila, ancho completo -
-     * exactamente como se ve una entidad sin ninguna fila en
-     * xplaya_entity_layout. Nunca lo arma Twig ni ninguna plantilla; lo
+     * El fallback: filas de DEFAULT_FIELDS_PER_ROW campos, cada celda de
+     * 12 / N unidades de ancho - exactamente como se ve una entidad sin
+     * ninguna fila en xplaya_entity_layout. Nunca lo arma Twig ni ninguna plantilla; lo
      * arma quien construye el árbol - EntityMeta mismo cuando nadie le pasó
      * uno ya resuelto (ver su constructor), o
      * Schema\CompositeEntityMetaProvider cuando la tabla no tiene fila para
@@ -46,27 +52,37 @@ final class DetailLayout
      */
     public static function fallbackFrom(Layout $layout): self
     {
-        return self::fallbackFromFieldNames($layout->detailFields);
+        return self::fallbackFromFieldNames($layout->detailFields, self::DEFAULT_FIELDS_PER_ROW);
     }
 
     /**
-     * Mismo fallback trivial que fallbackFrom() de arriba, pero a partir de
-     * una lista de nombres de campo cruda en vez de un Layout completo -
-     * lo que EntityMeta necesita para $smallDetailLayout (B041): un campo
-     * por fila, ancho completo, en el orden que Layout::$smallDetailFields
-     * declaró (o el default de EntityMeta::DEFAULT_SMALL_FIELDS, ya
-     * filtrado contra los campos reales de la entidad).
+     * Mismo fallback que fallbackFrom() de arriba, pero a partir de una
+     * lista de nombres de campo cruda en vez de un Layout completo - lo que
+     * EntityMeta necesita para $smallDetailLayout: en el orden que
+     * Layout::$smallDetailFields declaró (o el default de
+     * EntityMeta::DEFAULT_SMALL_FIELDS, ya filtrado contra los campos
+     * reales de la entidad).
+     *
+     * El ancho de cada celda es siempre 12 / $perRow, haya uno o veinte
+     * campos: una última fila incompleta (o una entidad con un solo campo)
+     * conserva el ancho de las demás, así las columnas quedan alineadas.
      *
      * @param array<int, string> $fieldNames
      */
-    public static function fallbackFromFieldNames(array $fieldNames): self
+    public static function fallbackFromFieldNames(array $fieldNames, int $perRow = 1): self
     {
-        return new self(array_map(
-            static fn (string $fieldName): DetailLayoutRow => new DetailLayoutRow([
-                DetailLayoutCell::field($fieldName, 12),
-            ]),
-            $fieldNames,
-        ));
+        $perRow = max(1, min(12, $perRow));
+        $width = intdiv(12, $perRow);
+
+        $rows = [];
+        foreach (array_chunk($fieldNames, $perRow) as $chunk) {
+            $rows[] = new DetailLayoutRow(array_map(
+                static fn (string $fieldName): DetailLayoutCell => DetailLayoutCell::field($fieldName, $width),
+                $chunk,
+            ));
+        }
+
+        return new self($rows);
     }
 
     /**
