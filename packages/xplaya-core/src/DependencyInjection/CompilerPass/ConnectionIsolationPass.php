@@ -213,6 +213,11 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // the only gate.
         'Xplaya\Core\Infrastructure\Persistence\PdoSystemSettingGateway'
             => 'global system-settings singleton row reads/writes',
+
+        // Reads/writes xplaya_setup_plan_run - history of finished Setup IA
+        // plans; small fixed-shape table, no row ACL, admin-only screens.
+        'Xplaya\Core\Infrastructure\Persistence\PdoExecutedSetupPlanGateway'
+            => 'Setup IA executed-plan history reads/writes',
     ];
 
     /** Service ids that represent a database handle. */

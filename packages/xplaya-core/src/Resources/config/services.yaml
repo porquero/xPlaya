@@ -329,6 +329,14 @@ services:
     Xplaya\Core\Access\Contract\SystemSettingGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoSystemSettingGateway
 
+    # Historial del Setup IA: PDO directo, tabla chica sin ACL de fila, con
+    # #[IsGranted('ROLE_ADMIN')] como único gate en las pantallas que la usan.
+    Xplaya\Core\Infrastructure\Persistence\PdoExecutedSetupPlanGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ExecutedSetupPlanGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoExecutedSetupPlanGateway
+
     # #[AsMessageHandler] ya lo etiqueta via autoconfigure - se declara
     # igual, explicito, porque es el unico consumidor de un mensaje de
     # Messenger que tiene el motor hoy.

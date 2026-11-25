@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Xplaya\Core\Access\Contract\ExecutedSetupPlanGatewayInterface;
 use Xplaya\Core\Admin\SetupIa\SetupPlanExecutor;
 use Xplaya\Core\Http\SetupIa\SetupIaPayload;
 use Xplaya\Core\Http\SetupIa\SetupIaPresenter;
@@ -28,6 +29,7 @@ final class SetupIaStepController
         private readonly SetupPlanExecutor $executor,
         private readonly SetupIaRunStore $runs,
         private readonly SetupIaPresenter $presenter,
+        private readonly ExecutedSetupPlanGatewayInterface $history,
     ) {
     }
 
@@ -42,8 +44,22 @@ final class SetupIaStepController
             return new JsonResponse(['error' => 'No hay un plan en ejecución en esta sesión. Acepta un plan para empezar.'], 409);
         }
 
+        $wasFinished = $run->isFinished();
         $run = $this->executor->step($run);
         $this->runs->save($request, $run);
+
+        // Se guarda una sola vez, en el paso que completa el plan. Si el
+        // historial falla no se corta la ejecución: el esquema ya cambió.
+        if (!$wasFinished && $run->isFinished()) {
+            try {
+                $this->history->record(
+                    $run->plan->module['name'] ?? null,
+                    mb_substr($run->plan->summary, 0, 500),
+                    json_encode($run->plan->toArray(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+                );
+            } catch (\PDOException|\JsonException) {
+            }
+        }
 
         return new JsonResponse(['state' => $this->presenter->state($run)]);
     }

@@ -11,6 +11,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\AiProviderInfoInterface;
+use Xplaya\Core\Access\Contract\ExecutedSetupPlanGatewayInterface;
 use Xplaya\Core\Http\SetupIa\SetupIaPresenter;
 use Xplaya\Core\Http\SetupIa\SetupIaRunStore;
 
@@ -36,6 +37,7 @@ final class SetupIaPageController
         private readonly SetupIaPresenter $presenter,
         private readonly Environment $twig,
         private readonly AiProviderInfoInterface $ai,
+        private readonly ExecutedSetupPlanGatewayInterface $history,
     ) {
     }
 
@@ -54,7 +56,17 @@ final class SetupIaPageController
             }
         }
 
+        $executedPlans = [];
+        foreach ($this->history->findAll() as $item) {
+            $decoded = json_decode($item['planJson'], true);
+            $item['planJson'] = is_array($decoded)
+                ? json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                : $item['planJson'];
+            $executedPlans[] = $item;
+        }
+
         return new Response($this->twig->render('@XplayaCore/admin/setup_ia/index.html.twig', [
+            'executedPlans' => $executedPlans,
             'samples' => $samples,
             'aiProvider' => $this->ai->describe(),
             'initialState' => $run !== null ? $this->presenter->state($run) : null,

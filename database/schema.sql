@@ -1042,3 +1042,18 @@ CREATE TABLE xplaya_entity_small_detail_layout (
 INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
     ('Moneda', '["codigo","name","tasaConversion"]', NOW(), NOW());
 
+
+-- ------------------------------------------------------------
+-- Setup IA: historial de planes que terminaron de ejecutarse. Una fila por
+-- plan completo; sin FK (regla 8). Solo lectura desde la interfaz.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_setup_plan_run (
+    id           VARCHAR(24)  NOT NULL,
+    module_name  VARCHAR(255) NULL,
+    summary      VARCHAR(500) NOT NULL,
+    plan_json    MEDIUMTEXT   NOT NULL,
+    executed_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted      TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_setup_plan_run_executed_at (executed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
