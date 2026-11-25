@@ -329,6 +329,18 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         return $stmt->fetchColumn() !== false;
     }
 
+    public function deletedFieldExists(string $entityDefinitionId, string $logicalName): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT 1
+             FROM {$this->naming->physical('field_definition')}
+             WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 1"
+        );
+        $stmt->execute(['entityDefinitionId' => $entityDefinitionId, 'logicalName' => $logicalName]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(

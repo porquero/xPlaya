@@ -1132,6 +1132,49 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
+     * La clave única de la tabla de campos cuenta las filas borradas. El
+     * rechazo tiene que llegar ANTES del ALTER TABLE: si no, la columna
+     * física quedaba creada sin ningún campo que la use.
+     */
+    public function test_adding_a_field_with_a_deleted_logical_name_is_rejected_before_creating_any_column(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'total', 'total', FieldType::Decimal, nullable: true);
+        $this->synchronizer->deleteField('Vendor', 'total');
+
+        try {
+            $this->synchronizer->addField('Vendor', 'total', 'total_moneda', FieldType::Decimal, nullable: true);
+            self::fail('debía rechazar un nombre lógico de un campo borrado');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('fue borrado', $e->getMessage());
+        }
+
+        $columns = $this->connection->fetchFirstColumn(
+            "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
+        );
+        self::assertNotContains('total_moneda', $columns, 'no debe quedar una columna huérfana');
+    }
+
+    public function test_add_currency_field_rejects_a_clash_on_any_of_its_three_names_without_creating_the_first(): void
+    {
+        $this->synchronizer->createEntity('Venta', 'venta');
+        $this->synchronizer->addField('Venta', 'totalConvertido', 'total_convertido', FieldType::Decimal, nullable: true);
+        $this->synchronizer->deleteField('Venta', 'totalConvertido');
+
+        try {
+            $this->synchronizer->addCurrencyField('Venta', 'total', 'total_moneda');
+            self::fail('debía rechazar el paquete completo');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('totalConvertido', $e->getMessage());
+        }
+
+        self::assertNull(
+            $this->entities->get('Venta')->fieldByLogicalName('total'),
+            'el monto no debe haberse creado si otro nombre del paquete choca',
+        );
+    }
+
+    /**
      * Decisión explícita de Cristian: borrar el campo FK de una
      * relación ACTIVA no bloquea ni se cascadea. La relación sigue viva en
      * xplaya_relation_definition y en meta.relations - solo el campo

@@ -605,6 +605,30 @@ final class SchemaSynchronizer
         $monedaLogicalName = $baseLogicalName . 'MonedaId';
         $convertidoLogicalName = $baseLogicalName . 'Convertido';
 
+        // Los tres nombres se validan ANTES de crear el primero: si solo
+        // chocara el segundo o el tercero, el monto ya habría quedado
+        // creado (columna y definición) sin los demás.
+        $entityForCheck = $this->schema->findEntityDefinitionByName($entityName);
+        if ($entityForCheck !== null) {
+            $existingColumns = $this->schema->describeColumns($entityForCheck['tableName']);
+            $bundle = [
+                $baseLogicalName => $baseColumnName,
+                $monedaLogicalName => self::snakeCase($monedaLogicalName),
+                $convertidoLogicalName => self::snakeCase($convertidoLogicalName),
+            ];
+            foreach ($bundle as $name => $column) {
+                $this->assertLogicalNameFree($entityForCheck['id'], $entityName, $name);
+                if (isset($existingColumns[$column])) {
+                    throw new \LogicException(sprintf(
+                        'La columna física "%s" ya existe en la tabla de "%s" - probablemente de otro campo. '
+                        . 'Elige un nombre de columna distinto.',
+                        $column,
+                        $entityName,
+                    ));
+                }
+            }
+        }
+
         $this->addField(
             $entityName,
             $baseLogicalName,
@@ -739,6 +763,29 @@ final class SchemaSynchronizer
      *
      * @return string The new field's id.
      */
+    /**
+     * Rechaza un nombre lógico ya tomado en la entidad, sea por un campo
+     * vigente o por uno borrado. El borrado es lógico y la clave única de
+     * la tabla de campos cuenta también las filas borradas: sin este
+     * chequeo previo, el choque aparecía recién en el INSERT, después de
+     * que el ALTER TABLE ya hubiera dejado una columna sin campo.
+     */
+    private function assertLogicalNameFree(string $entityDefinitionId, string $entityName, string $logicalName): void
+    {
+        if ($this->schema->fieldExists($entityDefinitionId, $logicalName)) {
+            throw new \LogicException(sprintf('Field "%s" already exists on "%s".', $logicalName, $entityName));
+        }
+
+        if ($this->schema->deletedFieldExists($entityDefinitionId, $logicalName)) {
+            throw new \LogicException(sprintf(
+                'Ya existió un campo "%s" en "%s" y fue borrado: un nombre de campo borrado no se puede '
+                . 'volver a usar. Elige otro nombre lógico.',
+                $logicalName,
+                $entityName,
+            ));
+        }
+    }
+
     private function provisionField(
         string $entityName,
         string $logicalName,
@@ -764,9 +811,7 @@ final class SchemaSynchronizer
             ));
         }
 
-        if ($this->schema->fieldExists($entity['id'], $logicalName)) {
-            throw new \LogicException(sprintf('Field "%s" already exists on "%s".', $logicalName, $entityName));
-        }
+        $this->assertLogicalNameFree($entity['id'], $entityName, $logicalName);
 
         // Chequeo aparte de fieldExists(): ese busca por NOMBRE LOGICO en
         // field_definition, este busca la COLUMNA FISICA directo contra
@@ -1267,9 +1312,7 @@ final class SchemaSynchronizer
             ));
         }
 
-        if ($this->schema->fieldExists($entity['id'], $newLogicalName)) {
-            throw new \LogicException(sprintf('Field "%s" already exists on "%s".', $newLogicalName, $entityName));
-        }
+        $this->assertLogicalNameFree($entity['id'], $entityName, $newLogicalName);
 
         // The new field is always nullable while it is being backfilled -
         // a NOT NULL result is future work, same restraint

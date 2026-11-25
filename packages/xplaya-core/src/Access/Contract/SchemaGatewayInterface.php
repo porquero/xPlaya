@@ -105,6 +105,9 @@ interface SchemaGatewayInterface
 
     public function fieldExists(string $entityDefinitionId, string $logicalName): bool;
 
+    /** Whether a SOFT-DELETED field_definition row already holds this logical name - the unique key covers deleted rows too, so such a name can never be inserted again. */
+    public function deletedFieldExists(string $entityDefinitionId, string $logicalName): bool;
+
     /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string, helpText: ?string}|null */
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array;
 
