@@ -7,6 +7,12 @@
     <php>
         <ini name="display_errors" value="1"/>
         <server name="APP_ENV" value="test" force="true"/>
+        <!-- backend/.env trae APP_DEBUG=0, y sin modo debug Symfony no
+             regenera el contenedor cuando cambia la configuración: un
+             servicio nuevo o un alias de test no aparecía hasta borrar
+             var/cache/test a mano. En test conviene el modo debug, que sí
+             lo regenera solo. -->
+        <server name="APP_DEBUG" value="1" force="true"/>
         <server name="KERNEL_CLASS" value="App\Kernel" force="true"/>
     </php>
 
