@@ -239,6 +239,10 @@ services:
     Xplaya\Core\Infrastructure\Formula\SymfonyFormulaEvaluator: ~
     Xplaya\Core\Access\Contract\FormulaEvaluatorInterface:
         alias: Xplaya\Core\Infrastructure\Formula\SymfonyFormulaEvaluator
+    # La misma clase evalúa también UNA expresión suelta, para las reglas
+    # automáticas (condiciones, asignaciones, ajustes).
+    Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface:
+        alias: Xplaya\Core\Infrastructure\Formula\SymfonyFormulaEvaluator
 
     Xplaya\Core\Infrastructure\Persistence\EntityFormulaGateway:
         arguments:

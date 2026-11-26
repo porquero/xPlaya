@@ -8,6 +8,7 @@ use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -71,7 +72,7 @@ use Xplaya\Core\Access\RowMapper;
  * Admin\SchemaSynchronizer::addCurrencyField() para por que un `?? null`
  * liso no alcanza) - en vez de un FieldType nuevo con columnas propias.
  */
-final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface
+final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, ExpressionEvaluatorInterface
 {
     private const RELATION_ID_SUFFIX = 'Id';
     private const RELATION_TYPE_SUFFIX = 'Type';
@@ -95,6 +96,58 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface
             static fn (): string => throw new \LogicException('related() is not compilable - evaluate() only.'),
             static fn (array $values, string $relationName): ?array => ($values['__related'])($relationName),
         );
+
+        // previous() and target() exist only for automation rules: they read
+        // the change that triggered the rule, which travels in $values like
+        // related()'s resolver does. In an entity formula there is no such
+        // change, and asking for one is an error rather than a silent null.
+        foreach (['previous' => '__previous', 'target' => '__target'] as $function => $key) {
+            $this->language->register(
+                $function,
+                static fn (): string => throw new \LogicException(sprintf('%s() is not compilable - evaluate() only.', $function)),
+                static function (array $values, string $field) use ($function, $key): mixed {
+                    $source = $values[$key] ?? null;
+                    if ($source === null) {
+                        throw new FormulaException(sprintf('%s() solo se puede usar en una regla automática.', $function));
+                    }
+
+                    return $source[$field] ?? null;
+                },
+            );
+        }
+    }
+
+    /**
+     * One expression, one value: what an automation rule needs for a
+     * condition, an adjustment or an assignment. See ExpressionEvaluatorInterface.
+     *
+     * @param array<string, mixed> $record
+     * @param array{previous?: array<string, mixed>, target?: array<string, mixed>, created?: array<string, string>} $context
+     */
+    public function evaluateExpression(string $expression, EntityMeta $meta, array $record, array $context = []): mixed
+    {
+        try {
+            return $this->language->evaluate($expression, [
+                ...$record,
+                'created' => $context['created'] ?? [],
+                '__related' => fn (string $relationName): ?array => $this->resolveRelated($meta, $record, $relationName),
+                '__previous' => $context['previous'] ?? null,
+                '__target' => $context['target'] ?? null,
+            ]);
+        } catch (FormulaException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw new FormulaException(sprintf('Expresión "%s" de "%s": %s', $expression, $meta->name, $e->getMessage()), previous: $e);
+        }
+    }
+
+    public function validateExpression(string $expression, EntityMeta $meta): void
+    {
+        try {
+            $this->language->parse($expression, [...$this->referenceableFieldNames($meta), 'id', 'created']);
+        } catch (SyntaxError $e) {
+            throw new FormulaException(sprintf('Expresión "%s" de "%s": %s', $expression, $meta->name, $e->getMessage()), previous: $e);
+        }
     }
 
     public function evaluate(string $script, EntityMeta $meta, array $record): array

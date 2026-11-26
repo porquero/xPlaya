@@ -41,37 +41,70 @@ Eventos: `afterCreate`, `afterUpdate`, `afterCreateOrUpdate`, `afterDelete`.
 
 ### Acciones (catálogo cerrado, etapa 1)
 
+El catálogo quedó más chico y más regular que el del primer borrador (`createRelatedRecord`, `updateTarget`, `updateRelated` y `executeFormula` se fundieron en cuatro acciones) _(lectura mía, tomada al implementar)_. Cada acción "está parada" sobre un **registro de alcance**: al principio, el registro que disparó la regla; dentro de un `forEachRelated`, cada registro relacionado en su turno. Las expresiones siempre leen el registro de alcance.
+
 | Acción | Qué hace |
 |---|---|
-| `createRecord` | Crea un registro de cualquier entidad, con valores por fórmula |
-| `createRelatedRecord` | Crea un registro ya relacionado con el objetivo |
-| `updateTarget` | Cambia campos del registro que disparó la regla |
-| `updateRelated` | Cambia campos de los registros relacionados |
-| `adjustField` | Suma o resta a un campo numérico de forma atómica en la base (§6) |
-| `executeFormula` | Ejecuta una fórmula (mismo lenguaje restringido de hoy) |
+| `createRecord` | Crea un registro de cualquier entidad. `as` le pone un nombre para usar su id después (`created['nombre']`) |
+| `updateRecord` | Asigna campos en el registro de alcance, o en los que están a una relación de distancia (`relation`) |
+| `adjustField` | Suma o resta a un campo numérico en una sola sentencia atómica (§6), en el registro de alcance o a una relación de distancia |
+| `forEachRelated` | Repite una lista de acciones para cada registro de una relación; hasta 3 niveles |
 
-Los valores se calculan con el evaluador de fórmulas existente, ampliado con una función para leer el valor anterior de un campo, por ejemplo `previous('estado')`.
+Por qué cuatro y no seis: crear "un registro relacionado" es `createRecord` con el campo de relación igual a `id`; "actualizar el objetivo" y "actualizar un relacionado" son `updateRecord` con o sin `relation`; y una fórmula suelta no necesita una acción propia, porque cada asignación ya puede ser una fórmula.
 
-### Ejemplo conceptual (sin sintaxis definitiva)
+Una asignación es `{"field": "...", "value": ...}` (literal) o `{"field": "...", "formula": "..."}`, nunca las dos. Una relación a uno vacía **falla** salvo `"ifMissing": "skip"`; una a muchos sin registros no es un error.
 
+Las expresiones usan el mismo lenguaje restringido de las fórmulas de entidad, con tres cosas más: `previous('campo')` (el valor del registro que disparó la regla **antes** de este guardado), `target('campo')` (el mismo registro, ahora; sirve para alcanzarlo desde dentro de un `forEachRelated`) y `created['nombre']`. Fuera de una regla, `previous()` y `target()` son un error.
+
+**Tope.** Una ejecución no puede correr más de 500 acciones (contando cada una dentro de un `forEachRelated` una vez por registro) y una relación no puede traer más de 500 registros. Pasarse es un error, nunca un recorte en silencio.
+
+### Los dos ejemplos, en el formato real
+
+El formato lo define y valida `AutomationRuleParser`; es estricto, y una clave desconocida es un error, no se ignora.
+
+```json
+{
+  "name": "Venta pagada rebaja stock",
+  "entityName": "Venta",
+  "event": "afterCreateOrUpdate",
+  "executionMode": "atomic",
+  "conditions": [
+    {"field": "estado",   "operator": "equals",  "value": "Pagada"},
+    {"field": "estado",   "operator": "changed"},
+    {"field": "aprobada", "operator": "equals",  "value": true}
+  ],
+  "actions": [
+    {"type": "createRecord", "entity": "Salida", "as": "salida", "set": [
+      {"field": "ventaId", "formula": "id"},
+      {"field": "estado",  "value": "Activa"}
+    ]},
+    {"type": "forEachRelated", "relation": "lineas", "actions": [
+      {"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"}
+    ]}
+  ]
+}
 ```
-Regla: "Venta pagada reduce stock"
-Entidad: Venta                  Evento: afterCreateOrUpdate
-Condiciones:  estado equals "Pagada"
-              estado changed            (o: es creación)
-              aprobada equals true
-Acciones:     1. createRelatedRecord  Salida { venta = este registro }
-              2. updateRelated        Producto -> adjustField stock, restar cantidad
 
-Regla: "Venta anulada devuelve stock"
-Entidad: Venta                  Evento: afterUpdate
-Condiciones:  estado equals "Anulada"
-              estado was "Pagada"
-Acciones:     1. updateRelated        Salida -> estado = "Anulada"
-              2. updateRelated        Producto -> adjustField stock, sumar cantidad
+```json
+{
+  "name": "Venta anulada devuelve stock",
+  "entityName": "Venta",
+  "event": "afterUpdate",
+  "executionMode": "atomic",
+  "conditions": [
+    {"field": "estado", "operator": "equals", "value": "Anulada"},
+    {"field": "estado", "operator": "was",    "value": "Pagada"}
+  ],
+  "actions": [
+    {"type": "updateRecord", "relation": "salidas", "set": [{"field": "estado", "value": "Anulada"}]},
+    {"type": "forEachRelated", "relation": "lineas", "actions": [
+      {"type": "adjustField", "relation": "producto", "field": "stock", "by": "cantidad"}
+    ]}
+  ]
+}
 ```
 
-La condición `was "Pagada"` evita sumar stock que nunca se descontó.
+La condición `was "Pagada"` evita sumar stock que nunca se descontó, y `changed` evita volver a rebajarlo al editar una nota de una venta ya pagada.
 
 ## 4. Modo de ejecución: lo decide el administrador, por regla
 
@@ -304,3 +337,23 @@ Para probar, **desde `backend/`**:
 
 1. Ejecutar `database/migraciones/83-actor-sistema.sql` en una base existente.
 2. `php vendor/bin/phpunit --filter SystemActorTest`.
+
+### Paso 4 — El motor en PHP puro (implementado, verificado con tests unitarios)
+
+Vive en `Access/Automation/`, sin Symfony ni base de datos (ver §8 para el reparto por capas).
+
+- **Formato de regla:** `AutomationRuleParser` convierte el JSON guardado en objetos tipados (`RuleCondition`, `RuleAction`, `Assignment`) y lo rechaza si no es exactamente el formato. Reporta **todos** los problemas juntos, cada uno con su ruta (`actions[0].actions[0].by: …`), porque quien corrige una regla, persona o agente, avanza más con la lista completa. Es la única definición del formato: el administrador y la operación de Setup IA (pasos 7 y 8) validarán con él.
+- **Condiciones:** `ConditionEvaluator`. Para una creación, "antes" está vacío y un campo que llega con valor "cambió"; para un borrado nada cambió y `was` lee el registro borrado. `ValueComparator` fija cómo se comparan valores de tipos distintos: un `DECIMAL` de la base (`'10.00'`) es igual a `10`; `'007'` no es igual a `'7'`, porque casi seguro es un código.
+- **Acciones:** `ActionRunner`. Todo pasa por `DataAccessInterface` y `NumericAdjusterInterface` con el actor Sistema: los permisos, la auditoría y la fórmula de la entidad se aplican como a una persona. `BelongsTo` se lee de la clave foránea del propio registro (`relate()` no soporta esa dirección); `linkParent` no está soportada todavía y falla con un mensaje claro.
+- **Motor:** `AutomationEngine`. Por cada regla: interpreta, evalúa condiciones, **reclama** la ejecución (idempotencia), corre las acciones en orden y registra cada paso. No abre transacciones: quien lo llama decide dónde corre, que es justamente la diferencia entre los dos modos.
+  - **Atómico:** el primer fallo escapa como `AutomationRuleException`, con el nombre de la regla y el paso, para que la transacción de quien llama se deshaga.
+  - **Eventual:** el fallo se registra en la ejecución y sigue con la regla siguiente. Una definición rota también se registra (con paso 0), para que no sea invisible.
+  - **Reglas que no disparan reglas:** mientras el motor corre, `run()` no hace nada. La guarda se libera siempre, también tras un fallo.
+- **Contratos nuevos** (en `Access/Contract`): `AutomationEngineInterface` (el gancho que usará `DataAccess`), `ExpressionEvaluatorInterface` (una sola expresión, implementada además por `SymfonyFormulaEvaluator`) y `NumericAdjusterInterface`. Éste último es un contrato aparte a propósito: `DataAccessInterface` es el contrato público que las extensiones implementan y decoran, y agregarle un método las rompería. `DataAccess` lo implementará en el paso 5.
+- **Evaluador:** `SymfonyFormulaEvaluator` gana `evaluateExpression()`/`validateExpression()` y las funciones `previous()` y `target()`. No se amplió `FormulaEvaluatorInterface` porque dos tests existentes la implementan a mano.
+
+**Verificado (yo, sin base de datos):** 106 tests nuevos, la suite unitaria completa pasa (297), `deptrac` con 0 violaciones, `lint:container` válido. Además comprobé con mutaciones que los tests detectan fallos reales: rompí a propósito la guarda de reentrada, la idempotencia, el operador `changed`, el tope de registros y la relanzada del modo atómico, y la suite lo notó en los cinco casos.
+
+**Sin verificar:** nada de esto corre todavía contra una base real ni dentro de una transacción; el motor no está conectado a `DataAccess` (paso 5), así que **no cambia el comportamiento de la aplicación**. Que un fallo atómico deshaga de verdad lo escrito se prueba en el paso 5.
+
+**Para el paso 5:** `DataAccess` dependerá del motor y el motor de `DataAccessInterface`: un ciclo. Se resuelve con un servicio perezoso (`lazy`) en una de las dos puntas.

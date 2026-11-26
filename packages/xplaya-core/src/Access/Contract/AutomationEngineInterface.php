@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Contract;
+
+use Xplaya\Core\Access\Automation\AutomationMode;
+use Xplaya\Core\Access\Automation\RecordChange;
+use Xplaya\Core\Access\Automation\RuleResult;
+
+/**
+ * Runs the automation rules a save triggers. DataAccess calls it after every
+ * create, update and delete: for the atomic rules from inside the transaction
+ * of the save, for the eventual ones right after it is confirmed.
+ */
+interface AutomationEngineInterface
+{
+    /**
+     * Runs the active rules of the changed entity that match this kind of
+     * change and run in $mode, as the system actor.
+     *
+     * Atomic mode lets the first failure escape as an AutomationRuleException,
+     * so the caller's transaction rolls back and the save fails with it.
+     * Eventual mode never throws for a rule's failure: it logs it and goes on
+     * to the next rule, and the result says what happened.
+     *
+     * A write the engine itself makes does not start the engine again: while it
+     * is running, run() does nothing. Rules never trigger rules.
+     *
+     * @return array<int, RuleResult> One per rule that was considered, in execution order.
+     * @throws \Xplaya\Core\Access\Exception\AutomationRuleException In atomic mode, when a rule fails.
+     */
+    public function run(RecordChange $change, AutomationMode $mode): array;
+}

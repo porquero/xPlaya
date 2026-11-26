@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Automation;
+
+/**
+ * The closed catalogue of things a rule can do. Nothing outside this list can
+ * be expressed in a rule: that is what lets an administrator (or an AI agent
+ * writing on their behalf) define rules without being able to run code.
+ *
+ * Every action works from a "scope" record - at first, the record that
+ * triggered the rule. forEachRelated moves the scope to each related record
+ * in turn, so the actions inside it see that record's fields. Expressions
+ * always read the scope record; the record an action modifies can be the
+ * scope itself or one reached through a relation.
+ */
+enum ActionType: string
+{
+    /** Creates a record of any entity. */
+    case CreateRecord = 'createRecord';
+
+    /** Sets fields on the scope record, or on the records one relation away. */
+    case UpdateRecord = 'updateRecord';
+
+    /** Adds to (or subtracts from) a numeric field in one atomic statement. */
+    case AdjustField = 'adjustField';
+
+    /** Runs a list of actions once for each record of a relation. */
+    case ForEachRelated = 'forEachRelated';
+}

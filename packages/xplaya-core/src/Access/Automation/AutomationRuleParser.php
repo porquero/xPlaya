@@ -1,0 +1,435 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Automation;
+
+/**
+ * Turns the JSON a rule is stored as into typed conditions and actions, and
+ * rejects anything that is not exactly the documented shape.
+ *
+ * This is the one definition of the rule format. The engine reads rules through
+ * it; the administrator that saves rules and the Setup IA operation that
+ * proposes them will validate through it too, so the three can never disagree
+ * about what a rule is.
+ *
+ * It checks SHAPE only: that "operator" is one of the known ones, that an
+ * updateRecord has a "set", that a key is spelled right. Whether a field or
+ * relation actually exists on an entity needs the entity's metadata, and is
+ * checked where that metadata is at hand.
+ *
+ * It is strict on purpose - an unknown key is an error, not ignored. The
+ * format is written by an AI agent as often as by a person, and a misspelled
+ * key that is silently dropped turns into a rule that "runs" and does
+ * something other than what was meant.
+ *
+ * Format:
+ *
+ *   conditions: [
+ *     {"field": "status", "operator": "equals",    "value": "Pagada"},
+ *     {"field": "status", "operator": "changed"},
+ *     {"field": "status", "operator": "was",       "value": "Pagada"},
+ *     {"operator": "formula", "expression": "total > 1000"}
+ *   ]
+ *
+ *   actions: [
+ *     {"type": "createRecord", "entity": "Salida", "as": "salida",
+ *      "set": [{"field": "ventaId", "formula": "id"}, {"field": "estado", "value": "Activa"}]},
+ *     {"type": "updateRecord", "relation": "cliente", "set": [{"field": "ultimaCompra", "formula": "fecha"}]},
+ *     {"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"},
+ *     {"type": "forEachRelated", "relation": "lineas", "actions": [ ...nested actions... ]}
+ *   ]
+ *
+ * "ifMissing": "skip" (default "fail") on updateRecord, adjustField and
+ * forEachRelated says what to do when a to-one relation has no record.
+ */
+final class AutomationRuleParser
+{
+    /** How many forEachRelated can be nested inside one another. */
+    public const MAX_DEPTH = 3;
+
+    private const CONDITION_KEYS = ['operator', 'field', 'value', 'expression'];
+
+    private const ACTION_KEYS = [
+        'createRecord' => ['type', 'entity', 'set', 'as'],
+        'updateRecord' => ['type', 'relation', 'set', 'ifMissing'],
+        'adjustField' => ['type', 'relation', 'field', 'by', 'ifMissing'],
+        'forEachRelated' => ['type', 'relation', 'actions', 'ifMissing'],
+    ];
+
+    /**
+     * @param array<string, mixed> $row A rule as the rule gateway returns it.
+     * @throws InvalidAutomationRuleException
+     */
+    public function parseRule(array $row): AutomationRule
+    {
+        $issues = [];
+
+        $event = (string) ($row['event'] ?? '');
+        if (!in_array($event, AutomationRule::EVENTS, true)) {
+            $issues[] = sprintf('event: "%s" no es un evento válido (%s).', $event, implode(', ', AutomationRule::EVENTS));
+        }
+
+        $mode = AutomationMode::tryFrom((string) ($row['executionMode'] ?? ''));
+        if ($mode === null) {
+            $issues[] = sprintf('executionMode: "%s" no es un modo válido (atomic, eventual).', (string) ($row['executionMode'] ?? ''));
+        }
+
+        [$conditions, $actions] = $this->collect($row['conditions'] ?? null, $row['actions'] ?? null, $issues);
+
+        if ($issues !== []) {
+            throw new InvalidAutomationRuleException($issues);
+        }
+
+        return new AutomationRule(
+            id: (string) $row['id'],
+            name: (string) $row['name'],
+            entityName: (string) $row['entityName'],
+            event: $event,
+            mode: $mode,
+            conditions: $conditions,
+            actions: $actions,
+        );
+    }
+
+    /**
+     * Just the conditions and actions, for whoever validates a rule before it
+     * is saved.
+     *
+     * @return array{0: array<int, RuleCondition>, 1: array<int, RuleAction>}
+     * @throws InvalidAutomationRuleException
+     */
+    public function parseDefinition(mixed $conditions, mixed $actions): array
+    {
+        $issues = [];
+        $parsed = $this->collect($conditions, $actions, $issues);
+
+        if ($issues !== []) {
+            throw new InvalidAutomationRuleException($issues);
+        }
+
+        return $parsed;
+    }
+
+    /**
+     * @param array<int, string> $issues
+     * @return array{0: array<int, RuleCondition>, 1: array<int, RuleAction>}
+     */
+    private function collect(mixed $rawConditions, mixed $rawActions, array &$issues): array
+    {
+        $conditions = [];
+        if (!is_array($rawConditions) || !array_is_list($rawConditions)) {
+            $issues[] = 'conditions: debe ser una lista (puede estar vacía).';
+        } else {
+            foreach ($rawConditions as $i => $raw) {
+                $condition = $this->parseCondition($raw, "conditions[{$i}]", $issues);
+                if ($condition !== null) {
+                    $conditions[] = $condition;
+                }
+            }
+        }
+
+        $actions = [];
+        if (!is_array($rawActions) || !array_is_list($rawActions) || $rawActions === []) {
+            $issues[] = 'actions: debe ser una lista con al menos una acción.';
+        } else {
+            $actions = $this->parseActions($rawActions, 'actions', 1, $issues);
+        }
+
+        return [$conditions, $actions];
+    }
+
+    /** @param array<int, string> $issues */
+    private function parseCondition(mixed $raw, string $path, array &$issues): ?RuleCondition
+    {
+        if (!is_array($raw) || array_is_list($raw)) {
+            $issues[] = "{$path}: debe ser un objeto.";
+
+            return null;
+        }
+
+        $this->rejectUnknownKeys($raw, self::CONDITION_KEYS, $path, $issues);
+
+        $operator = ConditionOperator::tryFrom((string) ($raw['operator'] ?? ''));
+        if ($operator === null) {
+            $issues[] = sprintf(
+                '%s.operator: "%s" no es un operador válido (%s).',
+                $path,
+                (string) ($raw['operator'] ?? ''),
+                implode(', ', array_map(static fn (ConditionOperator $o): string => $o->value, ConditionOperator::cases())),
+            );
+
+            return null;
+        }
+
+        $field = null;
+        if ($operator->needsField()) {
+            $field = $this->requiredString($raw, 'field', $path, $issues);
+        } elseif (array_key_exists('field', $raw)) {
+            $issues[] = "{$path}: la condición \"formula\" no lleva \"field\".";
+        }
+
+        $value = null;
+        if ($operator->needsValue()) {
+            if (!array_key_exists('value', $raw)) {
+                $issues[] = "{$path}.value: falta el valor a comparar.";
+            } elseif (is_array($raw['value'])) {
+                $issues[] = "{$path}.value: debe ser un texto, un número, un sí/no o nulo.";
+            } else {
+                $value = $raw['value'];
+            }
+        } elseif (array_key_exists('value', $raw)) {
+            $issues[] = sprintf('%s: el operador "%s" no lleva "value".', $path, $operator->value);
+        }
+
+        $expression = null;
+        if ($operator === ConditionOperator::Formula) {
+            $expression = $this->requiredString($raw, 'expression', $path, $issues);
+        } elseif (array_key_exists('expression', $raw)) {
+            $issues[] = sprintf('%s: el operador "%s" no lleva "expression".', $path, $operator->value);
+        }
+
+        return new RuleCondition($operator, $field, $value, $expression);
+    }
+
+    /**
+     * @param array<int, mixed> $raw
+     * @param array<int, string> $issues
+     * @return array<int, RuleAction>
+     */
+    private function parseActions(array $raw, string $path, int $depth, array &$issues): array
+    {
+        $actions = [];
+        foreach ($raw as $i => $item) {
+            $action = $this->parseAction($item, "{$path}[{$i}]", $depth, $issues);
+            if ($action !== null) {
+                $actions[] = $action;
+            }
+        }
+
+        return $actions;
+    }
+
+    /** @param array<int, string> $issues */
+    private function parseAction(mixed $raw, string $path, int $depth, array &$issues): ?RuleAction
+    {
+        if (!is_array($raw) || array_is_list($raw)) {
+            $issues[] = "{$path}: debe ser un objeto.";
+
+            return null;
+        }
+
+        $type = ActionType::tryFrom((string) ($raw['type'] ?? ''));
+        if ($type === null) {
+            $issues[] = sprintf(
+                '%s.type: "%s" no es un tipo de acción válido (%s).',
+                $path,
+                (string) ($raw['type'] ?? ''),
+                implode(', ', array_map(static fn (ActionType $t): string => $t->value, ActionType::cases())),
+            );
+
+            return null;
+        }
+
+        $this->rejectUnknownKeys($raw, self::ACTION_KEYS[$type->value], $path, $issues);
+
+        $skipIfMissing = false;
+        if (array_key_exists('ifMissing', $raw)) {
+            if (!in_array($raw['ifMissing'], ['fail', 'skip'], true)) {
+                $issues[] = "{$path}.ifMissing: debe ser \"fail\" o \"skip\".";
+            } else {
+                $skipIfMissing = $raw['ifMissing'] === 'skip';
+            }
+        }
+
+        return match ($type) {
+            ActionType::CreateRecord => $this->parseCreateRecord($raw, $path, $issues),
+            ActionType::UpdateRecord => new RuleAction(
+                ActionType::UpdateRecord,
+                relation: $this->optionalString($raw, 'relation', $path, $issues),
+                assignments: $this->parseAssignments($raw['set'] ?? null, "{$path}.set", true, $issues),
+                skipIfMissing: $skipIfMissing,
+            ),
+            ActionType::AdjustField => new RuleAction(
+                ActionType::AdjustField,
+                relation: $this->optionalString($raw, 'relation', $path, $issues),
+                field: $this->requiredString($raw, 'field', $path, $issues),
+                by: $this->parseBy($raw, $path, $issues),
+                skipIfMissing: $skipIfMissing,
+            ),
+            ActionType::ForEachRelated => $this->parseForEachRelated($raw, $path, $depth, $skipIfMissing, $issues),
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function parseCreateRecord(array $raw, string $path, array &$issues): RuleAction
+    {
+        $alias = $this->optionalString($raw, 'as', $path, $issues);
+        if ($alias !== null && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $alias) !== 1) {
+            $issues[] = "{$path}.as: debe empezar con una letra y llevar solo letras, números y guion bajo.";
+        }
+
+        return new RuleAction(
+            ActionType::CreateRecord,
+            entity: $this->requiredString($raw, 'entity', $path, $issues),
+            assignments: $this->parseAssignments($raw['set'] ?? null, "{$path}.set", false, $issues),
+            alias: $alias,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function parseForEachRelated(array $raw, string $path, int $depth, bool $skipIfMissing, array &$issues): RuleAction
+    {
+        $relation = $this->requiredString($raw, 'relation', $path, $issues);
+
+        if ($depth > self::MAX_DEPTH) {
+            $issues[] = sprintf('%s: forEachRelated no puede anidarse más de %d niveles.', $path, self::MAX_DEPTH);
+
+            return new RuleAction(ActionType::ForEachRelated, relation: $relation, skipIfMissing: $skipIfMissing);
+        }
+
+        $nested = [];
+        if (!isset($raw['actions']) || !is_array($raw['actions']) || !array_is_list($raw['actions']) || $raw['actions'] === []) {
+            $issues[] = "{$path}.actions: debe ser una lista con al menos una acción.";
+        } else {
+            $nested = $this->parseActions($raw['actions'], "{$path}.actions", $depth + 1, $issues);
+        }
+
+        return new RuleAction(ActionType::ForEachRelated, relation: $relation, skipIfMissing: $skipIfMissing, actions: $nested);
+    }
+
+    /**
+     * @param array<int, string> $issues
+     * @return array<int, Assignment>
+     */
+    private function parseAssignments(mixed $raw, string $path, bool $nonEmpty, array &$issues): array
+    {
+        if (!is_array($raw) || !array_is_list($raw)) {
+            $issues[] = "{$path}: debe ser una lista de asignaciones.";
+
+            return [];
+        }
+        if ($nonEmpty && $raw === []) {
+            $issues[] = "{$path}: debe llevar al menos una asignación.";
+        }
+
+        $assignments = [];
+        $seen = [];
+        foreach ($raw as $i => $item) {
+            $itemPath = "{$path}[{$i}]";
+            if (!is_array($item) || array_is_list($item)) {
+                $issues[] = "{$itemPath}: debe ser un objeto con \"field\" y \"value\" o \"formula\".";
+                continue;
+            }
+
+            $this->rejectUnknownKeys($item, ['field', 'value', 'formula'], $itemPath, $issues);
+
+            $field = $this->requiredString($item, 'field', $itemPath, $issues);
+            $hasValue = array_key_exists('value', $item);
+            $hasFormula = array_key_exists('formula', $item);
+
+            if ($hasValue === $hasFormula) {
+                $issues[] = "{$itemPath}: debe llevar exactamente uno de \"value\" o \"formula\".";
+                continue;
+            }
+            if ($field === null) {
+                continue;
+            }
+            if (isset($seen[$field])) {
+                $issues[] = "{$itemPath}.field: el campo \"{$field}\" se asigna más de una vez.";
+                continue;
+            }
+            $seen[$field] = true;
+
+            if ($hasFormula) {
+                $formula = $this->requiredString($item, 'formula', $itemPath, $issues);
+                if ($formula !== null) {
+                    $assignments[] = new Assignment($field, true, $formula);
+                }
+            } elseif (is_array($item['value'])) {
+                $issues[] = "{$itemPath}.value: debe ser un texto, un número, un sí/no o nulo.";
+            } else {
+                $assignments[] = new Assignment($field, false, $item['value']);
+            }
+        }
+
+        return $assignments;
+    }
+
+    /**
+     * "by" is an expression, but a bare JSON number is the natural way to
+     * write a constant, so a number is accepted and read as its own text.
+     *
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function parseBy(array $raw, string $path, array &$issues): ?string
+    {
+        $by = $raw['by'] ?? null;
+
+        if (is_int($by) || is_float($by)) {
+            return (string) $by;
+        }
+        if (!is_string($by) || trim($by) === '') {
+            $issues[] = "{$path}.by: falta la expresión (o el número) que se suma; con signo menos para restar.";
+
+            return null;
+        }
+
+        return trim($by);
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $allowed
+     * @param array<int, string> $issues
+     */
+    private function rejectUnknownKeys(array $raw, array $allowed, string $path, array &$issues): void
+    {
+        foreach (array_keys($raw) as $key) {
+            if (!in_array($key, $allowed, true)) {
+                $issues[] = sprintf('%s: la clave "%s" no existe aquí (las válidas son: %s).', $path, (string) $key, implode(', ', $allowed));
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function requiredString(array $raw, string $key, string $path, array &$issues): ?string
+    {
+        $value = $raw[$key] ?? null;
+        if (!is_string($value) || trim($value) === '') {
+            $issues[] = "{$path}.{$key}: es obligatorio y debe ser un texto.";
+
+            return null;
+        }
+
+        return trim($value);
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function optionalString(array $raw, string $key, string $path, array &$issues): ?string
+    {
+        if (!array_key_exists($key, $raw) || $raw[$key] === null) {
+            return null;
+        }
+        if (!is_string($raw[$key]) || trim($raw[$key]) === '') {
+            $issues[] = "{$path}.{$key}: si se indica, debe ser un texto.";
+
+            return null;
+        }
+
+        return trim($raw[$key]);
+    }
+}
