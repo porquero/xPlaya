@@ -7,6 +7,8 @@ namespace Xplaya\Core\Access\Exception;
 /**
  * create/edit with access level 'team' trying to assign the record to a
  * team the actor does not belong to.
+ *
+ * @api
  */
 final class TeamOutOfScopeException extends AccessException
 {

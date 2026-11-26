@@ -35,6 +35,8 @@ namespace Xplaya\Core\Access\Meta;
  * se trata como `LinkTemplate::Url`, el comportamiento que ya tenía bajo
  * el nombre "Web": ver el `?? LinkTemplate::Url` en RowMapper,
  * Http\EntityFormFields y Http\Controller\EntityDetailPageController.
+ *
+ * @api
  */
 enum FieldFormat: string
 {

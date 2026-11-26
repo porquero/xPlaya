@@ -30,6 +30,8 @@ namespace Xplaya\Core\Access\Meta;
  * como reproductor <video> en vez de un <a> - es, en teoría, un caso más
  * acá y una rama más en cada uno de esos cuatro lugares. No implementado
  * todavía porque nadie lo pidió todavía.
+ *
+ * @api
  */
 enum LinkTemplate: string
 {

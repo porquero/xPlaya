@@ -40,6 +40,8 @@ namespace Xplaya\Core\Access\Meta;
  * fuera un día real) sin que ningún dato haya cambiado - por eso
  * `field_edit.html.twig` ni siquiera la ofrece, mismo criterio que ese
  * formulario ya aplica a `$linkTemplate`/`$validationPattern`.
+ *
+ * @api
  */
 enum DatePrecision: string
 {

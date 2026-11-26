@@ -16,6 +16,8 @@ use Xplaya\Core\Access\Meta\EntityMeta;
  * both at once. ScopeResolver, FieldSecurity and DataAccess are typed
  * against this interface precisely so that neither swap reaches them -
  * deptrac enforces it, they cannot even import the Phase 1 classes.
+ *
+ * @api
  */
 interface EntityMetaProviderInterface
 {

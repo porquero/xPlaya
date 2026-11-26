@@ -21,6 +21,8 @@ use Xplaya\Core\Access\Meta\LinkTemplate;
  * (null para Phone/Email, donde no aplica). Un Link sin plantilla (fila
  * sembrada antes de B035) se trata como LinkTemplate::Url, mismo criterio
  * que el resto del motor.
+ *
+ * @api
  */
 final class InvalidFieldFormatException extends AccessException
 {

@@ -24,6 +24,8 @@ namespace Xplaya\Core\Access\Meta;
  * The logical (camelCase) / physical (snake_case) split lives in
  * FieldDefinition; columnFor()/logicalNameFor() are the only sanctioned
  * translation between the two.
+ *
+ * @api
  */
 final class EntityMeta
 {

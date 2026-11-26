@@ -22,6 +22,8 @@ namespace Xplaya\Core\Access\Contract;
  * locale" are passed in by the caller (Http\Labels) rather than read here -
  * the same reason DataAccess takes a UserContext instead of reading
  * Symfony Security itself.
+ *
+ * @api
  */
 interface LabelResolverInterface
 {

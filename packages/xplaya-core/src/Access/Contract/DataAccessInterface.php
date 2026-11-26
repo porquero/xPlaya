@@ -17,6 +17,8 @@ use Xplaya\Core\Access\UserContext;
  * $entityType is always a name from entity_type (e.g. 'Account'), never a
  * domain class name - keeps this interface agnostic of how each entity is
  * modeled under Schema/Definition.
+ *
+ * @api
  */
 interface DataAccessInterface
 {

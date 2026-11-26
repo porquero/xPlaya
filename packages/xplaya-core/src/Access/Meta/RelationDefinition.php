@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Meta;
 
+/**
+ * @api
+ */
 final class RelationDefinition
 {
     /**

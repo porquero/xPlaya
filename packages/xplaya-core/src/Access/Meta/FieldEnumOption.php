@@ -23,6 +23,8 @@ namespace Xplaya\Core\Access\Meta;
  * (Admin\SchemaSynchronizer::renameEnumValueLabel()) - por eso esta clase
  * no necesita un id propio, lo resuelve
  * Access\Contract\FieldEnumValueGatewayInterface por su cuenta.
+ *
+ * @api
  */
 final class FieldEnumOption
 {

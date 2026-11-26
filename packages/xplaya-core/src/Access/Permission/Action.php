@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Permission;
 
+/**
+ * @api
+ */
 enum Action: string
 {
     case Create = 'create';

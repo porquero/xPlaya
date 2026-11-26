@@ -6,6 +6,9 @@ namespace Xplaya\Core\Access;
 
 use Xplaya\Core\Access\Permission\UserType;
 
+/**
+ * @api
+ */
 final class UserContext
 {
     /**

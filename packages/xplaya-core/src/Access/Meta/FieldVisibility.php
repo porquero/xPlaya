@@ -27,6 +27,8 @@ use Xplaya\Core\Access\Contract\FieldSecurityInterface;
  * - Internal: never leaves the access layer through the generic CRUD path,
  *   regardless of role (e.g. User.passwordHash) - only a dedicated,
  *   narrowly-scoped service (a future auth module) touches it directly.
+ *
+ * @api
  */
 enum FieldVisibility: string
 {

@@ -21,6 +21,8 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
  * permission that exists in the model but has no consumer yet is honest,
  * while one that is enforced against a feature that does not exist is
  * theatre.
+ *
+ * @api
  */
 enum GlobalPermission: string
 {

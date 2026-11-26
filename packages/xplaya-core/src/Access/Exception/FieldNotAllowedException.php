@@ -8,6 +8,8 @@ namespace Xplaya\Core\Access\Exception;
  * A create/update was attempted with a field outside editableFields() for
  * every role the actor has with access to the row. The whole operation is
  * rejected - the field is never silently dropped.
+ *
+ * @api
  */
 final class FieldNotAllowedException extends AccessException
 {

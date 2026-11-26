@@ -10,6 +10,8 @@ use Xplaya\Core\Access\Query\ScopePredicate;
 /**
  * None of the actor's roles grant access to the entity/action/row in
  * question (ScopePredicate::$noAccess === true).
+ *
+ * @api
  */
 final class AccessDeniedException extends AccessException
 {

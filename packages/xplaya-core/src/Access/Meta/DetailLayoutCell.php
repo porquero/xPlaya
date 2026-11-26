@@ -22,6 +22,8 @@ namespace Xplaya\Core\Access\Meta;
  * $name es null para un separador o un espaciador - un campo siempre lo
  * trae, y es el nombre LOGICO (camelCase), el mismo que
  * EntityMeta::fieldByLogicalName() espera, nunca la columna física.
+ *
+ * @api
  */
 final class DetailLayoutCell
 {

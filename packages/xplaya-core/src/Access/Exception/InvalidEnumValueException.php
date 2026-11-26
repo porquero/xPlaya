@@ -14,6 +14,8 @@ use Xplaya\Core\Access\Meta\FieldEnumOption;
  * por el mismo catch (AccessException $e) que EntityCreatePageController/
  * EntityEditPageController ya usan para mostrar cualquier otro rechazo de
  * guardado, sin tocar esos controladores.
+ *
+ * @api
  */
 final class InvalidEnumValueException extends AccessException
 {

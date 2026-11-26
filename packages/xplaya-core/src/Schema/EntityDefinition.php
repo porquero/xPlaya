@@ -28,6 +28,8 @@ use Xplaya\Core\Access\Meta\TableNaming;
  * The 4th quarter of the Clase/Modelo/Layout/i18n proposal, i18n, stays
  * outside as JSON per locale: translated text is data a translator edits,
  * and folding it into a PHP class would mean a deploy to add a language.
+ *
+ * @api
  */
 abstract class EntityDefinition
 {

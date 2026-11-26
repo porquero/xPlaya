@@ -14,6 +14,8 @@ use Xplaya\Core\Access\UserContext;
  * same way ordinary reads/writes do (see DataPrivacy's own docblock), so
  * giving them their own facade keeps that asymmetry from leaking into the
  * general-purpose engine.
+ *
+ * @api
  */
 interface DataPrivacyInterface
 {

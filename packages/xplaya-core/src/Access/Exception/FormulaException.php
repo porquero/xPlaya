@@ -20,6 +20,8 @@ namespace Xplaya\Core\Access\Exception;
  * `catch (AccessException $e)` already does - re-rendering the form with
  * $e->getMessage() instead of a raw 500. Making FormulaException a
  * sibling of FieldNotAllowedException gets that for free.
+ *
+ * @api
  */
 final class FormulaException extends AccessException
 {

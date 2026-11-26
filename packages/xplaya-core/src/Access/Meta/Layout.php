@@ -24,6 +24,8 @@ namespace Xplaya\Core\Access\Meta;
  * EntityMeta::$smallDetailLayout) vive en EntityMeta porque es el unico
  * que tiene $fields a mano para filtrar el default contra lo que la
  * entidad realmente tiene.
+ *
+ * @api
  */
 final class Layout
 {

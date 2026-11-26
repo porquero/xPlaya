@@ -25,6 +25,8 @@ namespace Xplaya\Core\Access\Meta;
  * Access\Meta\DatePrecision para el eje MÁS chico (fecha completa vs.
  * solo mes/año) que sí comparte columna (DATE) y por eso se resuelve como
  * una pista de formato, no como un FieldType nuevo.
+ *
+ * @api
  */
 enum FieldType: string
 {

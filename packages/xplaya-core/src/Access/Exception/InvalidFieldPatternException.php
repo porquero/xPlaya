@@ -18,6 +18,8 @@ namespace Xplaya\Core\Access\Exception;
  * implementación, no algo que un usuario final de un formulario vaya a
  * poder interpretar. Quien necesite saber el patrón exacto de un campo
  * puede consultarlo en /admin/schema.
+ *
+ * @api
  */
 final class InvalidFieldPatternException extends AccessException
 {

@@ -17,6 +17,8 @@ use Xplaya\Core\Access\Query\QueryCriteria;
  * payloads all use from now on. $column is a persistence-layer detail -
  * only Infrastructure/Persistence and this class itself should ever read
  * it. Nothing else in `core/` should hardcode a snake_case name again.
+ *
+ * @api
  */
 final class FieldDefinition
 {

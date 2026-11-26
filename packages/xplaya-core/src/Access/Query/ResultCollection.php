@@ -9,6 +9,8 @@ namespace Xplaya\Core\Access\Query;
  * (fields the actor cannot read simply do not appear in each row, they are
  * never returned as null) plus the unpaginated total, for
  * list UI.
+ *
+ * @api
  */
 final class ResultCollection
 {

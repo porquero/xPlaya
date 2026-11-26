@@ -8,6 +8,8 @@ namespace Xplaya\Core\Access\Query;
  * Filters/order/pagination requested by the caller for list() or
  * relate(). Always combined with AND alongside the ACL predicate - the
  * caller can never use this to widen its own access.
+ *
+ * @api
  */
 final class QueryCriteria
 {

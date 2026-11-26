@@ -10,6 +10,8 @@ namespace Xplaya\Core\Access\Exception;
  * FieldNotAllowedException on purpose: being unable to touch assignedUserId
  * at all and being unable to point it at THAT user are different failures,
  * and an administrator debugging a role needs to know which one happened.
+ *
+ * @api
  */
 final class AssignmentNotAllowedException extends AccessException
 {

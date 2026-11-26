@@ -9,6 +9,8 @@ namespace Xplaya\Core\Access\Exception;
  * Separate from AccessDeniedException on purpose: this is not
  * a row/field-scope denial, it is the role-level gate that view/anonymize
  * personal-data operations require before either even looks at a row.
+ *
+ * @api
  */
 final class DataPrivacyNotAllowedException extends AccessException
 {

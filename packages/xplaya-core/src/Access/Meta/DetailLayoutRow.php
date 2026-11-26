@@ -10,6 +10,8 @@ namespace Xplaya\Core\Access\Meta;
  * doceavos) sumen como máximo 12; quien escribe (Admin\SchemaSynchronizer::
  * setDetailLayout()) es quien lo exige, esta clase no valida nada por sí
  * misma.
+ *
+ * @api
  */
 final class DetailLayoutRow
 {

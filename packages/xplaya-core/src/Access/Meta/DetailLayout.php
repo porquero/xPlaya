@@ -26,6 +26,8 @@ namespace Xplaya\Core\Access\Meta;
  * un padre - misma forma, mismo fromStoredArray()/render, la única
  * diferencia es de dónde sale el fallback (fallbackFromFieldNames() en vez
  * de fallbackFrom(), ver ambas).
+ *
+ * @api
  */
 final class DetailLayout
 {

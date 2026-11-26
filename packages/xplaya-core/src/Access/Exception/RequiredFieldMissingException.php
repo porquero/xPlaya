@@ -15,6 +15,8 @@ namespace Xplaya\Core\Access\Exception;
  * EntityEditPageController ya usan para mostrar cualquier rechazo de
  * guardado, sin tocar esos controladores; y en la API externa,
  * ApiExceptionListener la mapea a 422 igual que a esas otras dos.
+ *
+ * @api
  */
 final class RequiredFieldMissingException extends AccessException
 {
