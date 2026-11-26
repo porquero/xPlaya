@@ -134,3 +134,26 @@ services:
         alias: Xplaya\Core\Admin\SystemSettingsAdministrator
         public: true
 
+    # Motor de reglas automaticas: el test de integracion necesita los dos
+    # gateways directamente, igual que SystemSettingGatewayInterface arriba.
+    Xplaya\Core\Access\Contract\AutomationRuleGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoAutomationRuleGateway
+        public: true
+
+    Xplaya\Core\Access\Contract\AutomationRunGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoAutomationRunGateway
+        public: true
+
+    # El actor "Sistema": el test de integracion necesita pedirlo por su
+    # contrato, igual que los gateways de arriba.
+    Xplaya\Core\Access\Contract\SystemActorProviderInterface:
+        alias: Xplaya\Core\Security\SystemActorProvider
+        public: true
+
+    # El test de integracion del ajuste atomico y del bloqueo de fila necesita
+    # el gateway de entidades directamente: ningun otro test lo toca sin pasar
+    # por DataAccess.
+    Xplaya\Core\Access\Contract\EntityGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway
+        public: true
+

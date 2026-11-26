@@ -24,6 +24,21 @@ interface EntityGatewayInterface
     public function fetchRow(string $table, string $id, ?QueryFragment $scope): ?array;
 
     /**
+     * fetchRow(), but the row stays locked (SELECT ... FOR UPDATE) until the
+     * surrounding transaction ends: any other transaction that tries to lock
+     * or write that row waits for this one.
+     *
+     * The lock is only worth something inside a transaction - outside one it
+     * is released as soon as the query returns. Rather than hand back a row
+     * that looks protected and is not, an implementation must refuse to run
+     * without an active transaction.
+     *
+     * @return array<string, mixed>|null Same as fetchRow().
+     * @throws \LogicException When no transaction is active.
+     */
+    public function fetchRowForUpdate(string $table, string $id, ?QueryFragment $scope): ?array;
+
+    /**
      * @param array<string, mixed> $filters Column => value, simple equality
      * @param array<string, string> $orderBy Column => 'asc'|'desc'
      * @param array<int, string> $searchColumns Columnas OR-LIKEadas entre si
@@ -86,6 +101,29 @@ interface EntityGatewayInterface
 
     /** @param array<string, mixed> $columns */
     public function update(string $table, string $id, array $columns): void;
+
+    /**
+     * Adds $delta (negative to subtract) to a numeric column in ONE statement:
+     * `column = column + delta`, evaluated by the database. It never reads
+     * the value and writes it back, so two callers adjusting the same row at
+     * the same time cannot overwrite each other - update() takes absolute
+     * values and cannot promise that.
+     *
+     * A NULL column counts as zero. $delta is a plain decimal number in a
+     * string ('10', '-2.5'), not a float, so that no precision is lost on
+     * the way. The column must be numeric; this method does not check it.
+     *
+     * $alsoSet are extra columns written by the same statement (for example
+     * the audit column of whoever made the change), so the adjustment and its
+     * bookkeeping can never be separated.
+     *
+     * @param array<string, mixed> $alsoSet Column => value
+     * @throws \InvalidArgumentException When $delta is not a plain decimal number.
+     * @throws \LogicException When the row does not exist or is soft-deleted:
+     *         an adjustment that silently does nothing would leave a caller
+     *         believing a balance moved when it did not.
+     */
+    public function adjustNumeric(string $table, string $id, string $column, string $delta, array $alsoSet = []): void;
 
     /** Soft delete: sets deleted = 1. Never a physical DELETE. */
     public function softDelete(string $table, string $id): void;

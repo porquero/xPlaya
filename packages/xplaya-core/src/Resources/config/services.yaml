@@ -158,6 +158,12 @@ services:
     Xplaya\Core\Security\UserContextFactory: ~
     Xplaya\Core\Security\XplayaVoter: ~
 
+    # El actor "Sistema": con el que corren las reglas automaticas. Se arma con
+    # constantes, sin tocar la base - ver el docblock de la clase.
+    Xplaya\Core\Security\SystemActorProvider: ~
+    Xplaya\Core\Access\Contract\SystemActorProviderInterface:
+        alias: Xplaya\Core\Security\SystemActorProvider
+
     # Credenciales de servicio. El gateway es el unico consumidor
     # de xplaya.pdo fuera del motor de permisos - ver ConnectionIsolationPass.
     Xplaya\Core\Infrastructure\Persistence\ServiceCredentialGateway:
@@ -336,6 +342,21 @@ services:
             $pdo: '@xplaya.pdo'
     Xplaya\Core\Access\Contract\ExecutedSetupPlanGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoExecutedSetupPlanGateway
+
+    # Motor de reglas automáticas: reglas y registro de ejecuciones. PDO
+    # directo, por la misma razón que el historial de Setup IA: tablas de
+    # forma fija, sin ACL de fila. Comparten el PDO de la conexión de DBAL, así
+    # que lo que escriben entra en la transacción del guardado en curso.
+    Xplaya\Core\Infrastructure\Persistence\PdoAutomationRuleGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\AutomationRuleGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoAutomationRuleGateway
+    Xplaya\Core\Infrastructure\Persistence\PdoAutomationRunGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\AutomationRunGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoAutomationRunGateway
 
     # #[AsMessageHandler] ya lo etiqueta via autoconfigure - se declara
     # igual, explicito, porque es el unico consumidor de un mensaje de

@@ -1057,3 +1057,85 @@ CREATE TABLE xplaya_setup_plan_run (
     PRIMARY KEY (id),
     KEY idx_setup_plan_run_executed_at (executed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ------------------------------------------------------------
+-- Motor de reglas automáticas. Una regla dice, para una entidad y un evento,
+-- qué condiciones se evalúan y qué acciones se ejecutan; el administrador
+-- decide si corre dentro de la transacción del guardado ('atomic') o justo
+-- después de confirmarlo ('eventual'). "conditions" y "actions" son JSON; su
+-- forma la define y valida el motor, no la base. "origin" distingue las reglas
+-- escritas a mano ('manual') de las que generó el agente de Setup IA
+-- ('setupIa'). Sin FK (regla 8).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_automation_rule (
+    id             VARCHAR(24)  NOT NULL,
+    name           VARCHAR(150) NOT NULL,
+    entity_name    VARCHAR(100) NOT NULL,
+    event          VARCHAR(30)  NOT NULL,
+    execution_mode VARCHAR(10)  NOT NULL DEFAULT 'atomic',
+    is_active      TINYINT(1)   NOT NULL DEFAULT 1,
+    conditions     JSON         NOT NULL,
+    actions        JSON         NOT NULL,
+    origin         VARCHAR(20)  NOT NULL DEFAULT 'manual',
+    sort_order     INT          NOT NULL DEFAULT 0,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted        TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_automation_rule_lookup (entity_name, event, is_active, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Registro de ejecuciones de reglas. Una fila por (regla, registro, clave de
+-- disparo): la clave única es lo que impide ejecutar dos veces el mismo
+-- disparo. "rule_name" es una copia del nombre al momento de ejecutar, para
+-- que el historial siga siendo legible aunque la regla se renombre o se
+-- borre. En modo atómico la fila se escribe dentro de la transacción del
+-- guardado, así que existe solo si el guardado se confirmó.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_automation_run (
+    id             VARCHAR(24)   NOT NULL,
+    rule_id        VARCHAR(24)   NOT NULL,
+    rule_name      VARCHAR(150)  NOT NULL,
+    entity_name    VARCHAR(100)  NOT NULL,
+    record_id      VARCHAR(24)   NOT NULL,
+    event          VARCHAR(30)   NOT NULL,
+    execution_mode VARCHAR(10)   NOT NULL,
+    trigger_key    VARCHAR(100)  NOT NULL,
+    status         VARCHAR(10)   NOT NULL DEFAULT 'running',
+    current_step   INT           NOT NULL DEFAULT 0,
+    error_message  VARCHAR(1000) NULL,
+    started_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at    DATETIME      NULL,
+    deleted        TINYINT(1)    NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_automation_run_trigger (rule_id, record_id, trigger_key),
+    KEY idx_automation_run_status (status, started_at),
+    KEY idx_automation_run_record (entity_name, record_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ------------------------------------------------------------
+-- El actor "Sistema": con el que corren las reglas automáticas. Un usuario de
+-- servicio sin contraseña ni token (nadie puede iniciar sesión con él), con un
+-- rol sintético que tiene acceso total a todas las entidades del catálogo y el
+-- permiso global de asignación. Va aquí y no en seed_demo.sql porque el motor lo
+-- necesita en toda instalación. Las entidades que se creen después reciben su
+-- acceso solas: el rol lleva grants_full_entity_access = 1. Debe ir AL FINAL,
+-- después de que todas las entidades estén en xplaya_entity_type.
+-- ------------------------------------------------------------
+INSERT INTO xplaya_user (id, name, email, user_type)
+VALUES ('user-system', 'Sistema', 'system@xplaya.invalid', 'service');
+
+INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access)
+VALUES ('role-system', 'Sistema', 'Rol del usuario Sistema, con el que corren las reglas automáticas. No se asigna a personas.', 1, 1);
+
+INSERT INTO xplaya_user_role (user_id, role_id) VALUES ('user-system', 'role-system');
+
+INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level)
+SELECT 'role-system', et.name, a.action, 'all'
+FROM xplaya_entity_type et
+JOIN (SELECT 'create' AS action UNION SELECT 'read' UNION SELECT 'edit' UNION SELECT 'delete') a ON 1=1;
+
+INSERT INTO xplaya_role_permission_global (role_id, permission, value) VALUES ('role-system', 'assignment', 'all');

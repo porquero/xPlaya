@@ -30,6 +30,27 @@ final class DbalEntityGateway implements EntityGatewayInterface
 
     public function fetchRow(string $table, string $id, ?QueryFragment $scope): ?array
     {
+        $row = $this->rowQuery($table, $id, $scope)->executeQuery()->fetchAssociative();
+
+        return $row === false ? null : $row;
+    }
+
+    public function fetchRowForUpdate(string $table, string $id, ?QueryFragment $scope): ?array
+    {
+        if (!$this->connection->isTransactionActive()) {
+            throw new \LogicException(
+                'fetchRowForUpdate() needs an open transaction: outside one, the row lock is released '
+                . 'as soon as the query returns and protects nothing.'
+            );
+        }
+
+        $row = $this->rowQuery($table, $id, $scope)->forUpdate()->executeQuery()->fetchAssociative();
+
+        return $row === false ? null : $row;
+    }
+
+    private function rowQuery(string $table, string $id, ?QueryFragment $scope): \Doctrine\DBAL\Query\QueryBuilder
+    {
         $qb = $this->connection->createQueryBuilder()
             ->select($table . '.*')
             ->from($table)
@@ -39,9 +60,7 @@ final class DbalEntityGateway implements EntityGatewayInterface
 
         $this->applyScope($qb, $scope);
 
-        $row = $qb->executeQuery()->fetchAssociative();
-
-        return $row === false ? null : $row;
+        return $qb;
     }
 
     public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset, array $searchColumns = [], ?string $searchTerm = null): array
@@ -183,6 +202,54 @@ final class DbalEntityGateway implements EntityGatewayInterface
         }
 
         return $columns;
+    }
+
+    public function adjustNumeric(string $table, string $id, string $column, string $delta, array $alsoSet = []): void
+    {
+        // The D modifier: without it, `$` also matches before a trailing
+        // newline, and "1\n" would pass for a plain number.
+        if (preg_match('/^[+-]?\d+(?:\.\d+)?$/D', $delta) !== 1) {
+            throw new \InvalidArgumentException(sprintf('"%s" is not a plain decimal number.', $delta));
+        }
+
+        $quotedColumn = $this->connection->quoteSingleIdentifier($column);
+
+        // The delta goes through CAST ... AS DECIMAL: a bare string operand is
+        // turned into a floating-point number by the database, which would
+        // lose exactly the precision a DECIMAL column exists to keep.
+        $assignments = [sprintf('%s = COALESCE(%s, 0) + CAST(:delta AS DECIMAL(38,10))', $quotedColumn, $quotedColumn)];
+        $params = ['delta' => $delta, 'recordId' => $id];
+
+        $i = 0;
+        foreach (self::castBooleansForStorage($alsoSet) as $extraColumn => $value) {
+            $placeholder = 'extra' . $i++;
+            $assignments[] = sprintf('%s = :%s', $this->connection->quoteSingleIdentifier((string) $extraColumn), $placeholder);
+            $params[$placeholder] = $value;
+        }
+
+        $quotedTable = $this->connection->quoteSingleIdentifier($table);
+        $affected = $this->connection->executeStatement(
+            sprintf('UPDATE %s SET %s WHERE id = :recordId AND deleted = 0', $quotedTable, implode(', ', $assignments)),
+            $params,
+        );
+
+        // Zero affected rows is ambiguous: a missing row, or a row that already
+        // held the value the statement would have written (a delta of zero).
+        if ($affected === 0 && !$this->rowExists($table, $id)) {
+            throw new \LogicException(sprintf('Cannot adjust "%s" on %s#%s: the row does not exist or is deleted.', $column, $table, $id));
+        }
+    }
+
+    private function rowExists(string $table, string $id): bool
+    {
+        return $this->connection->createQueryBuilder()
+            ->select('1')
+            ->from($table)
+            ->where('id = :recordId')
+            ->andWhere('deleted = 0')
+            ->setParameter('recordId', $id)
+            ->executeQuery()
+            ->fetchOne() !== false;
     }
 
     public function softDelete(string $table, string $id): void

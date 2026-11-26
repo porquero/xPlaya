@@ -218,6 +218,15 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // plans; small fixed-shape table, no row ACL, admin-only screens.
         'Xplaya\Core\Infrastructure\Persistence\PdoExecutedSetupPlanGateway'
             => 'Setup IA executed-plan history reads/writes',
+
+        // Read/write xplaya_automation_rule and xplaya_automation_run - the
+        // automation engine's rules and run log. Small fixed-shape tables, no
+        // row ACL; they share the DBAL connection's PDO on purpose, so what
+        // they write joins the transaction of the save that is running.
+        'Xplaya\Core\Infrastructure\Persistence\PdoAutomationRuleGateway'
+            => 'automation rules reads/writes',
+        'Xplaya\Core\Infrastructure\Persistence\PdoAutomationRunGateway'
+            => 'automation run log reads/writes',
     ];
 
     /** Service ids that represent a database handle. */
