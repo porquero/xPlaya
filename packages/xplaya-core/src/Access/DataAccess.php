@@ -20,6 +20,7 @@ use Xplaya\Core\Access\Contract\ScopeResolverInterface;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\ProtectedRecordException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -248,6 +249,10 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
     public function update(string $entityType, string $id, array $changes, UserContext $actor): void
     {
+        if (SystemRecords::isProtected($entityType, $id)) {
+            throw new ProtectedRecordException($entityType, $id);
+        }
+
         $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
 
@@ -458,6 +463,10 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
     public function delete(string $entityType, string $id, UserContext $actor): void
     {
+        if (SystemRecords::isProtected($entityType, $id)) {
+            throw new ProtectedRecordException($entityType, $id);
+        }
+
         $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Delete);
 

@@ -401,3 +401,19 @@ Vive en `Access/Automation/`, sin Symfony ni base de datos (ver §8 para el repa
 **Verificado:** 10 tests unitarios nuevos (`SetupPlanAutomationRuleTest`; suite unitaria 344 OK) y 2 de integración en `SetupPlanExecutorTest`: un plan que crea las entidades y la regla se ejecuta de punta a punta y la regla guardada rebaja stock de verdad; una regla que no calza con el esquema real falla su operación y no guarda nada. Suite de integración completa: 240 pruebas, los mismos 2 errores y 7 fallos de la línea base. `deptrac` 0 violaciones, `lint:container` OK.
 
 **Sin verificar:** un caso real con el agente (Claude u otro modelo) pidiendo una regla; que el prompt la use bien es lo que falta ver.
+
+### Paso 9 — Pantalla de administración y protección del actor Sistema (implementado; falta verlo en el navegador)
+
+- **Pantallas** (`ROLE_ADMIN`, menú Administración → "Reglas automáticas"):
+  - `/admin/automations`: lista de reglas con entidad, evento, modo, origen (Manual / Setup IA) y estado; activar o desactivar, editar, borrar.
+  - `/admin/automations/new` y `/{id}/edit`: nombre, entidad (no cambia al editar), evento, modo, y las condiciones y acciones **como JSON**, el mismo formato del plan de Setup IA. Un constructor visual podría venir después y tendría que producir ese mismo JSON. Si la regla se rechaza se muestra de nuevo lo escrito con **todos** los problemas, cada uno con su ruta.
+  - `/admin/automations/runs`: ejecuciones recientes, filtro por estado, y "Reintentar desde el paso N" en las eventuales fallidas que tienen instantánea.
+  - Activar una regla vuelve a validarla: si usa un campo que se borró, se rechaza con el motivo y sigue apagada.
+- **Protección del actor Sistema** (`Access\SystemRecords`, `ProtectedRecordException`): el usuario `user-system` y el rol `role-system` no se pueden editar ni borrar por `DataAccess` (CRUD genérico, API, borrado masivo), el usuario no admite contraseña, bandera de administrador, equipos ni roles, el rol no se puede asignar a una persona (pantalla de usuario y gateway), y los permisos del rol no se editan desde las pantallas de permisos. Un Sistema al que le quitaran permisos cambiaría en silencio lo que pueden hacer todas las reglas. La API traduce la excepción a 403.
+- **Menú:** fila nueva en `seed_demo.sql` y migración `83-reglas-automaticas-pantalla.sql`.
+
+**Hallazgo fuera de alcance, sin tocar:** 46 archivos del proyecto importan `Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException`, una clase que **no existe** (la real está en `Symfony\Component\Security\Core\Exception`). Con un token CSRF inválido esos controladores fallan con "class not found" en vez de un 403: igual rechazan la petición, pero con un error 500. Los controladores nuevos usan la clase correcta.
+
+**Verificado:** 7 tests de integración de la protección (`SystemRecordsProtectionTest`; desactivar el chequeo de `DataAccess` hace fallar uno) y 11 de las pantallas (`AutomationScreensTest`, manejando los controladores con peticiones reales: renderizado de lista, formulario y ejecuciones, crear, editar, rechazo con problemas y JSON inválido, CSRF, activar y desactivar, borrar, filtro y reintento). Suite de integración completa: 258 pruebas, los mismos 2 errores y 7 fallos de la línea base; suite unitaria 344 OK; `deptrac` 0; `lint:container` OK; `lint:twig` OK.
+
+**Sin verificar:** cómo se ven las pantallas en el navegador, y la migración de menú sobre una base existente.

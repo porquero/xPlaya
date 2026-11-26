@@ -359,3 +359,10 @@ INSERT INTO xplaya_menu_item
     (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
 VALUES
     ('menu-admin-setup-ia', 'menu-admin', 'route', NULL, 'xplaya_admin_setup_ia', 'xplaya_admin_setup_ia', 'Admin.setupIa', 'Setup IA', 'sparkles', 1, 1, 6);
+
+-- Reglas automaticas: la pantalla donde se crean, activan y reintentan
+-- (solo administradores). active_route_prefix cubre todas sus rutas.
+INSERT INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
+VALUES
+    ('menu-admin-automations', 'menu-admin', 'route', NULL, 'xplaya_admin_automations', 'xplaya_admin_automation', 'Admin.automations', 'Reglas automáticas', 'bolt', 1, 1, 7);

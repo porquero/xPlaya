@@ -7,10 +7,12 @@ namespace Xplaya\Core\Admin;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\RolePermissionAdminGatewayInterface;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Exception\ProtectedRecordException;
 use Xplaya\Core\Access\Permission\AccessLevel;
 use Xplaya\Core\Access\Permission\Action;
 use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Permission\GlobalPermissionValue;
+use Xplaya\Core\Access\SystemRecords;
 
 /**
  * The business logic behind `/admin/permissions` (B002): the
@@ -102,6 +104,7 @@ final class PermissionAdministrator
      */
     public function saveEntityPermissionMatrix(string $roleId, array $submitted): void
     {
+        $this->assertNotSystemRole($roleId);
         $writes = [];
 
         foreach ($submitted as $entityType => $actions) {
@@ -174,6 +177,7 @@ final class PermissionAdministrator
 
     public function setFieldException(string $roleId, string $entityType, string $field, bool $canRead, bool $canEdit): void
     {
+        $this->assertNotSystemRole($roleId);
         if (!$this->entities->has($entityType)) {
             throw new \LogicException(sprintf('Unknown entity "%s".', $entityType));
         }
@@ -194,6 +198,7 @@ final class PermissionAdministrator
 
     public function removeFieldException(string $roleId, string $entityType, string $field): void
     {
+        $this->assertNotSystemRole($roleId);
         if (!$this->entities->has($entityType)) {
             throw new \LogicException(sprintf('Unknown entity "%s".', $entityType));
         }
@@ -228,6 +233,7 @@ final class PermissionAdministrator
 
     public function setGlobalPermission(string $roleId, GlobalPermission $permission, GlobalPermissionValue $value): void
     {
+        $this->assertNotSystemRole($roleId);
         if (!in_array($value, $permission->allowedValues(), true)) {
             throw new \InvalidArgumentException(sprintf(
                 '"%s" no es un valor válido para "%s".',
@@ -241,6 +247,15 @@ final class PermissionAdministrator
 
     public function removeGlobalPermission(string $roleId, GlobalPermission $permission): void
     {
+        $this->assertNotSystemRole($roleId);
         $this->gateway->removeGlobalPermission($roleId, $permission->value);
+    }
+
+    /** The permissions of the Sistema role are what every automation can do: nobody edits them from a screen. */
+    private function assertNotSystemRole(string $roleId): void
+    {
+        if ($roleId === SystemRecords::ROLE_ID) {
+            throw new ProtectedRecordException('Role', $roleId);
+        }
     }
 }

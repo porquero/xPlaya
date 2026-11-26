@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Infrastructure\Persistence;
 
+use Xplaya\Core\Access\Exception\ProtectedRecordException;
+use Xplaya\Core\Access\SystemRecords;
 use PDO;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Meta\TableNaming;
@@ -16,6 +18,14 @@ use Xplaya\Core\Access\Meta\TableNaming;
  */
 final class HumanUserGateway implements HumanUserGatewayInterface
 {
+    /** The Sistema user is what every automation acts as: nobody changes its password, teams or roles. */
+    private function assertNotSystemUser(string $userId): void
+    {
+        if ($userId === SystemRecords::USER_ID) {
+            throw new ProtectedRecordException('User', $userId);
+        }
+    }
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly TableNaming $naming = new TableNaming(),
@@ -78,6 +88,7 @@ final class HumanUserGateway implements HumanUserGatewayInterface
 
     public function updatePasswordHash(string $userId, string $passwordHash): void
     {
+        $this->assertNotSystemUser($userId);
         $stmt = $this->pdo->prepare(
             "UPDATE {$this->naming->physical('user')}
              SET password_hash = :passwordHash
@@ -88,6 +99,7 @@ final class HumanUserGateway implements HumanUserGatewayInterface
 
     public function setAdmin(string $userId, bool $isAdmin): void
     {
+        $this->assertNotSystemUser($userId);
         $stmt = $this->pdo->prepare(
             "UPDATE {$this->naming->physical('user')}
              SET is_admin = :isAdmin
@@ -112,6 +124,7 @@ final class HumanUserGateway implements HumanUserGatewayInterface
      */
     public function replaceUserTeams(string $userId, array $teamIds): void
     {
+        $this->assertNotSystemUser($userId);
         $this->pdo->beginTransaction();
 
         try {
@@ -171,6 +184,11 @@ final class HumanUserGateway implements HumanUserGatewayInterface
      */
     public function replaceUserRoles(string $userId, array $roleIds): void
     {
+        $this->assertNotSystemUser($userId);
+        if (in_array(SystemRecords::ROLE_ID, $roleIds, true)) {
+            throw new ProtectedRecordException('Role', SystemRecords::ROLE_ID);
+        }
+
         $this->pdo->beginTransaction();
 
         try {

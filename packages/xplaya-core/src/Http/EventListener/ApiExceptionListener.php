@@ -15,6 +15,7 @@ use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Exception\InvalidEnumValueException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
 use Xplaya\Core\Access\Exception\AutomationRuleException;
+use Xplaya\Core\Access\Exception\ProtectedRecordException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
@@ -56,7 +57,8 @@ final class ApiExceptionListener implements EventSubscriberInterface
     private function statusFor(\Throwable $e): ?int
     {
         return match (true) {
-            $e instanceof AccessDeniedException => 403,
+            $e instanceof AccessDeniedException,
+            $e instanceof ProtectedRecordException => 403,
             $e instanceof UnknownEntityException => 404,
             $e instanceof FieldNotAllowedException,
             $e instanceof AssignmentNotAllowedException,

@@ -6,6 +6,7 @@ namespace Xplaya\Core\Security;
 
 use Xplaya\Core\Access\Contract\SystemActorProviderInterface;
 use Xplaya\Core\Access\Permission\UserType;
+use Xplaya\Core\Access\SystemRecords;
 use Xplaya\Core\Access\UserContext;
 
 /**
@@ -23,8 +24,8 @@ use Xplaya\Core\Access\UserContext;
  */
 final class SystemActorProvider implements SystemActorProviderInterface
 {
-    public const USER_ID = 'user-system';
-    public const ROLE_ID = 'role-system';
+    public const USER_ID = SystemRecords::USER_ID;
+    public const ROLE_ID = SystemRecords::ROLE_ID;
 
     public function actor(): UserContext
     {

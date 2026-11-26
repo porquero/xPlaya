@@ -1,0 +1,103 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ existing ? 'Editar regla' : 'Nueva regla' }} · Reglas automáticas — xPlaya{% endblock %}
+
+{% block page_title %}{{ existing ? 'Editar regla automática' : 'Nueva regla automática' }}{% endblock %}
+
+{% block content %}
+    {% if issues %}
+        <div class="alert alert-danger" role="alert">
+            <strong>La regla no se guardó:</strong>
+            <ul class="mb-0">
+                {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <form method="post" action="{{ existing ? path('xplaya_admin_automation_edit', { id: existing.id }) : path('xplaya_admin_automation_new') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_automation_form') }}">
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="rule-name" class="form-label required">Nombre</label>
+                        <input id="rule-name" type="text" name="name" class="form-control" maxlength="150" value="{{ form.name }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="rule-entity" class="form-label required">Entidad</label>
+                        {% if existing %}
+                            <input id="rule-entity" type="text" class="form-control" value="{{ form.entityName }}" disabled>
+                            <small class="form-hint">La entidad de una regla no cambia: sus condiciones y acciones se refieren a los campos de esa entidad. Para otra entidad, crea otra regla.</small>
+                        {% else %}
+                            <select id="rule-entity" name="entityName" class="form-select" required>
+                                <option value="">— Elige una entidad —</option>
+                                {% for entityName in entityNames %}
+                                    <option value="{{ entityName }}" {% if entityName == form.entityName %}selected{% endif %}>{{ label(entityName) }} ({{ entityName }})</option>
+                                {% endfor %}
+                            </select>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="rule-event" class="form-label required">Cuándo corre</label>
+                        <select id="rule-event" name="event" class="form-select" required>
+                            {% set eventLabels = {
+                                afterCreate: 'Después de crear',
+                                afterUpdate: 'Después de modificar',
+                                afterCreateOrUpdate: 'Después de crear o modificar',
+                                afterDelete: 'Después de borrar'
+                            } %}
+                            {% for event in events %}
+                                <option value="{{ event }}" {% if event == form.event %}selected{% endif %}>{{ eventLabels[event] }} ({{ event }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="rule-mode" class="form-label required">Modo de ejecución</label>
+                        <select id="rule-mode" name="executionMode" class="form-select" required>
+                            <option value="atomic" {% if form.executionMode == 'atomic' %}selected{% endif %}>Atómica: dentro del guardado; si falla, se deshace todo</option>
+                            <option value="eventual" {% if form.executionMode == 'eventual' %}selected{% endif %}>Eventual: después de guardar; si falla, el registro queda guardado</option>
+                        </select>
+                        <small class="form-hint">Para datos que deben cuadrar entre entidades (stock, saldos) usa atómica.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Condiciones</h3></div>
+            <div class="card-body">
+                <textarea name="conditions" class="form-control font-monospace" rows="8" spellcheck="false" aria-label="Condiciones en JSON">{{ form.conditions }}</textarea>
+                <small class="form-hint d-block mt-2">
+                    Lista JSON; todas deben cumplirse (puede ir vacía: <code>[]</code>).
+                    Ejemplo: <code>{"field": "estado", "operator": "equals", "value": "Pagada"}</code>.
+                    Operadores: equals, notEquals, empty, notEmpty, changed, notChanged, was, wasNot, y
+                    <code>{"operator": "formula", "expression": "total &gt; 1000"}</code>.
+                    Para que algo ocurra una sola vez al pasar a un estado, combina <code>equals</code> con <code>changed</code>.
+                </small>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Acciones</h3></div>
+            <div class="card-body">
+                <textarea name="actions" class="form-control font-monospace" rows="16" spellcheck="false" aria-label="Acciones en JSON">{{ form.actions }}</textarea>
+                <small class="form-hint d-block mt-2">
+                    Lista JSON, en orden, al menos una. Tipos: <code>createRecord</code> (crea un registro),
+                    <code>updateRecord</code> (asigna campos, en este registro o en los de una relación),
+                    <code>adjustField</code> (suma o resta a un campo numérico, <code>"by": "-cantidad"</code>) y
+                    <code>forEachRelated</code> (repite acciones por cada registro de una relación).
+                    Cada asignación lleva <code>"value"</code> (literal) o <code>"formula"</code> (expresión), nunca las dos.
+                    En las fórmulas, <code>previous('campo')</code> es el valor antes de este guardado.
+                </small>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Guardar</button>
+            <a href="{{ path('xplaya_admin_automations') }}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
+{% endblock %}

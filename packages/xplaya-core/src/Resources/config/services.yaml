@@ -534,6 +534,15 @@ services:
     Xplaya\Core\Http\Controller\PermissionGlobalSaveController: ~
     Xplaya\Core\Http\Controller\PermissionFieldExceptionsPageController: ~
 
+    # Reglas automaticas: lista, alta/edicion, activar, borrar, ejecuciones
+    # y reintento - todo detras de ROLE_ADMIN.
+    Xplaya\Core\Http\Controller\AutomationListPageController: ~
+    Xplaya\Core\Http\Controller\AutomationFormPageController: ~
+    Xplaya\Core\Http\Controller\AutomationToggleController: ~
+    Xplaya\Core\Http\Controller\AutomationDeleteController: ~
+    Xplaya\Core\Http\Controller\AutomationRunsPageController: ~
+    Xplaya\Core\Http\Controller\AutomationRetryController: ~
+
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
 
     # ------------------------------------------------------------------

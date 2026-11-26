@@ -1,0 +1,88 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Ejecuciones · Reglas automáticas — xPlaya{% endblock %}
+
+{% block page_title %}Ejecuciones de reglas automáticas{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_automations') }}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left"></i>
+        Reglas
+    </a>
+{% endblock %}
+
+{% block content %}
+    {% set statusLabels = { running: 'En curso', done: 'Hecha', failed: 'Falló' } %}
+
+    <div class="mb-3">
+        <div class="btn-group" role="group" aria-label="Filtrar por estado">
+            <a href="{{ path('xplaya_admin_automation_runs') }}" class="btn btn-sm {{ status is null ? 'btn-primary' : 'btn-outline-secondary' }}">Todas</a>
+            {% for s in statuses %}
+                <a href="{{ path('xplaya_admin_automation_runs', { status: s }) }}" class="btn btn-sm {{ status == s ? 'btn-primary' : 'btn-outline-secondary' }}">{{ statusLabels[s] }}</a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>Cuándo</th>
+                        <th>Regla</th>
+                        <th>Registro</th>
+                        <th>Modo</th>
+                        <th>Estado</th>
+                        <th>Detalle</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for run in runs %}
+                        <tr>
+                            <td class="text-nowrap">{{ run.startedAt }}</td>
+                            <td>{{ run.ruleName }}</td>
+                            <td><a href="{{ path('xplaya_entity_detail', { type: run.entityName, id: run.recordId }) }}">{{ run.entityName }}</a></td>
+                            <td>{{ run.executionMode == 'atomic' ? 'Atómica' : 'Eventual' }}</td>
+                            <td>
+                                {% if run.status == 'done' %}
+                                    <span class="badge bg-green-lt">{{ statusLabels[run.status] }}</span>
+                                {% elseif run.status == 'failed' %}
+                                    <span class="badge bg-red-lt">{{ statusLabels[run.status] }}</span>
+                                {% else %}
+                                    <span class="badge bg-yellow-lt">{{ statusLabels[run.status] }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if run.status == 'failed' %}
+                                    <span class="text-danger">Paso {{ run.currentStep }}: {{ run.errorMessage }}</span>
+                                {% elseif run.status == 'done' %}
+                                    <span class="text-secondary">{{ run.currentStep }} paso(s)</span>
+                                {% else %}
+                                    <span class="text-secondary">Paso {{ run.currentStep }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if run.status == 'failed' and run.executionMode == 'eventual' and run.snapshot is not null %}
+                                    <form method="post" action="{{ path('xplaya_admin_automation_retry', { id: run.id }) }}" class="d-inline">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_automation_retry') }}">
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">Reintentar desde el paso {{ run.currentStep > 0 ? run.currentStep : 1 }}</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty">
+                                    <p class="empty-title">Sin ejecuciones</p>
+                                    <p class="empty-subtitle text-secondary">Una ejecución se registra cada vez que una regla cumple sus condiciones.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

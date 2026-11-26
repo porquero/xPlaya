@@ -31,6 +31,7 @@ use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\SystemRecords;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\EntityFormFields;
@@ -271,6 +272,12 @@ final class EntityEditPageController
     {
         if (!$this->authorizationChecker->isGranted('ROLE_ADMIN')) {
             throw new AccessDeniedException('Solo un administrador puede cambiar la contraseña o los equipos de un usuario.');
+        }
+
+        // The Sistema user and role are off limits from every screen (see SystemRecords).
+        $roleIdsSubmitted = array_map('strval', $request->request->all('_roleIds'));
+        if (SystemRecords::isProtected('User', $userId) || in_array(SystemRecords::ROLE_ID, $roleIdsSubmitted, true)) {
+            throw new AccessDeniedException('El usuario y el rol "Sistema" no se pueden modificar ni asignar.');
         }
 
         $notices = [];
