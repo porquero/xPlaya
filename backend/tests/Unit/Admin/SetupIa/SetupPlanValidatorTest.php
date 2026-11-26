@@ -114,7 +114,7 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertTrue($parsed->isValid(), 'el plan de prueba debe pasar el parser: ' . json_encode(array_map(static fn (PlanIssue $i): array => $i->toArray(), $parsed->issues), JSON_UNESCAPED_UNICODE));
         self::assertNotNull($parsed->plan);
 
-        return (new SetupPlanValidator($this->formulas))->validate($parsed->plan, $snapshot ?? self::snapshot());
+        return (new SetupPlanValidator($this->formulas, RealExpressions::make()))->validate($parsed->plan, $snapshot ?? self::snapshot());
     }
 
     /**
@@ -490,7 +490,7 @@ final class SetupPlanValidatorTest extends TestCase
 
         $snapshot = $reservedTables === [] ? self::snapshot() : SchemaSnapshot::fromEntities(array_values(self::snapshot()->entities()), true, $reservedTables);
 
-        return (new SetupPlanValidator($this->formulas))->validate($parsed->plan, $snapshot);
+        return (new SetupPlanValidator($this->formulas, RealExpressions::make()))->validate($parsed->plan, $snapshot);
     }
 
     public function testButcherSampleIsValidOnACleanSchema(): void
@@ -526,7 +526,7 @@ final class SetupPlanValidatorTest extends TestCase
         ], JSON_THROW_ON_ERROR));
         self::assertNotNull($parsed->plan);
 
-        $issues = (new SetupPlanValidator($this->formulas))->validate($parsed->plan, $snapshot);
+        $issues = (new SetupPlanValidator($this->formulas, RealExpressions::make()))->validate($parsed->plan, $snapshot);
 
         self::assertSame(['op1:V7'], array_map(static fn (PlanIssue $i): string => ($i->operationId ?? '-') . ':' . $i->code, $issues), self::messages($issues));
     }
@@ -557,7 +557,7 @@ final class SetupPlanValidatorTest extends TestCase
         $parsed = (new SetupPlanParser())->parse(json_encode($plan, JSON_THROW_ON_ERROR));
         self::assertNotNull($parsed->plan, 'el plan de prueba debe pasar el parser');
 
-        return (new SetupPlanValidator($this->formulas))->validate($parsed->plan, self::snapshot());
+        return (new SetupPlanValidator($this->formulas, RealExpressions::make()))->validate($parsed->plan, self::snapshot());
     }
 
     public function testEntitiesCreatedByThePlanCanJoinTheModule(): void

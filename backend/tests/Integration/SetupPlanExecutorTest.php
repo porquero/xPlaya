@@ -152,6 +152,69 @@ final class SetupPlanExecutorTest extends KernelTestCase
         self::assertNotNull($proveedor->relation('productos'));
     }
 
+    /** @return array<int, array{0: string, 1: string, 2: array<string, mixed>}> */
+    private function salesWithRuleOps(): array
+    {
+        return [
+            ['op1', 'createEntity', ['name' => 'Producto', 'table' => 'producto']],
+            ['op2', 'addField', ['entity' => 'Producto', 'name' => 'stock', 'column' => 'stock', 'type' => 'decimal']],
+            ['op3', 'createEntity', ['name' => 'Venta', 'table' => 'venta']],
+            ['op4', 'addField', ['entity' => 'Venta', 'name' => 'estado', 'column' => 'estado', 'type' => 'string']],
+            ['op5', 'createEntity', ['name' => 'Linea', 'table' => 'linea']],
+            ['op6', 'addField', ['entity' => 'Linea', 'name' => 'cantidad', 'column' => 'cantidad', 'type' => 'decimal']],
+            ['op7', 'createRelation', ['manyEntity' => 'Linea', 'oneEntity' => 'Venta', 'belongsToName' => 'venta', 'hasManyName' => 'lineas', 'fkColumn' => 'venta_id']],
+            ['op8', 'createRelation', ['manyEntity' => 'Linea', 'oneEntity' => 'Producto', 'belongsToName' => 'producto', 'hasManyName' => 'lineas', 'fkColumn' => 'producto_id']],
+            ['op9', 'addAutomationRule', [
+                'entity' => 'Venta',
+                'name' => 'Venta pagada rebaja stock',
+                'event' => 'afterUpdate',
+                'conditions' => [
+                    ['field' => 'estado', 'operator' => 'equals', 'value' => 'Pagada'],
+                    ['field' => 'estado', 'operator' => 'changed'],
+                ],
+                'actions' => [
+                    ['type' => 'forEachRelated', 'relation' => 'lineas', 'actions' => [
+                        ['type' => 'adjustField', 'relation' => 'producto', 'field' => 'stock', 'by' => '-cantidad'],
+                    ]],
+                ],
+            ]],
+        ];
+    }
+
+    public function test_a_plan_that_creates_the_entities_and_the_rule_runs_and_the_rule_works(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan($this->salesWithRuleOps())));
+
+        self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
+
+        $rule = $this->connection->fetchAssociative('SELECT name, entity_name, event, execution_mode, origin, is_active FROM xplaya_automation_rule');
+        self::assertSame(['Venta pagada rebaja stock', 'Venta', 'afterUpdate', 'atomic', 'setupIa', 1], [
+            $rule['name'], $rule['entity_name'], $rule['event'], $rule['execution_mode'], $rule['origin'], (int) $rule['is_active'],
+        ]);
+
+        $dataAccess = self::getContainer()->get(\Xplaya\Core\Access\Contract\DataAccessInterface::class);
+        $user = new \Xplaya\Core\Access\UserContext('user-camila', ['role-admin'], [], \Xplaya\Core\Access\Permission\UserType::Regular);
+        $product = $dataAccess->create('Producto', ['name' => 'Pan', 'stock' => 10], $user);
+        $sale = $dataAccess->create('Venta', ['name' => 'V1', 'estado' => 'Borrador'], $user);
+        $dataAccess->create('Linea', ['name' => 'L1', 'cantidad' => 4, 'ventaId' => $sale, 'productoId' => $product], $user);
+
+        $dataAccess->update('Venta', $sale, ['estado' => 'Pagada'], $user);
+
+        self::assertEqualsWithDelta(6.0, (float) $this->connection->fetchOne('SELECT stock FROM xplaya_producto WHERE id = ?', [$product]), 0.0001);
+    }
+
+    public function test_a_rule_that_does_not_fit_the_real_schema_fails_its_operation_and_saves_nothing(): void
+    {
+        $ops = $this->salesWithRuleOps();
+        $ops[8][2]['actions'][0]['actions'][0]['field'] = 'existencias';
+
+        $run = $this->runToEnd(new PlanRun($this->plan($ops)));
+
+        self::assertSame('op9', $run->failure()?->operationId);
+        self::assertStringContainsString('existencias', (string) $run->failure()?->message);
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM xplaya_automation_rule'));
+    }
+
     public function test_failing_operation_stops_and_keeps_what_was_applied(): void
     {
         $ops = $this->butcherShopOps();

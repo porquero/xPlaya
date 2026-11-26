@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Admin\SetupIa;
 
+use Xplaya\Core\Access\Automation\AutomationMode;
+use Xplaya\Core\Access\Automation\AutomationRuleParser;
+use Xplaya\Core\Access\Automation\AutomationRuleValidator;
+use Xplaya\Core\Access\Automation\InvalidAutomationRuleException;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -77,8 +83,11 @@ final class SetupPlanValidator
     /** @var array{name: string, icon: string}|null */
     private ?array $module = null;
 
-    public function __construct(private readonly FormulaEvaluatorInterface $formulas)
-    {
+    public function __construct(
+        private readonly FormulaEvaluatorInterface $formulas,
+        private readonly ExpressionEvaluatorInterface $expressions,
+        private readonly AutomationRuleParser $ruleParser = new AutomationRuleParser(),
+    ) {
     }
 
     /** @return array<int, PlanIssue> */
@@ -126,6 +135,7 @@ final class SetupPlanValidator
                 'createOneToOneRelation' => $this->createRelation($op, $sim, true),
                 'createManyToManyRelation' => $this->createManyToMany($op, $sim),
                 'setEntityFormula' => $this->setEntityFormula($op, $sim),
+                'addAutomationRule' => $this->addAutomationRule($op, $sim),
                 'setListColumns', 'setSmallListColumns' => $this->listColumns($op, $sim),
                 'setDetailLayout', 'setSmallDetailLayout' => $this->detailLayout($op, $sim),
                 'addEntityToModule' => $this->addEntityToModule($op, $sim),
@@ -578,6 +588,73 @@ final class SetupPlanValidator
     }
 
     /** EntityMeta mínimo con el estado simulado, solo para que el evaluador parsee el script. */
+    // ------------------------------------------------------------ reglas automáticas
+
+    private function addAutomationRule(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $event = $op->string('event');
+        $mode = $op->args['executionMode'] ?? 'atomic';
+
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+
+        if (!is_string($mode) || AutomationMode::tryFrom($mode) === null) {
+            $this->fail($op, 'V17', sprintf('"executionMode" ("%s") no es un modo válido (atomic, eventual).', is_string($mode) ? $mode : get_debug_type($mode)));
+
+            return;
+        }
+
+        if (trim($op->string('name')) === '') {
+            $this->fail($op, 'V17', '"name" no puede estar vacío.');
+
+            return;
+        }
+
+        // Shape first, then the schema as the plan would have left it.
+        try {
+            [$conditions, $actions] = $this->ruleParser->parseDefinition($op->args['conditions'] ?? null, $op->args['actions'] ?? null);
+
+            $metas = new class ($this, $sim) implements EntityMetaProviderInterface {
+                public function __construct(private readonly SetupPlanValidator $validator, private readonly SimulatedSchema $sim)
+                {
+                }
+
+                public function get(string $entityType): EntityMeta
+                {
+                    return $this->validator->metaOf($this->sim, $entityType);
+                }
+
+                public function has(string $entityType): bool
+                {
+                    return $this->sim->has($entityType);
+                }
+
+                public function all(): array
+                {
+                    return [];
+                }
+
+                public function invalidate(): void
+                {
+                }
+            };
+
+            (new AutomationRuleValidator($metas, $this->expressions))->validate($entity, $event, AutomationMode::from($mode), $conditions, $actions);
+        } catch (InvalidAutomationRuleException $e) {
+            foreach ($e->issues as $issue) {
+                $this->fail($op, 'V17', $issue);
+            }
+        }
+    }
+
+    /** The entity as the plan would leave it; public only so the validator of rules can ask for it. */
+    public function metaOf(SimulatedSchema $sim, string $entity): EntityMeta
+    {
+        return $this->syntheticMeta($sim, $entity);
+    }
+
     private function syntheticMeta(SimulatedSchema $sim, string $entity): EntityMeta
     {
         $fields = [];
@@ -597,6 +674,7 @@ final class SetupPlanValidator
                 format: $format,
                 enumOptions: $options,
                 enumSourceEntity: $field['enumSource'] ?? null,
+                computed: (bool) ($field['computed'] ?? false),
             );
         }
 

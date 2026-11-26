@@ -82,7 +82,7 @@ final class AiPlanGeneratorTest extends TestCase
             }
         };
 
-        return new AiPlanGenerator($completion, $source, new SetupPlanParser(), new SetupPlanValidator($formulas), SetupPlanPrompt::fromResources());
+        return new AiPlanGenerator($completion, $source, new SetupPlanParser(), new SetupPlanValidator($formulas, RealExpressions::make()), SetupPlanPrompt::fromResources());
     }
 
     public function test_a_valid_first_reply_is_returned_without_retrying(): void

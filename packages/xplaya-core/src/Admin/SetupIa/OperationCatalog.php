@@ -67,6 +67,10 @@ final class OperationCatalog
             'required' => ['entity' => 'string', 'script' => 'string'],
             'optional' => [],
         ],
+        'addAutomationRule' => [
+            'required' => ['entity' => 'string', 'name' => 'string', 'event' => 'string', 'conditions' => 'list', 'actions' => 'list'],
+            'optional' => ['executionMode' => 'string'],
+        ],
         'setListColumns' => [
             'required' => ['entity' => 'string', 'columns' => 'list'],
             'optional' => ['widths' => 'map'],

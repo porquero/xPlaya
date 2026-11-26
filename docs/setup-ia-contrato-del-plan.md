@@ -76,6 +76,7 @@ La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son 
 | `createOneToOneRelation` | los mismos que `createRelation` | Relación uno a uno |
 | `createManyToManyRelation` | `entityA`, `nameOnA`, `entityB`, `nameOnB`, `viaTable` | Relación muchos a muchos con tabla puente |
 | `setEntityFormula` | `entity`, `script` | Guarda la fórmula de la entidad (una línea `campo: expresión` por campo) |
+| `addAutomationRule` | `entity`, `name`, `event`, `conditions`, `actions`, `executionMode?` (`atomic`) | Crea una regla automática (origen `setupIa`) que corre al crear, modificar o borrar un registro; ver docs/83 |
 | `setListColumns` | `entity`, `columns`, `widths?` | Columnas del listado |
 | `setSmallListColumns` | `entity`, `columns`, `widths?` | Columnas de la tabla compacta del hijo |
 | `setDetailLayout` | `entity`, `rows` | Distribución del detalle y el formulario |
@@ -114,6 +115,10 @@ Se corren al recibir el plan y de nuevo después de cada edición del usuario. C
 **Fórmulas**
 
 - V13. Cada línea tiene la forma `campo: expresión`; el campo destino existe y no es interno; la expresión compila (se reutiliza el validador de fórmulas que ya existe en xPlaya); `related('x')` apunta a una relación del lado "muchos" o a un campo Lista con entidad fuente.
+
+**Reglas automáticas**
+
+- V17. La regla se valida contra el esquema simulado del plan: la entidad y lo que nombra deben existir en ese punto; `event` y `executionMode` válidos; la forma de `conditions` y `actions` es la del motor; los campos, relaciones y fórmulas existen y compilan; un campo que se suma o resta es numérico; una regla eventual de borrado solo crea registros. Los problemas salen todos juntos, cada uno con su ruta (`actions[0].field: ...`).
 
 **Vistas**
 
