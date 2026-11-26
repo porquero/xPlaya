@@ -14,6 +14,8 @@ use Xplaya\Core\Access\UserContext;
  * the engine's - which is what keeps UserContext free of any Symfony
  * dependency, and keeps it explicit rather than ambient:
  * a UserContext is built once and passed by hand from there on.
+ *
+ * @api
  */
 final class UserContextFactory
 {
