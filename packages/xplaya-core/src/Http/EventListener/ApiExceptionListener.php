@@ -14,6 +14,7 @@ use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Exception\InvalidEnumValueException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
+use Xplaya\Core\Access\Exception\AutomationRuleException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
@@ -69,7 +70,9 @@ final class ApiExceptionListener implements EventSubscriberInterface
             // RequiredFieldMissingException de al lado).
             $e instanceof InvalidFieldFormatException,
             $e instanceof InvalidEnumValueException,
-            $e instanceof RequiredFieldMissingException => 422,
+            $e instanceof RequiredFieldMissingException,
+            // An atomic rule failed: the save was undone with it.
+            $e instanceof AutomationRuleException => 422,
             $e instanceof \JsonException => 400,
             // A relate() with an unknown relation name, or "teams" sent as
             // something other than an array - both DataAccess's own input

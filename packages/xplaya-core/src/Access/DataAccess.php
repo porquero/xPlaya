@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access;
 
+use Xplaya\Core\Access\Automation\AutomationMode;
+use Xplaya\Core\Access\Automation\ChangeKind;
+use Xplaya\Core\Access\Automation\RecordChange;
+use Xplaya\Core\Access\Contract\AutomationEngineInterface;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Contract\NumericAdjusterInterface;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\FieldSecurityInterface;
@@ -17,6 +22,7 @@ use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\JunctionNaming;
 use Xplaya\Core\Access\Meta\RelationDefinition;
@@ -58,7 +64,7 @@ use Xplaya\Core\Access\UserContext;
  * FieldDefinition with no column behind it, which would corrupt the field
  * model for no gain: the subset rule is the binding constraint either way.
  */
-final class DataAccess implements DataAccessInterface
+final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 {
     private const TEAMS_KEY = 'teams';
 
@@ -73,6 +79,7 @@ final class DataAccess implements DataAccessInterface
         private readonly IdGeneratorInterface $ids,
         private readonly FormulaEvaluatorInterface $formulas,
         private readonly TableNaming $naming = new TableNaming(),
+        private readonly ?AutomationEngineInterface $automation = null,
     ) {
     }
 
@@ -224,6 +231,15 @@ final class DataAccess implements DataAccessInterface
                 $this->gateway->replaceTeams($entityType, $id, $teams);
             }
 
+            // Atomic rules run inside this transaction: if one fails, the
+            // record that triggered it is not created either.
+            if ($this->automation?->handles($entityType, ChangeKind::Created, AutomationMode::Atomic)) {
+                $this->automation->run(
+                    new RecordChange($entityType, $id, ChangeKind::Created, null, $this->currentRecord($meta, $id), $this->ids->generate()),
+                    AutomationMode::Atomic,
+                );
+            }
+
             return $id;
         });
     }
@@ -266,13 +282,92 @@ final class DataAccess implements DataAccessInterface
         // mas lo que la formula agregue) llega a gateway->update().
         $columns = $this->applyComputedFields($meta, $columns, [...$row, ...$columns]);
 
-        $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType): void {
+        $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType, $row): void {
             $this->gateway->update($meta->table, $id, $columns);
 
             if ($teams !== null) {
                 $this->gateway->replaceTeams($entityType, $id, $teams);
             }
+
+            if ($this->automation?->handles($entityType, ChangeKind::Updated, AutomationMode::Atomic)) {
+                $this->automation->run(
+                    new RecordChange(
+                        $entityType,
+                        $id,
+                        ChangeKind::Updated,
+                        $this->logicalRecordFrom($meta, $row) + ['id' => $id],
+                        $this->currentRecord($meta, $id),
+                        $this->ids->generate(),
+                    ),
+                    AutomationMode::Atomic,
+                );
+            }
         });
+    }
+
+    /**
+     * Adds $delta to a numeric field in one statement the database evaluates,
+     * so two adjustments of the same row at once cannot overwrite each other.
+     * The permission engine applies as for update(): Edit on the row, and the
+     * field must be editable by the actor. The entity's own formula runs again
+     * on the adjusted value so computed fields stay in step. It does not start
+     * automation rules: this is the write path the rules themselves use.
+     */
+    public function adjustNumeric(string $entityType, string $id, string $field, string $delta, UserContext $actor): void
+    {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
+
+        $definition = $meta->fieldByLogicalName($field);
+        if ($definition === null) {
+            throw new FieldNotAllowedException($entityType, $field);
+        }
+
+        $this->gateway->transactional(function () use ($meta, $predicate, $actor, $entityType, $id, $field, $delta, $definition): void {
+            $row = $this->gateway->fetchRowForUpdate($meta->table, $id, $predicate->where);
+            if ($row === null) {
+                throw new AccessDeniedException($entityType, Action::Edit, $id);
+            }
+
+            $roles = $this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Edit, $row);
+            if ($roles === []) {
+                throw new AccessDeniedException($entityType, Action::Edit, $id);
+            }
+
+            if (!in_array($field, $this->fieldSecurity->editableFields($roles, $entityType), true)) {
+                throw new FieldNotAllowedException($entityType, $field);
+            }
+
+            if ($definition->type !== FieldType::Int && $definition->type !== FieldType::Decimal) {
+                throw new \InvalidArgumentException(sprintf("Field '%s' of '%s' is not numeric.", $field, $entityType));
+            }
+
+            $audit = $meta->fieldByLogicalName('modifiedById') !== null ? ['modified_by_id' => $actor->userId] : [];
+            $this->gateway->adjustNumeric($meta->table, $id, $definition->column, $delta, $audit);
+
+            if ($meta->formula !== null) {
+                $fresh = $this->gateway->fetchRowForUpdate($meta->table, $id, null) ?? $row;
+                $computed = $this->applyComputedFields($meta, [], $fresh);
+                if ($computed !== []) {
+                    $this->gateway->update($meta->table, $id, $computed);
+                }
+            }
+        });
+    }
+
+    /**
+     * The record as it is right now, unmasked, in logical names: what the
+     * automation engine receives. Read inside the save's own transaction, so
+     * it sees what that save just wrote.
+     *
+     * @return array<string, mixed>
+     */
+    private function currentRecord(EntityMeta $meta, string $id): array
+    {
+        $row = $this->gateway->fetchRow($meta->table, $id, null)
+            ?? throw new \LogicException(sprintf('Cannot read %s#%s back after saving it.', $meta->name, $id));
+
+        return $this->logicalRecordFrom($meta, $row) + ['id' => $id];
     }
 
     /**
@@ -344,6 +439,20 @@ final class DataAccess implements DataAccessInterface
 
         if ($this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Delete, $row) === []) {
             throw new AccessDeniedException($entityType, Action::Delete, $id);
+        }
+
+        if ($this->automation?->handles($entityType, ChangeKind::Deleted, AutomationMode::Atomic)) {
+            // The rules run BEFORE the soft delete, while the record's
+            // relations can still be read; one failing undoes the delete.
+            $this->gateway->transactional(function () use ($meta, $entityType, $id, $row): void {
+                $this->automation->run(
+                    new RecordChange($entityType, $id, ChangeKind::Deleted, $this->logicalRecordFrom($meta, $row) + ['id' => $id], null, $this->ids->generate()),
+                    AutomationMode::Atomic,
+                );
+                $this->gateway->softDelete($meta->table, $id);
+            });
+
+            return;
         }
 
         $this->gateway->softDelete($meta->table, $id);

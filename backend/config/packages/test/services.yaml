@@ -36,6 +36,14 @@ services:
         alias: Xplaya\Core\Access\DataAccess
         public: true
 
+    Xplaya\Core\Access\Contract\NumericAdjusterInterface:
+        alias: Xplaya\Core\Access\DataAccess
+        public: true
+
+    Xplaya\Core\Access\Contract\AutomationEngineInterface:
+        alias: Xplaya\Core\Access\Automation\AutomationEngine
+        public: true
+
     # Los tests de integracion necesitan mirar la base directamente para
     # comprobar lo que DataAccess escribio. Es el unico consumidor legitimo
     # de la conexion fuera del limite de persistencia, y existe SOLO aqui:

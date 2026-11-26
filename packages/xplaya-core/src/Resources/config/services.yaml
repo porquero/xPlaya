@@ -362,6 +362,19 @@ services:
     Xplaya\Core\Access\Contract\AutomationRunGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoAutomationRunGateway
 
+    # Motor de reglas automáticas. DataAccess lo llama al guardar y el motor
+    # llama a DataAccess al ejecutar sus acciones: un ciclo que se corta
+    # haciendo perezoso al motor (se construye la primera vez que se usa).
+    Xplaya\Core\Access\Automation\AutomationRuleParser: ~
+    Xplaya\Core\Access\Automation\ConditionEvaluator: ~
+    Xplaya\Core\Access\Automation\ActionRunner: ~
+    Xplaya\Core\Access\Automation\AutomationEngine:
+        lazy: 'Xplaya\Core\Access\Contract\AutomationEngineInterface'
+    Xplaya\Core\Access\Contract\AutomationEngineInterface:
+        alias: Xplaya\Core\Access\Automation\AutomationEngine
+    Xplaya\Core\Access\Contract\NumericAdjusterInterface:
+        alias: Xplaya\Core\Access\DataAccess
+
     # #[AsMessageHandler] ya lo etiqueta via autoconfigure - se declara
     # igual, explicito, porque es el unico consumidor de un mensaje de
     # Messenger que tiene el motor hoy.

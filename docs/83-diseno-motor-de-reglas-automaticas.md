@@ -357,3 +357,14 @@ Vive en `Access/Automation/`, sin Symfony ni base de datos (ver §8 para el repa
 **Sin verificar:** nada de esto corre todavía contra una base real ni dentro de una transacción; el motor no está conectado a `DataAccess` (paso 5), así que **no cambia el comportamiento de la aplicación**. Que un fallo atómico deshaga de verdad lo escrito se prueba en el paso 5.
 
 **Para el paso 5:** `DataAccess` dependerá del motor y el motor de `DataAccessInterface`: un ciclo. Se resuelve con un servicio perezoso (`lazy`) en una de las dos puntas.
+
+### Paso 5 — El gancho atómico en `DataAccess` (verificado)
+
+- **Crear y modificar:** las reglas atómicas corren dentro de la misma transacción del guardado, después de escribir el registro. Si una falla, `AutomationRuleException` escapa y se deshace todo: el guardado que la disparó, lo que ya habían escrito sus acciones y el reclamo de la ejecución. En una creación, "antes" está vacío; en una modificación, "antes" es la fila tal como estaba.
+- **Borrar:** si hay reglas atómicas para la entidad, `delete()` abre una transacción y corre las reglas **antes** del borrado lógico, mientras todavía se pueden leer las relaciones del registro; si una falla, no se borra. Sin reglas no abre nada: el comportamiento de siempre.
+- **`DataAccess::adjustNumeric()`** implementa `NumericAdjusterInterface`: exige permiso de edición sobre la fila y el campo, rechaza un campo que no sea `Int`/`Decimal`, escribe en una sola sentencia y vuelve a correr la fórmula de la entidad para que los campos calculados sigan al día. No dispara reglas: es el camino de escritura de las propias reglas.
+- **Motor:** `handles()` evita leer el registro antes y después cuando no hay reglas para ese cambio. El motor se registra `lazy` para cortar el ciclo con `DataAccess`.
+- **API:** `AutomationRuleException` se traduce a 422.
+- El modo eventual todavía no está conectado (paso 6).
+
+**Verificado:** `AutomationAtomicHookTest` (16 tests, 73 aserciones, OK; incluye rollback total en modificación, creación y borrado, un usuario sin permiso de edición sobre Producto que igual dispara la regla que lo ajusta, y que lo que crea una regla no dispara las reglas de esa entidad). Suite de integración completa: 227 pruebas, los mismos 2 errores y 7 fallos que antes del cambio (ninguno nuevo). `deptrac` 0 violaciones, `lint:container` OK.

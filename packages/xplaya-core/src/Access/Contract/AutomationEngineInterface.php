@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access\Contract;
 
 use Xplaya\Core\Access\Automation\AutomationMode;
+use Xplaya\Core\Access\Automation\ChangeKind;
 use Xplaya\Core\Access\Automation\RecordChange;
 use Xplaya\Core\Access\Automation\RuleResult;
 
@@ -15,6 +16,13 @@ use Xplaya\Core\Access\Automation\RuleResult;
  */
 interface AutomationEngineInterface
 {
+    /**
+     * Whether any active rule would be considered for this kind of change in
+     * this mode. A cheap check so a save with no rules does not pay for
+     * loading the record before and after it.
+     */
+    public function handles(string $entityName, ChangeKind $kind, AutomationMode $mode): bool;
+
     /**
      * Runs the active rules of the changed entity that match this kind of
      * change and run in $mode, as the system actor.

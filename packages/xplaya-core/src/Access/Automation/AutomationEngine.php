@@ -49,16 +49,29 @@ final class AutomationEngine implements AutomationEngineInterface
     ) {
     }
 
+    public function handles(string $entityName, ChangeKind $kind, AutomationMode $mode): bool
+    {
+        return !$this->running && $this->candidates($entityName, $kind, $mode) !== [];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function candidates(string $entityName, ChangeKind $kind, AutomationMode $mode): array
+    {
+        return array_values(array_filter(
+            $this->rules->findActive($entityName, $kind->ruleEvents()),
+            static fn (array $rule): bool => $rule['executionMode'] === $mode->value,
+        ));
+    }
+
     public function run(RecordChange $change, AutomationMode $mode): array
     {
         if ($this->running) {
             return [];
         }
 
-        $candidates = array_values(array_filter(
-            $this->rules->findActive($change->entityName, $change->kind->ruleEvents()),
-            static fn (array $rule): bool => $rule['executionMode'] === $mode->value,
-        ));
+        $candidates = $this->candidates($change->entityName, $change->kind, $mode);
 
         if ($candidates === []) {
             return [];
