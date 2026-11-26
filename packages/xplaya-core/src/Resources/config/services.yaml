@@ -552,6 +552,8 @@ services:
             $defaultLocale: '%xplaya_core.default_locale%'
     Xplaya\Core\Admin\PermissionAdministrator: ~
     Xplaya\Core\Admin\MenuAdministrator: ~
+    Xplaya\Core\Access\Automation\AutomationRuleValidator: ~
+    Xplaya\Core\Admin\AutomationAdministrator: ~
     Xplaya\Core\Admin\SystemSettingsAdministrator: ~
 
     # Setup IA (B049): foto del esquema + lectura y validacion de un plan.

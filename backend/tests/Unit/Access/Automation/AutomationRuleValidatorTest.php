@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Tests\Unit\Access\Automation;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Xplaya\Core\Access\Automation\AutomationMode;
+use Xplaya\Core\Access\Automation\AutomationRuleParser;
+use Xplaya\Core\Access\Automation\AutomationRuleValidator;
+use Xplaya\Core\Access\Automation\InvalidAutomationRuleException;
+use Xplaya\Tests\Unit\Access\Automation\Support\AutomationTestCase;
+
+/**
+ * The schema half of validating a rule: what AutomationRuleParser cannot know
+ * because it does not see the entities.
+ */
+final class AutomationRuleValidatorTest extends AutomationTestCase
+{
+    /**
+     * @param array<int, array<string, mixed>> $conditions
+     * @param array<int, array<string, mixed>> $actions
+     * @return array<int, string> The issues found, empty when the rule is valid.
+     */
+    private function issues(array $conditions, array $actions, string $entity = 'Venta', string $event = 'afterUpdate', string $mode = 'atomic'): array
+    {
+        [$parsedConditions, $parsedActions] = (new AutomationRuleParser())->parseDefinition($conditions, $actions);
+
+        try {
+            (new AutomationRuleValidator($this->metas, $this->expressions))->validate($entity, $event, AutomationMode::from($mode), $parsedConditions, $parsedActions);
+        } catch (InvalidAutomationRuleException $e) {
+            return $e->issues;
+        }
+
+        return [];
+    }
+
+    public function test_the_two_design_examples_are_valid(): void
+    {
+        $paid = [
+            ['type' => 'createRecord', 'entity' => 'Salida', 'as' => 'salida', 'set' => [
+                ['field' => 'ventaId', 'formula' => 'id'],
+                ['field' => 'estado', 'value' => 'Activa'],
+            ]],
+            ['type' => 'forEachRelated', 'relation' => 'lineas', 'actions' => [
+                ['type' => 'adjustField', 'relation' => 'producto', 'field' => 'stock', 'by' => '-cantidad'],
+            ]],
+        ];
+        self::assertSame([], $this->issues([
+            ['field' => 'estado', 'operator' => 'equals', 'value' => 'Pagada'],
+            ['field' => 'estado', 'operator' => 'changed'],
+            ['field' => 'aprobada', 'operator' => 'equals', 'value' => true],
+        ], $paid));
+
+        self::assertSame([], $this->issues(
+            [['field' => 'estado', 'operator' => 'was', 'value' => 'Pagada']],
+            [
+                ['type' => 'updateRecord', 'relation' => 'salidas', 'set' => [['field' => 'estado', 'value' => 'Anulada']]],
+                ['type' => 'forEachRelated', 'relation' => 'lineas', 'actions' => [
+                    ['type' => 'adjustField', 'relation' => 'producto', 'field' => 'stock', 'by' => 'cantidad'],
+                ]],
+            ],
+        ));
+    }
+
+    public function test_an_entity_that_does_not_exist_is_refused(): void
+    {
+        $issues = $this->issues([], [['type' => 'updateRecord', 'set' => [['field' => 'nota', 'value' => 'x']]]], 'Fantasma');
+
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('"Fantasma" no existe', $issues[0]);
+    }
+
+    public function test_a_condition_on_a_field_the_entity_does_not_have_is_refused(): void
+    {
+        $issues = $this->issues([['field' => 'inventado', 'operator' => 'changed']], [['type' => 'updateRecord', 'set' => [['field' => 'nota', 'value' => 'x']]]]);
+
+        self::assertSame(['conditions[0].field: "inventado" no es un campo de Venta.'], $issues);
+    }
+
+    public function test_a_formula_that_does_not_parse_or_names_a_missing_field_is_refused_with_its_path(): void
+    {
+        $issues = $this->issues(
+            [['operator' => 'formula', 'expression' => 'total +']],
+            [['type' => 'updateRecord', 'set' => [['field' => 'nota', 'formula' => 'campoInexistente * 2']]]],
+        );
+
+        self::assertCount(2, $issues);
+        self::assertStringStartsWith('conditions[0].expression:', $issues[0]);
+        self::assertStringStartsWith('actions[0].set[0].formula:', $issues[1]);
+    }
+
+    public function test_every_problem_is_reported_together(): void
+    {
+        $issues = $this->issues(
+            [['field' => 'inventado', 'operator' => 'changed']],
+            [
+                ['type' => 'createRecord', 'entity' => 'Fantasma', 'set' => []],
+                ['type' => 'updateRecord', 'relation' => 'noExiste', 'set' => [['field' => 'x', 'value' => 1]]],
+            ],
+        );
+
+        self::assertCount(3, $issues);
+    }
+
+    public function test_a_relation_the_scope_entity_does_not_have_is_refused(): void
+    {
+        $issues = $this->issues([], [['type' => 'forEachRelated', 'relation' => 'noExiste', 'actions' => [
+            ['type' => 'updateRecord', 'set' => [['field' => 'nota', 'value' => 'x']]],
+        ]]]);
+
+        self::assertSame(['actions[0].relation: "noExiste" no es una relación de Venta.'], $issues);
+    }
+
+    public function test_a_link_parent_relation_is_refused_because_the_engine_does_not_support_it(): void
+    {
+        $issues = $this->issues([], [['type' => 'updateRecord', 'relation' => 'padre', 'set' => [['field' => 'nota', 'value' => 'x']]]]);
+
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('linkParent', $issues[0]);
+    }
+
+    public function test_fields_are_looked_up_in_the_entity_the_action_reaches_not_in_the_triggering_one(): void
+    {
+        // "stock" is a field of Producto, reached through VentaLinea.producto - not of Venta.
+        self::assertSame([], $this->issues([], [['type' => 'forEachRelated', 'relation' => 'lineas', 'actions' => [
+            ['type' => 'updateRecord', 'relation' => 'producto', 'set' => [['field' => 'stock', 'value' => 0]]],
+        ]]]));
+
+        $issues = $this->issues([], [['type' => 'updateRecord', 'set' => [['field' => 'stock', 'value' => 0]]]]);
+        self::assertSame(['actions[0].set[0].field: "stock" no es un campo de Venta.'], $issues);
+    }
+
+    public function test_formulas_are_read_against_the_scope_entity(): void
+    {
+        // Inside the loop the scope is VentaLinea: "cantidad" exists there, "total" does not.
+        self::assertSame([], $this->issues([], [['type' => 'forEachRelated', 'relation' => 'lineas', 'actions' => [
+            ['type' => 'adjustField', 'relation' => 'producto', 'field' => 'stock', 'by' => '-cantidad'],
+        ]]]));
+
+        $issues = $this->issues([], [['type' => 'forEachRelated', 'relation' => 'lineas', 'actions' => [
+            ['type' => 'adjustField', 'relation' => 'producto', 'field' => 'stock', 'by' => '-total'],
+        ]]]);
+        self::assertCount(1, $issues);
+        self::assertStringStartsWith('actions[0].actions[0].by:', $issues[0]);
+    }
+
+    public function test_only_a_numeric_field_can_be_adjusted(): void
+    {
+        $issues = $this->issues([], [['type' => 'adjustField', 'relation' => 'cliente', 'field' => 'name', 'by' => '1']]);
+
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('no es numérico', $issues[0]);
+    }
+
+    public function test_a_field_that_does_not_exist_cannot_be_adjusted_or_written(): void
+    {
+        self::assertCount(1, $this->issues([], [['type' => 'adjustField', 'field' => 'inventado', 'by' => '1']]));
+        self::assertCount(1, $this->issues([], [['type' => 'createRecord', 'entity' => 'Salida', 'set' => [['field' => 'inventado', 'value' => 1]]]]));
+    }
+
+    public function test_the_id_of_a_record_cannot_be_written_from_a_rule(): void
+    {
+        $issues = $this->issues([], [['type' => 'createRecord', 'entity' => 'Salida', 'set' => [['field' => 'id', 'value' => 'x']]]]);
+
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('no se puede modificar desde una regla', $issues[0]);
+    }
+
+    public function test_two_actions_cannot_share_a_created_name(): void
+    {
+        $issues = $this->issues([], [
+            ['type' => 'createRecord', 'entity' => 'Salida', 'as' => 'x', 'set' => []],
+            ['type' => 'createRecord', 'entity' => 'Salida', 'as' => 'x', 'set' => []],
+        ]);
+
+        self::assertSame(['actions[1].as: el nombre "x" ya lo usa otra acción.'], $issues);
+    }
+
+    /** @return array<string, array{0: string, 1: string, 2: bool}> */
+    public static function eventAndModeProvider(): array
+    {
+        return [
+            'eventual deletion that updates' => ['afterDelete', 'eventual', false],
+            'atomic deletion that updates' => ['afterDelete', 'atomic', true],
+            'eventual update that updates' => ['afterUpdate', 'eventual', true],
+        ];
+    }
+
+    #[DataProvider('eventAndModeProvider')]
+    public function test_an_eventual_rule_of_a_deletion_can_only_create_records(string $event, string $mode, bool $valid): void
+    {
+        $issues = $this->issues([], [['type' => 'updateRecord', 'relation' => 'cliente', 'set' => [['field' => 'ultimaCompra', 'value' => 'x']]]], 'Venta', $event, $mode);
+
+        self::assertSame($valid, $issues === []);
+        if (!$valid) {
+            self::assertStringContainsString('modo atómico', $issues[0]);
+        }
+    }
+
+    public function test_an_eventual_rule_of_a_deletion_that_only_creates_is_valid(): void
+    {
+        self::assertSame([], $this->issues([], [['type' => 'createRecord', 'entity' => 'Salida', 'set' => []]], 'Venta', 'afterDelete', 'eventual'));
+    }
+}

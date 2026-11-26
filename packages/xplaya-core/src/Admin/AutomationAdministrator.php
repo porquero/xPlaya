@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Admin;
+
+use Xplaya\Core\Access\Automation\AutomationMode;
+use Xplaya\Core\Access\Automation\AutomationRule;
+use Xplaya\Core\Access\Automation\AutomationRuleParser;
+use Xplaya\Core\Access\Automation\AutomationRuleValidator;
+use Xplaya\Core\Access\Automation\InvalidAutomationRuleException;
+use Xplaya\Core\Access\Contract\AutomationRuleGatewayInterface;
+use Xplaya\Core\Access\Contract\IdGeneratorInterface;
+
+/**
+ * The only way a rule gets saved: the administration screen and the Setup IA
+ * operation both come through here, so nobody writes rules by another path and
+ * a rule that could never work never reaches the table.
+ *
+ * It validates in two stages, and reports every problem of a stage at once:
+ * first the shape (AutomationRuleParser: known keys, known operators, nesting
+ * depth), then the schema (AutomationRuleValidator: the entity, fields and
+ * relations exist, formulas parse, the mode fits the event). A rule is saved
+ * only if both pass.
+ *
+ * Activating a rule validates it again: a rule saved when it was valid can stop
+ * being so if a field it uses was deleted since, and switching it on is the
+ * moment it would start to matter.
+ *
+ * No Symfony imports.
+ */
+final class AutomationAdministrator
+{
+    public const ORIGINS = ['manual', 'setupIa'];
+
+    private const MAX_NAME_LENGTH = 150;
+
+    public function __construct(
+        private readonly AutomationRuleGatewayInterface $rules,
+        private readonly AutomationRuleParser $parser,
+        private readonly AutomationRuleValidator $validator,
+        private readonly IdGeneratorInterface $ids,
+    ) {
+    }
+
+    /**
+     * @param array<mixed> $conditions Decoded JSON, in the documented rule format.
+     * @param array<mixed> $actions    Decoded JSON, in the documented rule format.
+     * @return string The id of the new rule.
+     * @throws InvalidAutomationRuleException When anything about the rule is wrong; lists every problem found.
+     */
+    public function create(
+        string $name,
+        string $entityName,
+        string $event,
+        string $executionMode,
+        array $conditions,
+        array $actions,
+        string $origin = 'manual',
+        bool $isActive = true,
+    ): string {
+        $name = trim($name);
+        $this->assertValid($name, $entityName, $event, $executionMode, $conditions, $actions);
+
+        if (!in_array($origin, self::ORIGINS, true)) {
+            throw new InvalidAutomationRuleException([sprintf('origin: "%s" no es un origen válido (%s).', $origin, implode(', ', self::ORIGINS))]);
+        }
+
+        $id = $this->ids->generate();
+        $this->rules->insert($id, $name, $entityName, $event, $executionMode, $isActive, $conditions, $actions, $origin, $this->nextSortOrder($entityName));
+
+        return $id;
+    }
+
+    /**
+     * The entity and the origin never change: the rule's conditions and
+     * actions refer to the fields of its entity, so pointing it at another one
+     * means writing a new rule.
+     *
+     * @param array<mixed> $conditions
+     * @param array<mixed> $actions
+     * @throws InvalidAutomationRuleException
+     * @throws \LogicException When the rule does not exist.
+     */
+    public function update(string $id, string $name, string $event, string $executionMode, array $conditions, array $actions): void
+    {
+        $current = $this->find($id);
+        $name = trim($name);
+        $this->assertValid($name, $current['entityName'], $event, $executionMode, $conditions, $actions);
+
+        $this->rules->update($id, $name, $event, $executionMode, $current['isActive'], $conditions, $actions, $current['sortOrder']);
+    }
+
+    /**
+     * @throws InvalidAutomationRuleException When switching on a rule that is no longer valid.
+     * @throws \LogicException When the rule does not exist.
+     */
+    public function setActive(string $id, bool $isActive): void
+    {
+        $rule = $this->find($id);
+
+        if ($isActive) {
+            $this->assertValid($rule['name'], $rule['entityName'], $rule['event'], $rule['executionMode'], $rule['conditions'], $rule['actions']);
+        }
+
+        $this->rules->setActive($id, $isActive);
+    }
+
+    /**
+     * Soft delete. The runs already logged keep the copy of the rule's name
+     * they took when they started.
+     *
+     * @throws \LogicException When the rule does not exist.
+     */
+    public function delete(string $id): void
+    {
+        $this->find($id);
+        $this->rules->delete($id);
+    }
+
+    /**
+     * @return array{id: string, name: string, entityName: string, event: string, executionMode: string, isActive: bool, conditions: array<mixed>, actions: array<mixed>, origin: string, sortOrder: int, createdAt: string, modifiedAt: string}
+     * @throws \LogicException When the rule does not exist.
+     */
+    public function find(string $id): array
+    {
+        return $this->rules->find($id)
+            ?? throw new \LogicException(sprintf('No existe la regla automática "%s".', $id));
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function all(): array
+    {
+        return $this->rules->findAll();
+    }
+
+    /**
+     * @param array<mixed> $conditions
+     * @param array<mixed> $actions
+     * @throws InvalidAutomationRuleException
+     */
+    private function assertValid(string $name, string $entityName, string $event, string $executionMode, array $conditions, array $actions): void
+    {
+        $issues = [];
+
+        if ($name === '') {
+            $issues[] = 'name: la regla necesita un nombre.';
+        } elseif (mb_strlen($name) > self::MAX_NAME_LENGTH) {
+            $issues[] = sprintf('name: no puede pasar de %d caracteres.', self::MAX_NAME_LENGTH);
+        }
+
+        if (!in_array($event, AutomationRule::EVENTS, true)) {
+            $issues[] = sprintf('event: "%s" no es un evento válido (%s).', $event, implode(', ', AutomationRule::EVENTS));
+        }
+
+        $mode = AutomationMode::tryFrom($executionMode);
+        if ($mode === null) {
+            $issues[] = sprintf('executionMode: "%s" no es un modo válido (atomic, eventual).', $executionMode);
+        }
+
+        // Shape first: the schema checks need typed conditions and actions.
+        $parsed = null;
+        try {
+            $parsed = $this->parser->parseDefinition($conditions, $actions);
+        } catch (InvalidAutomationRuleException $e) {
+            $issues = [...$issues, ...$e->issues];
+        }
+
+        if ($issues === [] && $parsed !== null && $mode !== null) {
+            try {
+                $this->validator->validate($entityName, $event, $mode, $parsed[0], $parsed[1]);
+            } catch (InvalidAutomationRuleException $e) {
+                $issues = $e->issues;
+            }
+        }
+
+        if ($issues !== []) {
+            throw new InvalidAutomationRuleException($issues);
+        }
+    }
+
+    private function nextSortOrder(string $entityName): int
+    {
+        $max = -1;
+        foreach ($this->rules->findAll() as $rule) {
+            if ($rule['entityName'] === $entityName) {
+                $max = max($max, $rule['sortOrder']);
+            }
+        }
+
+        return $max + 1;
+    }
+}

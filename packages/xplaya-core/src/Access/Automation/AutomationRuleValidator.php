@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Automation;
+
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\RelationType;
+
+/**
+ * Checks a rule against the entities it talks about: that the entity, its
+ * fields and its relations exist, that formulas parse, and that the mode and
+ * event make sense together.
+ *
+ * AutomationRuleParser already checked the SHAPE; this is the other half, the
+ * part that needs the schema. It runs when a rule is saved, so a rule that
+ * could never work is refused with a message instead of failing, or worse
+ * blocking saves, later.
+ *
+ * Like the parser it reports every problem it finds, each with its path
+ * ("actions[1].actions[0].field: ..."), because whoever corrects a rule - a
+ * person or an AI agent - advances faster with the whole list.
+ *
+ * It follows the same "scope" the engine does: every action stands on a
+ * record, at first the one that triggered the rule and inside a forEachRelated
+ * the related one. Formulas are read against the scope entity; fields being
+ * written belong to whichever entity the action targets.
+ */
+final class AutomationRuleValidator
+{
+    public function __construct(
+        private readonly EntityMetaProviderInterface $entities,
+        private readonly ExpressionEvaluatorInterface $expressions,
+    ) {
+    }
+
+    /**
+     * @param array<int, RuleCondition> $conditions
+     * @param array<int, RuleAction> $actions
+     * @throws InvalidAutomationRuleException
+     */
+    public function validate(string $entityName, string $event, AutomationMode $mode, array $conditions, array $actions): void
+    {
+        if (!$this->entities->has($entityName)) {
+            throw new InvalidAutomationRuleException([sprintf('entityName: la entidad "%s" no existe.', $entityName)]);
+        }
+
+        $meta = $this->entities->get($entityName);
+        $issues = [];
+
+        foreach ($conditions as $i => $condition) {
+            $this->checkCondition($condition, $meta, "conditions[{$i}]", $issues);
+        }
+
+        $aliases = [];
+        $this->checkActions($actions, $meta, 'actions', $issues, $aliases);
+
+        if ($event === 'afterDelete' && $mode === AutomationMode::Eventual) {
+            foreach ($actions as $i => $action) {
+                if ($action->type !== ActionType::CreateRecord) {
+                    $issues[] = sprintf(
+                        'actions[%d]: una regla eventual de borrado corre cuando el registro ya está borrado y no se puede leer ni modificar; solo puede crear registros. Para el resto, usa el modo atómico.',
+                        $i,
+                    );
+                }
+            }
+        }
+
+        if ($issues !== []) {
+            throw new InvalidAutomationRuleException($issues);
+        }
+    }
+
+    /** @param array<int, string> $issues */
+    private function checkCondition(RuleCondition $condition, EntityMeta $meta, string $path, array &$issues): void
+    {
+        if ($condition->operator === ConditionOperator::Formula) {
+            $this->checkExpression((string) $condition->expression, $meta, "{$path}.expression", $issues);
+
+            return;
+        }
+
+        if ($meta->fieldByLogicalName((string) $condition->field) === null) {
+            $issues[] = sprintf('%s.field: "%s" no es un campo de %s.', $path, (string) $condition->field, $meta->name);
+        }
+    }
+
+    /**
+     * @param array<int, RuleAction> $actions
+     * @param array<int, string> $issues
+     * @param array<string, true> $aliases
+     */
+    private function checkActions(array $actions, EntityMeta $scope, string $path, array &$issues, array &$aliases): void
+    {
+        foreach ($actions as $i => $action) {
+            $here = "{$path}[{$i}]";
+
+            match ($action->type) {
+                ActionType::CreateRecord => $this->checkCreate($action, $scope, $here, $issues, $aliases),
+                ActionType::UpdateRecord => $this->checkUpdate($action, $scope, $here, $issues),
+                ActionType::AdjustField => $this->checkAdjust($action, $scope, $here, $issues),
+                ActionType::ForEachRelated => $this->checkForEach($action, $scope, $here, $issues, $aliases),
+            };
+        }
+    }
+
+    /**
+     * @param array<int, string> $issues
+     * @param array<string, true> $aliases
+     */
+    private function checkCreate(RuleAction $action, EntityMeta $scope, string $path, array &$issues, array &$aliases): void
+    {
+        $entity = (string) $action->entity;
+        if (!$this->entities->has($entity)) {
+            $issues[] = sprintf('%s.entity: la entidad "%s" no existe.', $path, $entity);
+        } else {
+            $this->checkAssignments($action->assignments, $this->entities->get($entity), $scope, $path, $issues);
+        }
+
+        if ($action->alias !== null) {
+            if (isset($aliases[$action->alias])) {
+                $issues[] = sprintf('%s.as: el nombre "%s" ya lo usa otra acción.', $path, $action->alias);
+            }
+            $aliases[$action->alias] = true;
+        }
+    }
+
+    /** @param array<int, string> $issues */
+    private function checkUpdate(RuleAction $action, EntityMeta $scope, string $path, array &$issues): void
+    {
+        $target = $this->target($action, $scope, $path, $issues);
+        if ($target !== null) {
+            $this->checkAssignments($action->assignments, $target, $scope, $path, $issues);
+        }
+    }
+
+    /** @param array<int, string> $issues */
+    private function checkAdjust(RuleAction $action, EntityMeta $scope, string $path, array &$issues): void
+    {
+        $this->checkExpression((string) $action->by, $scope, "{$path}.by", $issues);
+
+        $target = $this->target($action, $scope, $path, $issues);
+        if ($target === null) {
+            return;
+        }
+
+        $field = $target->fieldByLogicalName((string) $action->field);
+        if ($field === null) {
+            $issues[] = sprintf('%s.field: "%s" no es un campo de %s.', $path, (string) $action->field, $target->name);
+        } elseif ($field->type !== FieldType::Int && $field->type !== FieldType::Decimal) {
+            $issues[] = sprintf('%s.field: "%s" de %s no es numérico, y solo un campo entero o decimal se puede sumar o restar.', $path, $field->logicalName, $target->name);
+        } elseif (!$this->isWritable($field)) {
+            $issues[] = sprintf('%s.field: "%s" de %s no se puede modificar desde una regla.', $path, $field->logicalName, $target->name);
+        }
+    }
+
+    /**
+     * @param array<int, string> $issues
+     * @param array<string, true> $aliases
+     */
+    private function checkForEach(RuleAction $action, EntityMeta $scope, string $path, array &$issues, array &$aliases): void
+    {
+        $target = $this->target($action, $scope, $path, $issues);
+        if ($target !== null) {
+            $this->checkActions($action->actions, $target, "{$path}.actions", $issues, $aliases);
+        }
+    }
+
+    /**
+     * The entity an action reaches: the scope itself when it names no relation,
+     * otherwise the other end of that relation.
+     *
+     * @param array<int, string> $issues
+     */
+    private function target(RuleAction $action, EntityMeta $scope, string $path, array &$issues): ?EntityMeta
+    {
+        if ($action->relation === null) {
+            return $scope;
+        }
+
+        $relation = $scope->relation($action->relation);
+        if ($relation === null) {
+            $issues[] = sprintf('%s.relation: "%s" no es una relación de %s.', $path, $action->relation, $scope->name);
+
+            return null;
+        }
+
+        if ($relation->type === RelationType::LinkParent) {
+            $issues[] = sprintf('%s.relation: "%s" es de tipo linkParent, que las reglas todavía no soportan.', $path, $action->relation);
+
+            return null;
+        }
+
+        if (!$this->entities->has($relation->targetEntity)) {
+            $issues[] = sprintf('%s.relation: "%s" apunta a "%s", que no existe.', $path, $action->relation, $relation->targetEntity);
+
+            return null;
+        }
+
+        return $this->entities->get($relation->targetEntity);
+    }
+
+    /**
+     * @param array<int, Assignment> $assignments
+     * @param array<int, string> $issues
+     */
+    private function checkAssignments(array $assignments, EntityMeta $target, EntityMeta $scope, string $path, array &$issues): void
+    {
+        foreach ($assignments as $i => $assignment) {
+            $field = $target->fieldByLogicalName($assignment->field);
+            if ($field === null) {
+                $issues[] = sprintf('%s.set[%d].field: "%s" no es un campo de %s.', $path, $i, $assignment->field, $target->name);
+            } elseif (!$this->isWritable($field)) {
+                $issues[] = sprintf('%s.set[%d].field: "%s" de %s no se puede modificar desde una regla.', $path, $i, $assignment->field, $target->name);
+            }
+
+            if ($assignment->isFormula) {
+                $this->checkExpression((string) $assignment->value, $scope, "{$path}.set[{$i}].formula", $issues);
+            }
+        }
+    }
+
+    private function isWritable(\Xplaya\Core\Access\Meta\FieldDefinition $field): bool
+    {
+        return $field->visibility === FieldVisibility::Standard && !$field->computed;
+    }
+
+    /** @param array<int, string> $issues */
+    private function checkExpression(string $expression, EntityMeta $scope, string $path, array &$issues): void
+    {
+        try {
+            $this->expressions->validateExpression($expression, $scope);
+        } catch (\Throwable $e) {
+            $issues[] = sprintf('%s: %s', $path, $e->getMessage());
+        }
+    }
+}
