@@ -903,8 +903,11 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->createRelation('Categoria', 'Categoria', 'padre', 'hijos', 'padre_id');
         $this->synchronizer->createRelation('Categoria', 'Categoria', 'revisor', 'revisados', 'revisor_id');
 
+        // La pantalla siempre manda el estado COMPLETO de las relaciones
+        // elegibles: las dos de esta entidad, no solo la que se pisa.
         $this->synchronizer->setRelationButtonLayout('Categoria', [
             'hijos' => ['showCreateButton' => false, 'showAttachButton' => true],
+            'revisados' => ['showCreateButton' => null, 'showAttachButton' => null],
         ]);
 
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
@@ -1663,7 +1666,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_list_columns_rejects_an_unknown_field(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->setListColumns('Vendor', ['name', 'noExiste']);
@@ -1672,7 +1674,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_list_columns_rejects_a_duplicate_field(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->setListColumns('Vendor', ['name', 'name']);
@@ -1681,11 +1682,14 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_list_columns_is_reflected_in_entity_meta_and_clearing_it_restores_the_default(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
         $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
 
         $defaultColumns = $this->entities->get('Vendor')->layout->listFields;
-        self::assertSame(['name', 'industry'], $defaultColumns, 'sin fila en xplaya_entity_list_layout, DbEntityMetaProvider arma el conjunto fijo de siempre');
+        // createEntity() ya provisiona "name" y "detail"; "industry" se suma
+        // acá. El ORDEN de un conjunto por defecto no se asegura: los campos
+        // creados dentro del mismo segundo se desempatan por un id aleatorio
+        // (SchemaGateway::findReadyFields()), así que se compara el conjunto.
+        self::assertEqualsCanonicalizing(['name', 'detail', 'industry'], $defaultColumns, 'sin fila en xplaya_entity_list_layout, DbEntityMetaProvider arma el conjunto fijo de siempre');
 
         $this->synchronizer->setListColumns('Vendor', ['industry', 'name']);
 
@@ -1709,7 +1713,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_list_columns_with_widths_is_reflected_in_layout(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
         $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
 
         $this->synchronizer->setListColumns('Vendor', ['industry', 'name'], ['industry' => '120px', 'name' => '20%']);
@@ -1722,7 +1725,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_list_columns_treats_a_missing_or_blank_width_as_no_explicit_width(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
         $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
 
         $this->synchronizer->setListColumns('Vendor', ['industry', 'name'], ['industry' => '120px', 'name' => '']);
@@ -1733,7 +1735,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_list_columns_rejects_an_invalid_width_format(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->setListColumns('Vendor', ['name'], ['name' => 'ancho-invalido']);
@@ -1742,7 +1743,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_list_columns_rejects_a_width_for_a_field_not_in_columns(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
         $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
@@ -1752,7 +1752,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_list_columns_without_widths_keeps_the_default_empty_map(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         $this->synchronizer->setListColumns('Vendor', ['name']);
 
@@ -1771,7 +1770,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_list_columns_rejects_an_unknown_field(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->setSmallListColumns('Vendor', ['name', 'noExiste']);
@@ -1780,7 +1778,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_list_columns_rejects_a_duplicate_field(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->setSmallListColumns('Vendor', ['name', 'name']);
@@ -1789,7 +1786,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_list_columns_is_reflected_in_entity_meta_and_clearing_it_restores_the_default(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
         $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
 
         self::assertSame(['name'], $this->entities->get('Vendor')->smallListFields, 'sin fila en xplaya_entity_small_list_layout, EntityMeta::DEFAULT_SMALL_FIELDS filtrado contra los campos reales - Vendor no tiene "description", solo "name" sobrevive el filtro');
@@ -1811,7 +1807,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_list_columns_with_widths_is_reflected_in_layout(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
         $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
 
         $this->synchronizer->setSmallListColumns('Vendor', ['industry', 'name'], ['industry' => '20%']);
@@ -1825,7 +1820,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_list_columns_rejects_an_invalid_width_format(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->setSmallListColumns('Vendor', ['name'], ['name' => '120']);
@@ -1843,7 +1837,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_list_columns_with_button_flags_is_reflected_in_layout(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         self::assertNull($this->entities->get('Vendor')->layout->smallListShowCreateButton, 'sin fila guardada, sin definir - se resuelve a mostrado donde se usa, no acá');
         self::assertNull($this->entities->get('Vendor')->layout->smallListShowAttachButton);
@@ -1935,7 +1928,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_detail_layout_rejects_an_unknown_field(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
         $this->synchronizer->setSmallDetailLayout('Vendor', [
@@ -1946,7 +1938,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_detail_layout_rejects_a_row_over_twelve_columns_wide(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
         $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
 
         $this->expectException(\LogicException::class);
@@ -1961,7 +1952,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
     public function test_set_small_detail_layout_is_reflected_in_entity_meta_and_clearing_it_restores_the_default(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
-        $this->synchronizer->addField('Vendor', 'name', 'name', FieldType::String, nullable: true);
         $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
 
         $defaultRows = $this->entities->get('Vendor')->smallDetailLayout->rows;
@@ -2551,7 +2541,10 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $id = $this->dataAccess->create('Factura', [], $camila);
 
         $factura = $this->dataAccess->find('Factura', $id, $camila);
-        self::assertSame('0', $factura['monto'], 'sin dato, el monto se completa con el valor de respaldo configurado - nunca en silencio con NULL');
+        // La columna es DECIMAL: la base devuelve '0.00', no '0'. Se compara el
+        // valor, no la escala.
+        self::assertNotNull($factura['monto'], 'sin dato, el monto se completa con el valor de respaldo configurado - nunca en silencio con NULL');
+        self::assertEqualsWithDelta(0.0, (float) $factura['monto'], 0.00001);
     }
 
     /**

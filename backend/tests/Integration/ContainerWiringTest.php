@@ -47,10 +47,13 @@ final class ContainerWiringTest extends KernelTestCase
         /** @var EntityRegistry $registry */
         $registry = self::getContainer()->get('test.xplaya.entity_registry');
 
+        // Account and Contact are no longer code-defined entities: they live in
+        // the database like any entity an administrator creates, so they reach
+        // the engine through the database provider, not through this registry.
         self::assertSame(
-            ['User', 'Team', 'Role', 'Account', 'Contact', 'Task', 'Label'],
+            ['User', 'Team', 'Role', 'Task', 'Label'],
             array_keys($registry->all()),
-            'The seven fixed entities (docs/27 adds Label) should be collected from tagged services.',
+            'The five code-defined entities should be collected from tagged services.',
         );
     }
 }
