@@ -10,7 +10,7 @@ use Xplaya\Core\Access\Contract\AutomationRuleGatewayInterface;
 final class InMemoryRuleGateway implements AutomationRuleGatewayInterface
 {
     /** @var array<string, array<string, mixed>> */
-    private array $rules = [];
+    public array $rules = [];
 
     private int $counter = 0;
 

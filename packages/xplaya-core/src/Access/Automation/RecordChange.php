@@ -48,6 +48,36 @@ final class RecordChange
     }
 
     /**
+     * The change as text, to keep with a run so it can be resumed later with
+     * the same before and after.
+     */
+    public function toSnapshot(): string
+    {
+        return json_encode(
+            ['kind' => $this->kind->value, 'before' => $this->before, 'after' => $this->after],
+            JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION,
+        );
+    }
+
+    /** The inverse of toSnapshot(); the record and trigger key are the run's own. */
+    public static function fromSnapshot(string $snapshot, string $entityName, string $recordId, string $triggerKey): self
+    {
+        $data = json_decode($snapshot, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($data) || !isset($data['kind']) || !is_string($data['kind'])) {
+            throw new \InvalidArgumentException('The stored snapshot of the change is not valid.');
+        }
+
+        return new self(
+            $entityName,
+            $recordId,
+            ChangeKind::from($data['kind']),
+            is_array($data['before'] ?? null) ? $data['before'] : null,
+            is_array($data['after'] ?? null) ? $data['after'] : null,
+            $triggerKey,
+        );
+    }
+
+    /**
      * The record as it is now - or as it was, when it has just been deleted.
      *
      * @return array<string, mixed>

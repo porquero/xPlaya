@@ -21,9 +21,10 @@ namespace Xplaya\Core\Access\Contract;
  *   id, ruleId, ruleName (a copy taken when the run started), entityName,
  *   recordId, event, executionMode, triggerKey, status
  *   ('running'|'done'|'failed'), currentStep, errorMessage, startedAt,
- *   finishedAt
+ *   finishedAt, snapshot (the change that triggered it, as the text the
+ *   caller gave to claim(), or null)
  *
- * @phpstan-type Run array{id: string, ruleId: string, ruleName: string, entityName: string, recordId: string, event: string, executionMode: string, triggerKey: string, status: string, currentStep: int, errorMessage: ?string, startedAt: string, finishedAt: ?string}
+ * @phpstan-type Run array{id: string, ruleId: string, ruleName: string, entityName: string, recordId: string, event: string, executionMode: string, triggerKey: string, status: string, currentStep: int, errorMessage: ?string, startedAt: string, finishedAt: ?string, snapshot: ?string}
  */
 interface AutomationRunGatewayInterface
 {
@@ -43,11 +44,19 @@ interface AutomationRunGatewayInterface
         string $event,
         string $executionMode,
         string $triggerKey,
+        ?string $snapshot = null,
     ): bool;
 
     public function markStep(string $id, int $step): void;
 
     public function markDone(string $id): void;
+
+    /**
+     * Puts a failed run back in 'running' (clearing its error) so it can be
+     * resumed. Conditional on it being failed: of two callers retrying the same
+     * run at once, only one gets true.
+     */
+    public function reopen(string $id): bool;
 
     /** The message is cut to what the column holds. */
     public function markFailed(string $id, int $step, string $message): void;

@@ -368,3 +368,16 @@ Vive en `Access/Automation/`, sin Symfony ni base de datos (ver §8 para el repa
 - El modo eventual todavía no está conectado (paso 6).
 
 **Verificado:** `AutomationAtomicHookTest` (16 tests, 73 aserciones, OK; incluye rollback total en modificación, creación y borrado, un usuario sin permiso de edición sobre Producto que igual dispara la regla que lo ajusta, y que lo que crea una regla no dispara las reglas de esa entidad). Suite de integración completa: 227 pruebas, los mismos 2 errores y 7 fallos que antes del cambio (ninguno nuevo). `deptrac` 0 violaciones, `lint:container` OK.
+
+### Paso 6 — Modo eventual, registro de ejecuciones y reintento (verificado)
+
+- **Cuándo corre:** `DataAccess` ejecuta las reglas eventuales **después** de confirmar el guardado (crear, modificar y borrar). Un fallo queda registrado y nunca llega a quien guardó: el registro ya está guardado y eso es lo que pidió.
+- **Un paso, una transacción:** en modo eventual cada acción de primer nivel corre en su propia transacción (contrato nuevo `TransactionRunnerInterface`, que implementa el gateway de entidades). Un paso que falla a medias no deja nada escrito, así que reintentar desde él no aplica dos veces lo ya hecho. En modo atómico no se abre ninguna: el guardado ya es la transacción.
+- **Instantánea:** cada ejecución guarda el cambio que la disparó (el registro antes y después) en la columna nueva `change_snapshot` (migración `83-reglas-automaticas-instantanea.sql`, `schema.sql` actualizado). Sin ella, `previous()` y `changed` no se podrían reproducir al reintentar. **Contrapartida:** el registro de ejecuciones contiene datos del negocio, incluidos datos personales _(decisión mía, pendiente de confirmación)_.
+- **Reintento:** `AutomationEngineInterface::retry()` retoma una ejecución eventual fallida desde el paso que falló, con el mismo antes y después. No vuelve a evaluar condiciones (se cumplían al empezar) y lee la regla tal como está hoy: si se cambiaron sus acciones, los pasos se cuentan sobre la lista nueva. Se rechaza si la ejecución no existe, no es eventual o no falló, no tiene instantánea (se registró antes de la migración), su regla ya no existe, o alguien ya la está reintentando (`reopen()` es condicional al estado `failed`). Una definición rota (paso 0) se reintenta desde el inicio una vez corregida la regla.
+- **Limitación conocida:** una regla eventual de borrado corre cuando el registro ya está borrado lógicamente y no se puede leer, así que sus acciones no pueden recorrer sus relaciones. Para eso hay que usar una regla atómica. El validador del paso 7 debería rechazar esa combinación.
+- **Orden de los modos:** si una regla atómica falla, el guardado se deshace y las eventuales no corren.
+
+**Verificado:** 10 tests unitarios nuevos (`AutomationRetryTest`; suite unitaria 307 OK) y 8 de integración (`AutomationEventualHookTest`; las pruebas de automatización suman 78 OK). Suite de integración completa: 235 pruebas, los mismos 2 errores y 7 fallos de la línea base, ninguno nuevo. Mutación: desactivar la transacción por paso hace fallar dos pruebas. `deptrac` 0 violaciones, `lint:container` OK.
+
+**Sin probar:** la migración sobre una base existente.

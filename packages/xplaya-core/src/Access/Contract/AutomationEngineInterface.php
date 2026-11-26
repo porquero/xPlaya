@@ -39,4 +39,19 @@ interface AutomationEngineInterface
      * @throws \Xplaya\Core\Access\Exception\AutomationRuleException In atomic mode, when a rule fails.
      */
     public function run(RecordChange $change, AutomationMode $mode): array;
+
+    /**
+     * Resumes an eventual run that failed, from the step that failed, with the
+     * same before and after it first saw. The steps that already finished are
+     * not run again. Conditions are not evaluated again: they held when the
+     * run started.
+     *
+     * The rule is read as it is now: if an administrator changed its actions
+     * since, the steps are counted on the new list.
+     *
+     * @throws \InvalidArgumentException When the run does not exist, is not a failed eventual run, has no stored
+     *         snapshot (it was recorded before snapshots existed), its rule no longer exists, or someone else is already
+     *         retrying it.
+     */
+    public function retry(string $runId): RuleResult;
 }

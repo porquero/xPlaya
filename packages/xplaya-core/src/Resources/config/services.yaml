@@ -111,6 +111,8 @@ services:
 
     Xplaya\Core\Access\Contract\EntityGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway
+    Xplaya\Core\Access\Contract\TransactionRunnerInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway
 
     # ------------------------------------------------------------------
     # Permission engine

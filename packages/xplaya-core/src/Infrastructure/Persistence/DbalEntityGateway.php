@@ -6,6 +6,7 @@ namespace Xplaya\Core\Infrastructure\Persistence;
 
 use Doctrine\DBAL\Connection;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
+use Xplaya\Core\Access\Contract\TransactionRunnerInterface;
 use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\Query\QueryFragment;
 
@@ -19,7 +20,7 @@ use Xplaya\Core\Access\Query\QueryFragment;
  * ScopeResolver, and is always applied with andWhere(): there is no code
  * path here that runs a business query without it.
  */
-final class DbalEntityGateway implements EntityGatewayInterface
+final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunnerInterface
 {
     public function __construct(
         private readonly Connection $connection,

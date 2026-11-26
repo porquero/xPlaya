@@ -12,7 +12,7 @@ final class InMemoryRunGateway implements AutomationRunGatewayInterface
     /** @var array<string, array<string, mixed>> */
     public array $runs = [];
 
-    public function claim(string $id, string $ruleId, string $ruleName, string $entityName, string $recordId, string $event, string $executionMode, string $triggerKey): bool
+    public function claim(string $id, string $ruleId, string $ruleName, string $entityName, string $recordId, string $event, string $executionMode, string $triggerKey, ?string $snapshot = null): bool
     {
         foreach ($this->runs as $run) {
             if ($run['ruleId'] === $ruleId && $run['recordId'] === $recordId && $run['triggerKey'] === $triggerKey) {
@@ -34,6 +34,7 @@ final class InMemoryRunGateway implements AutomationRunGatewayInterface
             'errorMessage' => null,
             'startedAt' => '2026-01-01 00:00:00',
             'finishedAt' => null,
+            'snapshot' => $snapshot,
         ];
 
         return true;
@@ -47,6 +48,18 @@ final class InMemoryRunGateway implements AutomationRunGatewayInterface
     public function markDone(string $id): void
     {
         $this->runs[$id]['status'] = 'done';
+    }
+
+    public function reopen(string $id): bool
+    {
+        if (($this->runs[$id]['status'] ?? null) !== 'failed') {
+            return false;
+        }
+
+        $this->runs[$id]['status'] = 'running';
+        $this->runs[$id]['errorMessage'] = null;
+
+        return true;
     }
 
     public function markFailed(string $id, int $step, string $message): void

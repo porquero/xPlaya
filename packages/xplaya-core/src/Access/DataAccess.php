@@ -224,7 +224,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // nada).
         $columns = $this->applyComputedFields($meta, $columns, $columns);
 
-        return $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id): string {
+        $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id): void {
             $this->gateway->insert($meta->table, $columns);
 
             if ($teams !== null) {
@@ -239,9 +239,11 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
                     AutomationMode::Atomic,
                 );
             }
-
-            return $id;
         });
+
+        $this->runEventualRules($meta, ChangeKind::Created, $id, null);
+
+        return $id;
     }
 
     public function update(string $entityType, string $id, array $changes, UserContext $actor): void
@@ -303,6 +305,33 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
                 );
             }
         });
+
+        $this->runEventualRules($meta, ChangeKind::Updated, $id, $this->logicalRecordFrom($meta, $row) + ['id' => $id]);
+    }
+
+    /**
+     * Runs the eventual rules of a save that is already confirmed. A failure
+     * of a rule is logged by the engine and never reaches the caller: the
+     * record is saved, and that is what the caller asked for.
+     *
+     * Deleting is the exception to "the record is still readable": by now it is
+     * soft-deleted, so an eventual rule of a deletion cannot follow the
+     * record's relations.
+     *
+     * @param array<string, mixed>|null $before
+     */
+    private function runEventualRules(EntityMeta $meta, ChangeKind $kind, string $id, ?array $before): void
+    {
+        if (!$this->automation?->handles($meta->name, $kind, AutomationMode::Eventual)) {
+            return;
+        }
+
+        $after = $kind === ChangeKind::Deleted ? null : $this->currentRecord($meta, $id);
+
+        $this->automation->run(
+            new RecordChange($meta->name, $id, $kind, $before, $after, $this->ids->generate()),
+            AutomationMode::Eventual,
+        );
     }
 
     /**
@@ -451,11 +480,11 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
                 );
                 $this->gateway->softDelete($meta->table, $id);
             });
-
-            return;
+        } else {
+            $this->gateway->softDelete($meta->table, $id);
         }
 
-        $this->gateway->softDelete($meta->table, $id);
+        $this->runEventualRules($meta, ChangeKind::Deleted, $id, $this->logicalRecordFrom($meta, $row) + ['id' => $id]);
     }
 
     /**

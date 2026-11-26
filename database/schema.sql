@@ -1106,6 +1106,7 @@ CREATE TABLE xplaya_automation_run (
     status         VARCHAR(10)   NOT NULL DEFAULT 'running',
     current_step   INT           NOT NULL DEFAULT 0,
     error_message  VARCHAR(1000) NULL,
+    change_snapshot MEDIUMTEXT   NULL,
     started_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     finished_at    DATETIME      NULL,
     deleted        TINYINT(1)    NOT NULL DEFAULT 0,

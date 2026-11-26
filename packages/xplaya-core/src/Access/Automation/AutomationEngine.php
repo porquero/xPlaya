@@ -10,6 +10,7 @@ use Xplaya\Core\Access\Contract\AutomationRunGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\SystemActorProviderInterface;
+use Xplaya\Core\Access\Contract\TransactionRunnerInterface;
 use Xplaya\Core\Access\Exception\AutomationRuleException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\UserContext;
@@ -46,6 +47,7 @@ final class AutomationEngine implements AutomationEngineInterface
         private readonly AutomationRuleParser $parser,
         private readonly ConditionEvaluator $conditions,
         private readonly ActionRunner $actions,
+        private readonly TransactionRunnerInterface $transactions,
     ) {
     }
 
@@ -111,22 +113,11 @@ final class AutomationEngine implements AutomationEngineInterface
             }
 
             $runId = $this->ids->generate();
-            if (!$this->runs->claim($runId, $ruleId, $ruleName, $change->entityName, $change->recordId, $rule->event, $mode->value, $change->triggerKey)) {
+            if (!$this->runs->claim($runId, $ruleId, $ruleName, $change->entityName, $change->recordId, $rule->event, $mode->value, $change->triggerKey, $change->toSnapshot())) {
                 return RuleResult::skipped($ruleId, $ruleName, RuleResult::REASON_CLAIMED);
             }
 
-            $context = new ExecutionContext($actor, $change);
-            $scope = new Scope($change->entityName, $change->recordId, $change->current());
-
-            foreach ($rule->actions as $index => $action) {
-                $step = $index + 1;
-                $this->actions->run($action, $scope, $context);
-                $this->runs->markStep($runId, $step);
-            }
-
-            $this->runs->markDone($runId);
-
-            return RuleResult::done($ruleId, $ruleName, count($rule->actions));
+            return $this->execute($rule, $runId, $change, $mode, $actor, 0, $step);
         } catch (\Throwable $e) {
             if ($mode === AutomationMode::Atomic) {
                 throw new AutomationRuleException($ruleId, $ruleName, $step, $e->getMessage(), $e);
@@ -135,6 +126,78 @@ final class AutomationEngine implements AutomationEngineInterface
             $this->logFailure($runId, $row, $change, $mode, $step, $e);
 
             return RuleResult::failed($ruleId, $ruleName, $step, $e->getMessage());
+        }
+    }
+
+    /**
+     * Runs the actions of a claimed run, from index $from. $step is updated as
+     * it goes, so a caller that catches a failure knows which step it was.
+     *
+     * In eventual mode each action is its own transaction: a step that fails
+     * leaves nothing behind, so resuming from it later cannot apply half of it
+     * twice. In atomic mode the whole save is already one transaction.
+     */
+    private function execute(AutomationRule $rule, string $runId, RecordChange $change, AutomationMode $mode, UserContext $actor, int $from, int &$step): RuleResult
+    {
+        $context = new ExecutionContext($actor, $change);
+        $scope = new Scope($change->entityName, $change->recordId, $change->current());
+
+        foreach ($rule->actions as $index => $action) {
+            if ($index < $from) {
+                continue;
+            }
+
+            $step = $index + 1;
+            $perform = fn () => $this->actions->run($action, $scope, $context);
+            if ($mode === AutomationMode::Eventual) {
+                $this->transactions->transactional($perform);
+            } else {
+                $perform();
+            }
+            $this->runs->markStep($runId, $step);
+        }
+
+        $this->runs->markDone($runId);
+
+        return RuleResult::done($rule->id, $rule->name, count($rule->actions));
+    }
+
+    public function retry(string $runId): RuleResult
+    {
+        $run = $this->runs->find($runId)
+            ?? throw new \InvalidArgumentException('La ejecución no existe.');
+
+        if ($run['status'] !== 'failed' || $run['executionMode'] !== AutomationMode::Eventual->value) {
+            throw new \InvalidArgumentException('Solo se puede reintentar una ejecución eventual que falló.');
+        }
+        if ($run['snapshot'] === null) {
+            throw new \InvalidArgumentException('Esta ejecución se registró antes de guardar el cambio que la disparó, y no se puede reintentar.');
+        }
+
+        $row = $this->rules->find($run['ruleId'])
+            ?? throw new \InvalidArgumentException('La regla de esta ejecución ya no existe.');
+
+        if (!$this->runs->reopen($runId)) {
+            throw new \InvalidArgumentException('Otra persona ya está reintentando esta ejecución.');
+        }
+
+        // The step that failed is the one to run again; the ones before it are done.
+        $from = max(0, $run['currentStep'] - 1);
+        $step = $run['currentStep'];
+        $change = RecordChange::fromSnapshot($run['snapshot'], $run['entityName'], $run['recordId'], $run['triggerKey']);
+
+        $wasRunning = $this->running;
+        $this->running = true;
+        try {
+            $rule = $this->parser->parseRule($row);
+
+            return $this->execute($rule, $runId, $change, AutomationMode::Eventual, $this->systemActor->actor(), $from, $step);
+        } catch (\Throwable $e) {
+            $this->runs->markFailed($runId, $step, $e->getMessage());
+
+            return RuleResult::failed((string) $row['id'], (string) $row['name'], $step, $e->getMessage());
+        } finally {
+            $this->running = $wasRunning;
         }
     }
 
@@ -151,7 +214,7 @@ final class AutomationEngine implements AutomationEngineInterface
         try {
             if ($runId === null) {
                 $runId = $this->ids->generate();
-                if (!$this->runs->claim($runId, (string) $row['id'], (string) $row['name'], $change->entityName, $change->recordId, (string) ($row['event'] ?? ''), $mode->value, $change->triggerKey)) {
+                if (!$this->runs->claim($runId, (string) $row['id'], (string) $row['name'], $change->entityName, $change->recordId, (string) ($row['event'] ?? ''), $mode->value, $change->triggerKey, $change->toSnapshot())) {
                     return;
                 }
             }

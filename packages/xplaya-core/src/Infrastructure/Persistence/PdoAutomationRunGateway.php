@@ -16,7 +16,7 @@ use Xplaya\Core\Access\Meta\TableNaming;
  */
 final class PdoAutomationRunGateway implements AutomationRunGatewayInterface
 {
-    private const COLUMNS = 'id, rule_id, rule_name, entity_name, record_id, event, execution_mode, trigger_key, status, current_step, error_message, started_at, finished_at';
+    private const COLUMNS = 'id, rule_id, rule_name, entity_name, record_id, event, execution_mode, trigger_key, status, current_step, error_message, started_at, finished_at, change_snapshot';
 
     /** MariaDB/MySQL error code for a duplicate key. */
     private const DUPLICATE_KEY_CODE = 1062;
@@ -42,11 +42,12 @@ final class PdoAutomationRunGateway implements AutomationRunGatewayInterface
         string $event,
         string $executionMode,
         string $triggerKey,
+        ?string $snapshot = null,
     ): bool {
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->table()}
-                (id, rule_id, rule_name, entity_name, record_id, event, execution_mode, trigger_key, status, current_step, started_at, deleted)
-             VALUES (:id, :ruleId, :ruleName, :entityName, :recordId, :event, :executionMode, :triggerKey, 'running', 0, NOW(), 0)"
+                (id, rule_id, rule_name, entity_name, record_id, event, execution_mode, trigger_key, status, current_step, change_snapshot, started_at, deleted)
+             VALUES (:id, :ruleId, :ruleName, :entityName, :recordId, :event, :executionMode, :triggerKey, 'running', 0, :snapshot, NOW(), 0)"
         );
 
         try {
@@ -59,6 +60,7 @@ final class PdoAutomationRunGateway implements AutomationRunGatewayInterface
                 'event' => $event,
                 'executionMode' => $executionMode,
                 'triggerKey' => $triggerKey,
+                'snapshot' => $snapshot,
             ]);
         } catch (PDOException $e) {
             // Only a clash on the trigger key means "already claimed". A clash
@@ -85,6 +87,18 @@ final class PdoAutomationRunGateway implements AutomationRunGatewayInterface
     {
         $stmt = $this->pdo->prepare("UPDATE {$this->table()} SET status = 'done', finished_at = NOW() WHERE id = :id");
         $stmt->execute(['id' => $id]);
+    }
+
+    public function reopen(string $id): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->table()}
+             SET status = 'running', error_message = NULL, finished_at = NULL
+             WHERE id = :id AND status = 'failed' AND deleted = 0"
+        );
+        $stmt->execute(['id' => $id]);
+
+        return $stmt->rowCount() === 1;
     }
 
     public function markFailed(string $id, int $step, string $message): void
@@ -137,7 +151,7 @@ final class PdoAutomationRunGateway implements AutomationRunGatewayInterface
 
     /**
      * @param array<string, mixed> $row
-     * @return array{id: string, ruleId: string, ruleName: string, entityName: string, recordId: string, event: string, executionMode: string, triggerKey: string, status: string, currentStep: int, errorMessage: ?string, startedAt: string, finishedAt: ?string}
+     * @return array{id: string, ruleId: string, ruleName: string, entityName: string, recordId: string, event: string, executionMode: string, triggerKey: string, status: string, currentStep: int, errorMessage: ?string, startedAt: string, finishedAt: ?string, snapshot: ?string}
      */
     private function hydrate(array $row): array
     {
@@ -155,6 +169,7 @@ final class PdoAutomationRunGateway implements AutomationRunGatewayInterface
             'errorMessage' => $row['error_message'] !== null ? (string) $row['error_message'] : null,
             'startedAt' => (string) $row['started_at'],
             'finishedAt' => $row['finished_at'] !== null ? (string) $row['finished_at'] : null,
+            'snapshot' => $row['change_snapshot'] !== null ? (string) $row['change_snapshot'] : null,
         ];
     }
 }

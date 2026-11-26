@@ -34,6 +34,7 @@ abstract class AutomationTestCase extends TestCase
     protected InMemoryRunGateway $runs;
     protected SymfonyFormulaEvaluator $expressions;
     protected AutomationEngine $engine;
+    protected CountingTransactions $transactions;
 
     protected function setUp(): void
     {
@@ -41,6 +42,7 @@ abstract class AutomationTestCase extends TestCase
         $this->data = new FakeDataAccess();
         $this->rules = new InMemoryRuleGateway();
         $this->runs = new InMemoryRunGateway();
+        $this->transactions = new CountingTransactions();
         $this->expressions = new SymfonyFormulaEvaluator($this->createStub(EntityGatewayInterface::class), $this->metas, new RowMapper());
 
         $this->engine = $this->buildEngine();
@@ -73,6 +75,7 @@ abstract class AutomationTestCase extends TestCase
             new AutomationRuleParser(),
             new ConditionEvaluator($this->expressions),
             new ActionRunner($this->data, $this->data, $this->metas, $this->expressions, $maxActions, $maxRelatedRecords),
+            $this->transactions,
         );
     }
 
