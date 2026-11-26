@@ -2327,8 +2327,6 @@ final class SchemaSynchronizerTest extends KernelTestCase
      */
     public function test_running_a_formula_on_multiple_ids_continues_past_a_denied_one(): void
     {
-        $this->synchronizer->setEntityFormula('Account', "description: 'Cuenta: ' ~ name");
-
         $rocio = new UserContext('user-rocio', ['role-sales-rep', 'role-acct-mgr'], ['team-sales', 'team-actmgmt'], UserType::Regular);
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
 
@@ -2338,6 +2336,11 @@ final class SchemaSynchronizerTest extends KernelTestCase
             ['name' => 'De otro equipo', 'teams' => ['team-finance']],
             $camila,
         );
+
+        // La fórmula se define DESPUÉS de crear los registros: corre también
+        // al crear, y si estuviera antes ambos nacerían ya calculados y el
+        // test no distinguiría qué hizo la ejecución en lote.
+        $this->synchronizer->setEntityFormula('Account', "description: 'Cuenta: ' ~ name");
 
         $updated = 0;
         $failed = 0;

@@ -1,2 +1,9 @@
 framework:
     test: true
+    # Los tests de integración recrean la base completa en cada setUp(). Con
+    # la caché de archivos del catálogo de esquema (compartida con producción),
+    # el catálogo de un test sobrevivía al siguiente y decía que entidades ya
+    # borradas seguían existiendo. En memoria vive solo dentro de un arranque
+    # del kernel, o sea de un test.
+    cache:
+        app: cache.adapter.array
