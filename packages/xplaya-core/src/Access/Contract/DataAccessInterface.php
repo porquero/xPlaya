@@ -66,6 +66,16 @@ interface DataAccessInterface
     public function creatableFieldNames(string $entityType, UserContext $actor): array;
 
     /**
+     * The values a NEW record of $entityType starts with, from the default
+     * expression of each field this actor can fill in: logical field name =>
+     * value. A field whose expression fails or finds nothing is simply left
+     * out - a broken default never blocks creating a record.
+     *
+     * @return array<string, string>
+     */
+    public function evaluatedDefaults(string $entityType, UserContext $actor): array;
+
+    /**
      * Whether this actor has ANY Edit access to $entityType at all,
      * without being scoped to one row - the same "does this role even
      * have a foot in the door" question creatableFieldNames() answers for

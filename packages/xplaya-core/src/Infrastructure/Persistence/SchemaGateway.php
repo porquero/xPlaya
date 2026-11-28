@@ -64,7 +64,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, is_computed, help_text, date_precision
+            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, is_computed, help_text, date_precision, default_expression
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -89,6 +89,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'computed' => (bool) $row['is_computed'],
                 'helpText' => $row['help_text'],
                 'datePrecision' => $row['date_precision'] !== null ? DatePrecision::from($row['date_precision']) : null,
+                'defaultExpression' => $row['default_expression'],
             ];
         }
 
@@ -344,7 +345,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text
+            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text, default_expression
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
         );
@@ -368,6 +369,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'requiredDefault' => $row['required_default'],
             'enumSourceEntity' => $row['enum_source_entity'],
             'helpText' => $row['help_text'],
+            'defaultExpression' => $row['default_expression'],
         ];
     }
 
@@ -579,6 +581,16 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'required' => $required ? 1 : 0,
             'requiredDefault' => $requiredDefault,
         ]);
+    }
+
+    public function updateFieldDefaultExpression(string $id, ?string $expression): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET default_expression = :expression, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id, 'expression' => $expression]);
     }
 
     public function updateFieldEnumSourceEntity(string $id, ?string $sourceEntity): void

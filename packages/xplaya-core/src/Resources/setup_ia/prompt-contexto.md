@@ -57,6 +57,10 @@ Límite importante: una fórmula **solo calcula campos del propio registro**. No
 
 Campos que llena la fórmula: la fórmula **sobrescribe siempre** los campos que asigna, al crear y al guardar, y la validación de "Requerido" corre **antes** que la fórmula. Por eso no marques `Requerido` un campo que calcula la fórmula: exigiría que la persona lo escribiera. Para registrar el momento exacto de una acción (aceptación, firma, recepción, cierre) usa un campo `datetime` anulable con `campo: coalesce(campo, now())`: lo sella con la hora del servidor al crear y conserva ese primer valor en cada guardado posterior. Esa hora la pone el sistema, no la persona, y vale como constancia simple del momento, sin firma criptográfica ni sello de tiempo certificado.
 
+### 5c. Valor por defecto con búsqueda (`setFieldDefaultExpression(entity, field, expression)`)
+
+Hace que un campo de un registro **nuevo** parta con un valor calculado: se precarga en el formulario y se completa al guardar si llega vacío; lo que la persona escriba siempre gana. Es lo que se usa para "al crear una venta, que aparezca ya elegido el turno de caja abierto de quien la registra". La expresión usa el lenguaje de las fórmulas más dos funciones: `currentUser()` (quien está guardando) y `lookup('Entidad', {campo: valor, ...})`, que devuelve el registro más reciente de esa entidad que cumple todos los filtros (solo igualdad) entre los que esa persona puede leer, o `null`. Ejemplo: `lookup('TurnoCaja', {assignedUserId: currentUser(), estado: 'abierto'})`. Para un campo Lista el filtro usa el valor guardado (`abierto`), no la etiqueta. El campo debe ser el que apunta al registro: una relación (`turnoId`) o una Lista con entidad fuente. Si no encuentra nada, el campo queda vacío. No es una fórmula: no recalcula al editar y no reemplaza un valor existente.
+
 ### 5b. Reglas automáticas (`addAutomationRule(entity, name, event, conditions, actions, executionMode?)`)
 
 Una regla hace algo en otros registros **cuando se crea, modifica o borra un registro**, y corre como el usuario "Sistema": no depende de los permisos de quien guardó. Úsalas para lo que una fórmula no puede: **mover un número en otra entidad** (rebajar stock, sumar un saldo), **crear un registro derivado** (una salida, un movimiento) o **actualizar un registro relacionado**.
@@ -95,7 +99,7 @@ Flujos con pasos que esperan una aprobación o un segundo cambio, reglas dispara
 
 ### 9. Orden de las operaciones
 
-1. `createEntity` (o `enableCustomization` si extiendes Task). 2. `addField` / `addCurrencyField`. 3. `addEnumValue` / `setFieldEnumSource` y `setFieldRequired`. 4. Relaciones. 5. `setEntityFormula`. 6. `addAutomationRule`. 7. Vistas.
+1. `createEntity` (o `enableCustomization` si extiendes Task). 2. `addField` / `addCurrencyField`. 3. `addEnumValue` / `setFieldEnumSource` y `setFieldRequired`. 4. Relaciones. 5. `setEntityFormula` y `setFieldDefaultExpression`. 6. `addAutomationRule`. 7. Vistas.
 
 ### 10. Criterios de diseño
 

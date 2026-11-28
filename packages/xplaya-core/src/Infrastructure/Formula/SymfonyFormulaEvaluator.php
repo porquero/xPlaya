@@ -97,6 +97,34 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
             static fn (array $values, string $relationName): ?array => ($values['__related'])($relationName),
         );
 
+        // currentUser() and lookup() exist only for a field's default
+        // expression: they need the person saving, who is not part of the
+        // record. Anywhere else they are an error, not a silent null.
+        $this->language->register(
+            'currentUser',
+            static fn (): string => throw new \LogicException('currentUser() is not compilable - evaluate() only.'),
+            static function (array $values): string {
+                $userId = $values['__currentUser'] ?? null;
+                if ($userId === null) {
+                    throw new FormulaException('currentUser() solo se puede usar en el valor por defecto de un campo.');
+                }
+
+                return $userId;
+            },
+        );
+        $this->language->register(
+            'lookup',
+            static fn (): string => throw new \LogicException('lookup() is not compilable - evaluate() only.'),
+            static function (array $values, string $entity, array $filters): ?string {
+                $lookup = $values['__lookup'] ?? null;
+                if ($lookup === null) {
+                    throw new FormulaException('lookup() solo se puede usar en el valor por defecto de un campo.');
+                }
+
+                return $lookup($entity, $filters);
+            },
+        );
+
         // previous() and target() exist only for automation rules: they read
         // the change that triggered the rule, which travels in $values like
         // related()'s resolver does. In an entity formula there is no such
@@ -122,7 +150,7 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
      * condition, an adjustment or an assignment. See ExpressionEvaluatorInterface.
      *
      * @param array<string, mixed> $record
-     * @param array{previous?: array<string, mixed>, target?: array<string, mixed>, created?: array<string, string>} $context
+     * @param array{previous?: array<string, mixed>, target?: array<string, mixed>, created?: array<string, string>, currentUserId?: string, lookup?: \Closure(string, array<string, mixed>): ?string} $context
      */
     public function evaluateExpression(string $expression, EntityMeta $meta, array $record, array $context = []): mixed
     {
@@ -133,6 +161,8 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
                 '__related' => fn (string $relationName): ?array => $this->resolveRelated($meta, $record, $relationName),
                 '__previous' => $context['previous'] ?? null,
                 '__target' => $context['target'] ?? null,
+                '__currentUser' => $context['currentUserId'] ?? null,
+                '__lookup' => $context['lookup'] ?? null,
             ]);
         } catch (FormulaException $e) {
             throw $e;

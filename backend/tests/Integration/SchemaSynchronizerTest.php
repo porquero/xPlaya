@@ -2982,4 +2982,66 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertNotFalse($row);
         self::assertSame('varchar', $row['DATA_TYPE']);
     }
+
+    /**
+     * El caso de uso real: el turno de caja abierto de quien está
+     * guardando se completa solo al crear una venta.
+     */
+    public function test_a_default_expression_looks_up_a_record_of_the_person_saving(): void
+    {
+        $this->synchronizer->createEntity('Turno', 'turno');
+        $this->synchronizer->addField('Turno', 'estado', 'estado', FieldType::String, nullable: true);
+        $this->synchronizer->createEntity('Venta', 'venta');
+        $this->synchronizer->addField('Venta', 'turnoRef', 'turno_ref', FieldType::String, nullable: true);
+        $this->synchronizer->setFieldDefaultExpression('Venta', 'turnoRef', "lookup('Turno', {assignedUserId: currentUser(), estado: 'abierto'})");
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $otro = new UserContext('user-otro', ['role-admin'], [], UserType::Regular);
+
+        $turnoCamila = $this->dataAccess->create('Turno', ['estado' => 'abierto'], $camila);
+        $this->dataAccess->create('Turno', ['estado' => 'abierto'], $otro);
+        $this->dataAccess->create('Turno', ['estado' => 'cerrado'], $camila);
+
+        self::assertSame(['turnoRef' => $turnoCamila], $this->dataAccess->evaluatedDefaults('Venta', $camila), 'solo el turno abierto de quien guarda, no el de otra persona ni uno cerrado');
+
+        $ventaId = $this->dataAccess->create('Venta', [], $camila);
+        self::assertSame($turnoCamila, $this->connection->fetchOne('SELECT turno_ref FROM xplaya_venta WHERE id = ?', [$ventaId]));
+
+        $manual = $this->dataAccess->create('Venta', ['turnoRef' => 'a-mano'], $camila);
+        self::assertSame('a-mano', $this->connection->fetchOne('SELECT turno_ref FROM xplaya_venta WHERE id = ?', [$manual]), 'lo que la persona escribe siempre gana');
+    }
+
+    public function test_a_default_expression_that_finds_nothing_leaves_the_field_empty(): void
+    {
+        $this->synchronizer->createEntity('Turno', 'turno');
+        $this->synchronizer->addField('Turno', 'estado', 'estado', FieldType::String, nullable: true);
+        $this->synchronizer->createEntity('Venta', 'venta');
+        $this->synchronizer->addField('Venta', 'turnoRef', 'turno_ref', FieldType::String, nullable: true);
+        $this->synchronizer->setFieldDefaultExpression('Venta', 'turnoRef', "lookup('Turno', {assignedUserId: currentUser(), estado: 'abierto'})");
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        self::assertSame([], $this->dataAccess->evaluatedDefaults('Venta', $camila));
+        $ventaId = $this->dataAccess->create('Venta', [], $camila);
+        self::assertNull($this->connection->fetchOne('SELECT turno_ref FROM xplaya_venta WHERE id = ?', [$ventaId]));
+    }
+
+    public function test_a_default_expression_with_a_syntax_error_is_rejected_when_saved_and_can_be_removed(): void
+    {
+        $this->synchronizer->createEntity('Venta', 'venta');
+        $this->synchronizer->addField('Venta', 'turnoRef', 'turno_ref', FieldType::String, nullable: true);
+
+        try {
+            $this->synchronizer->setFieldDefaultExpression('Venta', 'turnoRef', "lookup('Turno', {");
+            self::fail('una expresión con error de sintaxis tiene que rechazarse al guardar');
+        } catch (\InvalidArgumentException) {
+            // esperado
+        }
+
+        $this->synchronizer->setFieldDefaultExpression('Venta', 'turnoRef', "'fijo'");
+        self::assertSame("'fijo'", $this->entities->get('Venta')->fieldByLogicalName('turnoRef')->defaultExpression);
+
+        $this->synchronizer->setFieldDefaultExpression('Venta', 'turnoRef', '');
+        self::assertNull($this->entities->get('Venta')->fieldByLogicalName('turnoRef')->defaultExpression);
+    }
 }

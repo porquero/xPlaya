@@ -98,6 +98,7 @@ final class SchemaEditFieldPageController
             'required' => $request->request->has('required'),
             'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
             'helpText' => trim((string) $request->request->get('helpText', '')),
+            'defaultExpression' => trim((string) $request->request->get('defaultExpression', '')),
         ];
 
         try {
@@ -122,6 +123,12 @@ final class SchemaEditFieldPageController
                 $values['requiredDefault'] === '' ? null : $values['requiredDefault'],
             );
 
+            $this->synchronizer->setFieldDefaultExpression(
+                $entity,
+                $field,
+                $values['defaultExpression'] === '' ? null : $values['defaultExpression'],
+            );
+
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException|\InvalidArgumentException $e) {
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_edit.html.twig', [
@@ -140,8 +147,8 @@ final class SchemaEditFieldPageController
      * guardar es un no-op, nunca un cambio accidental (mismo criterio que
      * ya regía para 'notNull' antes de que "Requerido" lo reemplazara).
      *
-     * @param array{defaultValue: ?string, isPersonalData: bool, required: bool, requiredDefault: ?string, helpText: ?string, ...} $current
-     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string}
+     * @param array{defaultValue: ?string, isPersonalData: bool, required: bool, requiredDefault: ?string, helpText: ?string, defaultExpression: ?string, ...} $current
+     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string, defaultExpression: string}
      */
     private function valuesFromCurrent(array $current): array
     {
@@ -151,6 +158,7 @@ final class SchemaEditFieldPageController
             'required' => $current['required'],
             'requiredDefault' => (string) ($current['requiredDefault'] ?? ''),
             'helpText' => (string) ($current['helpText'] ?? ''),
+            'defaultExpression' => (string) ($current['defaultExpression'] ?? ''),
         ];
     }
 }

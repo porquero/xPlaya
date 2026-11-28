@@ -8,7 +8,9 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\FieldEnumValueGatewayInterface;
+use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
+use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\LabelAdminGatewayInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
@@ -104,6 +106,7 @@ final class SchemaSynchronizer
         private readonly LabelAdminGatewayInterface $labels,
         private readonly string $defaultLocale,
         private readonly TableNaming $naming = new TableNaming(),
+        private readonly ?ExpressionEvaluatorInterface $expressions = null,
     ) {
     }
 
@@ -1634,6 +1637,53 @@ final class SchemaSynchronizer
         }
 
         $this->schema->updateFieldRequired($field['id'], $required, $requiredDefault);
+
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Sets (or, with null/empty, removes) the expression that calculates the
+     * default value of a NEW record's field - for example the open shift of
+     * the person connected:
+     * lookup('TurnoCaja', {assignedUserId: currentUser(), estado: 'abierto'}).
+     * Pure metadata like setFieldRequired(): no DDL, editable at any time. The
+     * expression is parsed here so a typo is found when it is saved, not the
+     * first time someone opens the form.
+     */
+    public function setFieldDefaultExpression(string $entityName, string $logicalName, ?string $expression): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $field = $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+
+        if ($field['deprecated']) {
+            throw new \LogicException(sprintf('Field "%s" on "%s" is deprecated - it cannot be edited.', $logicalName, $entityName));
+        }
+
+        $expression = $expression === null ? null : trim($expression);
+        if ($expression === '') {
+            $expression = null;
+        }
+
+        if ($expression !== null) {
+            if (mb_strlen($expression) > 500) {
+                throw new \InvalidArgumentException('La expresión del valor por defecto no puede superar los 500 caracteres.');
+            }
+
+            if ($this->expressions === null) {
+                throw new \LogicException('No expression evaluator is configured.');
+            }
+
+            try {
+                $this->expressions->validateExpression($expression, $this->entities->get($entityName));
+            } catch (FormulaException $e) {
+                throw new \InvalidArgumentException($e->getMessage(), previous: $e);
+            }
+        }
+
+        $this->schema->updateFieldDefaultExpression($field['id'], $expression);
 
         $this->entities->invalidate();
     }

@@ -26,12 +26,22 @@ use Xplaya\Core\Access\Meta\EntityMeta;
  *   created['alias']  - the id of a record created by an earlier action
  *
  * Outside a rule, previous() and target() are errors.
+ *
+ * A field's default expression (for a NEW record) can use two more:
+ *
+ *   currentUser()                  - the id of the person saving
+ *   lookup('Entity', {field: v})   - the id of the newest record of that
+ *                                    entity matching every filter, or null;
+ *                                    read with the permissions of the person
+ *                                    saving, never more
+ *
+ * Anywhere else those two are errors.
  */
 interface ExpressionEvaluatorInterface
 {
     /**
      * @param array<string, mixed> $record The scope record, logical field name => value.
-     * @param array{previous?: array<string, mixed>, target?: array<string, mixed>, created?: array<string, string>} $context
+     * @param array{previous?: array<string, mixed>, target?: array<string, mixed>, created?: array<string, string>, currentUserId?: string, lookup?: \Closure(string, array<string, mixed>): ?string} $context
      * @throws \Xplaya\Core\Access\Exception\FormulaException On any failure; never returns a partial or silently null result for a broken expression.
      */
     public function evaluateExpression(string $expression, EntityMeta $meta, array $record, array $context = []): mixed;

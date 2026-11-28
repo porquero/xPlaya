@@ -354,6 +354,29 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame(['op1:V8'], self::keys($issues));
     }
 
+    // ------------------------------------------------- valor por defecto con expresión
+
+    public function testDefaultExpressionWithLookupIsAccepted(): void
+    {
+        $issues = $this->validatePlan([
+            ['op1', 'setFieldDefaultExpression', ['entity' => 'Account', 'field' => 'detail', 'expression' => "lookup('Task', {assignedUserId: currentUser(), name: 'abierto'})"]],
+        ]);
+
+        self::assertSame([], self::keys($issues));
+    }
+
+    public function testDefaultExpressionRulesAreV6V8AndV13(): void
+    {
+        $issues = $this->validatePlan([
+            ['op1', 'setFieldDefaultExpression', ['entity' => 'Account', 'field' => 'noExiste', 'expression' => "'x'"]],
+            ['op2', 'setFieldDefaultExpression', ['entity' => 'Account', 'field' => 'detail', 'expression' => "lookup('NoExiste', {a: 1})"]],
+            ['op3', 'setFieldDefaultExpression', ['entity' => 'Account', 'field' => 'detail', 'expression' => "lookup('Task', {"]],
+            ['op4', 'setFieldDefaultExpression', ['entity' => 'Account', 'field' => 'detail', 'expression' => '   ']],
+        ]);
+
+        self::assertSame(['op1:V8', 'op2:V6', 'op3:V13', 'op4:V13'], self::keys($issues));
+    }
+
     // ------------------------------------------------------------ V12 relaciones
 
     public function testRelationRulesAreV12(): void

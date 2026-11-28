@@ -11,6 +11,7 @@ use Xplaya\Core\Access\Contract\AutomationEngineInterface;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\NumericAdjusterInterface;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
+use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\FieldSecurityInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
@@ -81,6 +82,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         private readonly FormulaEvaluatorInterface $formulas,
         private readonly TableNaming $naming = new TableNaming(),
         private readonly ?AutomationEngineInterface $automation = null,
+        private readonly ?ExpressionEvaluatorInterface $expressions = null,
     ) {
     }
 
@@ -189,6 +191,14 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             ? $this->rolesGrantingFullAccess($predicate)
             : $predicate->contributingRoleIds;
 
+        // A field the request left empty starts with its default expression;
+        // a value that came in always wins.
+        foreach ($this->expressionDefaults($meta, $actor, $this->fieldSecurity->editableFields($rolesForCreate, $entityType)) as $name => $value) {
+            if (!array_key_exists($name, $data) || $data[$name] === null || $data[$name] === '') {
+                $data[$name] = $value;
+            }
+        }
+
         // enforceMissingRequired: true - un alta debe dejar resuelto todo
         // campo "Requerido", venga o no en $data, a diferencia de
         // update() más abajo.
@@ -245,6 +255,56 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $this->runEventualRules($meta, ChangeKind::Created, $id, null);
 
         return $id;
+    }
+
+    public function evaluatedDefaults(string $entityType, UserContext $actor): array
+    {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Create);
+        $roles = $predicate->fullAccess ? $this->rolesGrantingFullAccess($predicate) : $predicate->contributingRoleIds;
+
+        return $this->expressionDefaults($meta, $actor, $this->fieldSecurity->editableFields($roles, $entityType));
+    }
+
+    /**
+     * @param array<int, string> $editable Logical names this actor may write
+     * @return array<string, string>
+     */
+    private function expressionDefaults(EntityMeta $meta, UserContext $actor, array $editable): array
+    {
+        if ($this->expressions === null) {
+            return [];
+        }
+
+        $lookup = function (string $entity, array $filters) use ($actor): ?string {
+            try {
+                $newestFirst = $this->entities->get($entity)->fieldByLogicalName('createdAt') !== null ? ['createdAt' => 'desc'] : [];
+                $rows = $this->list($entity, new QueryCriteria(filters: $filters, orderBy: $newestFirst, limit: 1), $actor)->rows;
+            } catch (\Throwable) {
+                return null;
+            }
+
+            return isset($rows[0]['id']) ? (string) $rows[0]['id'] : null;
+        };
+
+        $values = [];
+        foreach ($meta->fields as $field) {
+            if ($field->defaultExpression === null || $field->defaultExpression === '' || !in_array($field->logicalName, $editable, true)) {
+                continue;
+            }
+
+            try {
+                $value = $this->expressions->evaluateExpression($field->defaultExpression, $meta, [], ['currentUserId' => $actor->userId, 'lookup' => $lookup]);
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if ($value !== null && $value !== '' && !is_array($value)) {
+                $values[$field->logicalName] = is_bool($value) ? ($value ? '1' : '0') : (string) $value;
+            }
+        }
+
+        return $values;
     }
 
     public function update(string $entityType, string $id, array $changes, UserContext $actor): void

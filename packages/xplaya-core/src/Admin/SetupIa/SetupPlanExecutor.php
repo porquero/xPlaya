@@ -161,6 +161,10 @@ final class SetupPlanExecutor
                 $this->schema->setFieldRequired($op->string('entity'), $op->string('field'), $this->bool($a, 'required', false), $this->text($a, 'requiredDefault'));
                 break;
 
+            case 'setFieldDefaultExpression':
+                $this->schema->setFieldDefaultExpression($op->string('entity'), $op->string('field'), $op->string('expression'));
+                break;
+
             case 'createRelation':
                 $this->schema->createRelation($op->string('manyEntity'), $op->string('oneEntity'), $op->string('belongsToName'), $op->string('hasManyName'), $op->string('fkColumn'));
                 break;
@@ -296,6 +300,7 @@ final class SetupPlanExecutor
             'addEnumValue' => sprintf('Valor "%s" agregado a "%s.%s".', $s('value'), $s('entity'), $s('field')),
             'setFieldEnumSource' => sprintf('"%s.%s" ahora toma sus valores de "%s".', $s('entity'), $s('field'), $s('sourceEntity')),
             'setFieldRequired' => sprintf('Obligatoriedad de "%s.%s" actualizada.', $s('entity'), $s('field')),
+            'setFieldDefaultExpression' => sprintf('Valor por defecto de "%s.%s" definido.', $s('entity'), $s('field')),
             'createRelation', 'createOneToOneRelation' => sprintf('Relación "%s" entre "%s" y "%s" creada.', $s('belongsToName'), $s('manyEntity'), $s('oneEntity')),
             'createManyToManyRelation' => sprintf('Relación muchos a muchos entre "%s" y "%s" creada.', $s('entityA'), $s('entityB')),
             'setEntityFormula' => sprintf('Fórmula de "%s" guardada.', $s('entity')),

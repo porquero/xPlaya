@@ -197,8 +197,11 @@ final class EntityCreatePageController
         }
 
         $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
-        $defaultValues = $this->defaultValues($meta);
-        $relationLabelsForForm = [];
+        $defaultValues = $this->defaultValues($meta, $actor);
+        // A default can be the id of a related record (a default expression
+        // that looks one up): its text has to be resolved too, or the picker
+        // shows the raw id.
+        $relationLabelsForForm = $this->relationLabels($meta, $defaultValues, $actor);
         if ($parentContext !== null) {
             $defaultValues[$parentContext['fkField']] = $parentContext['id'];
             $relationLabelsForForm[$parentContext['fkField']] = $parentContext['label'];
@@ -236,7 +239,7 @@ final class EntityCreatePageController
      *
      * @return array<string, string>
      */
-    private function defaultValues(EntityMeta $meta): array
+    private function defaultValues(EntityMeta $meta, UserContext $actor): array
     {
         $values = [];
 
@@ -266,7 +269,10 @@ final class EntityCreatePageController
             }
         }
 
-        return $values;
+        // A field's default expression (for example "the open shift of the
+        // person connected") wins over a fixed fallback: it is the more
+        // specific instruction.
+        return $this->dataAccess->evaluatedDefaults($meta->name, $actor) + $values;
     }
 
     /** @return array<string, mixed> */

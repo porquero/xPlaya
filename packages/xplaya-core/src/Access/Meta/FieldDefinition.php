@@ -206,6 +206,16 @@ final class FieldDefinition
          * field_edit.html.twig no la ofrece.
          */
         public readonly ?DatePrecision $datePrecision = null,
+        /**
+         * Expresión (mismo lenguaje que las fórmulas, más currentUser() y
+         * lookup()) que calcula el valor por defecto de un registro NUEVO:
+         * precarga el formulario de alta y completa el campo cuando el alta
+         * no lo trae (por ejemplo, desde la API). Un valor puesto por la
+         * persona siempre gana. Aplica a cualquier tipo de campo y se puede
+         * editar en cualquier momento. Va al final del constructor por el
+         * mismo motivo que los parámetros de arriba.
+         */
+        public readonly ?string $defaultExpression = null,
     ) {
     }
 }

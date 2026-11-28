@@ -131,6 +131,7 @@ final class SetupPlanValidator
                 'addEnumValue' => $this->addEnumValue($op, $sim),
                 'setFieldEnumSource' => $this->setFieldEnumSource($op, $sim),
                 'setFieldRequired' => $this->setFieldRequired($op, $sim),
+                'setFieldDefaultExpression' => $this->setFieldDefaultExpression($op, $sim),
                 'createRelation' => $this->createRelation($op, $sim, false),
                 'createOneToOneRelation' => $this->createRelation($op, $sim, true),
                 'createManyToManyRelation' => $this->createManyToMany($op, $sim),
@@ -438,6 +439,41 @@ final class SetupPlanValidator
         }
 
         $sim->setRequired($entity, $fieldName, $required);
+    }
+
+    private function setFieldDefaultExpression(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $fieldName = $op->string('field');
+        $expression = trim($op->string('expression'));
+
+        if ($this->requireField($op, $sim, $entity, $fieldName) === null) {
+            return;
+        }
+
+        if ($expression === '' || mb_strlen($expression) > 500) {
+            $this->fail($op, 'V13', '"expression" no puede estar vacía ni superar 500 caracteres.');
+
+            return;
+        }
+
+        // lookup('Entidad', ...) tiene que apuntar a una entidad que exista en
+        // este punto del plan; si no, el valor por defecto quedaría vacío sin
+        // avisar nunca.
+        $ok = true;
+        if (preg_match_all('/lookup\(\s*[\'"]([^\'"]+)[\'"]/', $expression, $matches) > 0) {
+            foreach (array_unique($matches[1]) as $target) {
+                $ok = $this->requireEntity($op, $sim, $target, 'expression') && $ok;
+            }
+        }
+
+        if ($ok) {
+            try {
+                $this->expressions->validateExpression($expression, $this->syntheticMeta($sim, $entity));
+            } catch (FormulaException $e) {
+                $this->fail($op, 'V13', $e->getMessage());
+            }
+        }
     }
 
     // ----------------------------------------------------------------- relaciones

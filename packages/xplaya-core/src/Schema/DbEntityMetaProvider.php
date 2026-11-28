@@ -169,6 +169,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $row['validationPattern'] ?? null,
                 $row['helpText'] ?? null,
                 $row['datePrecision'] ?? null,
+                $row['defaultExpression'] ?? null,
             );
         }
 

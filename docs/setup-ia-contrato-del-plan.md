@@ -72,6 +72,7 @@ La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son 
 | `addEnumValue` | `entity`, `field`, `value`, `label` | Agrega una opción fija a un campo Lista |
 | `setFieldEnumSource` | `entity`, `field`, `sourceEntity` | Hace que un campo Lista tome sus opciones de otra entidad |
 | `setFieldRequired` | `entity`, `field`, `required`, `requiredDefault?` | Marca un campo como obligatorio |
+| `setFieldDefaultExpression` | `entity`, `field`, `expression` | Valor por defecto calculado de un campo para registros nuevos (`currentUser()`, `lookup()`) |
 | `createRelation` | `manyEntity`, `oneEntity`, `belongsToName`, `hasManyName`, `fkColumn` | Relación uno a muchos |
 | `createOneToOneRelation` | los mismos que `createRelation` | Relación uno a uno |
 | `createManyToManyRelation` | `entityA`, `nameOnA`, `entityB`, `nameOnB`, `viaTable` | Relación muchos a muchos con tabla puente |
@@ -114,7 +115,7 @@ Se corren al recibir el plan y de nuevo después de cada edición del usuario. C
 
 **Fórmulas**
 
-- V13. Cada línea tiene la forma `campo: expresión`; el campo destino existe y no es interno; la expresión compila (se reutiliza el validador de fórmulas que ya existe en xPlaya); `related('x')` apunta a una relación del lado "muchos" o a un campo Lista con entidad fuente.
+- V13. Cada línea tiene la forma `campo: expresión`; el campo destino existe y no es interno; la expresión compila (se reutiliza el validador de fórmulas que ya existe en xPlaya); `related('x')` apunta a una relación del lado "muchos" o a un campo Lista con entidad fuente. En `setFieldDefaultExpression` el campo existe, la expresión (máximo 500 caracteres) compila y cada `lookup('Entidad', ...)` nombra una entidad que existe en ese punto del plan.
 
 **Reglas automáticas**
 
