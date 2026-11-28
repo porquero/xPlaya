@@ -9,8 +9,8 @@ use Xplaya\Core\Access\Meta\FieldType;
 
 /**
  * The text that stands for a record wherever it is shown as the target of a
- * relation (picker, selected value, detail). It is the first list column that
- * has a value, preferring plain text over codes: a record whose first column
+ * relation (picker, selected value, detail). It is the field "name" when it
+ * has a value, otherwise the first list column that has one, preferring plain text over codes: a record whose first column
  * happens to be empty shows its next filled column instead of its raw id.
  * The id is only the last resort.
  */
@@ -21,7 +21,14 @@ final class RecordLabel
     {
         $codes = null;
 
-        foreach ($meta->layout->listFields as $name) {
+        // "name" is what every entity created from the administration has as
+        // its title, whether or not it is among the list columns.
+        $candidates = $meta->layout->listFields;
+        if ($meta->fieldByLogicalName('name') !== null) {
+            array_unshift($candidates, 'name');
+        }
+
+        foreach ($candidates as $name) {
             $value = $row[$name] ?? null;
             if ($value === null || $value === '' || is_array($value)) {
                 continue;
