@@ -137,7 +137,7 @@
 
                     {% set toolbarActions %}{% block page_actions %}{% endblock %}{% endset %}
                     {% if toolbarActions|trim is not empty %}
-                        <div class="mb-3 d-flex justify-content-end d-print-none">
+                        <div class="mb-3 d-flex justify-content-end d-print-none {% block page_actions_class %}{% endblock %}">
                             <div class="btn-list">{{ toolbarActions }}</div>
                         </div>
                     {% endif %}

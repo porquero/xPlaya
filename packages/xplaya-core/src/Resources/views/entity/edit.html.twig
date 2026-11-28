@@ -13,6 +13,17 @@
 
 {% block page_title %}Editar {{ label(type, type) }}{% endblock %}
 
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    {% if editableByDefault|default(false) %}
+        <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-outline-secondary">Volver</a>
+    {% else %}
+        <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    {% endif %}
+    <button type="submit" form="entity-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
 {% block content %}
     {% if error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -24,7 +35,7 @@
 
     <div class="card">
         <div class="card-body">
-            <form method="post" action="{{ path('xplaya_entity_edit', parentContext is defined and parentContext is not null ? { type: type, id: id, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : { type: type, id: id }) }}">
+            <form id="entity-form" method="post" action="{{ path('xplaya_entity_edit', parentContext is defined and parentContext is not null ? { type: type, id: id, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : { type: type, id: id }) }}">
                 {% include '@XplayaCore/entity/_form_fields.html.twig' %}
 
                 {% if type == 'User' and is_granted('ROLE_ADMIN') %}
@@ -33,6 +44,7 @@
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_edit') }}">
 
+                {% if parentContext is defined and parentContext is not null %}
                 <div class="form-footer d-flex gap-2">
                     <button type="submit" class="btn btn-primary">Guardar</button>
                     {% if parentContext is defined and parentContext is not null %}
@@ -48,6 +60,7 @@
                         <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-link">Cancelar</a>
                     {% endif %}
                 </div>
+                {% endif %}
             </form>
         </div>
     </div>

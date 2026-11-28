@@ -552,3 +552,14 @@ html[data-bs-theme="dark"] {
 .navbar-vertical .dropdown-menu .dropdown-item {
     margin-right: .5rem;
 }
+
+/* Botones de un formulario de alta/edicion: arriba a la derecha y siempre
+   visibles al desplazarse por un formulario largo. */
+.sticky-form-actions {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    padding: 0.5rem 0;
+    background: var(--tblr-body-bg);
+    border-bottom: 1px solid var(--tblr-border-color);
+}

@@ -13,6 +13,13 @@
 
 {% block page_title %}Nuevo {{ label(type, type) }}{% endblock %}
 
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="entity-form" class="btn btn-primary">Crear</button>
+{% endblock %}
+
 {% block content %}
     {% if error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -20,7 +27,7 @@
 
     <div class="card">
         <div class="card-body">
-            <form method="post" action="{{ path('xplaya_entity_new', parentContext is defined and parentContext is not null ? { type: type, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : ((picker is defined and picker) ? { type: type, picker: 1 } : { type: type })) }}">
+            <form id="entity-form" method="post" action="{{ path('xplaya_entity_new', parentContext is defined and parentContext is not null ? { type: type, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : ((picker is defined and picker) ? { type: type, picker: 1 } : { type: type })) }}">
                 {% include '@XplayaCore/entity/_form_fields.html.twig' %}
 
                 {% if type == 'User' and is_granted('ROLE_ADMIN') %}
@@ -29,16 +36,19 @@
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_create') }}">
 
-                <div class="form-footer d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Crear</button>
-                    {% if parentContext is defined and parentContext is not null %}
-                        <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">Cancelar</a>
-                    {% elseif picker is defined and picker %}
-                        <a href="#" onclick="window.parent.postMessage({ type: 'xplaya-picker-cancel' }, window.location.origin); return false;" class="btn btn-link">Cancelar</a>
-                    {% else %}
-                        <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-link">Cancelar</a>
-                    {% endif %}
-                </div>
+                {#- En la vista completa los botones viven arriba a la derecha (bloque
+                   page_actions, siempre visibles). En un modal (detalle compacto) se
+                   quedan al pie del formulario. #}
+                {% if (parentContext is defined and parentContext is not null) or (picker is defined and picker) %}
+                    <div class="form-footer d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Crear</button>
+                        {% if parentContext is defined and parentContext is not null %}
+                            <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">Cancelar</a>
+                        {% else %}
+                            <a href="#" onclick="window.parent.postMessage({ type: 'xplaya-picker-cancel' }, window.location.origin); return false;" class="btn btn-link">Cancelar</a>
+                        {% endif %}
+                    </div>
+                {% endif %}
             </form>
         </div>
     </div>
