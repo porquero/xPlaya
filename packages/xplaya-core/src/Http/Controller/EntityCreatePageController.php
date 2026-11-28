@@ -98,6 +98,13 @@ final class EntityCreatePageController
         $parentContext = $this->parentContext($request, $meta, $actor);
         $lockedFields = $parentContext !== null ? [$parentContext['fkField']] : [];
 
+        // Alta embebida desde el selector de un campo de registro foráneo
+        // (botón "Crear nuevo" del modal): corre en un iframe, igual que el
+        // alta de un hijo, pero al guardar devuelve el registro creado a la
+        // página de arriba en vez de navegarla. Nunca se combina con el
+        // contexto de padre.
+        $picker = $parentContext === null && $request->query->getBoolean('picker');
+
         // B041, pedido de Cristian: "layout/smallDetail... la que se
         // muestra en la vista de la entidad Padre en el modal para crear
         // o editar" - embebido (parentContext !== null) el formulario usa
@@ -157,6 +164,17 @@ final class EntityCreatePageController
                     ]));
                 }
 
+                if ($picker) {
+                    $labelField = $meta->layout->listFields[0] ?? null;
+                    $created = $this->dataAccess->find($type, $id, $actor);
+                    $label = $labelField !== null && isset($created[$labelField]) ? (string) $created[$labelField] : $id;
+
+                    return new Response($this->twig->render('@XplayaCore/entity/_embedded_picker_success.html.twig', [
+                        'createdId' => $id,
+                        'createdLabel' => $label,
+                    ]));
+                }
+
                 return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
             } catch (AccessException $e) {
                 $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
@@ -173,6 +191,7 @@ final class EntityCreatePageController
                     'layoutRows' => $formMeta->detailLayout->rows,
                     'error' => $e->getMessage(),
                     'parentContext' => $parentContext,
+                    'picker' => $picker,
                 ]));
             }
         }
@@ -193,6 +212,7 @@ final class EntityCreatePageController
             'layoutRows' => $formMeta->detailLayout->rows,
             'error' => null,
             'parentContext' => $parentContext,
+            'picker' => $picker,
         ]));
     }
 

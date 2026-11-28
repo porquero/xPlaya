@@ -7,7 +7,7 @@
    siguen embebidos), y "Cancelar" recarga la ventana de arriba en vez de
    ir al listado (misma logica que un alta exitosa - ver
    _embedded_create_success.html.twig - asi el modal se cierra solo). #}
-{% extends parentContext is defined and parentContext is not null ? '@XplayaCore/_blank_layout.html.twig' : '@XplayaCore/_app_layout.html.twig' %}
+{% extends (parentContext is defined and parentContext is not null) or (picker is defined and picker) ?'@XplayaCore/_blank_layout.html.twig' : '@XplayaCore/_app_layout.html.twig' %}
 
 {% block title %}Nuevo {{ label(type, type) }} — xPlaya{% endblock %}
 
@@ -20,7 +20,7 @@
 
     <div class="card">
         <div class="card-body">
-            <form method="post" action="{{ path('xplaya_entity_new', parentContext is defined and parentContext is not null ? { type: type, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : { type: type }) }}">
+            <form method="post" action="{{ path('xplaya_entity_new', parentContext is defined and parentContext is not null ? { type: type, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : ((picker is defined and picker) ? { type: type, picker: 1 } : { type: type })) }}">
                 {% include '@XplayaCore/entity/_form_fields.html.twig' %}
 
                 {% if type == 'User' and is_granted('ROLE_ADMIN') %}
@@ -33,6 +33,8 @@
                     <button type="submit" class="btn btn-primary">Crear</button>
                     {% if parentContext is defined and parentContext is not null %}
                         <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">Cancelar</a>
+                    {% elseif picker is defined and picker %}
+                        <a href="#" onclick="window.parent.postMessage({ type: 'xplaya-picker-cancel' }, window.location.origin); return false;" class="btn btn-link">Cancelar</a>
                     {% else %}
                         <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-link">Cancelar</a>
                     {% endif %}

@@ -241,6 +241,57 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // "Crear nuevo" en el modal de un registro foráneo: alterna entre la
+    // búsqueda y un iframe con el alta de la entidad destino. Al guardar, la
+    // página embebida avisa por postMessage (ver
+    // entity/_embedded_picker_success.html.twig) y el registro creado queda
+    // seleccionado en el campo.
+    document.querySelectorAll('.picker-create-toggle').forEach(function (toggle) {
+        var modal = toggle.closest('.modal');
+        if (!modal) {
+            return;
+        }
+
+        var searchPane = modal.querySelector('.picker-search-pane');
+        var createPane = modal.querySelector('.picker-create-pane');
+        var frame = modal.querySelector('.picker-create-frame');
+        var confirmBtn = modal.querySelector('.relation-picker-confirm');
+
+        function showCreate(on) {
+            searchPane.classList.toggle('d-none', on);
+            createPane.classList.toggle('d-none', !on);
+            toggle.classList.toggle('d-none', on);
+            if (confirmBtn) {
+                confirmBtn.classList.toggle('d-none', on);
+            }
+            frame.src = on ? frame.getAttribute('data-src') : 'about:blank';
+        }
+
+        toggle.addEventListener('click', function () {
+            showCreate(true);
+        });
+        modal.addEventListener('hidden.bs.modal', function () {
+            showCreate(false);
+        });
+
+        window.addEventListener('message', function (event) {
+            if (event.origin !== window.location.origin || event.source !== frame.contentWindow || !event.data) {
+                return;
+            }
+
+            if (event.data.type === 'xplaya-picker-cancel') {
+                showCreate(false);
+            } else if (event.data.type === 'xplaya-picker-created') {
+                var searchInput = searchPane.querySelector('.relation-picker-search');
+                setSingleValue(searchInput.getAttribute('data-single-for'), searchInput.getAttribute('data-single-display'), {
+                    id: event.data.id,
+                    label: event.data.label,
+                });
+                bootstrap.Modal.getOrCreateInstance(modal).hide();
+            }
+        });
+    });
+
     function runSearch(input, resultsEl, term) {
         var entity = input.getAttribute('data-target-entity');
         if (!entity) {

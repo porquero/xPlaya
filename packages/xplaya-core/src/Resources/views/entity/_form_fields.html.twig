@@ -132,10 +132,19 @@
                                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                         </div>
                                         <div class="modal-body">
-                                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ field.relationTarget }}" data-single-for="field-{{ field.name }}" data-single-display="field-{{ field.name }}-display" placeholder="Escribí para buscar...">
-                                            <div class="list-group relation-picker-results"></div>
+                                            <div class="picker-search-pane">
+                                                <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ field.relationTarget }}" data-single-for="field-{{ field.name }}" data-single-display="field-{{ field.name }}-display" placeholder="Escribí para buscar...">
+                                                <div class="list-group relation-picker-results"></div>
+                                            </div>
+                                            {# Alta de un registro nuevo de la entidad destino sin salir de
+                                               este formulario: el iframe se carga al tocar "Crear nuevo"
+                                               (ver app.js) y devuelve el registro creado por postMessage. #}
+                                            <div class="picker-create-pane d-none">
+                                                <iframe class="picker-create-frame w-100 border-0" style="height: 60vh;" data-src="{{ path('xplaya_entity_new', { type: field.relationTarget, picker: 1 }) }}" title="Crear nuevo"></iframe>
+                                            </div>
                                         </div>
                                         <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-primary me-auto picker-create-toggle"><i class="ti ti-plus"></i> Crear nuevo</button>
                                             <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
                                             {# (corrección tras probarlo Cristian en vivo):
                                                cerrar el modal a mano con la API de Bootstrap

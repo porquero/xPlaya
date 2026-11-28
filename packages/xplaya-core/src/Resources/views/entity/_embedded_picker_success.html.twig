@@ -1,0 +1,19 @@
+{# Respuesta del alta embebida en el modal "Crear nuevo" del selector de un
+   registro foráneo: avisa a la página de arriba (mismo origen) cuál es el
+   registro recién creado, para que lo deje seleccionado y cierre el modal. #}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Registro creado</title>
+</head>
+<body>
+    <script>
+        window.parent.postMessage({
+            type: 'xplaya-picker-created',
+            id: {{ createdId|json_encode|raw }},
+            label: {{ createdLabel|json_encode|raw }}
+        }, window.location.origin);
+    </script>
+</body>
+</html>
