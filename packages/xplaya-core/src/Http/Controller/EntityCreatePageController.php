@@ -106,6 +106,12 @@ final class EntityCreatePageController
         // contexto de padre.
         $picker = $parentContext === null && $request->query->getBoolean('picker');
 
+        // Embedded in a modal (child record or "create new" from a record
+        // picker) the form uses the compact detail layout.
+        $formMeta = $parentContext !== null || $picker
+            ? $this->withDetailLayoutOverride($meta, $meta->smallDetailLayout)
+            : $meta;
+
         // B041, pedido de Cristian: "layout/smallDetail... la que se
         // muestra en la vista de la entidad Padre en el modal para crear
         // o editar" - embebido (parentContext !== null) el formulario usa
@@ -115,9 +121,6 @@ final class EntityCreatePageController
         // y $formMeta->detailLayout->rows son los DOS puntos que leen esto,
         // asi que $formMeta (nunca $meta) es lo que se les pasa de aca en
         // adelante.
-        $formMeta = $parentContext !== null
-            ? $this->withDetailLayoutOverride($meta, $meta->smallDetailLayout)
-            : $meta;
 
         if ($request->isMethod('POST')) {
             if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_entity_create', (string) $request->request->get('_csrf_token')))) {
