@@ -34,6 +34,7 @@ use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\EntityFormFields;
+use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
 
@@ -165,9 +166,8 @@ final class EntityCreatePageController
                 }
 
                 if ($picker) {
-                    $labelField = $meta->layout->listFields[0] ?? null;
                     $created = $this->dataAccess->find($type, $id, $actor);
-                    $label = $labelField !== null && isset($created[$labelField]) ? (string) $created[$labelField] : $id;
+                    $label = RecordLabel::of($meta, $created ?? [], $id);
 
                     return new Response($this->twig->render('@XplayaCore/entity/_embedded_picker_success.html.twig', [
                         'createdId' => $id,
@@ -371,10 +371,7 @@ final class EntityCreatePageController
             }
 
             $targetMeta = $this->entities->get($relation->targetEntity);
-            $labelField = $targetMeta->layout->listFields[0] ?? null;
-            $labels[$fkField] = $labelField !== null && isset($targetRow[$labelField])
-                ? (string) $targetRow[$labelField]
-                : (string) $value;
+            $labels[$fkField] = RecordLabel::of($targetMeta, $targetRow, (string) $value);
         }
 
         return $labels;
@@ -475,8 +472,7 @@ final class EntityCreatePageController
             return null;
         }
 
-        $labelField = $parentMeta->layout->listFields[0] ?? null;
-        $label = $labelField !== null && isset($parentRow[$labelField]) ? (string) $parentRow[$labelField] : $parentId;
+        $label = RecordLabel::of($parentMeta, $parentRow, $parentId);
 
         return [
             'type' => $parentType,

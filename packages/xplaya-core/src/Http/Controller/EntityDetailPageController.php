@@ -26,6 +26,7 @@ use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -321,12 +322,7 @@ final class EntityDetailPageController
             }
 
             $targetMeta = $this->entities->get($relation->targetEntity);
-            $labelField = $targetMeta->layout->listFields[0] ?? null;
-            if ($labelField === null || !isset($targetRow[$labelField])) {
-                continue;
-            }
-
-            $labels[$fkField] = (string) $targetRow[$labelField];
+            $labels[$fkField] = RecordLabel::of($targetMeta, $targetRow, (string) $value);
         }
 
         return $labels;

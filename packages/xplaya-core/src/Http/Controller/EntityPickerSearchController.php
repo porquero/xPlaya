@@ -15,6 +15,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Http\Labels;
+use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -148,7 +149,7 @@ final class EntityPickerSearchController
         $data = array_map(
             static fn (array $row): array => [
                 'id' => (string) $row['id'],
-                'label' => $labelField !== null && isset($row[$labelField]) ? (string) $row[$labelField] : (string) $row['id'],
+                'label' => RecordLabel::of($meta, $row, (string) $row['id']),
                 'columns' => array_map(
                     static fn (string $field): string => isset($row[$field]) ? (string) $row[$field] : '',
                     $columns,
