@@ -4,6 +4,13 @@
 
 {% block page_title %}Nueva entidad{% endblock %}
 
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_list') }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">Crear entidad</button>
+{% endblock %}
+
 {% block content %}
     {% if error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -11,7 +18,7 @@
 
     <div class="card">
         <div class="card-body">
-            <form method="post" action="{{ path('xplaya_admin_schema_entity_new') }}">
+            <form method="post" action="{{ path('xplaya_admin_schema_entity_new') }}" id="admin-form">
                 <div class="mb-3">
                     <label for="entity-label" class="form-label">Nombre</label>
                     <input type="text" id="entity-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Producto">
@@ -62,10 +69,6 @@
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_create_entity') }}">
 
-                <div class="form-footer d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Crear entidad</button>
-                    <a href="{{ path('xplaya_admin_schema_list') }}" class="btn btn-link">Cancelar</a>
-                </div>
             </form>
         </div>
     </div>

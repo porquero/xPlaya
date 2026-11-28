@@ -6,6 +6,13 @@
     <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Nuevo campo
 {% endblock %}
 
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">Agregar campo</button>
+{% endblock %}
+
 {% block content %}
     {% if unmanaged|default(false) %}
         <div class="alert alert-warning" role="alert">
@@ -26,7 +33,7 @@
 
     <div class="card"{% if unmanaged|default(false) or disabled|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-body">
-            <form method="post" action="{{ path('xplaya_admin_schema_field_new', { entity: entity }) }}">
+            <form method="post" action="{{ path('xplaya_admin_schema_field_new', { entity: entity }) }}" id="admin-form">
                 <div class="mb-3">
                     <label for="field-label" class="form-label">Nombre del campo</label>
                     <input type="text" id="field-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Dirección de correo">
@@ -116,10 +123,6 @@
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_add_field') }}">
 
-                <div class="form-footer d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Agregar campo</button>
-                    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-link">Cancelar</a>
-                </div>
             </form>
         </div>
     </div>

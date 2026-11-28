@@ -6,6 +6,13 @@
     <a href="{{ path('xplaya_admin_menu_list') }}" class="text-secondary">Menú</a> / Editar item
 {% endblock %}
 
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_menu_list') }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
 {% block content %}
     {% if error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -32,7 +39,7 @@
                 <div class="col-auto"><span class="text-secondary">Clave de etiqueta:</span> <code>{{ item.labelKey }}</code></div>
             </div>
 
-            <form method="post" action="{{ path('xplaya_admin_menu_item_edit', { id: item.id }) }}">
+            <form method="post" action="{{ path('xplaya_admin_menu_item_edit', { id: item.id }) }}" id="admin-form">
                 <div class="mb-3">
                     <label for="item-label-default" class="form-label">Etiqueta</label>
                     <input type="text" id="item-label-default" name="label_default" class="form-control" value="{{ values.labelDefault }}" required>
@@ -67,10 +74,6 @@
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_item_edit') }}">
 
-                <div class="form-footer d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Guardar</button>
-                    <a href="{{ path('xplaya_admin_menu_list') }}" class="btn btn-link">Cancelar</a>
-                </div>
             </form>
         </div>
     </div>

@@ -7,6 +7,13 @@
     / Layout / Lista
 {% endblock %}
 
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="list-columns-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
 {% block content %}
     {% if error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -64,10 +71,6 @@
             </div>
         </div>
 
-        <div class="form-footer">
-            <button type="submit" class="btn btn-primary">Guardar</button>
-            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-link">Cancelar</a>
-        </div>
     </form>
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_list', { entity: meta.name }) }}" class="mt-2" onsubmit="return confirm('¿Volver al conjunto de columnas por defecto?');">

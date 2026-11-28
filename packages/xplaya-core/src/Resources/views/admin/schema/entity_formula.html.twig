@@ -6,6 +6,13 @@
     <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Fórmulas
 {% endblock %}
 
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">Guardar fórmulas</button>
+{% endblock %}
+
 {% block content %}
     {% if error %}
         <div class="alert alert-danger" role="alert" style="white-space: pre-line;">{{ error }}</div>
@@ -23,7 +30,7 @@
                 resultado no depende de quién crea o edita el registro.
             </p>
 
-            <form method="post" action="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}">
+            <form method="post" action="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}" id="admin-form">
                 <div class="mb-3">
                     <label for="formula" class="form-label">Fórmula (al crear o guardar)</label>
                     <textarea id="formula" name="formula" class="form-control" rows="8" style="font-family: monospace;" placeholder="nombreCompleto: firstName ~ ' ' ~ lastName&#10;montoConImpuesto: monto * 1.19">{{ values.formula }}</textarea>
@@ -31,10 +38,6 @@
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_formula') }}">
 
-                <div class="form-footer d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Guardar fórmulas</button>
-                    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-link">Cancelar</a>
-                </div>
             </form>
         </div>
     </div>

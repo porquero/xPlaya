@@ -7,6 +7,13 @@
     / Layout / Botones de relaciones
 {% endblock %}
 
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
 {% block content %}
     {% if error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -27,7 +34,7 @@
             </div>
         </div>
     {% else %}
-        <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_relations', { entity: meta.name }) }}">
+        <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_relations', { entity: meta.name }) }}" id="admin-form">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_relations') }}">
             <div class="card">
                 <div class="table-responsive">
@@ -72,10 +79,6 @@
                 </div>
             </div>
 
-            <div class="form-footer">
-                <button type="submit" class="btn btn-primary">Guardar</button>
-                <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-link">Cancelar</a>
-            </div>
         </form>
     {% endif %}
 {% endblock %}
