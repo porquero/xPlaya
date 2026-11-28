@@ -258,10 +258,7 @@ final class EntityDetailPageController
             }
 
             $targetMeta = $this->entities->get($field->enumSourceEntity);
-            $labelField = $targetMeta->layout->listFields[0] ?? null;
-            $labels[$field->logicalName][(string) $value] = $labelField !== null && isset($targetRow[$labelField])
-                ? (string) $targetRow[$labelField]
-                : (string) $value;
+            $labels[$field->logicalName][(string) $value] = RecordLabel::of($targetMeta, $targetRow, (string) $value);
         }
 
         return $labels;
@@ -379,10 +376,8 @@ final class EntityDetailPageController
 
             if ($targetRow !== null) {
                 $targetMeta = $this->entities->get($relation->targetEntity);
-                $labelField = $targetMeta->layout->listFields[0] ?? null;
-                if ($labelField !== null && isset($targetRow[$labelField])) {
-                    $label = (string) $targetRow[$labelField];
-                }
+                $label = RecordLabel::of($targetMeta, $targetRow, '');
+                $label = $label === '' ? null : $label;
             }
 
             $fields[] = [

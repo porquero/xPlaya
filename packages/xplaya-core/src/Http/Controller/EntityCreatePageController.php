@@ -541,7 +541,7 @@ final class EntityCreatePageController
             }
 
             $options[$field->logicalName] = array_map(
-                static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
+                static fn (array $row): array => ['value' => (string) $row['id'], 'label' => RecordLabel::of($targetMeta, $row, (string) $row['id'])],
                 $result->rows,
             );
 

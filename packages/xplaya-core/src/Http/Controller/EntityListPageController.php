@@ -27,6 +27,7 @@ use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -255,11 +256,6 @@ final class EntityListPageController
             }
 
             $targetMeta = $this->entities->get($field->enumSourceEntity);
-            $labelField = $targetMeta->layout->listFields[0] ?? null;
-            if ($labelField === null) {
-                continue;
-            }
-
             foreach (array_keys($values) as $value) {
                 try {
                     $targetRow = $this->dataAccess->find($field->enumSourceEntity, $value, $actor);
@@ -267,11 +263,11 @@ final class EntityListPageController
                     continue;
                 }
 
-                if ($targetRow === null || !isset($targetRow[$labelField])) {
+                if ($targetRow === null) {
                     continue;
                 }
 
-                $labels[$field->logicalName][$value] = (string) $targetRow[$labelField];
+                $labels[$field->logicalName][$value] = RecordLabel::of($targetMeta, $targetRow, $value);
             }
         }
 
@@ -316,11 +312,6 @@ final class EntityListPageController
             }
 
             $targetMeta = $this->entities->get($relation->targetEntity);
-            $labelField = $targetMeta->layout->listFields[0] ?? null;
-            if ($labelField === null) {
-                continue;
-            }
-
             foreach (array_keys($values) as $value) {
                 try {
                     $targetRow = $this->dataAccess->find($relation->targetEntity, $value, $actor);
@@ -328,11 +319,11 @@ final class EntityListPageController
                     continue;
                 }
 
-                if ($targetRow === null || !isset($targetRow[$labelField])) {
+                if ($targetRow === null) {
                     continue;
                 }
 
-                $labels[$fkField][$value] = (string) $targetRow[$labelField];
+                $labels[$fkField][$value] = RecordLabel::of($targetMeta, $targetRow, $value);
             }
         }
 

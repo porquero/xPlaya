@@ -523,7 +523,7 @@ final class EntityEditPageController
             }
 
             $options[$field->logicalName] = array_map(
-                static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
+                static fn (array $row): array => ['value' => (string) $row['id'], 'label' => RecordLabel::of($targetMeta, $row, (string) $row['id'])],
                 $result->rows,
             );
 
@@ -658,8 +658,7 @@ final class EntityEditPageController
             return null;
         }
 
-        $labelField = $parentMeta->layout->listFields[0] ?? null;
-        $label = $labelField !== null && isset($parentRow[$labelField]) ? (string) $parentRow[$labelField] : $parentId;
+        $label = RecordLabel::of($parentMeta, $parentRow, $parentId);
 
         return [
             'type' => $parentType,
