@@ -99,7 +99,7 @@ final class SchemaAddRelationPageController
         $error = null;
 
         if (!in_array($values['direction'], ['manyToOne', 'oneToMany', 'manyToMany', 'oneToOneAsMany', 'oneToOneAsOne'], true)) {
-            $error = 'Elegí el tipo de relación.';
+            $error = 'Elige el tipo de relación.';
         }
 
         if ($error === null && $values['direction'] === 'manyToMany') {

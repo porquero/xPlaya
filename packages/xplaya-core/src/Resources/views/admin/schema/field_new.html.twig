@@ -16,7 +16,7 @@
     {% elseif disabled|default(false) %}
         <div class="alert alert-warning" role="alert">
             La personalización de <strong>{{ label(entity) }}</strong> está deshabilitada.
-            Rehabilitala desde
+            Rehabilítala desde
             <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>
             para poder agregar campos de nuevo.
         </div>
@@ -30,13 +30,13 @@
                 <div class="mb-3">
                     <label for="field-label" class="form-label">Nombre del campo</label>
                     <input type="text" id="field-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Dirección de correo">
-                    <small class="form-hint">Escribilo como quieras, con tildes y en tu idioma — completa "Nombre lógico" y "Columna física" abajo, que podés seguir ajustando a mano. Además queda guardado como la etiqueta del campo — para cambiarla más adelante, hacelo desde Entidades &gt; Label.</small>
+                    <small class="form-hint">Escríbelo como quieras, con tildes y en tu idioma — completa "Nombre lógico" y "Columna física" abajo, que puedes seguir ajustando a mano. Además queda guardado como la etiqueta del campo — para cambiarla más adelante, hazlo desde Entidades &gt; Label.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="field-label-plural" class="form-label">Nombre del campo en plural</label>
                     <input type="text" id="field-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="p. ej. Direcciones de correo">
-                    <small class="form-hint">Se sugiere solo a partir de "Nombre del campo" (agregando una "s"), pero es un punto de partida nomás — corregilo si el plural real es otro.</small>
+                    <small class="form-hint">Se sugiere a partir de "Nombre del campo" (agregando una "s"), pero es solo un punto de partida — corrígelo si el plural real es otro.</small>
                 </div>
 
                 <div class="mb-3">
@@ -84,13 +84,13 @@
                 <div class="mb-3" id="validation-pattern-wrapper">
                     <label for="field-validationPattern" class="form-label">Patrón de validación (opcional)</label>
                     <input type="text" id="field-validationPattern" name="validationPattern" class="form-control" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">
-                    <small class="form-hint">Expresión regular, sin las barras (<code>/</code>) que la delimitan — se agregan solas. Un valor que no calza rechaza el guardado, igual que "Teléfono"/"Correo"/"Link" — se puede combinar con esos formatos, o usar solo, en cualquier campo de texto corto o largo. Dejalo vacío si no hace falta validar el formato de ingreso.</small>
+                    <small class="form-hint">Expresión regular, sin las barras (<code>/</code>) que la delimitan — se agregan solas. Un valor que no calza rechaza el guardado, igual que "Teléfono"/"Correo"/"Link" — se puede combinar con esos formatos, o usar solo, en cualquier campo de texto corto o largo. Déjalo vacío si no hace falta validar el formato de ingreso.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
                     <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
-                    <small class="form-hint">Si lo completás, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier "Tipo" de campo, no solo texto. A diferencia de "Plantilla"/"Patrón de validación" de arriba, esto SÍ se puede editar más adelante, desde "Editar campo".</small>
+                    <small class="form-hint">Si lo completas, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier "Tipo" de campo, no solo texto. A diferencia de "Plantilla"/"Patrón de validación" de arriba, esto SÍ se puede editar más adelante, desde "Editar campo".</small>
                 </div>
 
                 <div class="mb-3">
@@ -98,13 +98,13 @@
                         <input type="checkbox" class="form-check-input" id="field-required" name="required" value="1" {% if values.required %}checked{% endif %}>
                         <span class="form-check-label">Requerido</span>
                     </label>
-                    <small class="form-hint">Una regla de negocio, no de la base de datos: decidí más adelante, sin tocar la columna, si este campo pasa a ser requerido o deja de serlo.</small>
+                    <small class="form-hint">Una regla de negocio, no de la base de datos: decide más adelante, sin tocar la columna, si este campo pasa a ser requerido o deja de serlo.</small>
                 </div>
 
                 <div class="mb-3" id="required-default-wrapper">
                     <label for="field-requiredDefault" class="form-label">Valor por defecto (opcional)</label>
                     <input type="text" id="field-requiredDefault" name="requiredDefault" class="form-control" value="{{ values.requiredDefault }}">
-                    <small class="form-hint" id="required-default-hint">Se usa solo si el campo es "Requerido" y llega vacío (por ejemplo, desde la API externa). Sin un valor acá, guardar sin este dato se rechaza en vez de completarse en silencio.</small>
+                    <small class="form-hint" id="required-default-hint">Se usa solo si el campo es "Requerido" y llega vacío (por ejemplo, desde la API externa). Sin un valor aquí, guardar sin este dato se rechaza en vez de completarse en silencio.</small>
                 </div>
 
                 <div class="mb-3">
@@ -199,7 +199,7 @@
                 if (columnInput.value === '') {
                     columnInput.value = toSnakeCase(words);
                 }
-                // Sugerencia ingenua: agregar una "s" nomás (mismo criterio
+                // Sugerencia ingenua: agregar una "s" solo (mismo criterio
                 // que entity_new.html.twig usa para el plural de la
                 // entidad) - punto de partida editable, solo si está vacío.
                 if (labelPluralInput && labelPluralInput.value === '') {

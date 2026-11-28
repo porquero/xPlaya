@@ -10,7 +10,7 @@
     {% if deprecated|default(false) %}
         <div class="alert alert-warning" role="alert">
             <strong>{{ field }}</strong> está deprecated (cambio de tipo) — su columna y sus
-            datos siguen ahí, pero ya no se puede editar. Si necesitás cambiar algo, es sobre el campo
+            datos siguen ahí, pero ya no se puede editar. Si necesitas cambiar algo, es sobre el campo
             nuevo que lo reemplazó.
         </div>
     {% elseif error %}
@@ -44,12 +44,12 @@
                 <div class="mb-3">
                     <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
                     <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
-                    <small class="form-hint">Si lo completás, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier tipo de campo. A diferencia del resto de este formulario, esto no toca ninguna columna ni valida datos ya guardados.</small>
+                    <small class="form-hint">Si lo completas, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier tipo de campo. A diferencia del resto de este formulario, esto no toca ninguna columna ni valida datos ya guardados.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="field-defaultExpression" class="form-label">Valor por defecto calculado (opcional)</label>
-                    <textarea id="field-defaultExpression" name="defaultExpression" class="form-control font-monospace" rows="2" maxlength="500" placeholder="lookup('TurnoCaja', {assignedUserId: currentUser(), estado: 'abierto'})">{{ values.defaultExpression }}</textarea>
+                    <textarea id="field-defaultExpression" name="defaultExpression" class="form-control font-monospace" rows="2" maxlength="500" placeholder="lookup('Proyecto', {assignedUserId: currentUser(), estado: 'activo'})">{{ values.defaultExpression }}</textarea>
                     <small class="form-hint">Una expresión que calcula el valor con el que empieza un registro nuevo: se precarga en el formulario y se completa al guardar si el campo llega vacío. Lo que la persona escriba siempre gana. <code>currentUser()</code> es quien está guardando, y <code>lookup('Entidad', {campo: valor})</code> devuelve el registro más reciente de esa entidad que cumpla todos los filtros (solo entre los que esa persona puede leer). Para un campo de lista usa el valor guardado, no la etiqueta. Si no encuentra nada, el campo queda vacío. Se puede cambiar en cualquier momento.</small>
                 </div>
 
@@ -59,9 +59,9 @@
                     {% if noDbDefault %}
                         <small class="form-hint">
                             {% if current.type == 'enum' %}
-                                Un campo "Lista" no admite un valor por defecto de columna: no se valida contra el catálogo de valores cargado. Si necesitás un valor de respaldo, usá "Requerido" más abajo.
+                                Un campo "Lista" no admite un valor por defecto de columna: no se valida contra el catálogo de valores cargado. Si necesitas un valor de respaldo, usa "Requerido" más abajo.
                             {% else %}
-                                Un campo "Texto largo" no admite un valor por defecto de columna: MySQL/MariaDB no permite DEFAULT en columnas TEXT. Si necesitás un valor de respaldo, usá "Requerido" más abajo.
+                                Un campo "Texto largo" no admite un valor por defecto de columna: MySQL/MariaDB no permite DEFAULT en columnas TEXT. Si necesitas un valor de respaldo, usa "Requerido" más abajo.
                             {% endif %}
                         </small>
                     {% else %}
@@ -87,7 +87,7 @@
                 <div class="mb-3">
                     <label for="field-requiredDefault" class="form-label">Valor de respaldo (opcional)</label>
                     <input type="text" id="field-requiredDefault" name="requiredDefault" class="form-control" value="{{ values.requiredDefault }}">
-                    <small class="form-hint">Se usa solo si el campo es "Requerido" y llega vacío (por ejemplo, desde la API externa). Sin un valor acá, guardar sin este dato se rechaza en vez de completarse en silencio.</small>
+                    <small class="form-hint">Se usa solo si el campo es "Requerido" y llega vacío (por ejemplo, desde la API externa). Sin un valor aquí, guardar sin este dato se rechaza en vez de completarse en silencio.</small>
                 </div>
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_edit') }}">

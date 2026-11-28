@@ -10,7 +10,7 @@
     {% if deprecated|default(false) %}
         <div class="alert alert-warning" role="alert">
             <strong>{{ label(entity ~ '.' ~ field) }}</strong> ya está deprecated — no se puede volver a cambiar su tipo. Si
-            necesitás otro cambio, es sobre el campo nuevo que lo reemplazó.
+            necesitas otro cambio, es sobre el campo nuevo que lo reemplazó.
         </div>
     {% elseif noTransitions|default(false) %}
         <div class="alert alert-warning" role="alert">
@@ -31,7 +31,7 @@
         esta es la única puerta para llegar a un tipo distinto. El nombre lógico y la
         columna del campo nuevo se generan solos, combinando <code>{{ field }}</code> con el tipo que
         elijas (por ejemplo, a <code>Decimal</code> daría <code>{{ field }}Decimal</code> / columna
-        <code>{{ current.columnName }}_decimal</code>) — lo único que elegís acá es el tipo.
+        <code>{{ current.columnName }}_decimal</code>) — lo único que eliges aquí es el tipo.
     </div>
 
     {# Regla 11: el campo VIEJO no se toca desde este formulario -

@@ -159,7 +159,7 @@ final class SchemaSynchronizer
         if ($this->entities->has($name)) {
             throw new \LogicException(sprintf(
                 '"%s" ya existe como entidad de código (EntityRegistry) - no se puede crear otra con ese '
-                . 'nombre. Si lo que buscás es agregarle campos, usá enableCustomization() en vez de createEntity().',
+                . 'nombre. Si lo que buscas es agregarle campos, usa enableCustomization() en vez de createEntity().',
                 $name,
             ));
         }
@@ -463,15 +463,15 @@ final class SchemaSynchronizer
             throw new \InvalidArgumentException(
                 'Un campo "Texto largo" no puede ser NOT NULL: MySQL/MariaDB no admite un DEFAULT '
                 . '(salvo NULL) en columnas TEXT, así que nunca podría cumplir el invariante '
-                . '"NOT NULL necesita un default explícito" de más abajo. Dejalo '
-                . 'anulable, o usá "Texto corto" si el campo tiene que ser obligatorio.',
+                . '"NOT NULL necesita un default explícito" de más abajo. Déjalo '
+                . 'anulable, o usa "Texto corto" si el campo tiene que ser obligatorio.',
             );
         }
 
         if ($type === FieldType::Text && $defaultValue !== null) {
             throw new \InvalidArgumentException(
                 'Un campo "Texto largo" no puede tener un valor por defecto: MySQL/MariaDB no '
-                . 'admite DEFAULT (salvo NULL) en columnas TEXT. Dejá el valor por defecto vacío.',
+                . 'admite DEFAULT (salvo NULL) en columnas TEXT. Deja el valor por defecto vacío.',
             );
         }
 
@@ -485,14 +485,14 @@ final class SchemaSynchronizer
         if ($type === FieldType::Enum && !$nullable) {
             throw new \InvalidArgumentException(
                 'Un campo "Lista" no puede ser NOT NULL: todavía no existe ningún valor en su catálogo '
-                . 'al crear el campo (se carga después, desde "Valores"). Dejalo anulable.',
+                . 'al crear el campo (se carga después, desde "Valores"). Déjalo anulable.',
             );
         }
 
         if ($type === FieldType::Enum && $defaultValue !== null) {
             throw new \InvalidArgumentException(
                 'Un campo "Lista" no puede tener un valor por defecto al crearlo: todavía no existe '
-                . 'ningún valor en su catálogo. Dejá el valor por defecto vacío.',
+                . 'ningún valor en su catálogo. Deja el valor por defecto vacío.',
             );
         }
 
@@ -830,7 +830,7 @@ final class SchemaSynchronizer
         if (isset($this->schema->describeColumns($entity['tableName'])[$columnName])) {
             throw new \LogicException(sprintf(
                 'La columna física "%s" ya existe en la tabla de "%s" - probablemente de otro campo. '
-                . 'Elegí un nombre de columna distinto.',
+                . 'Elige un nombre de columna distinto.',
                 $columnName,
                 $entityName,
             ));
@@ -1178,7 +1178,7 @@ final class SchemaSynchronizer
         if ($viaTable === 'entity_team') {
             throw new \InvalidArgumentException(
                 '"entity_team" es una tabla reservada del motor (la relación genérica "teams") - '
-                . 'elegí otro nombre para la tabla puente.',
+                . 'elige otro nombre para la tabla puente.',
             );
         }
 
@@ -1224,7 +1224,7 @@ final class SchemaSynchronizer
             throw new \LogicException(
                 $entityA === $entityB
                     ? 'Una self-relation Muchos a Muchos todavía no está soportada (las dos columnas de la '
-                        . 'tabla puente colisionarían) - probá Uno a Muchos/Muchos a Uno en su lugar.'
+                        . 'tabla puente colisionarían) - prueba Uno a Muchos/Muchos a Uno en su lugar.'
                     : 'Las dos columnas de la tabla puente no pueden llamarse igual.',
             );
         }
@@ -1435,7 +1435,7 @@ final class SchemaSynchronizer
         if ($this->codeEntities->has($name)) {
             throw new \LogicException(sprintf(
                 '"%s" está definida en código (EntityRegistry) - no se puede borrar. '
-                . 'Como mucho, deshabilitá su personalización con setCustomizable(false).',
+                . 'Como mucho, deshabilita su personalización con setCustomizable(false).',
                 $name,
             ));
         }
@@ -2259,7 +2259,7 @@ final class SchemaSynchronizer
             }
 
             if (!is_string($width) || preg_match('/^\d+(?:\.\d+)?(?:px|%)$/', $width) !== 1) {
-                throw new \LogicException(sprintf('Ancho inválido para el campo "%s": "%s" (usá algo como "120px" o "20%%").', $name, is_string($width) ? $width : gettype($width)));
+                throw new \LogicException(sprintf('Ancho inválido para el campo "%s": "%s" (usa algo como "120px" o "20%%").', $name, is_string($width) ? $width : gettype($width)));
             }
         }
     }

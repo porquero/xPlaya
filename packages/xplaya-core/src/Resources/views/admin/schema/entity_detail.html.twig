@@ -106,7 +106,7 @@
             </form>
         {% endif %}
     {% else %}
-        <button type="button" class="btn btn-primary" disabled title="Habilitá la personalización primero">
+        <button type="button" class="btn btn-primary" disabled title="Habilita la personalización primero">
             <i class="ti ti-plus"></i>
             Agregar campo
         </button>
@@ -134,7 +134,7 @@
         <div class="alert alert-info" role="alert">
             <strong>{{ label(meta.name) }}</strong> está definida en código
             (<code>EntityRegistry</code>). Para agregarle campos
-            desde acá hay que habilitar la personalización primero
+            desde aquí hay que habilitar la personalización primero
             — no borra ni cambia nada de lo que ya existe, solo
             abre la puerta a agregar campos nuevos.
             <form method="post" action="{{ path('xplaya_admin_schema_enable_customization', { entity: meta.name }) }}" class="mt-2">

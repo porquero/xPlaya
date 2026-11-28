@@ -214,7 +214,7 @@ final class MenuAdministrator
 
         if ($item['kind'] === 'group' && $this->hasChildren($id)) {
             throw new \InvalidArgumentException(
-                'No se puede borrar un grupo que todavía tiene items adentro - moveelos o borralos primero.',
+                'No se puede borrar un grupo que todavía tiene items adentro - muévelos o bórralos primero.',
             );
         }
 

@@ -35,17 +35,17 @@
                     <br>
                     <small>
                         "Failed" es terminal — no se reintenta ni se deshace solo. El campo
-                        nuevo queda ahí, sin usarse; para recuperarte, arrancá un cambio de tipo nuevo
+                        nuevo queda ahí, sin usarse; para recuperarte, arranca un cambio de tipo nuevo
                         desde <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">la entidad</a>.
                     </small>
                 </div>
             {% elseif job.status != 'applied' %}
                 <div class="alert alert-info" role="alert">
-                    El backfill sigue en curso — recargá esta página para ver el avance.
+                    El backfill sigue en curso — recarga esta página para ver el avance.
                 </div>
             {% else %}
                 <div class="alert alert-success" role="alert">
-                    Backfill terminado. El campo viejo todavía sigue activo — confirmá para retirarlo
+                    Backfill terminado. El campo viejo todavía sigue activo — confirma para retirarlo
                     (la contracción nunca es automática).
                 </div>
                 <form method="post" action="{{ path('xplaya_admin_schema_type_change_contract', { entity: entity, job: job.id }) }}" onsubmit="return confirm('¿Retirar el campo viejo? Su columna y sus datos NO se borran (queda deprecated).');">

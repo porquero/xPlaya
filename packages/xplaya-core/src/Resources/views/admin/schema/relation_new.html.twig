@@ -67,7 +67,7 @@
                         <label for="relation-belongsToName" class="form-label">
                             <span id="relation-belongsToName-prefix">Nombre del campo en</span> <strong id="relation-belongsToName-owner">—</strong><span id="relation-belongsToName-suffix">, apunta a <strong id="relation-belongsToName-target">—</strong></span>
                         </label>
-                        <input type="text" id="relation-belongsToName" name="belongsToName" class="form-control" value="{{ values.belongsToName }}" placeholder="p. ej. papa" required>
+                        <input type="text" id="relation-belongsToName" name="belongsToName" class="form-control" value="{{ values.belongsToName }}" placeholder="p. ej. padre" required>
                     </div>
 
                     <div class="mb-3">
@@ -79,7 +79,7 @@
 
                     <div class="mb-3" id="relation-fkColumn-group">
                         <label for="relation-fkColumn" class="form-label">Columna física (clave foránea)</label>
-                        <input type="text" id="relation-fkColumn" name="fkColumn" class="form-control" value="{{ values.fkColumn }}" placeholder="p. ej. papa_id">
+                        <input type="text" id="relation-fkColumn" name="fkColumn" class="form-control" value="{{ values.fkColumn }}" placeholder="p. ej. padre_id">
                     </div>
 
                     {# Solo para "Muchos a muchos" (B004): el nombre de la tabla

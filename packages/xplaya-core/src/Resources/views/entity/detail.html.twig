@@ -104,7 +104,7 @@
                                 </button>
                             {% endif %}
                         </div>
-                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="User" data-single-for="assign-assignedUserId" data-single-display="assign-assignedUserId-display" data-single-immediate="1" placeholder="Escribí para buscar...">
+                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="User" data-single-for="assign-assignedUserId" data-single-display="assign-assignedUserId-display" data-single-immediate="1" placeholder="Escribe para buscar...">
                         <div class="list-group relation-picker-results"></div>
                     </div>
                     <div class="modal-footer">
@@ -141,7 +141,7 @@
                                 </span>
                             {% endfor %}
                         </div>
-                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="Team" data-multi-chips="teams-chips" placeholder="Escribí para buscar...">
+                        <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="Team" data-multi-chips="teams-chips" placeholder="Escribe para buscar...">
                         <div class="list-group relation-picker-results"></div>
                     </div>
                     <div class="modal-footer">
@@ -435,7 +435,7 @@
                                 <input class="form-check-input relation-picker-only-unassigned" type="checkbox" role="switch" id="only-unassigned-{{ section.name }}" checked>
                                 <label class="form-check-label" for="only-unassigned-{{ section.name }}">Solo disponibles</label>
                             </div>
-                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="Escribí para buscar...">
+                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="Escribe para buscar...">
                             <div class="mb-3 d-flex flex-wrap gap-2 relation-selected-chips" id="chips-{{ section.name }}"></div>
                             <div class="list-group relation-picker-results"></div>
                         </div>

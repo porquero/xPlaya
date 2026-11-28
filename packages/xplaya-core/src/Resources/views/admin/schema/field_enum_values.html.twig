@@ -38,7 +38,7 @@
                     </div>
                 </form>
                 <small class="form-hint d-block mt-2">
-                    Con una entidad elegida acá, el desplegable de este campo se llena en vivo con SUS registros
+                    Con una entidad elegida aquí, el desplegable de este campo se llena en vivo con SUS registros
                     (hasta 200, igual que "Usuario asignado") en vez del catálogo manual de abajo — no hace falta
                     cargar nada a mano, y un registro nuevo de esa entidad aparece solo. Volver a "Catálogo manual"
                     no borra nada: si ya tenías valores cargados, siguen ahí tal cual.
@@ -124,7 +124,7 @@
                     <div class="mb-3">
                         <label for="enum-value-value" class="form-label">Valor</label>
                         <input type="text" id="enum-value-value" name="value" class="form-control" value="{{ newValue.value }}" placeholder="p. ej. not_started" onkeydown="return event.key !== 'Enter';">
-                        <small class="form-hint">Lo que se guarda de verdad en la base - inmutable una vez creado (si hace falta corregirlo, hay que borrar este valor y cargar uno nuevo). Se autocompleta desde la etiqueta, pero podés editarlo a mano antes de guardar. Dejalo vacío (junto con "Etiqueta") si solo querés guardar cambios de etiquetas de arriba.</small>
+                        <small class="form-hint">Lo que se guarda de verdad en la base - inmutable una vez creado (si hace falta corregirlo, hay que borrar este valor y cargar uno nuevo). Se autocompleta desde la etiqueta, pero puedes editarlo a mano antes de guardar. Déjalo vacío (junto con "Etiqueta") si solo quieres guardar cambios de etiquetas de arriba.</small>
                     </div>
 
                     <div class="form-footer">
@@ -155,7 +155,7 @@
                 // valor (POST -> redirect -> GET, o sea una carga de
                 // página nueva de punta a punta cada vez, nunca AJAX). El
                 // atributo HTML `autofocus` de arriba ya lo intenta, pero
-                // depender solo de él (o de un solo evento) no alcanza acá:
+                // depender solo de él (o de un solo evento) no alcanza aquí:
                 // 'load' espera a que TODO termine de cargar (CSS, fuentes,
                 // íconos de Tabler) y en este entorno de desarrollo eso
                 // puede demorar o directamente no disparar nunca si algún
