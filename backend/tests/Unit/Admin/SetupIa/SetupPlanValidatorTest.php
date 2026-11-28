@@ -388,6 +388,20 @@ final class SetupPlanValidatorTest extends TestCase
 
         self::assertSame(['op2:V13'], self::keys($issues));
         self::assertStringContainsString('precioConvertido', self::messages($issues));
+        self::assertStringContainsString('related("precioMonedaId")', self::messages($issues), 'el mensaje trae la línea completa que hay que copiar');
+    }
+
+    public function testFormulaMissingSeveralCurrencyLinesIsReportedOnceWithAllOfThem(): void
+    {
+        $issues = $this->validatePlan([
+            ['op1', 'addCurrencyField', ['entity' => 'Account', 'baseName' => 'precio', 'baseColumn' => 'precio']],
+            ['op2', 'addCurrencyField', ['entity' => 'Account', 'baseName' => 'costo', 'baseColumn' => 'costo']],
+            ['op3', 'setEntityFormula', ['entity' => 'Account', 'script' => 'detail: upper(name)']],
+        ]);
+
+        self::assertSame(['op3:V13'], self::keys($issues));
+        self::assertStringContainsString('precioConvertido', self::messages($issues));
+        self::assertStringContainsString('costoConvertido', self::messages($issues));
     }
 
     public function testRelatedOnCollectionRelationIsV13(): void

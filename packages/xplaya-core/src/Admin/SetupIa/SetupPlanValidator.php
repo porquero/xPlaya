@@ -526,10 +526,20 @@ final class SetupPlanValidator
         $existing = $sim->formula($entity);
         if ($existing !== null) {
             $kept = $this->formulaTargets($script);
+            $missing = [];
             foreach ($this->formulaTargets($existing) as $target) {
                 if (!in_array($target, $kept, true)) {
-                    $ok = $this->fail($op, 'V13', sprintf('La entidad "%s" ya tiene una fórmula para "%s" y este script la borraría. Incluye también esa línea (o toda la fórmula actual) en "script".', $entity, $target));
+                    $missing[] = $this->formulaLineFor($existing, $target);
                 }
+            }
+            if ($missing !== []) {
+                $ok = $this->fail($op, 'V13', sprintf(
+                    'Este script reemplaza la fórmula completa de "%s" y le faltan %d línea(s) que ya estaban en ella (las agregó un campo de moneda u otra operación anterior del plan). Copia %s dentro de "script": %s',
+                    $entity,
+                    count($missing),
+                    count($missing) === 1 ? 'esta línea' : 'estas líneas',
+                    implode(' | ', $missing),
+                ));
             }
         }
 
@@ -550,6 +560,19 @@ final class SetupPlanValidator
         if ($ok) {
             $sim->setFormula($entity, $script);
         }
+    }
+
+    /** La línea completa de $script que asigna $target, o el solo nombre si no se encuentra. */
+    private function formulaLineFor(string $script, string $target): string
+    {
+        foreach (preg_split('/\r\n|\r|\n/', $script) ?: [] as $raw) {
+            $line = trim($raw);
+            if (str_contains($line, ':') && trim(explode(':', $line, 2)[0]) === $target) {
+                return $line;
+            }
+        }
+
+        return $target;
     }
 
     /** @return array<int, string> */
