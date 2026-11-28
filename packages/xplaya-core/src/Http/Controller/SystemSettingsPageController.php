@@ -24,6 +24,7 @@ use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -144,7 +145,7 @@ final class SystemSettingsPageController
         }
 
         $options = array_map(
-            static fn (array $row): array => ['value' => (string) $row['id'], 'label' => (string) ($row[$labelField] ?? $row['id'])],
+            static fn (array $row): array => ['value' => (string) $row['id'], 'label' => RecordLabel::of($meta, $row, (string) $row['id'])],
             $result->rows,
         );
 

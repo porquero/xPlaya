@@ -46,6 +46,9 @@ final class EntityDetailPageController
 {
     private const RELATED_LIMIT = 50;
 
+    /** @var array<string, string> entidad + id => etiqueta, dentro de un mismo request */
+    private array $relatedCellLabels = [];
+
     public function __construct(
         private readonly DataAccessInterface $dataAccess,
         private readonly EntityMetaProviderInterface $entities,
@@ -84,6 +87,7 @@ final class EntityDetailPageController
             'id' => $id,
             'layoutRows' => $meta->detailLayout->rows,
             'row' => $row,
+            'recordLabel' => RecordLabel::of($meta, $row, $id),
             'canEdit' => $editableFields !== [],
             'canDelete' => $this->dataAccess->isDeletable($type, $id, $actor),
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
@@ -532,6 +536,67 @@ final class EntityDetailPageController
     }
 
     /**
+     * Texto de una celda de la tabla compacta de registros relacionados:
+     * un campo que apunta a otro registro (relación BelongsTo o Lista con
+     * entidad fuente) muestra el nombre de ese registro, y una Lista con
+     * catálogo muestra su etiqueta, nunca el valor guardado. Lo que no se
+     * puede resolver (sin permiso de lectura, registro borrado) cae al
+     * valor crudo.
+     *
+     * @param array<string, mixed> $targetRow
+     */
+    private function relatedCell(EntityMeta $targetMeta, string $fieldName, array $targetRow, UserContext $actor): string
+    {
+        $raw = $targetRow[$fieldName] ?? null;
+        if ($raw === null || $raw === '') {
+            return '';
+        }
+
+        if (is_bool($raw)) {
+            return $raw ? 'Sí' : 'No';
+        }
+
+        $value = (string) $raw;
+        $field = $targetMeta->fieldByLogicalName($fieldName);
+
+        $targetEntity = null;
+        foreach ($targetMeta->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo && $relation->name . 'Id' === $fieldName) {
+                $targetEntity = $relation->targetEntity;
+                break;
+            }
+        }
+
+        if ($targetEntity === null && $field !== null && $field->type === FieldType::Enum) {
+            foreach ($field->enumOptions as $option) {
+                if ($option->value === $value) {
+                    return $option->label;
+                }
+            }
+            $targetEntity = $field->enumSourceEntity;
+        }
+
+        if ($targetEntity === null || !$this->entities->has($targetEntity)) {
+            return $value;
+        }
+
+        $cacheKey = $targetEntity . "\0" . $value;
+        if (!array_key_exists($cacheKey, $this->relatedCellLabels)) {
+            try {
+                $found = $this->dataAccess->find($targetEntity, $value, $actor);
+            } catch (AccessException) {
+                $found = null;
+            }
+
+            $this->relatedCellLabels[$cacheKey] = $found === null
+                ? $value
+                : RecordLabel::of($this->entities->get($targetEntity), $found, $value);
+        }
+
+        return $this->relatedCellLabels[$cacheKey];
+    }
+
+    /**
      * One entry per HasMany relation with no junction table, plus (B004)
      * every admin-declared ManyToMany relation with a dedicated junction
      * table - the two shapes EntityRelationAttachController/
@@ -594,10 +659,11 @@ final class EntityDetailPageController
             }
 
             $rows = array_map(
-                static fn (array $targetRow): array => [
+                fn (array $targetRow): array => [
                     'id' => (string) $targetRow['id'],
+                    'label' => RecordLabel::of($targetMeta, $targetRow, (string) $targetRow['id']),
                     'cells' => array_map(
-                        static fn (string $field): string => isset($targetRow[$field]) ? (string) $targetRow[$field] : '',
+                        fn (string $field): string => $this->relatedCell($targetMeta, $field, $targetRow, $actor),
                         $columns,
                     ),
                 ],
@@ -637,7 +703,14 @@ final class EntityDetailPageController
                 // el formulario en solo lectura (mismo comportamiento que
                 // la pantalla de edición de página completa) - el enforcement
                 // real sigue siendo DataAccess::update().
-                'canEditChild' => $isForeignKeyHasMany,
+                'canEditChild' => $isForeignKeyHasMany && $this->dataAccess->canEditAny($relation->targetEntity, $actor),
+                // Relacionar / quitar: en el caso FK edita el campo de
+                // relación del hijo (permiso de edición sobre el hijo); en
+                // Muchos a Muchos edita este registro. Solo UX: el servidor
+                // sigue decidiendo.
+                'canChangeLinks' => $isForeignKeyHasMany
+                    ? $this->dataAccess->canEditAny($relation->targetEntity, $actor)
+                    : $this->dataAccess->editableFieldNames($type, $id, $actor) !== [],
                 // B048, pedido de Cristian: "los botones ... son opcionales
                 // segun contexto del proceso y relacion padre-hijo" - esto
                 // es "mostrar el botón a este actor si nada más lo impide"

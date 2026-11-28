@@ -14,6 +14,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Http\Labels;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
@@ -146,12 +148,61 @@ final class EntityPickerSearchController
             return new JsonResponse(['data' => [], 'total' => 0, 'columnLabels' => $columnLabels, 'columnWidths' => $columnWidths]);
         }
 
+        // Una columna que apunta a otro registro (relación o Lista con
+        // entidad fuente) muestra su nombre, y una Lista con catálogo su
+        // etiqueta; lo que no se pueda resolver cae al valor guardado.
+        $cache = [];
+        $cellText = function (array $row, string $field) use ($meta, $actor, &$cache): string {
+            $raw = $row[$field] ?? null;
+            if ($raw === null || $raw === '') {
+                return '';
+            }
+            if (is_bool($raw)) {
+                return $raw ? 'Sí' : 'No';
+            }
+
+            $value = (string) $raw;
+            $target = null;
+            foreach ($meta->relations as $relation) {
+                if ($relation->type === RelationType::BelongsTo && $relation->name . 'Id' === $field) {
+                    $target = $relation->targetEntity;
+                    break;
+                }
+            }
+
+            $definition = $meta->fieldByLogicalName($field);
+            if ($target === null && $definition !== null && $definition->type === FieldType::Enum) {
+                foreach ($definition->enumOptions as $option) {
+                    if ($option->value === $value) {
+                        return $option->label;
+                    }
+                }
+                $target = $definition->enumSourceEntity;
+            }
+
+            if ($target === null || !$this->entities->has($target)) {
+                return $value;
+            }
+
+            $key = $target . "\0" . $value;
+            if (!array_key_exists($key, $cache)) {
+                try {
+                    $found = $this->dataAccess->find($target, $value, $actor);
+                } catch (AccessException) {
+                    $found = null;
+                }
+                $cache[$key] = $found === null ? $value : RecordLabel::of($this->entities->get($target), $found, $value);
+            }
+
+            return $cache[$key];
+        };
+
         $data = array_map(
             static fn (array $row): array => [
                 'id' => (string) $row['id'],
                 'label' => RecordLabel::of($meta, $row, (string) $row['id']),
                 'columns' => array_map(
-                    static fn (string $field): string => isset($row[$field]) ? (string) $row[$field] : '',
+                    static fn (string $field): string => $cellText($row, $field),
                     $columns,
                 ),
             ],

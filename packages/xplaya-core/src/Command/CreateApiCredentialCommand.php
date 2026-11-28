@@ -37,7 +37,7 @@ final class CreateApiCredentialCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addArgument('name', InputArgument::REQUIRED, 'Human-readable label, e.g. "Autofocus production"')
+            ->addArgument('name', InputArgument::REQUIRED, 'Human-readable label, e.g. "Integration production"')
             ->addArgument('role', InputArgument::REQUIRED, 'Name of an existing role to assign, e.g. "Integration Service"');
     }
 

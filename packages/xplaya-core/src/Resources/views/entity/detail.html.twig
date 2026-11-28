@@ -1,8 +1,8 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}{{ label(type, type) }}#{{ id }} — xPlaya{% endblock %}
+{% block title %}{{ label(type, type) }}: {{ recordLabel }} — xPlaya{% endblock %}
 
-{% block page_title %}{{ label(type, type) }}: {{ row.name ?? id }}{% endblock %}
+{% block page_title %}{{ label(type, type) }}: {{ recordLabel }}{% endblock %}
 
 {% block page_actions %}
     {#- B003: antes los dos se mostraban siempre, aun sin el permiso
@@ -287,7 +287,7 @@
                             <i class="ti ti-plus"></i>
                         </button>
                     {% endif %}
-                    {% if section.showAttachButton %}
+                    {% if section.showAttachButton and section.canChangeLinks %}
                         <button type="button" class="btn btn-icon btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}" title="Seleccionar registros relacionados" aria-label="Seleccionar registros relacionados">
                             <i class="ti ti-link"></i>
                         </button>
@@ -332,7 +332,7 @@
                                     {% endfor %}
                                 {% else %}
                                     <td>
-                                        <a href="{{ path('xplaya_entity_detail', { type: section.targetEntity, id: related.id }) }}">{{ related.id }}</a>
+                                        <a href="{{ path('xplaya_entity_detail', { type: section.targetEntity, id: related.id }) }}">{{ related.label }}</a>
                                     </td>
                                 {% endif %}
                                 <td class="w-1 text-nowrap">
@@ -341,11 +341,13 @@
                                             <i class="ti ti-pencil"></i>
                                         </button>
                                     {% endif %}
+                                    {% if section.canChangeLinks %}
                                     <form method="post" action="{{ path('xplaya_entity_relation_detach', { type: type, id: id, relationName: section.name }) }}" onsubmit="return confirm('¿Quitar esta relación?');" class="d-inline">
                                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_detach') }}">
                                         <input type="hidden" name="targetId" value="{{ related.id }}">
                                         <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
                                     </form>
+                                    {% endif %}
                                 </td>
                             </tr>
                         {% else %}
@@ -418,7 +420,7 @@
             </div>
         {% endif %}
 
-        {% if section.showAttachButton %}
+        {% if section.showAttachButton and section.canChangeLinks %}
             <div class="modal modal-blur fade" id="attach-modal-{{ section.name }}" tabindex="-1">
                 <div class="modal-dialog modal-dialog-centered">
                     <form method="post" action="{{ path('xplaya_entity_relation_attach', { type: type, id: id, relationName: section.name }) }}" class="modal-content relation-attach-form">
