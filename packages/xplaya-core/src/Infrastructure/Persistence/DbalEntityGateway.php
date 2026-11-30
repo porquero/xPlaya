@@ -424,6 +424,15 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
 
     private function applyOrder(\Doctrine\DBAL\Query\QueryBuilder $qb, string $table, array $orderBy): void
     {
+        // Sin orden pedido: lo más reciente primero (listas y listas
+        // compactas); el id desempata filas creadas en el mismo instante.
+        if ($orderBy === []) {
+            $qb->addOrderBy($table . '.created_at', 'DESC')
+                ->addOrderBy($table . '.id', 'DESC');
+
+            return;
+        }
+
         foreach ($orderBy as $column => $direction) {
             // Column names here always came from an entity definition, never
             // from user input - but the direction has to be constrained
