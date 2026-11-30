@@ -92,11 +92,16 @@ final class RowMapper
      *
      * @param array<string, mixed> $payload
      * @param array<int, string> $editableFields Logical names from FieldSecurity
+     * @param array<int, string> $hiddenFields Campos que una dependencia deja
+     *        ocultos para este registro: si vienen en el payload se vacían
+     *        (o se descartan si la columna no admite NULL), y quedan fuera de
+     *        toda validación, incluido "Requerido" - un campo oculto nunca se exige.
      * @return array<string, mixed> Columns => values
      */
-    public function toColumns(EntityMeta $meta, array $payload, array $editableFields, bool $enforceMissingRequired = false): array
+    public function toColumns(EntityMeta $meta, array $payload, array $editableFields, bool $enforceMissingRequired = false, array $hiddenFields = []): array
     {
         $editable = array_flip($editableFields);
+        $hidden = array_flip($hiddenFields);
         $columns = [];
 
         foreach ($payload as $logicalName => $value) {
@@ -112,6 +117,14 @@ final class RowMapper
 
             if (!isset($editable[$field->logicalName])) {
                 throw new FieldNotAllowedException($meta->name, $field->logicalName);
+            }
+
+            if (isset($hidden[$field->logicalName])) {
+                if ($field->nullable) {
+                    $columns[$field->column] = null;
+                }
+
+                continue;
             }
 
             // Validaciones de FORMA (no de permiso) que este motor aplica a
@@ -152,7 +165,7 @@ final class RowMapper
 
         if ($enforceMissingRequired) {
             foreach ($meta->fields as $field) {
-                if (!$field->required || !$this->isSecurable($field) || !isset($editable[$field->logicalName])) {
+                if (!$field->required || !$this->isSecurable($field) || !isset($editable[$field->logicalName]) || isset($hidden[$field->logicalName])) {
                     continue;
                 }
 

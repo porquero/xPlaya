@@ -235,6 +235,49 @@ final class RowMapperTest extends TestCase
         );
     }
 
+    public function test_a_hidden_field_in_the_payload_is_emptied_and_never_validated_or_required(): void
+    {
+        $field = new FieldDefinition('code', 'code', FieldType::String, required: true, validationPattern: '^[A-Z]{2}$');
+
+        $columns = $this->mapper()->toColumns(
+            $this->metaWithField($field),
+            ['code' => 'no-valido'],
+            ['code'],
+            hiddenFields: ['code'],
+        );
+
+        self::assertSame(['code' => null], $columns);
+    }
+
+    public function test_a_hidden_required_field_absent_from_the_payload_is_not_demanded_on_create(): void
+    {
+        $field = new FieldDefinition('code', 'code', FieldType::String, required: true);
+
+        $columns = $this->mapper()->toColumns(
+            $this->metaWithField($field),
+            [],
+            ['code'],
+            enforceMissingRequired: true,
+            hiddenFields: ['code'],
+        );
+
+        self::assertSame([], $columns);
+    }
+
+    public function test_a_hidden_field_whose_column_is_not_nullable_is_left_out(): void
+    {
+        $field = new FieldDefinition('code', 'code', FieldType::String, nullable: false);
+
+        $columns = $this->mapper()->toColumns(
+            $this->metaWithField($field),
+            ['code' => 'x'],
+            ['code'],
+            hiddenFields: ['code'],
+        );
+
+        self::assertSame([], $columns);
+    }
+
     private function metaWithField(FieldDefinition $field): EntityMeta
     {
         return new EntityMeta(

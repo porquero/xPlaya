@@ -38,6 +38,12 @@
         <i class="ti ti-help-circle"></i>
     </button>
 {% endmacro %}
+{# Dependencias entre campos: las reglas viajan como JSON en un atributo y
+   backend/assets/app.js las aplica en el navegador (mostrar/ocultar, asterisco).
+   Es una ayuda: el servidor vuelve a evaluarlas al guardar. #}
+{% if dependencyRules is defined and dependencyRules|length > 0 %}
+    <div id="field-dependency-rules" data-rules="{{ dependencyRules|json_encode }}" hidden></div>
+{% endif %}
 {% for layoutRow in layoutRows %}
     {% set rowHasVisibleCell = false %}
     {% for cell in layoutRow.cells %}
@@ -46,7 +52,7 @@
         {% endif %}
     {% endfor %}
     {% if rowHasVisibleCell %}
-        <div class="row">
+        <div class="row" data-layout-row>
             {% for cell in layoutRow.cells %}
                 {% if cell.type == 'separator' %}
                     <div class="col-{{ cell.width }}"><hr class="my-2"></div>
@@ -57,7 +63,7 @@
                     <div class="col-{{ cell.width }}"></div>
                 {% elseif fieldsByName[cell.name] is defined %}
                     {% set field = fieldsByName[cell.name] %}
-                    <div class="col-{{ cell.width }}">
+                    <div class="col-{{ cell.width }}" data-field-cell="{{ cell.name }}">
                         {% if not field.editable %}
                             <div class="mb-3">
                                 <label class="form-label">{{ field.label }}{{ _self.help_icon(field) }} <span class="badge bg-secondary-lt">Solo lectura</span></label>

@@ -1,0 +1,45 @@
+{# Una regla de dependencia. Los operadores y los valores los arma el script de
+   entity_dependencies.html.twig a partir del campo de referencia elegido; los
+   valores ya guardados viajan en data-initial-values para preseleccionarlos. #}
+<div class="dependency-row border rounded p-3 mb-3" data-index="{{ index }}" data-operator="{{ rule.operator }}">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label">Efecto</label>
+            <select class="form-select" name="rules[{{ index }}][effect]">
+                <option value="visible" {% if rule.effect == 'visible' %}selected{% endif %}>Mostrar</option>
+                <option value="required" {% if rule.effect == 'required' %}selected{% endif %}>Obligatorio</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Campo afectado</label>
+            <select class="form-select" name="rules[{{ index }}][targetField]">
+                <option value="">— Elige un campo —</option>
+                {% for target in targets %}
+                    <option value="{{ target.name }}" {% if rule.targetField == target.name %}selected{% endif %}>{{ target.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Solo si el campo</label>
+            <select class="form-select dependency-controller" name="rules[{{ index }}][controllerField]">
+                <option value="">— Elige un campo —</option>
+                {% for candidate in candidates %}
+                    <option value="{{ candidate.name }}" {% if rule.controllerField == candidate.name %}selected{% endif %}>{{ candidate.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Condición</label>
+            <select class="form-select dependency-operator" name="rules[{{ index }}][operator]"></select>
+        </div>
+        <div class="col-md-1 text-end">
+            <button type="button" class="btn btn-outline-danger dependency-remove" title="Quitar regla" aria-label="Quitar regla">
+                <i class="ti ti-trash"></i>
+            </button>
+        </div>
+    </div>
+    <div class="dependency-values mt-2"></div>
+    <div class="d-none" data-initial-values>
+        {% for value in rule.values %}<span>{{ value }}</span>{% endfor %}
+    </div>
+</div>

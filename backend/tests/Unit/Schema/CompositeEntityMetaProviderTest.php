@@ -480,6 +480,53 @@ final class CompositeEntityMetaProviderTest extends TestCase
         self::assertTrue($composite->get('Label')->editableByDefault, 'editableByDefault no debe perderse al pasar por ninguna de las siete transformaciones with*()');
     }
 
+    /**
+     * Mismo motivo que la prueba de arriba: cada with*() reconstruye el
+     * EntityMeta propiedad por propiedad, y olvidar una la pierde sin
+     * ningún error. Acá la entidad pasa por TODAS las transformaciones y
+     * por el paso final que le agrega sus dependencias, y las dos cosas
+     * (la propiedad nueva y las anteriores) tienen que sobrevivir.
+     */
+    public function test_field_dependencies_are_attached_and_survive_every_transformation(): void
+    {
+        $dependencies = new class implements \Xplaya\Core\Access\Contract\FieldDependencyGatewayInterface {
+            public function findAll(): array
+            {
+                return ['Label' => [[
+                    'targetField' => 'label',
+                    'effect' => 'required',
+                    'controllerField' => 'locale',
+                    'operator' => 'notEmpty',
+                    'values' => [],
+                ]]];
+            }
+
+            public function replaceForEntity(string $entityName, array $rules): void
+            {
+            }
+        };
+
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new LabelDefinition()]),
+            $this->dbProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $this->fakeListLayouts(),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
+            $this->fakeCache(),
+            fieldDependencies: $dependencies,
+        );
+
+        $label = $composite->get('Label');
+
+        self::assertCount(1, $label->fieldDependencies);
+        self::assertSame('label', $label->fieldDependencies[0]->targetField);
+        self::assertTrue($label->editableByDefault);
+    }
+
     public function test_an_entity_in_neither_source_is_unknown(): void
     {
         $composite = new CompositeEntityMetaProvider(

@@ -75,6 +75,11 @@
             </li>
         </ul>
     </div>
+    <a href="{{ path('xplaya_admin_schema_entity_dependencies', { entity: meta.name }) }}" class="btn btn-outline-primary">
+        <i class="ti ti-eye-check"></i>
+        Dependencias
+        {% if meta.fieldDependencies|length > 0 %}<span class="badge bg-blue-lt ms-1">{{ meta.fieldDependencies|length }}</span>{% endif %}
+    </a>
     <a href="{{ path('xplaya_admin_schema_relation_new', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-arrows-right-left"></i>
         Nueva relación

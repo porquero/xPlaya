@@ -7,6 +7,7 @@ namespace Xplaya\Core\Schema;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
+use Xplaya\Core\Access\Contract\FieldDependencyGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
@@ -16,6 +17,7 @@ use Xplaya\Core\Access\Contract\RelationButtonLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 use Xplaya\Core\Access\Meta\DetailLayout;
+use Xplaya\Core\Access\Meta\FieldDependency;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\Layout;
@@ -89,6 +91,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
          */
         private readonly CacheInterface $cache,
         private readonly TableNaming $naming = new TableNaming(),
+        private readonly ?FieldDependencyGatewayInterface $fieldDependencies = null,
     ) {
     }
 
@@ -338,6 +341,16 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             }
         }
 
+        // Dependencias entre campos: un solo SELECT para todas las
+        // entidades. Va al final del pipeline, pero cada with*() de arriba
+        // igual reenvía la propiedad (un paso futuro que se agregue después
+        // de este no debe perderla).
+        foreach ($this->fieldDependencies?->findAll() ?? [] as $name => $rows) {
+            if (isset($metaByName[$name])) {
+                $metaByName[$name] = $this->withFieldDependencies($metaByName[$name], array_map(FieldDependency::fromStoredArray(...), $rows));
+            }
+        }
+
         return $metaByName;
     }
 
@@ -363,6 +376,26 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         $this->cache->delete(self::CACHE_KEY);
         $this->codeDefinitions->invalidate();
         $this->dbDefinitions->invalidate();
+    }
+
+    /** @param array<int, FieldDependency> $dependencies */
+    private function withFieldDependencies(EntityMeta $meta, array $dependencies): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            $meta->layout,
+            $meta->formula,
+            $meta->detailLayout,
+            searchFields: $meta->searchFields,
+            smallDetailLayout: $meta->smallDetailLayout,
+            editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $dependencies,
+        );
     }
 
     private function withExtraFields(EntityMeta $meta, string $name): EntityMeta
@@ -391,6 +424,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             ),
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
@@ -453,6 +487,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->formula,
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
@@ -511,6 +546,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->formula,
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
@@ -527,6 +563,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $formula,
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
@@ -545,6 +582,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             DetailLayout::fromStoredArray($tree),
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
@@ -573,6 +611,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
@@ -601,6 +640,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
@@ -628,6 +668,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
@@ -647,6 +688,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: DetailLayout::fromStoredArray($tree),
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 }

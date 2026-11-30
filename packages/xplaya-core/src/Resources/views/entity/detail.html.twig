@@ -167,7 +167,7 @@
             {% for layoutRow in layoutRows %}
                 {% set rowHasVisibleCell = false %}
                 {% for cell in layoutRow.cells %}
-                    {% if cell.type == 'separator' or (cell.type == 'field' and row[cell.name] is defined) %}
+                    {% if cell.type == 'separator' or (cell.type == 'field' and row[cell.name] is defined and cell.name not in (hiddenFields ?? [])) %}
                         {% set rowHasVisibleCell = true %}
                     {% endif %}
                 {% endfor %}
@@ -181,7 +181,7 @@
                                    celda siguiente (por ejemplo, un campo alineado a la
                                    derecha de la fila), nunca se pinta nada adentro. #}
                                 <div class="col-{{ cell.width }}"></div>
-                            {% elseif row[cell.name] is defined %}
+                            {% elseif row[cell.name] is defined and cell.name not in (hiddenFields ?? []) %}
                                 <div class="col-{{ cell.width }}">
                                     <div class="datagrid-item">
                                         <div class="datagrid-title">{{ label(type ~ '.' ~ cell.name) }}</div>

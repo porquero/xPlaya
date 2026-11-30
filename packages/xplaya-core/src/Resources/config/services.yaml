@@ -266,6 +266,14 @@ services:
     Xplaya\Core\Access\Contract\LayoutGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoLayoutGateway
 
+    # Dependencias entre campos (visible / obligatorio segun el valor de otro).
+    Xplaya\Core\Infrastructure\Persistence\PdoFieldDependencyGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\FieldDependencyGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoFieldDependencyGateway
+    Xplaya\Core\Access\FieldDependencyEvaluator: ~
+
     # Columnas configurables de la vista lista (B040) - mismo patron que
     # PdoLayoutGateway de arriba.
     Xplaya\Core\Infrastructure\Persistence\PdoListLayoutGateway:
@@ -472,6 +480,7 @@ services:
     Xplaya\Core\Http\Controller\SchemaEntityLayoutListPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallListPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutRelationsPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityDependenciesPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallDetailSaveController: ~
     Xplaya\Core\Http\Controller\SchemaAddFieldPageController: ~

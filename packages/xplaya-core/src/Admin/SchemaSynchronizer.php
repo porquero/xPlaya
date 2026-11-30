@@ -7,6 +7,7 @@ namespace Xplaya\Core\Admin;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
+use Xplaya\Core\Access\Contract\FieldDependencyGatewayInterface;
 use Xplaya\Core\Access\Contract\FieldEnumValueGatewayInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
@@ -24,10 +25,13 @@ use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
 use Xplaya\Core\Access\Meta\DatePrecision;
+use Xplaya\Core\Access\Meta\DependencyEffect;
+use Xplaya\Core\Access\Meta\DependencyOperator;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\JunctionNaming;
 use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Access\Meta\RelationType;
@@ -107,6 +111,7 @@ final class SchemaSynchronizer
         private readonly string $defaultLocale,
         private readonly TableNaming $naming = new TableNaming(),
         private readonly ?ExpressionEvaluatorInterface $expressions = null,
+        private readonly ?FieldDependencyGatewayInterface $dependencies = null,
     ) {
     }
 
@@ -1474,6 +1479,7 @@ final class SchemaSynchronizer
             ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
 
         $this->schema->deleteFieldDefinition($field['id']);
+        $this->dropDependenciesOf($entityName, $logicalName);
 
         $this->entities->invalidate();
     }
@@ -1887,6 +1893,12 @@ final class SchemaSynchronizer
         $this->assertEnumFieldEditable($field, $logicalName);
         $this->assertValueBelongsToField($field['id'], $valueId);
 
+        foreach ($this->enumValues->valuesForField($field['id']) as $existing) {
+            if ($existing['id'] === $valueId) {
+                $this->assertEnumValueNotUsedByDependency($entityName, $logicalName, (string) $existing['value']);
+            }
+        }
+
         $this->enumValues->deleteValue($valueId);
         $this->entities->invalidate();
     }
@@ -2092,6 +2104,217 @@ final class SchemaSynchronizer
         // sin invalidar, un get() posterior en el mismo request/test
         // seguiría viendo el árbol viejo.
         $this->entities->invalidate();
+    }
+
+    /**
+     * Reemplaza TODAS las dependencias de $entityName de una vez (un solo
+     * "Guardar", como el layout): cada regla dice que el campo afectado solo
+     * se muestra, o solo es obligatorio, cuando el campo de referencia cumple
+     * la condición. Valida todo antes de escribir nada.
+     *
+     * Lo que se compara sale siempre del conjunto posible del campo de
+     * referencia: una lista con catálogo solo admite valores de ese catálogo,
+     * un Sí/No solo Sí o No, y cualquier otro tipo solo "vacío / con valor".
+     * (Que un registro de la entidad fuente de una lista exista lo comprueba
+     * quien llama - aquí no hay lectura de registros.)
+     *
+     * @param array<int, array{targetField: string, effect: string, controllerField: string, operator: string, values?: array<int, string>}> $rules
+     */
+    public function setFieldDependencies(string $entityName, array $rules): void
+    {
+        if ($this->dependencies === null) {
+            throw new \LogicException('Las dependencias entre campos no están disponibles en esta instalación.');
+        }
+
+        if (!$this->entities->has($entityName)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+        }
+
+        $meta = $this->entities->get($entityName);
+        $normalized = [];
+        foreach ($rules as $rule) {
+            $normalized[] = $this->normalizeDependencyRule($meta, $rule);
+        }
+
+        $this->assertNoDependencyCycle($normalized);
+
+        $this->dependencies->replaceForEntity($entityName, $normalized);
+        $this->entities->invalidate();
+    }
+
+    /**
+     * @param array<string, mixed> $rule
+     * @return array{targetField: string, effect: string, controllerField: string, operator: string, values: array<int, string>}
+     */
+    private function normalizeDependencyRule(EntityMeta $meta, array $rule): array
+    {
+        $targetName = (string) ($rule['targetField'] ?? '');
+        $controllerName = (string) ($rule['controllerField'] ?? '');
+
+        $target = $meta->fieldByLogicalName($targetName)
+            ?? throw new \LogicException(sprintf('Campo desconocido en "%s": "%s".', $meta->name, $targetName));
+        $controller = $meta->fieldByLogicalName($controllerName)
+            ?? throw new \LogicException(sprintf('Campo desconocido en "%s": "%s".', $meta->name, $controllerName));
+
+        foreach ([$target, $controller] as $field) {
+            if ($field->visibility !== FieldVisibility::Standard) {
+                throw new \LogicException(sprintf('El campo "%s" no admite dependencias (es de sistema, interno o está deprecado).', $field->logicalName));
+            }
+        }
+
+        if ($target->computed) {
+            throw new \LogicException(sprintf('El campo "%s" lo calcula una fórmula: no puede depender de otro.', $targetName));
+        }
+
+        if ($targetName === $controllerName) {
+            throw new \LogicException(sprintf('El campo "%s" no puede depender de sí mismo.', $targetName));
+        }
+
+        $effect = DependencyEffect::tryFrom((string) ($rule['effect'] ?? ''))
+            ?? throw new \LogicException(sprintf('Efecto desconocido para "%s": "%s".', $targetName, (string) ($rule['effect'] ?? '')));
+        $operator = DependencyOperator::tryFrom((string) ($rule['operator'] ?? ''))
+            ?? throw new \LogicException(sprintf('Operador desconocido para "%s": "%s".', $targetName, (string) ($rule['operator'] ?? '')));
+
+        $values = [];
+        foreach ((array) ($rule['values'] ?? []) as $value) {
+            if (!is_string($value) && !is_int($value)) {
+                throw new \LogicException('Cada valor de una dependencia debe ser un texto.');
+            }
+            $values[] = (string) $value;
+        }
+        $values = array_values(array_unique($values));
+
+        $this->assertConditionFitsField($controller, $operator, $values);
+
+        return [
+            'targetField' => $targetName,
+            'effect' => $effect->value,
+            'controllerField' => $controllerName,
+            'operator' => $operator->value,
+            'values' => $values,
+        ];
+    }
+
+    /** @param array<int, string> $values */
+    private function assertConditionFitsField(FieldDefinition $controller, DependencyOperator $operator, array $values): void
+    {
+        $name = $controller->logicalName;
+
+        if ($controller->type === FieldType::Bool) {
+            $allowed = [DependencyOperator::Equals];
+        } elseif ($controller->type === FieldType::Enum && ($controller->enumOptions !== [] || $controller->enumSourceEntity !== null)) {
+            $allowed = [DependencyOperator::In, DependencyOperator::NotIn, DependencyOperator::Empty, DependencyOperator::NotEmpty];
+            if ($controller->enumOptions !== []) {
+                $allowed[] = DependencyOperator::Equals;
+            }
+        } else {
+            $allowed = [DependencyOperator::Empty, DependencyOperator::NotEmpty];
+        }
+
+        if (!in_array($operator, $allowed, true)) {
+            throw new \LogicException(sprintf('El operador "%s" no se puede usar con el campo "%s".', $operator->value, $name));
+        }
+
+        if (!$operator->needsValues()) {
+            if ($values !== []) {
+                throw new \LogicException(sprintf('La condición sobre "%s" no lleva valores.', $name));
+            }
+
+            return;
+        }
+
+        if ($values === []) {
+            throw new \LogicException(sprintf('La condición sobre "%s" necesita al menos un valor.', $name));
+        }
+
+        if ($operator === DependencyOperator::Equals && count($values) !== 1) {
+            throw new \LogicException(sprintf('La condición "es" sobre "%s" lleva exactamente un valor.', $name));
+        }
+
+        if ($controller->type === FieldType::Bool) {
+            if (array_diff($values, ['0', '1']) !== []) {
+                throw new \LogicException(sprintf('"%s" solo se puede comparar con Sí o No.', $name));
+            }
+
+            return;
+        }
+
+        if ($controller->enumOptions !== []) {
+            $valid = array_map(static fn ($option): string => $option->value, $controller->enumOptions);
+            $unknown = array_diff($values, $valid);
+            if ($unknown !== []) {
+                throw new \LogicException(sprintf('El valor "%s" no está entre los valores de "%s".', (string) reset($unknown), $name));
+            }
+        }
+    }
+
+    /** @param array<int, array{targetField: string, controllerField: string}> $rules */
+    private function assertNoDependencyCycle(array $rules): void
+    {
+        $edges = [];
+        foreach ($rules as $rule) {
+            $edges[$rule['targetField']][$rule['controllerField']] = true;
+        }
+
+        $state = [];
+        $visit = function (string $field) use (&$visit, &$state, $edges): void {
+            if (($state[$field] ?? 0) === 2) {
+                return;
+            }
+            if (($state[$field] ?? 0) === 1) {
+                throw new \LogicException(sprintf('Las dependencias forman un ciclo que pasa por "%s".', $field));
+            }
+            $state[$field] = 1;
+            foreach (array_keys($edges[$field] ?? []) as $next) {
+                $visit($next);
+            }
+            $state[$field] = 2;
+        };
+
+        foreach (array_keys($edges) as $field) {
+            $visit($field);
+        }
+    }
+
+    /** Quita las dependencias que nombran a $logicalName (como afectado o como referencia). */
+    private function dropDependenciesOf(string $entityName, string $logicalName): void
+    {
+        if ($this->dependencies === null) {
+            return;
+        }
+
+        $current = $this->dependencies->findAll()[$entityName] ?? [];
+        $kept = array_values(array_filter(
+            $current,
+            static fn (array $rule): bool => $rule['targetField'] !== $logicalName && $rule['controllerField'] !== $logicalName,
+        ));
+
+        if (count($kept) !== count($current)) {
+            $this->dependencies->replaceForEntity($entityName, $kept);
+        }
+    }
+
+    /** Impide borrar un valor de catálogo que alguna dependencia usa. */
+    private function assertEnumValueNotUsedByDependency(string $entityName, string $logicalName, string $value): void
+    {
+        if ($this->dependencies === null) {
+            return;
+        }
+
+        $targets = [];
+        foreach ($this->dependencies->findAll()[$entityName] ?? [] as $rule) {
+            if ($rule['controllerField'] === $logicalName && in_array($value, $rule['values'], true)) {
+                $targets[$rule['targetField']] = true;
+            }
+        }
+
+        if ($targets !== []) {
+            throw new \LogicException(sprintf(
+                'No se puede borrar el valor "%s": lo usan reglas de dependencia (campos afectados: %s). Quita primero esas reglas.',
+                $value,
+                implode(', ', array_keys($targets)),
+            ));
+        }
     }
 
     /**

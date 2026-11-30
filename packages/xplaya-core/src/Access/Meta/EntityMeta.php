@@ -89,6 +89,12 @@ final class EntityMeta
      *        DbEntityMetaProvider - a diferencia de $detailLayout/$smallDetailLayout
      *        de arriba, esto no necesita ningún fallback: default false,
      *        directo, sin cálculo.
+     * @param array<int, FieldDependency> $fieldDependencies Reglas "este campo
+     *        solo se muestra / es obligatorio cuando aquel campo tiene tal
+     *        valor". Las puebla CompositeEntityMetaProvider desde
+     *        xplaya_field_dependency, igual que fórmulas y layouts; las aplica
+     *        DataAccess al guardar. Va al final del constructor por el mismo
+     *        motivo posicional que los demás parámetros nuevos.
      */
     public readonly DetailLayout $detailLayout;
 
@@ -145,6 +151,7 @@ final class EntityMeta
         ?array $searchFields = null,
         ?DetailLayout $smallDetailLayout = null,
         public readonly bool $editableByDefault = false,
+        public readonly array $fieldDependencies = [],
     ) {
         $this->detailLayout = $detailLayout ?? DetailLayout::fallbackFrom($layout);
         $this->searchFields = $searchFields ?? self::DEFAULT_SEARCH_FIELDS;

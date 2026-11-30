@@ -7,6 +7,8 @@ namespace Xplaya\Core\Access;
 use Xplaya\Core\Access\Automation\AutomationMode;
 use Xplaya\Core\Access\Automation\ChangeKind;
 use Xplaya\Core\Access\Automation\RecordChange;
+use Xplaya\Core\Access\Automation\ValueComparator;
+use Xplaya\Core\Access\Meta\DependencyEffect;
 use Xplaya\Core\Access\Contract\AutomationEngineInterface;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\NumericAdjusterInterface;
@@ -18,6 +20,7 @@ use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\ScopeResolverInterface;
+use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
@@ -83,6 +86,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         private readonly TableNaming $naming = new TableNaming(),
         private readonly ?AutomationEngineInterface $automation = null,
         private readonly ?ExpressionEvaluatorInterface $expressions = null,
+        private readonly FieldDependencyEvaluator $dependencyEvaluator = new FieldDependencyEvaluator(),
     ) {
     }
 
@@ -202,7 +206,10 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // enforceMissingRequired: true - un alta debe dejar resuelto todo
         // campo "Requerido", venga o no en $data, a diferencia de
         // update() más abajo.
-        $columns = $this->mapper->toColumns($meta, $data, $this->fieldSecurity->editableFields($rolesForCreate, $entityType), enforceMissingRequired: true);
+        $editableForCreate = $this->fieldSecurity->editableFields($rolesForCreate, $entityType);
+        $dependencyState = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $data);
+        $columns = $this->mapper->toColumns($meta, $data, $editableForCreate, enforceMissingRequired: true, hiddenFields: $dependencyState->hiddenNames());
+        $this->assertConditionalRequired($meta, $dependencyState, $editableForCreate, $columns, null, null);
 
         $id = $this->ids->generate();
         $columns['id'] = $id;
@@ -333,7 +340,26 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // exactamente como estaba, mismo principio que resolveTeams() usa
         // para equipos - solo un valor PRESENTE-pero-vacío en $changes
         // dispara la validación, adentro del propio toColumns().
-        $columns = $this->mapper->toColumns($meta, $changes, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType));
+        $editableForUpdate = $this->fieldSecurity->editableFields($rolesWithAccess, $entityType);
+
+        // Dependencias: se comparan el estado antes y después de este
+        // cambio. Solo se vacía u obliga lo que el propio cambio provoca (o
+        // lo que el cliente tocó explícitamente), así un registro antiguo
+        // que hoy no cumple una regla sigue pudiéndose editar en otras cosas.
+        $dependencyBefore = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $this->logicalRecordFrom($meta, $row));
+        $dependencyAfter = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, [...$this->logicalRecordFrom($meta, $row), ...$changes]);
+        $hiddenNow = [];
+        foreach ($dependencyAfter->hiddenNames() as $name) {
+            if (array_key_exists($name, $changes)) {
+                $hiddenNow[] = $name;
+            } elseif (!$dependencyBefore->isHidden($name) && in_array($name, $editableForUpdate, true)) {
+                $changes[$name] = null;
+                $hiddenNow[] = $name;
+            }
+        }
+
+        $columns = $this->mapper->toColumns($meta, $changes, $editableForUpdate, hiddenFields: $hiddenNow);
+        $this->assertConditionalRequired($meta, $dependencyAfter, $editableForUpdate, $columns, $row, [$dependencyBefore, $changes]);
         if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
         }
@@ -1244,6 +1270,45 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     private function rolesGrantingFullAccess(ScopePredicate $predicate): array
     {
         return $predicate->contributingRoleIds;
+    }
+
+    /**
+     * Rechaza el guardado si un campo que una dependencia vuelve obligatorio
+     * quedó vacío. En un alta se exige todo lo obligatorio; en una edición,
+     * solo lo que este cambio vuelve obligatorio o lo que el cliente tocó
+     * (así un registro antiguo que no cumple no bloquea ediciones ajenas). Un
+     * campo que el actor no puede editar no se le exige: no podría llenarlo.
+     *
+     * @param array<int, string> $editable
+     * @param array<string, mixed> $columns Columnas que se van a escribir
+     * @param ?array<string, mixed> $row Fila actual (null en un alta)
+     * @param ?array{0: DependencyState, 1: array<string, mixed>} $previous Estado antes del cambio y cambios recibidos (solo en una edición)
+     */
+    private function assertConditionalRequired(EntityMeta $meta, DependencyState $state, array $editable, array $columns, ?array $row, ?array $previous): void
+    {
+        foreach ($meta->fieldDependencies as $rule) {
+            if ($rule->effect !== DependencyEffect::Required || !$state->isRequired($rule->targetField)) {
+                continue;
+            }
+
+            if (!in_array($rule->targetField, $editable, true)) {
+                continue;
+            }
+
+            if ($previous !== null && $previous[0]->isRequired($rule->targetField) && !array_key_exists($rule->targetField, $previous[1])) {
+                continue;
+            }
+
+            $field = $meta->fieldByLogicalName($rule->targetField);
+            if ($field === null) {
+                continue;
+            }
+
+            $value = array_key_exists($field->column, $columns) ? $columns[$field->column] : ($row[$field->column] ?? null);
+            if (ValueComparator::isEmpty($value)) {
+                throw new ConditionalRequiredFieldException($meta->name, $rule->targetField, $rule->controllerField, $rule->operator, $rule->values);
+            }
+        }
     }
 
     /**

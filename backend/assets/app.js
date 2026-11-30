@@ -195,6 +195,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var display = document.getElementById(button.getAttribute('data-clear-display'));
             if (field) {
                 field.value = '';
+                field.dispatchEvent(new Event('change', { bubbles: true }));
             }
             if (display) {
                 display.value = '';
@@ -552,6 +553,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var display = document.getElementById(displayId);
         if (field) {
             field.value = item.id;
+            field.dispatchEvent(new Event('change', { bubbles: true }));
         }
         if (display) {
             display.value = item.label;
@@ -1172,4 +1174,186 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+});
+
+// Dependencia dinámica de campos: un campo se muestra, o se vuelve
+// obligatorio, según el valor de otro. Las reglas llegan como JSON en
+// #field-dependency-rules y las evalúa con el mismo criterio que el servidor
+// (Access\FieldDependencyEvaluator); esto solo ayuda al usuario - al
+// guardar, el servidor vuelve a evaluar todo. Un campo oculto se deshabilita
+// para que no viaje en el envío, y cuenta como vacío para quien dependa de él.
+document.addEventListener('DOMContentLoaded', function () {
+    var holder = document.getElementById('field-dependency-rules');
+    if (!holder) {
+        return;
+    }
+
+    var rules;
+    try {
+        rules = JSON.parse(holder.dataset.rules);
+    } catch (e) {
+        return;
+    }
+
+    var visibleRules = {};
+    var requiredRules = {};
+    rules.forEach(function (rule) {
+        var bucket = rule.effect === 'visible' ? visibleRules : requiredRules;
+        (bucket[rule.targetField] = bucket[rule.targetField] || []).push(rule);
+    });
+    var targets = Object.keys(Object.assign({}, visibleRules, requiredRules));
+
+    function isEmpty(value) {
+        return value === null || value === '';
+    }
+
+    function isPlainNumber(value) {
+        return /^-?(0|[1-9]\d*)(\.\d+)?$/.test(String(value));
+    }
+
+    function same(a, b) {
+        var aEmpty = isEmpty(a);
+        var bEmpty = isEmpty(b);
+        if (aEmpty || bEmpty) {
+            return aEmpty && bEmpty;
+        }
+        if (isPlainNumber(a) && isPlainNumber(b)) {
+            return Math.abs(parseFloat(a) - parseFloat(b)) < 1e-9;
+        }
+        return String(a) === String(b);
+    }
+
+    // undefined = el campo no está en este formulario (no se puede decidir aquí).
+    function rawValue(name) {
+        var el = document.getElementById('field-' + name);
+        if (!el) {
+            return undefined;
+        }
+        if (el.type === 'checkbox') {
+            return el.checked ? '1' : '0';
+        }
+        return el.value;
+    }
+
+    function holds(rule, value) {
+        switch (rule.operator) {
+            case 'empty': return isEmpty(value);
+            case 'notEmpty': return !isEmpty(value);
+            case 'equals':
+            case 'in': return rule.values.some(function (v) { return same(value, v); });
+            case 'notIn': return !rule.values.some(function (v) { return same(value, v); });
+        }
+        return false;
+    }
+
+    function evaluate() {
+        var memo = {};
+        var inProgress = {};
+
+        function isVisible(field) {
+            var list = visibleRules[field];
+            if (!list) {
+                return true;
+            }
+            if (field in memo) {
+                return memo[field];
+            }
+            if (inProgress[field]) {
+                return true;
+            }
+            inProgress[field] = true;
+            var decidable = true;
+            var visible = false;
+            list.forEach(function (rule) {
+                var value = effective(rule.controllerField);
+                if (value === undefined) {
+                    decidable = false;
+                } else if (holds(rule, value)) {
+                    visible = true;
+                }
+            });
+            delete inProgress[field];
+            memo[field] = decidable ? visible : true;
+            return memo[field];
+        }
+
+        function effective(field) {
+            var raw = rawValue(field);
+            if (raw === undefined) {
+                return undefined;
+            }
+            return isVisible(field) ? raw : '';
+        }
+
+        var state = {};
+        targets.forEach(function (field) {
+            var visible = isVisible(field);
+            var required = false;
+            if (visible) {
+                (requiredRules[field] || []).forEach(function (rule) {
+                    var value = effective(rule.controllerField);
+                    if (value !== undefined && holds(rule, value)) {
+                        required = true;
+                    }
+                });
+            }
+            state[field] = { visible: visible, required: required };
+        });
+        return state;
+    }
+
+    function apply() {
+        var state = evaluate();
+
+        Object.keys(state).forEach(function (field) {
+            var cell = document.querySelector('[data-field-cell="' + field + '"]');
+            if (!cell) {
+                return;
+            }
+            cell.classList.toggle('d-none', !state[field].visible);
+            cell.querySelectorAll('input[name], select[name], textarea[name]').forEach(function (el) {
+                el.disabled = !state[field].visible;
+            });
+
+            var label = cell.querySelector('label.form-label');
+            if (label) {
+                var mark = label.querySelector('.dep-required-mark');
+                if (state[field].required && !mark) {
+                    mark = document.createElement('span');
+                    mark.className = 'dep-required-mark text-danger ms-1';
+                    mark.textContent = '*';
+                    label.insertBefore(mark, label.firstChild.nextSibling);
+                } else if (!state[field].required && mark) {
+                    mark.remove();
+                }
+            }
+        });
+
+        // Una fila cuyas celdas quedaron todas ocultas no ocupa espacio.
+        document.querySelectorAll('[data-layout-row]').forEach(function (row) {
+            var cols = Array.prototype.slice.call(row.children);
+            var hasField = cols.some(function (c) { return c.hasAttribute('data-field-cell'); });
+            if (!hasField) {
+                return;
+            }
+            var anyShown = cols.some(function (c) {
+                if (c.classList.contains('d-none')) {
+                    return false;
+                }
+                return c.hasAttribute('data-field-cell') || c.textContent.trim() !== '' || c.querySelector('hr') !== null;
+            });
+            row.classList.toggle('d-none', !anyShown);
+        });
+    }
+
+    var form = holder.closest('form') || document;
+    ['input', 'change'].forEach(function (type) {
+        form.addEventListener(type, function (event) {
+            if (event.target && event.target.id && event.target.id.indexOf('field-') === 0) {
+                apply();
+            }
+        });
+    });
+
+    apply();
 });

@@ -929,6 +929,29 @@ CREATE TABLE xplaya_entity_layout (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- Dependencia dinamica de campos: reglas "este campo solo se muestra / es
+-- obligatorio cuando aquel campo tiene tal valor". Independiente de
+-- xplaya_entity_definition (igual que entity_formula/entity_layout):
+-- alcanza por igual a una entidad de codigo y a una creada por el usuario.
+-- Las reglas de una entidad se leen y reemplazan siempre enteras
+-- (Access/Contract/FieldDependencyGatewayInterface).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_field_dependency (
+    id                VARCHAR(24)  NOT NULL,
+    entity_name       VARCHAR(100) NOT NULL,
+    target_field      VARCHAR(60)  NOT NULL,
+    effect            VARCHAR(10)  NOT NULL,
+    controller_field  VARCHAR(60)  NOT NULL,
+    operator          VARCHAR(10)  NOT NULL,
+    `values`          JSON         NULL,
+    created_at        DATETIME     NOT NULL,
+    modified_at       DATETIME     NOT NULL,
+    deleted           TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_field_dependency_entity (entity_name, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- B040: que columnas muestra la VISTA LISTA de una entidad, en que orden -
 -- independiente de xplaya_entity_layout de arriba (ese es el layout de
 -- DETALLE/formulario, un grid de 12 unidades; esto es apenas un array

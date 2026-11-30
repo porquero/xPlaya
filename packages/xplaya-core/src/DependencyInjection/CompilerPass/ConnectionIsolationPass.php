@@ -211,6 +211,8 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         // above: nothing else can write this table, and
         // #[IsGranted('ROLE_ADMIN')] on SystemSettingsPageController is
         // the only gate.
+        'Xplaya\Core\Infrastructure\Persistence\PdoFieldDependencyGateway'
+            => 'dependency rules between fields (catalog table)',
         'Xplaya\Core\Infrastructure\Persistence\PdoSystemSettingGateway'
             => 'global system-settings singleton row reads/writes',
 

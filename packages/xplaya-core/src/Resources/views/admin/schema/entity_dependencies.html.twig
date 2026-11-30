@@ -1,0 +1,166 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Dependencias · {{ label(meta.name) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
+    / Dependencias
+{% endblock %}
+
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <p class="text-secondary">
+        Haz que un campo de <strong>{{ label(meta.name) }}</strong> se muestre, o sea obligatorio, solo cuando
+        otro campo tenga cierto valor. Solo se puede comparar contra los valores posibles del campo de
+        referencia: si es una lista, contra los valores de esa lista; si es Sí/No, contra Sí o No; para
+        cualquier otro tipo, solo si tiene o no valor. Un campo oculto no se guarda y nunca es obligatorio.
+    </p>
+
+    <form method="post" action="{{ path('xplaya_admin_schema_entity_dependencies', { entity: meta.name }) }}" id="admin-form"
+          data-candidates="{{ candidates|json_encode }}"
+          data-operator-labels="{{ operatorLabels|json_encode }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_dependencies') }}">
+
+        <div class="card">
+            <div class="card-body" id="dependency-rules">
+                {% for rule in rules %}
+                    {% include '@XplayaCore/admin/schema/_dependency_row.html.twig' with { index: loop.index0, rule: rule, targets: targets, candidates: candidates } only %}
+                {% endfor %}
+                <p class="text-secondary mb-0 {% if rules|length > 0 %}d-none{% endif %}" id="dependency-empty">
+                    Esta entidad todavía no tiene dependencias. Usa "Agregar regla" para crear la primera.
+                </p>
+            </div>
+            <div class="card-footer">
+                <button type="button" class="btn btn-outline-primary" id="dependency-add">
+                    <i class="ti ti-plus"></i>
+                    Agregar regla
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <template id="dependency-row-template">
+        {% include '@XplayaCore/admin/schema/_dependency_row.html.twig' with { index: '__INDEX__', rule: { effect: 'visible', targetField: '', controllerField: '', operator: '', values: [] }, targets: targets, candidates: candidates } only %}
+    </template>
+
+    <script>
+        (function () {
+            var form = document.getElementById('admin-form');
+            if (!form) { return; }
+            var candidates = JSON.parse(form.dataset.candidates);
+            var operatorLabels = JSON.parse(form.dataset.operatorLabels);
+            var byName = {};
+            candidates.forEach(function (c) { byName[c.name] = c; });
+            var list = document.getElementById('dependency-rules');
+            var empty = document.getElementById('dependency-empty');
+            var template = document.getElementById('dependency-row-template');
+            var next = list.querySelectorAll('.dependency-row').length;
+
+            function selectedValues(row) {
+                var chosen = [];
+                row.querySelectorAll('[data-initial-values] span').forEach(function (s) { chosen.push(s.textContent); });
+                return chosen;
+            }
+
+            // Reconstruye operadores y valores de una fila a partir del campo de referencia elegido.
+            function refresh(row, keepOperator, keepValues) {
+                var controller = byName[row.querySelector('.dependency-controller').value];
+                var opSelect = row.querySelector('.dependency-operator');
+                var valuesBox = row.querySelector('.dependency-values');
+                var index = row.dataset.index;
+                var previousOperator = keepOperator || opSelect.value;
+                opSelect.innerHTML = '';
+                valuesBox.innerHTML = '';
+                if (!controller) { return; }
+
+                controller.operators.forEach(function (op) {
+                    var o = document.createElement('option');
+                    o.value = op;
+                    o.textContent = operatorLabels[op];
+                    if (op === previousOperator) { o.selected = true; }
+                    opSelect.appendChild(o);
+                });
+                renderValues(row, controller, keepValues || []);
+            }
+
+            function renderValues(row, controller, chosen) {
+                var valuesBox = row.querySelector('.dependency-values');
+                var operator = row.querySelector('.dependency-operator').value;
+                var index = row.dataset.index;
+                valuesBox.innerHTML = '';
+                if (operator === 'empty' || operator === 'notEmpty' || controller.options.length === 0) { return; }
+
+                if (operator === 'equals') {
+                    var select = document.createElement('select');
+                    select.className = 'form-select';
+                    select.name = 'rules[' + index + '][values][]';
+                    controller.options.forEach(function (opt) {
+                        var o = document.createElement('option');
+                        o.value = opt.value;
+                        o.textContent = opt.label;
+                        if (chosen.indexOf(opt.value) !== -1) { o.selected = true; }
+                        select.appendChild(o);
+                    });
+                    valuesBox.appendChild(select);
+                    return;
+                }
+
+                controller.options.forEach(function (opt) {
+                    var label = document.createElement('label');
+                    label.className = 'form-check form-check-inline';
+                    var input = document.createElement('input');
+                    input.type = 'checkbox';
+                    input.className = 'form-check-input';
+                    input.name = 'rules[' + index + '][values][]';
+                    input.value = opt.value;
+                    if (chosen.indexOf(opt.value) !== -1) { input.checked = true; }
+                    var text = document.createElement('span');
+                    text.className = 'form-check-label';
+                    text.textContent = opt.label;
+                    label.appendChild(input);
+                    label.appendChild(text);
+                    valuesBox.appendChild(label);
+                });
+            }
+
+            function wire(row) {
+                row.querySelector('.dependency-controller').addEventListener('change', function () { refresh(row, null, []); });
+                row.querySelector('.dependency-operator').addEventListener('change', function () {
+                    var controller = byName[row.querySelector('.dependency-controller').value];
+                    if (controller) { renderValues(row, controller, []); }
+                });
+                row.querySelector('.dependency-remove').addEventListener('click', function () {
+                    row.remove();
+                    empty.classList.toggle('d-none', list.querySelectorAll('.dependency-row').length > 0);
+                });
+            }
+
+            list.querySelectorAll('.dependency-row').forEach(function (row) {
+                var controller = byName[row.querySelector('.dependency-controller').value];
+                var operator = row.dataset.operator;
+                if (controller) { refresh(row, operator, selectedValues(row)); }
+                wire(row);
+            });
+
+            document.getElementById('dependency-add').addEventListener('click', function () {
+                var html = template.innerHTML.replace(/__INDEX__/g, String(next++));
+                var holder = document.createElement('div');
+                holder.innerHTML = html.trim();
+                var row = holder.firstElementChild;
+                list.insertBefore(row, empty);
+                wire(row);
+                empty.classList.add('d-none');
+            });
+        })();
+    </script>
+{% endblock %}

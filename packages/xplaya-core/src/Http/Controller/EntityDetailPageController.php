@@ -27,6 +27,7 @@ use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Access\FieldDependencyEvaluator;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
@@ -58,6 +59,7 @@ final class EntityDetailPageController
         private readonly TokenStorageInterface $tokenStorage,
         private readonly Environment $twig,
         private readonly SystemSettingsAdministrator $systemSettings,
+        private readonly FieldDependencyEvaluator $dependencyEvaluator,
     ) {
     }
 
@@ -101,7 +103,20 @@ final class EntityDetailPageController
             'relationTargets' => $this->relationTargets($meta),
             'oneToOneFields' => $this->oneToOneFields($meta, $type, $id, $actor),
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
+            'hiddenFields' => $this->hiddenByDependency($meta, $row),
         ]));
+    }
+
+    /**
+     * Campos que una dependencia oculta para este registro, según lo
+     * guardado. Un campo oculto no se muestra en el detalle.
+     *
+     * @param array<string, mixed> $row
+     * @return array<int, string>
+     */
+    private function hiddenByDependency(EntityMeta $meta, array $row): array
+    {
+        return $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $row)->hiddenNames();
     }
 
     /**

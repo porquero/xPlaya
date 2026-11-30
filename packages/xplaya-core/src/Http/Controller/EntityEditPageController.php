@@ -24,6 +24,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
@@ -38,6 +39,7 @@ use Xplaya\Core\Access\SystemRecords;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\EntityFormFields;
+use Xplaya\Core\Http\FormDependencyRules;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
@@ -184,6 +186,7 @@ final class EntityEditPageController
                     'fields' => $fields,
                     'fieldsByName' => array_column($fields, null, 'name'),
                     'layoutRows' => $formMeta->detailLayout->rows,
+                    'dependencyRules' => FormDependencyRules::of($meta),
                     'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
                     'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
                     'error' => null,
@@ -206,9 +209,10 @@ final class EntityEditPageController
                         'fields' => $fields,
                         'fieldsByName' => array_column($fields, null, 'name'),
                         'layoutRows' => $formMeta->detailLayout->rows,
+                        'dependencyRules' => FormDependencyRules::of($meta),
                         'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
                         'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
-                        'error' => $e instanceof RequiredFieldMissingException ? new TwigMarkup(RequiredFieldMissingException::htmlMessageFor($this->labels->field($e->entityType, $e->field)), 'UTF-8') : $e->getMessage(),
+                        'error' => $e instanceof RequiredFieldMissingException ? new TwigMarkup(RequiredFieldMissingException::htmlMessageFor($this->labels->field($e->entityType, $e->field)), 'UTF-8') : ($e instanceof ConditionalRequiredFieldException ? new TwigMarkup(ConditionalRequiredFieldException::htmlMessageFor($this->labels->field($e->entityType, $e->field), $this->labels->field($e->entityType, $e->controllerField), $e->operator, $e->values), 'UTF-8') : $e->getMessage()),
                         'notice' => null,
                         'parentContext' => $parentContext,
                         'editableByDefault' => $meta->editableByDefault,
@@ -244,6 +248,7 @@ final class EntityEditPageController
             'fields' => $fields,
             'fieldsByName' => array_column($fields, null, 'name'),
             'layoutRows' => $formMeta->detailLayout->rows,
+            'dependencyRules' => FormDependencyRules::of($meta),
             'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
             'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
             'error' => null,
@@ -600,6 +605,7 @@ final class EntityEditPageController
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 
