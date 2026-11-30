@@ -45,6 +45,10 @@ Reglas del motor:
 
 Valores de una lista (`enum`): `/admin/schema/entities/{Entidad}/fields/{campo}/enum-values`. Un valor, una vez creado, no cambia; solo su etiqueta.
 
+### Si el campo depende de otro (opcional)
+
+Para que el campo **se muestre** o sea **obligatorio** solo cuando otro campo tenga cierto valor ("si el estado es Rechazado, aparece el motivo y es obligatorio"): botón **Dependencias** en `/admin/schema/entities/{Entidad}` (requiere `ROLE_ADMIN`), o `SchemaSynchronizer::setFieldDependencies()`. Solo se compara contra los valores posibles del campo de referencia: los valores de una lista, Sí/No, o "tiene valor / está vacío" para cualquier otro tipo. Un campo oculto no se guarda y nunca es obligatorio. Crea antes el campo y los valores de la lista que la regla nombra.
+
 ### Después de crear el campo
 
 1. **Layouts.** `DbEntityMetaProvider` arma por defecto el listado y el detalle con todos los campos. Si la entidad ya tiene un layout guardado, el campo nuevo **no aparece** hasta agregarlo _(inferido)_ en `/admin/schema/entities/{Entidad}/layout/detail` y `.../layout/list`.

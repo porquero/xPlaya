@@ -165,6 +165,10 @@ final class SetupPlanExecutor
                 $this->schema->setFieldDefaultExpression($op->string('entity'), $op->string('field'), $op->string('expression'));
                 break;
 
+            case 'setFieldDependencies':
+                $this->schema->setFieldDependencies($op->string('entity'), $this->dependencyRules($a));
+                break;
+
             case 'createRelation':
                 $this->schema->createRelation($op->string('manyEntity'), $op->string('oneEntity'), $op->string('belongsToName'), $op->string('hasManyName'), $op->string('fkColumn'));
                 break;
@@ -280,6 +284,31 @@ final class SetupPlanExecutor
 
     /**
      * @param array<string, mixed> $args
+     * @return array<int, array{targetField: string, effect: string, controllerField: string, operator: string, values: array<int, string>}>
+     */
+    private function dependencyRules(array $args): array
+    {
+        $rules = [];
+        foreach (is_array($args['rules'] ?? null) ? $args['rules'] : [] as $rule) {
+            $values = [];
+            foreach (is_array($rule['values'] ?? null) ? $rule['values'] : [] as $value) {
+                $values[] = is_bool($value) ? ($value ? '1' : '0') : (string) $value;
+            }
+
+            $rules[] = [
+                'targetField' => (string) ($rule['field'] ?? ''),
+                'effect' => (string) ($rule['effect'] ?? ''),
+                'controllerField' => (string) ($rule['whenField'] ?? ''),
+                'operator' => (string) ($rule['operator'] ?? ''),
+                'values' => $values,
+            ];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param array<string, mixed> $args
      * @return array<int, array{cells: array<int, array<string, mixed>>}>
      */
     private function rows(array $args): array
@@ -301,6 +330,7 @@ final class SetupPlanExecutor
             'setFieldEnumSource' => sprintf('"%s.%s" ahora toma sus valores de "%s".', $s('entity'), $s('field'), $s('sourceEntity')),
             'setFieldRequired' => sprintf('Obligatoriedad de "%s.%s" actualizada.', $s('entity'), $s('field')),
             'setFieldDefaultExpression' => sprintf('Valor por defecto de "%s.%s" definido.', $s('entity'), $s('field')),
+            'setFieldDependencies' => sprintf('Dependencias entre campos de "%s" guardadas.', $s('entity')),
             'createRelation', 'createOneToOneRelation' => sprintf('Relación "%s" entre "%s" y "%s" creada.', $s('belongsToName'), $s('manyEntity'), $s('oneEntity')),
             'createManyToManyRelation' => sprintf('Relación muchos a muchos entre "%s" y "%s" creada.', $s('entityA'), $s('entityB')),
             'setEntityFormula' => sprintf('Fórmula de "%s" guardada.', $s('entity')),

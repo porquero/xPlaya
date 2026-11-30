@@ -55,6 +55,10 @@ final class OperationCatalog
             'required' => ['entity' => 'string', 'field' => 'string', 'expression' => 'string'],
             'optional' => [],
         ],
+        'setFieldDependencies' => [
+            'required' => ['entity' => 'string', 'rules' => 'list'],
+            'optional' => [],
+        ],
         'createRelation' => [
             'required' => ['manyEntity' => 'string', 'oneEntity' => 'string', 'belongsToName' => 'string', 'hasManyName' => 'string', 'fkColumn' => 'string'],
             'optional' => [],

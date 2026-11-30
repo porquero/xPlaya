@@ -264,7 +264,7 @@ final class RowMapperTest extends TestCase
         self::assertSame([], $columns);
     }
 
-    public function test_a_hidden_field_whose_column_is_not_nullable_is_left_out(): void
+    public function test_a_hidden_field_whose_column_is_not_nullable_is_emptied_to_empty_text(): void
     {
         $field = new FieldDefinition('code', 'code', FieldType::String, nullable: false);
 
@@ -275,7 +275,36 @@ final class RowMapperTest extends TestCase
             hiddenFields: ['code'],
         );
 
-        self::assertSame([], $columns);
+        self::assertSame(['code' => ''], $columns);
+    }
+
+    public function test_an_empty_text_on_a_not_null_column_that_is_not_required_is_stored_as_empty_text(): void
+    {
+        $field = new FieldDefinition('name', 'name', FieldType::String, nullable: false);
+
+        foreach ([null, ''] as $empty) {
+            $columns = $this->mapper()->toColumns($this->metaWithField($field), ['name' => $empty], ['name']);
+
+            self::assertSame(['name' => ''], $columns);
+        }
+    }
+
+    public function test_an_empty_value_on_a_required_not_null_column_still_asks_the_user_for_it(): void
+    {
+        $field = new FieldDefinition('name', 'name', FieldType::String, nullable: false, required: true);
+
+        $this->expectException(\Xplaya\Core\Access\Exception\RequiredFieldMissingException::class);
+
+        $this->mapper()->toColumns($this->metaWithField($field), ['name' => ''], ['name']);
+    }
+
+    public function test_an_empty_non_text_value_on_a_not_null_column_is_a_user_message_not_a_database_error(): void
+    {
+        $field = new FieldDefinition('quantity', 'quantity', FieldType::Int, nullable: false);
+
+        $this->expectException(\Xplaya\Core\Access\Exception\RequiredFieldMissingException::class);
+
+        $this->mapper()->toColumns($this->metaWithField($field), ['quantity' => null], ['quantity']);
     }
 
     private function metaWithField(FieldDefinition $field): EntityMeta

@@ -132,6 +132,7 @@ final class SetupPlanValidator
                 'setFieldEnumSource' => $this->setFieldEnumSource($op, $sim),
                 'setFieldRequired' => $this->setFieldRequired($op, $sim),
                 'setFieldDefaultExpression' => $this->setFieldDefaultExpression($op, $sim),
+                'setFieldDependencies' => $this->fieldDependencies($op, $sim),
                 'createRelation' => $this->createRelation($op, $sim, false),
                 'createOneToOneRelation' => $this->createRelation($op, $sim, true),
                 'createManyToManyRelation' => $this->createManyToMany($op, $sim),
@@ -781,6 +782,139 @@ final class SetupPlanValidator
         }
 
         $this->placedInModule[$entity] = $op->id;
+    }
+
+    /**
+     * Dependencias entre campos: cada regla dice que el campo afectado solo
+     * se muestra, o solo es obligatorio, cuando el campo de referencia cumple
+     * la condición. Lo que se puede comparar sale del campo de referencia en
+     * este punto del plan (sus valores de lista, Sí/No, o solo vacío / con valor).
+     */
+    private function fieldDependencies(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+
+        $edges = [];
+        foreach (array_values(is_array($op->args['rules'] ?? null) ? $op->args['rules'] : []) as $index => $rule) {
+            $n = $index + 1;
+            if (!is_array($rule)) {
+                $this->fail($op, 'V14', sprintf('La regla %d debe ser un objeto con "field", "effect", "whenField" y "operator".', $n));
+                continue;
+            }
+
+            $targetName = is_string($rule['field'] ?? null) ? $rule['field'] : '';
+            $controllerName = is_string($rule['whenField'] ?? null) ? $rule['whenField'] : '';
+
+            foreach (['field' => $targetName, 'whenField' => $controllerName] as $key => $name) {
+                if (($name === '' || $sim->field($entity, $name) === null) && !isset($this->poisonedMembers[$entity . '.' . $name])) {
+                    $this->fail($op, 'V14', sprintf('Regla %d: "%s" ("%s") no es un campo de "%s" en este punto del plan.', $n, $key, $name, $entity));
+                }
+            }
+
+            $target = $sim->field($entity, $targetName);
+            $controller = $sim->field($entity, $controllerName);
+            if ($target === null || $controller === null) {
+                continue;
+            }
+
+            if ($targetName === $controllerName) {
+                $this->fail($op, 'V14', sprintf('Regla %d: un campo no puede depender de sí mismo ("%s").', $n, $targetName));
+                continue;
+            }
+            if (($target['computed'] ?? false) === true) {
+                $this->fail($op, 'V14', sprintf('Regla %d: "%s" lo calcula una fórmula y no puede depender de otro campo.', $n, $targetName));
+            }
+
+            $effect = $rule['effect'] ?? null;
+            if ($effect !== 'visible' && $effect !== 'required') {
+                $this->fail($op, 'V14', sprintf('Regla %d: "effect" debe ser "visible" o "required".', $n));
+            }
+
+            $edges[$targetName][$controllerName] = true;
+            $this->dependencyCondition($op, $n, $controller, $controllerName, $rule);
+        }
+
+        $state = [];
+        $visit = function (string $field) use (&$visit, &$state, $edges, $op): void {
+            if (($state[$field] ?? 0) === 2) {
+                return;
+            }
+            if (($state[$field] ?? 0) === 1) {
+                $this->fail($op, 'V14', sprintf('Las dependencias forman un ciclo que pasa por "%s".', $field));
+
+                return;
+            }
+            $state[$field] = 1;
+            foreach (array_keys($edges[$field] ?? []) as $next) {
+                $visit($next);
+            }
+            $state[$field] = 2;
+        };
+        foreach (array_keys($edges) as $field) {
+            $visit($field);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $controller
+     * @param array<string, mixed> $rule
+     */
+    private function dependencyCondition(PlanOperation $op, int $n, array $controller, string $name, array $rule): void
+    {
+        $operator = is_string($rule['operator'] ?? null) ? $rule['operator'] : '';
+        $values = is_array($rule['values'] ?? null) ? array_values($rule['values']) : [];
+        $type = $controller['type'] ?? '';
+        $catalog = is_array($controller['enumValues'] ?? null) ? array_column($controller['enumValues'], 'value') : [];
+
+        if ($type === 'bool') {
+            $allowed = ['equals'];
+        } elseif ($type === 'enum' && $catalog !== []) {
+            $allowed = ['equals', 'in', 'notIn', 'empty', 'notEmpty'];
+        } elseif ($type === 'enum' && ($controller['enumSource'] ?? null) !== null) {
+            // Los valores serían ids de registros, que un plan no conoce.
+            $allowed = ['empty', 'notEmpty'];
+        } else {
+            $allowed = ['empty', 'notEmpty'];
+        }
+
+        if (!in_array($operator, $allowed, true)) {
+            $this->fail($op, 'V14', sprintf('Regla %d: el operador "%s" no sirve para "%s". Permitidos: %s.', $n, $operator, $name, implode(', ', $allowed)));
+
+            return;
+        }
+
+        if ($operator === 'empty' || $operator === 'notEmpty') {
+            if ($values !== []) {
+                $this->fail($op, 'V14', sprintf('Regla %d: "%s" no lleva valores.', $n, $operator));
+            }
+
+            return;
+        }
+
+        if ($values === [] || ($operator === 'equals' && count($values) !== 1)) {
+            $this->fail($op, 'V14', sprintf('Regla %d: "%s" necesita %s.', $n, $operator, $operator === 'equals' ? 'exactamente un valor' : 'al menos un valor'));
+
+            return;
+        }
+
+        if ($type === 'bool') {
+            foreach ($values as $value) {
+                if (!in_array($value, ['1', '0', 1, 0, true, false], true)) {
+                    $this->fail($op, 'V14', sprintf('Regla %d: "%s" solo se compara con Sí ("1") o No ("0").', $n, $name));
+                }
+            }
+
+            return;
+        }
+
+        foreach ($values as $value) {
+            if (!is_string($value) || !in_array($value, $catalog, true)) {
+                $this->fail($op, 'V14', sprintf('Regla %d: "%s" no es un valor de "%s". Valores: %s.', $n, is_string($value) ? $value : gettype($value), $name, implode(', ', $catalog)));
+            }
+        }
     }
 
     private function listColumns(PlanOperation $op, SimulatedSchema $sim): void

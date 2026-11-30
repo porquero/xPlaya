@@ -203,6 +203,30 @@ final class SetupPlanExecutorTest extends KernelTestCase
         self::assertEqualsWithDelta(6.0, (float) $this->connection->fetchOne('SELECT stock FROM xplaya_producto WHERE id = ?', [$product]), 0.0001);
     }
 
+    public function test_a_plan_can_define_field_dependencies_and_they_are_enforced(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Reclamo', 'table' => 'reclamo']],
+            ['op2', 'addField', ['entity' => 'Reclamo', 'name' => 'estado', 'column' => 'estado', 'type' => 'enum']],
+            ['op3', 'addEnumValue', ['entity' => 'Reclamo', 'field' => 'estado', 'value' => 'rechazado', 'label' => 'Rechazado']],
+            ['op4', 'addEnumValue', ['entity' => 'Reclamo', 'field' => 'estado', 'value' => 'abierto', 'label' => 'Abierto']],
+            ['op5', 'addField', ['entity' => 'Reclamo', 'name' => 'motivo', 'column' => 'motivo', 'type' => 'string']],
+            ['op6', 'setFieldDependencies', ['entity' => 'Reclamo', 'rules' => [
+                ['field' => 'motivo', 'effect' => 'required', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['rechazado']],
+            ]]],
+        ])));
+
+        self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
+
+        $dataAccess = self::getContainer()->get(\Xplaya\Core\Access\Contract\DataAccessInterface::class);
+        $user = new \Xplaya\Core\Access\UserContext('user-camila', ['role-admin'], [], \Xplaya\Core\Access\Permission\UserType::Regular);
+
+        $dataAccess->create('Reclamo', ['estado' => 'abierto'], $user);
+
+        $this->expectException(\Xplaya\Core\Access\Exception\ConditionalRequiredFieldException::class);
+        $dataAccess->create('Reclamo', ['estado' => 'rechazado'], $user);
+    }
+
     public function test_a_rule_that_does_not_fit_the_real_schema_fails_its_operation_and_saves_nothing(): void
     {
         $ops = $this->salesWithRuleOps();

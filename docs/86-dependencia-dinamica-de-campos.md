@@ -1,9 +1,10 @@
 # Dependencia dinámica de campos — plan
 
-Estado: **fases 1, 2 y 3 implementadas y probadas en el navegador** (motor y
+Estado: **las cuatro fases implementadas** (fases 1 a 3 probadas en el navegador: motor y
 persistencia, formulario y detalle que reaccionan al valor de otro campo, y la
-pantalla "Dependencias" del administrador de esquema). Falta la fase 4 (Setup
-IA, skill `agregar-campo` y fila en `CLAUDE.md`). Pedido de Cristian: que un campo se haga
+pantalla "Dependencias" del administrador de esquema; la fase 4 sumó la
+operación `setFieldDependencies` del Setup IA, la skill `agregar-campo` y la
+fila de `CLAUDE.md`). Pedido de Cristian: que un campo se haga
 **visible** u **obligatorio** según el valor de otro, configurable por el
 administrador, y que lo que se compara pertenezca al conjunto posible del
 campo de referencia (si es una lista, solo contra los valores de esa lista).

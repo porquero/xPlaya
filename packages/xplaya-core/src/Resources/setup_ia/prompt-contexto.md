@@ -83,6 +83,19 @@ Límites: una regla **sí dispara las reglas** de los registros que crea o modif
 Ejemplo: "al pagar una venta, crea su salida y rebaja el stock de cada producto vendido":
 `{"entity": "Venta", "name": "Venta pagada rebaja stock", "event": "afterUpdate", "conditions": [{"field": "estado", "operator": "equals", "value": "Pagada"}, {"field": "estado", "operator": "changed"}], "actions": [{"type": "createRecord", "entity": "Salida", "set": [{"field": "ventaId", "formula": "id"}, {"field": "estado", "value": "Activa"}]}, {"type": "forEachRelated", "relation": "lineas", "actions": [{"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"}]}]}`
 
+### 5d. Dependencias entre campos (`setFieldDependencies(entity, rules)`)
+
+Hace que un campo **se muestre** o sea **obligatorio** solo cuando otro campo tiene cierto valor. Es lo que se usa para "si el estado es Rechazado, aparece el motivo y es obligatorio". La operación **reemplaza todas** las dependencias de la entidad: inclúyelas todas en una sola operación.
+
+Cada regla: `{"field": "motivo", "effect": "visible" | "required", "whenField": "estado", "operator": "...", "values": [...]}`. `field` es el campo afectado y `whenField` el de referencia. Solo se compara contra el conjunto posible del campo de referencia:
+- Lista con valores propios: `equals` (un valor), `in`, `notIn` (varios) con valores de esa lista, o `empty` / `notEmpty`.
+- Sí/No: `equals` con `"1"` (Sí) o `"0"` (No).
+- Cualquier otro campo (texto, número, fecha, relación, lista con entidad fuente): solo `empty` o `notEmpty`, sin valores.
+
+Un campo oculto no se guarda y nunca es obligatorio; un campo oculto cuenta como vacío para quien dependa de él. Varias reglas del mismo campo y el mismo efecto se combinan con "o". Un campo no puede depender de sí mismo ni formar un ciclo, y no se puede usar un campo calculado como afectado. Va **después** de crear los campos y los valores de lista que nombra. No existe: condiciones con "y", comparar con `>` o `<`, ni referirse a campos de otra entidad.
+
+Ejemplo: `{"entity": "Reclamo", "rules": [{"field": "motivo", "effect": "visible", "whenField": "estado", "operator": "equals", "values": ["rechazado"]}, {"field": "motivo", "effect": "required", "whenField": "estado", "operator": "equals", "values": ["rechazado"]}]}`
+
 ### 6. Vistas (opcionales; el sistema genera valores por defecto)
 
 - `setDetailLayout(entity, rows)`: grilla de 12 columnas; cada fila lleva celdas `{type: field|separator|spacer, name, width 1-12}`; el ancho de cada fila suma máximo 12.
@@ -100,7 +113,7 @@ Flujos con pasos que esperan una aprobación o un segundo cambio, reglas dispara
 
 ### 9. Orden de las operaciones
 
-1. `createEntity` (o `enableCustomization` si extiendes Task). 2. `addField` / `addCurrencyField`. 3. `addEnumValue` / `setFieldEnumSource` y `setFieldRequired`. 4. Relaciones. 5. `setEntityFormula` y `setFieldDefaultExpression`. 6. `addAutomationRule`. 7. Vistas.
+1. `createEntity` (o `enableCustomization` si extiendes Task). 2. `addField` / `addCurrencyField`. 3. `addEnumValue` / `setFieldEnumSource` y `setFieldRequired`. 4. Relaciones. 5. `setEntityFormula` y `setFieldDefaultExpression`. 6. `addAutomationRule`. 7. `setFieldDependencies`. 8. Vistas.
 
 ### 10. Criterios de diseño
 

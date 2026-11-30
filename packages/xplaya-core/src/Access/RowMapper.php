@@ -122,6 +122,8 @@ final class RowMapper
             if (isset($hidden[$field->logicalName])) {
                 if ($field->nullable) {
                     $columns[$field->column] = null;
+                } elseif (in_array($field->type, [FieldType::String, FieldType::Text, FieldType::Enum], true)) {
+                    $columns[$field->column] = '';
                 }
 
                 continue;
@@ -160,6 +162,14 @@ final class RowMapper
                 $value = $this->resolveRequiredValue($meta, $field);
             }
 
+            // Una columna que no admite NULL no puede recibir un valor vacío
+            // tal cual: un texto vacío se guarda como "" y cualquier otro
+            // tipo se rechaza con un mensaje para el usuario, nunca con el
+            // error de la base de datos.
+            if (($value === null || $value === '') && !$field->nullable) {
+                $value = $this->emptyValueForNotNull($meta, $field);
+            }
+
             $columns[$field->column] = $value;
         }
 
@@ -190,6 +200,15 @@ final class RowMapper
      * que "A NOT NULL field needs an explicit default" en
      * Admin\SchemaSynchronizer::addField()).
      */
+    private function emptyValueForNotNull(EntityMeta $meta, FieldDefinition $field): string
+    {
+        if (in_array($field->type, [FieldType::String, FieldType::Text, FieldType::Enum], true)) {
+            return '';
+        }
+
+        throw new RequiredFieldMissingException($meta->name, $field->logicalName);
+    }
+
     private function resolveRequiredValue(EntityMeta $meta, FieldDefinition $field): string
     {
         if ($field->requiredDefault !== null) {

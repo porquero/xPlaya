@@ -377,6 +377,64 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame(['op1:V8', 'op2:V6', 'op3:V13', 'op4:V13'], self::keys($issues));
     }
 
+    // ------------------------------------------------- dependencias entre campos
+
+    /** @return array<int, array{0: string, 1: string, 2: array<string, mixed>}> */
+    private static function planWithStatusList(): array
+    {
+        return [
+            ['op1', 'addField', ['entity' => 'Account', 'name' => 'estado', 'column' => 'estado', 'type' => 'enum']],
+            ['op2', 'addEnumValue', ['entity' => 'Account', 'field' => 'estado', 'value' => 'rechazado', 'label' => 'Rechazado']],
+            ['op3', 'addEnumValue', ['entity' => 'Account', 'field' => 'estado', 'value' => 'abierto', 'label' => 'Abierto']],
+            ['op4', 'addField', ['entity' => 'Account', 'name' => 'motivo', 'column' => 'motivo', 'type' => 'string']],
+            ['op5', 'addField', ['entity' => 'Account', 'name' => 'urgente', 'column' => 'urgente', 'type' => 'bool']],
+        ];
+    }
+
+    public function testFieldDependenciesOverListBoolAndPlainFieldsAreAccepted(): void
+    {
+        $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'motivo', 'effect' => 'visible', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['rechazado']],
+            ['field' => 'motivo', 'effect' => 'required', 'whenField' => 'estado', 'operator' => 'in', 'values' => ['rechazado', 'abierto']],
+            ['field' => 'detail', 'effect' => 'visible', 'whenField' => 'urgente', 'operator' => 'equals', 'values' => ['1']],
+            ['field' => 'name', 'effect' => 'visible', 'whenField' => 'motivo', 'operator' => 'notEmpty', 'values' => []],
+        ]]]]);
+
+        self::assertSame([], self::keys($issues), self::messages($issues));
+    }
+
+    public function testFieldDependenciesRejectValuesOutsideTheReferenceFieldsSet(): void
+    {
+        $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'motivo', 'effect' => 'visible', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['inventado']],
+        ]]]]);
+        self::assertSame(['op6:V14'], self::keys($issues));
+
+        $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'detail', 'effect' => 'visible', 'whenField' => 'motivo', 'operator' => 'equals', 'values' => ['x']],
+        ]]]]);
+        self::assertSame(['op6:V14'], self::keys($issues), 'un campo de texto solo se compara con vacío / con valor');
+
+        $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'detail', 'effect' => 'visible', 'whenField' => 'urgente', 'operator' => 'equals', 'values' => ['quizás']],
+        ]]]]);
+        self::assertSame(['op6:V14'], self::keys($issues), 'un Sí/No solo se compara con 1 o 0');
+    }
+
+    public function testFieldDependenciesRejectUnknownFieldsSelfAndCyclesAndBadEffects(): void
+    {
+        $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'noExiste', 'effect' => 'visible', 'whenField' => 'estado', 'operator' => 'notEmpty'],
+            ['field' => 'motivo', 'effect' => 'visible', 'whenField' => 'motivo', 'operator' => 'notEmpty'],
+            ['field' => 'motivo', 'effect' => 'brillar', 'whenField' => 'estado', 'operator' => 'notEmpty'],
+            ['field' => 'detail', 'effect' => 'visible', 'whenField' => 'name', 'operator' => 'notEmpty'],
+            ['field' => 'name', 'effect' => 'visible', 'whenField' => 'detail', 'operator' => 'notEmpty'],
+        ]]]]);
+
+        self::assertSame(['op6:V14', 'op6:V14', 'op6:V14', 'op6:V14'], self::keys($issues), self::messages($issues));
+        self::assertStringContainsString('ciclo', self::messages($issues));
+    }
+
     // ------------------------------------------------------------ V12 relaciones
 
     public function testRelationRulesAreV12(): void
