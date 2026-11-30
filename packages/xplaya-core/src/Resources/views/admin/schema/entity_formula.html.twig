@@ -33,7 +33,10 @@
             <form method="post" action="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}" id="admin-form">
                 <div class="mb-3">
                     <label for="formula" class="form-label">Fórmula (al crear o guardar)</label>
-                    <textarea id="formula" name="formula" class="form-control" rows="8" style="font-family: monospace;" placeholder="nombreCompleto: firstName ~ ' ' ~ lastName&#10;montoConImpuesto: monto * 1.19">{{ values.formula }}</textarea>
+                    <div class="formula-editor">
+                        <pre id="formula-highlight" class="form-control" aria-hidden="true"></pre>
+                        <textarea id="formula" name="formula" class="form-control" rows="8" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="nombreCompleto: firstName ~ ' ' ~ lastName&#10;montoConImpuesto: monto * 1.19">{{ values.formula }}</textarea>
+                    </div>
                 </div>
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_formula') }}">
@@ -41,4 +44,77 @@
             </form>
         </div>
     </div>
+
+    {# Editor con colores: un <pre> con el texto coloreado queda detrás de
+       la caja de texto (que tiene el texto transparente) y se mantiene
+       sincronizado al escribir y al desplazar. #}
+    <style>
+        .formula-editor { position: relative; background: var(--tblr-bg-forms, var(--bs-body-bg)); border-radius: var(--tblr-border-radius, .375rem); }
+        .formula-editor pre,
+        .formula-editor textarea {
+            font-family: var(--tblr-font-monospace, monospace);
+            font-size: .875rem;
+            line-height: 1.5;
+            tab-size: 4;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+            word-break: normal;
+            margin: 0;
+        }
+        .formula-editor pre {
+            position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+            border-color: transparent; background: transparent; resize: none;
+        }
+        .formula-editor textarea {
+            position: relative; display: block; width: 100%; background: transparent;
+            color: transparent; caret-color: var(--tblr-body-color, currentColor);
+        }
+        .formula-editor textarea::placeholder { color: var(--tblr-secondary-color, #9aa0ac); }
+        .formula-editor .f-field { color: #206bc4; font-weight: 600; }
+        .formula-editor .f-fn { color: #ae3ec9; }
+        .formula-editor .f-str { color: #2fb344; }
+        .formula-editor .f-num { color: #d6336c; }
+        .formula-editor .f-kw { color: #f76707; }
+        .formula-editor .f-op { color: #667382; }
+        .formula-editor .f-cmt { color: #9aa0ac; font-style: italic; }
+    </style>
+    <script>
+        (function () {
+            var area = document.getElementById('formula');
+            var pre = document.getElementById('formula-highlight');
+            if (!area || !pre) { return; }
+
+            var token = /(^[ \t]*#[^\n]*)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|(\b\d+(?:\.\d+)?\b)|(^[ \t]*[A-Za-z_]\w*(?=[ \t]*:))|(\b(?:null|true|false|and|or|not|in|matches)\b)|(\b[A-Za-z_]\w*(?=\())|(\?\?|[-+*\/%~<>=!?:&|]+)/gm;
+            var classes = [null, 'f-cmt', 'f-str', 'f-num', 'f-field', 'f-kw', 'f-fn', 'f-op'];
+
+            function escapeHtml(text) {
+                return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+
+            function render() {
+                var text = area.value;
+                var html = '';
+                var last = 0;
+                var match;
+                token.lastIndex = 0;
+                while ((match = token.exec(text)) !== null) {
+                    if (match[0] === '') { token.lastIndex++; continue; }
+                    html += escapeHtml(text.slice(last, match.index));
+                    var cls = null;
+                    for (var i = 1; i < classes.length; i++) {
+                        if (match[i] !== undefined) { cls = classes[i]; break; }
+                    }
+                    html += '<span class="' + cls + '">' + escapeHtml(match[0]) + '</span>';
+                    last = match.index + match[0].length;
+                }
+                html += escapeHtml(text.slice(last));
+                pre.innerHTML = html + '\n';
+                pre.scrollTop = area.scrollTop;
+            }
+
+            area.addEventListener('input', render);
+            area.addEventListener('scroll', function () { pre.scrollTop = area.scrollTop; });
+            render();
+        })();
+    </script>
 {% endblock %}
