@@ -88,6 +88,8 @@ final class SystemSettingsPageController
                 'dateFormatOptions' => DateDisplayFormat::cases(),
                 'timeFormat' => $this->settings->getTimeFormat(),
                 'timeFormatOptions' => TimeDisplayFormat::cases(),
+                'timeZone' => $this->settings->getTimeZone(),
+                'timeZoneGroups' => $this->timeZoneGroups(),
                 'error' => null,
             ]));
         }
@@ -105,6 +107,11 @@ final class SystemSettingsPageController
             $this->settings->setBaseCurrencyId($baseCurrencyId);
             $this->settings->setDateFormat($dateFormat);
             $this->settings->setTimeFormat($timeFormat);
+            // Cada tarjeta de la pantalla envía solo lo suyo más los demás
+            // valores ocultos; una petición sin zona horaria no la toca.
+            if ($request->request->has('timeZone')) {
+                $this->settings->setTimeZone((string) $request->request->get('timeZone'));
+            }
 
             return new RedirectResponse($this->router->generate('xplaya_admin_settings'));
         } catch (\LogicException|\InvalidArgumentException $e) {
@@ -115,6 +122,8 @@ final class SystemSettingsPageController
                 'dateFormatOptions' => DateDisplayFormat::cases(),
                 'timeFormat' => $this->settings->getTimeFormat(),
                 'timeFormatOptions' => TimeDisplayFormat::cases(),
+                'timeZone' => $this->settings->getTimeZone(),
+                'timeZoneGroups' => $this->timeZoneGroups(),
                 'error' => $e->getMessage(),
             ]));
         }
@@ -189,5 +198,22 @@ final class SystemSettingsPageController
         unset($options[$baseIndex]);
 
         return array_merge([$base], array_values($options));
+    }
+
+    /**
+     * Zonas horarias agrupadas por región ("America", "Europe", ...) para el
+     * desplegable.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function timeZoneGroups(): array
+    {
+        $groups = [];
+        foreach (\DateTimeZone::listIdentifiers() as $identifier) {
+            $region = str_contains($identifier, '/') ? explode('/', $identifier, 2)[0] : 'Otras';
+            $groups[$region][] = $identifier;
+        }
+
+        return $groups;
     }
 }

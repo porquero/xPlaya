@@ -116,4 +116,33 @@ final class PdoSystemSettingGateway implements SystemSettingGatewayInterface
             'timeFormat' => $format,
         ]);
     }
+
+    public function findTimeZone(): ?string
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT time_zone
+             FROM {$this->naming->physical('system_setting')}
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => self::SINGLETON_ID]);
+        $value = $stmt->fetchColumn();
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    public function saveTimeZone(?string $timeZone): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('system_setting')}
+                (id, time_zone, created_at, modified_at)
+             VALUES (:id, :timeZone, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE
+                time_zone = VALUES(time_zone),
+                modified_at = NOW()"
+        );
+        $stmt->execute([
+            'id' => self::SINGLETON_ID,
+            'timeZone' => $timeZone,
+        ]);
+    }
 }

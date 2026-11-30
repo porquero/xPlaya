@@ -214,6 +214,11 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoSystemSettingGateway'
             => 'global system-settings singleton row reads/writes',
 
+        // Sets the session time zone of the shared handle at the start of
+        // every request; it reads and writes no table.
+        'Xplaya\Core\Infrastructure\Persistence\SessionTimeZone'
+            => 'session time zone of the database handle',
+
         // Reads/writes xplaya_setup_plan_run - history of finished Setup IA
         // plans; small fixed-shape table, no row ACL, admin-only screens.
         'Xplaya\Core\Infrastructure\Persistence\PdoExecutedSetupPlanGateway'

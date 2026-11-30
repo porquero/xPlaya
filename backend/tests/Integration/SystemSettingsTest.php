@@ -200,4 +200,41 @@ final class SystemSettingsTest extends KernelTestCase
 
         self::assertSame('moneda-clp', $this->administrator->getBaseCurrencyId());
     }
+
+    public function test_the_time_zone_is_null_when_unconfigured(): void
+    {
+        self::assertNull($this->administrator->getTimeZone());
+    }
+
+    public function test_setting_a_time_zone_persists_and_reads_back(): void
+    {
+        $this->administrator->setTimeZone('America/Santiago');
+
+        self::assertSame('America/Santiago', $this->administrator->getTimeZone());
+    }
+
+    public function test_clearing_the_time_zone_goes_back_to_the_server_zone(): void
+    {
+        $this->administrator->setTimeZone('America/Santiago');
+        $this->administrator->setTimeZone('');
+
+        self::assertNull($this->administrator->getTimeZone());
+    }
+
+    public function test_an_unknown_time_zone_is_rejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->administrator->setTimeZone('Mars/Olympus');
+    }
+
+    public function test_setting_the_time_zone_does_not_clear_the_other_settings(): void
+    {
+        $this->administrator->setBaseCurrencyId('moneda-clp');
+        $this->administrator->setDateFormat('dmy');
+
+        $this->administrator->setTimeZone('America/Santiago');
+
+        self::assertSame('moneda-clp', $this->administrator->getBaseCurrencyId());
+        self::assertSame(DateDisplayFormat::Dmy, $this->administrator->getDateFormat());
+    }
 }

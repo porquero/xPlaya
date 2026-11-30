@@ -115,4 +115,30 @@ final class SystemSettingsAdministrator
 
         $this->settings->saveTimeFormat($enum->value);
     }
+
+    /** Null si nunca se configuró: el sistema usa entonces la zona del servidor. */
+    public function getTimeZone(): ?string
+    {
+        $value = $this->settings->findTimeZone();
+
+        return $value !== null && in_array($value, \DateTimeZone::listIdentifiers(), true) ? $value : null;
+    }
+
+    /** Cadena vacía vuelve a la zona del servidor. Un identificador desconocido se rechaza. */
+    public function setTimeZone(?string $timeZone): void
+    {
+        $timeZone = $timeZone !== null ? trim($timeZone) : null;
+
+        if ($timeZone === null || $timeZone === '') {
+            $this->settings->saveTimeZone(null);
+
+            return;
+        }
+
+        if (!in_array($timeZone, \DateTimeZone::listIdentifiers(), true)) {
+            throw new \InvalidArgumentException(sprintf('Zona horaria desconocida: "%s".', $timeZone));
+        }
+
+        $this->settings->saveTimeZone($timeZone);
+    }
 }

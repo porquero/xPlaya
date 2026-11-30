@@ -708,6 +708,7 @@ CREATE TABLE xplaya_system_setting (
     -- listado/detalle sin nada que mostrar - ver su docblock.
     date_format       VARCHAR(10) NULL,
     time_format       VARCHAR(10) NULL,
+    time_zone         VARCHAR(64) NULL,
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id)

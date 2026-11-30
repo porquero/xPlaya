@@ -545,6 +545,14 @@ services:
 
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
 
+    Xplaya\Core\Infrastructure\Persistence\SessionTimeZone:
+        arguments:
+            $pdo: '@xplaya.pdo'
+
+    Xplaya\Core\Access\Contract\SessionTimeZoneInterface: '@Xplaya\Core\Infrastructure\Persistence\SessionTimeZone'
+
+    Xplaya\Core\Http\EventListener\SystemTimeZoneListener: ~
+
     # ------------------------------------------------------------------
     # Admin: el unico punto de entrada autorizado de definicion a tabla
     # fisica

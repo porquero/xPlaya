@@ -47,4 +47,10 @@ interface SystemSettingGatewayInterface
 
     /** Upsert de la fila unica (id=1) - null vuelve al default (Access\Meta\TimeDisplayFormat::H24). */
     public function saveTimeFormat(?string $format): void;
+
+    /** Identificador de zona horaria (por ejemplo "America/Santiago"), o null si nunca se configuró. */
+    public function findTimeZone(): ?string;
+
+    /** Upsert de la fila única (id=1) - null vuelve a la zona del servidor. */
+    public function saveTimeZone(?string $timeZone): void;
 }
