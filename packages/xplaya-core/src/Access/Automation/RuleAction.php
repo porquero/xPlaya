@@ -11,6 +11,7 @@ namespace Xplaya\Core\Access\Automation;
  *   updateRecord   - relation (optional), assignments, skipIfMissing
  *   adjustField    - relation (optional), field, by, skipIfMissing
  *   forEachRelated - relation, actions, skipIfMissing
+ *   reject         - message
  *
  * The parser guarantees that shape; the runner trusts it.
  */
@@ -30,6 +31,7 @@ final class RuleAction
         public readonly ?string $alias = null,
         public readonly bool $skipIfMissing = false,
         public readonly array $actions = [],
+        public readonly ?string $message = null,
     ) {
     }
 }

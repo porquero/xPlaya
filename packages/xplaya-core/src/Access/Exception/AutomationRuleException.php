@@ -21,10 +21,14 @@ final class AutomationRuleException extends AccessException
         string $reason,
         ?\Throwable $previous = null,
     ) {
+        // A rule that refuses a save on purpose says what it has to say; the
+        // rule name and step would only be noise for the person who saved.
         parent::__construct(
-            $step > 0
+            $previous instanceof \Xplaya\Core\Access\Automation\RuleRejectedException
+                ? $reason
+                : ($step > 0
                 ? sprintf('La regla automática "%s" falló en el paso %d: %s', $ruleName, $step, $reason)
-                : sprintf('La regla automática "%s" falló antes de ejecutarse: %s', $ruleName, $reason),
+                : sprintf('La regla automática "%s" falló antes de ejecutarse: %s', $ruleName, $reason)),
             0,
             $previous,
         );

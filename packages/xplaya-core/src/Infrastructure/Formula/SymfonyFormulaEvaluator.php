@@ -305,19 +305,61 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
     }
 
     /**
+     * Resolves related("a") or a path of hops related("a.b"): each hop is read
+     * from the record the previous one returned. A hop may be a belongsTo, a
+     * linkParent, a Lista field with a source entity, or a hasOne (the other
+     * side of a one-to-one, found through the foreign key it holds).
+     *
      * @param array<string, mixed> $record
      * @return array<string, mixed>|null
      */
     private function resolveRelated(EntityMeta $meta, array $record, string $relationName): ?array
     {
+        $currentMeta = $meta;
+        $currentRecord = $record;
+        $row = null;
+
+        foreach (explode('.', $relationName) as $hop) {
+            [$row, $currentMeta] = $this->resolveHop($currentMeta, $currentRecord, $hop, $relationName);
+            if ($row === null || $currentMeta === null) {
+                return null;
+            }
+            $currentRecord = $row;
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @return array{0: ?array<string, mixed>, 1: ?EntityMeta} the payload row and the meta of its entity
+     */
+    private function resolveHop(EntityMeta $meta, array $record, string $relationName, string $fullPath): array
+    {
         $relation = $meta->relation($relationName);
+
+        if ($relation !== null && $relation->type === RelationType::HasOne) {
+            $targetMeta = $this->entities->has($relation->targetEntity) ? $this->entities->get($relation->targetEntity) : null;
+            $counterpart = $relation->counterpartName !== null ? $targetMeta?->relation($relation->counterpartName) : null;
+            $ownId = $record['id'] ?? null;
+            if ($targetMeta === null || $counterpart === null || $ownId === null) {
+                throw new FormulaException(sprintf('related("%s"): no se puede resolver la relación hasOne "%s".', $fullPath, $relationName));
+            }
+
+            $rows = $this->gateway->fetchRows($targetMeta->table, null, [$targetMeta->columnFor($counterpart->name . self::RELATION_ID_SUFFIX) => (string) $ownId], [], 1, 0);
+            if ($rows === []) {
+                return [null, null];
+            }
+
+            return [$this->mapper->toPayload($targetMeta, $rows[0], $targetMeta->securableFieldNames()), $targetMeta];
+        }
 
         if ($relation !== null) {
             $targetEntityName = match ($relation->type) {
                 RelationType::BelongsTo => $relation->targetEntity,
                 RelationType::LinkParent => $record[$relationName . self::RELATION_TYPE_SUFFIX] ?? null,
                 default => throw new FormulaException(sprintf(
-                    'related("%s"): la relación es de tipo "%s" - solo belongsTo y linkParent se pueden leer '
+                    'related("%s"): la relación es de tipo "%s" - solo belongsTo, hasOne y linkParent se pueden leer '
                     . 'desde una fórmula, porque son las únicas que resuelven por una columna que el '
                     . 'registro ya trae al momento de escribirse.',
                     $relationName,
@@ -346,7 +388,7 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
         }
 
         if ($targetId === null || $targetEntityName === null || $targetEntityName === '') {
-            return null;
+            return [null, null];
         }
 
         if (!$this->entities->has($targetEntityName)) {
@@ -364,9 +406,9 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
         // restricción", no es un caso especial inventado acá.
         $row = $this->gateway->fetchRow($targetMeta->table, (string) $targetId, null);
         if ($row === null) {
-            return null;
+            return [null, null];
         }
 
-        return $this->mapper->toPayload($targetMeta, $row, $targetMeta->securableFieldNames());
+        return [$this->mapper->toPayload($targetMeta, $row, $targetMeta->securableFieldNames()), $targetMeta];
     }
 }

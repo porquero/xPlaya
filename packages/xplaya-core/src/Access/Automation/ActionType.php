@@ -28,4 +28,11 @@ enum ActionType: string
 
     /** Runs a list of actions once for each record of a relation. */
     case ForEachRelated = 'forEachRelated';
+
+    /**
+     * Refuses the save that triggered the rule, with a message written for
+     * the person who saved. Only meaningful in an atomic rule, where it rolls
+     * the whole save back; put it before any action that writes.
+     */
+    case Reject = 'reject';
 }

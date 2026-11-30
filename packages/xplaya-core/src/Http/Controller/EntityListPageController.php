@@ -99,6 +99,7 @@ final class EntityListPageController
             'enumLabels' => $this->enumLabels($meta),
             'enumSourceLabels' => $this->enumSourceLabels($meta, $result->rows, $actor),
             'relationLabels' => $this->relationLabels($meta, $result->rows, $actor),
+            'relationTargets' => $this->relationTargets($meta),
             'dateDisplayValues' => $this->dateDisplayValues($meta, $result->rows),
             // B003: "Nuevo"/"Editar" ya no se muestran siempre - antes el
             // actor recien se enteraba de que no tenia el permiso al
@@ -273,6 +274,25 @@ final class EntityListPageController
 
         return $labels;
     }
+
+    /**
+     * Campo FK => entidad a la que apunta, para convertir en enlace el nombre
+     * del registro foráneo (la etiqueta solo existe si la persona puede leerlo).
+     *
+     * @return array<string, string>
+     */
+    private function relationTargets(EntityMeta $meta): array
+    {
+        $targets = [];
+        foreach ($meta->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo) {
+                $targets[$relation->name . 'Id'] = $relation->targetEntity;
+            }
+        }
+
+        return $targets;
+    }
+
 
     /**
      * Nombre logico del campo FK ("{relacion}Id") => (valor crudo =>

@@ -37,7 +37,8 @@ namespace Xplaya\Core\Access\Automation;
  *      "set": [{"field": "ventaId", "formula": "id"}, {"field": "estado", "value": "Activa"}]},
  *     {"type": "updateRecord", "relation": "cliente", "set": [{"field": "ultimaCompra", "formula": "fecha"}]},
  *     {"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"},
- *     {"type": "forEachRelated", "relation": "lineas", "actions": [ ...nested actions... ]}
+ *     {"type": "forEachRelated", "relation": "lineas", "actions": [ ...nested actions... ]},
+ *     {"type": "reject", "message": "El pedido aún no tiene total."}
  *   ]
  *
  * "ifMissing": "skip" (default "fail") on updateRecord, adjustField and
@@ -55,6 +56,7 @@ final class AutomationRuleParser
         'updateRecord' => ['type', 'relation', 'set', 'ifMissing'],
         'adjustField' => ['type', 'relation', 'field', 'by', 'ifMissing'],
         'forEachRelated' => ['type', 'relation', 'actions', 'ifMissing'],
+        'reject' => ['type', 'message'],
     ];
 
     /**
@@ -258,6 +260,7 @@ final class AutomationRuleParser
                 skipIfMissing: $skipIfMissing,
             ),
             ActionType::ForEachRelated => $this->parseForEachRelated($raw, $path, $depth, $skipIfMissing, $issues),
+            ActionType::Reject => $this->parseReject($raw, $path, $issues),
         };
     }
 
@@ -278,6 +281,20 @@ final class AutomationRuleParser
             assignments: $this->parseAssignments($raw['set'] ?? null, "{$path}.set", false, $issues),
             alias: $alias,
         );
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function parseReject(array $raw, string $path, array &$issues): RuleAction
+    {
+        $message = $this->requiredString($raw, 'message', $path, $issues);
+        if ($message !== null && mb_strlen($message) > 300) {
+            $issues[] = "{$path}.message: máximo 300 caracteres.";
+        }
+
+        return new RuleAction(ActionType::Reject, message: $message);
     }
 
     /**

@@ -96,6 +96,7 @@ final class EntityDetailPageController
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'moneyFields' => $this->moneyFields($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
+            'relationTargets' => $this->relationTargets($meta),
             'oneToOneFields' => $this->oneToOneFields($meta, $type, $id, $actor),
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
         ]));
@@ -330,6 +331,26 @@ final class EntityDetailPageController
     }
 
     /**
+     * Campo FK de cada relación BelongsTo => entidad a la que apunta, para que
+     * la plantilla convierta el nombre del registro relacionado en un enlace a
+     * su detalle (la etiqueta ya viene resuelta por relationLabels(), que solo
+     * la entrega si la persona puede leer ese registro).
+     *
+     * @return array<string, string>
+     */
+    private function relationTargets(EntityMeta $meta): array
+    {
+        $targets = [];
+        foreach ($meta->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo) {
+                $targets[$relation->name . 'Id'] = $relation->targetEntity;
+            }
+        }
+
+        return $targets;
+    }
+
+    /**
      * B005: el lado HasOne de una relación Uno a Uno se muestra como campo
      * simple - decisión explícita de Cristian frente a reusar el panel de
      * "registros relacionados" que HasMany/ManyToMany reciben en
@@ -350,7 +371,7 @@ final class EntityDetailPageController
      * relatedSections() ya hace para su propio panel, nunca como parte del
      * layout administrable.
      *
-     * @return list<array{name: string, targetEntity: string, label: ?string}>
+     * @return list<array{name: string, targetEntity: string, label: ?string, id: ?string}>
      */
     private function oneToOneFields(EntityMeta $meta, string $type, string $id, UserContext $actor): array
     {
@@ -377,8 +398,10 @@ final class EntityDetailPageController
 
             $targetRow = $result->rows[0] ?? null;
             $label = null;
+            $targetId = null;
 
             if ($targetRow !== null) {
+                $targetId = isset($targetRow['id']) ? (string) $targetRow['id'] : null;
                 $targetMeta = $this->entities->get($relation->targetEntity);
                 $label = RecordLabel::of($targetMeta, $targetRow, '');
                 $label = $label === '' ? null : $label;
@@ -388,6 +411,7 @@ final class EntityDetailPageController
                 'name' => $relation->name,
                 'targetEntity' => $relation->targetEntity,
                 'label' => $label,
+                'id' => $label === null ? null : $targetId,
             ];
         }
 

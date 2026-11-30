@@ -56,6 +56,7 @@ final class ActionRunner
             ActionType::UpdateRecord => $this->updateRecord($action, $scope, $context),
             ActionType::AdjustField => $this->adjustField($action, $scope, $context),
             ActionType::ForEachRelated => $this->forEachRelated($action, $scope, $context),
+            ActionType::Reject => throw new RuleRejectedException((string) $action->message),
         };
     }
 

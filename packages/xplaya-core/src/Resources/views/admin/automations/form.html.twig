@@ -88,7 +88,8 @@
                     Lista JSON, en orden, al menos una. Tipos: <code>createRecord</code> (crea un registro),
                     <code>updateRecord</code> (asigna campos, en este registro o en los de una relación),
                     <code>adjustField</code> (suma o resta a un campo numérico, <code>"by": "-cantidad"</code>) y
-                    <code>forEachRelated</code> (repite acciones por cada registro de una relación).
+                    <code>forEachRelated</code> (repite acciones por cada registro de una relación) y
+                    <code>reject</code> (rechaza el guardado con un mensaje: <code>{"type": "reject", "message": "..."}</code>; en una regla atómica, ponla antes de las acciones que escriben).
                     Cada asignación lleva <code>"value"</code> (literal) o <code>"formula"</code> (expresión), nunca las dos.
                     En las fórmulas, <code>previous('campo')</code> es el valor antes de este guardado.
                 </small>

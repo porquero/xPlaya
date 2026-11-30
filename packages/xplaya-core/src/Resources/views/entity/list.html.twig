@@ -163,6 +163,7 @@
                                     {% for column in columns %}
                                         <td>
                                             {%- set value = row[column] ?? null -%}
+                                            {%- set rawValue = value -%}
                                             {#- Resuelve la MISMA etiqueta que entity/detail.html.twig ya
                                                resuelve para este mismo campo (B007/enumLabels, B034/
                                                enumSourceLabels, relacion BelongsTo/relationLabels) - el
@@ -217,6 +218,9 @@
                                                 <a href="mailto:{{ value }}">{{ value }}</a>
                                             {%- elseif fieldFormats[column] is defined and fieldFormats[column] == 'url' -%}
                                                 <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
+                                            {%- elseif relationTargets[column] is defined and relationLabels[column][rawValue] is defined -%}
+                                                {#- Solo hay etiqueta (y por lo tanto enlace) cuando la persona puede leer el registro foráneo. -#}
+                                                <a href="{{ path('xplaya_entity_detail', { type: relationTargets[column], id: rawValue }) }}">{{ value }}</a>
                                             {%- else -%}
                                                 {{ value }}
                                             {%- endif -%}

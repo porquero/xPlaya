@@ -139,6 +139,16 @@ final class AutomationRuleParserTest extends TestCase
         self::assertSame([null, false, 0], $values);
     }
 
+    public function test_reject_needs_a_message_and_parses_into_the_action(): void
+    {
+        $rule = $this->parser->parseRule($this->row(['actions' => [['type' => 'reject', 'message' => ' El pedido aún no tiene total. ']]]));
+
+        self::assertSame(ActionType::Reject, $rule->actions[0]->type);
+        self::assertSame('El pedido aún no tiene total.', $rule->actions[0]->message);
+
+        $this->assertIssue('message', $this->issuesOf($this->row(['actions' => [['type' => 'reject']]])));
+    }
+
     public function test_by_accepts_a_bare_number(): void
     {
         $rule = $this->parser->parseRule($this->row(['actions' => [

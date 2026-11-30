@@ -74,6 +74,7 @@ Una regla hace algo en otros registros **cuando se crea, modifica o borra un reg
 - `{"type": "updateRecord", "relation": "cliente", "set": [{"field": "ultimaCompra", "formula": "now()"}]}` asigna campos en el registro de la regla (sin `relation`) o en los de una relación.
 - `{"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"}` **suma o resta** a un campo numérico (entero o decimal) en una sola sentencia segura. Nunca lo reemplaces por un `updateRecord` con el valor calculado: dos ventas a la vez se pisarían.
 - `{"type": "forEachRelated", "relation": "lineas", "actions": [ ... ]}` repite acciones para cada registro de una relación; dentro, `cantidad` es la de **cada línea**, y `target('campo')` vuelve a leer el registro que disparó la regla. Hasta 3 niveles.
+- `{"type": "reject", "message": "El pedido aún no tiene total."}` **rechaza el guardado** con ese mensaje (solo en reglas `atomic`; la regla y todo lo que escribió se deshacen). Úsala con una condición y colócala antes de las acciones que escriben.
 
 Cada asignación lleva `value` (literal) **o** `formula` (expresión), nunca las dos. Las fórmulas usan el mismo lenguaje de la sección 5, más `previous('campo')` (valor antes de este guardado), `target('campo')` y `created['nombre']`. Una relación a uno vacía hace fallar la acción salvo `"ifMissing": "skip"`; una relación a muchos sin registros no es error. Máximo 500 acciones y 500 registros relacionados por ejecución.
 
