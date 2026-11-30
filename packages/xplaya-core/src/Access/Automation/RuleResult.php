@@ -17,6 +17,9 @@ final class RuleResult
     /** Another run already claimed this exact trigger. */
     public const REASON_CLAIMED = 'claimed';
 
+    /** The same rule is already running for this same record further up the chain. */
+    public const REASON_CYCLE = 'cycle';
+
     private function __construct(
         public readonly string $ruleId,
         public readonly string $ruleName,

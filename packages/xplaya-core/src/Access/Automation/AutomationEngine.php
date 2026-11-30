@@ -35,8 +35,15 @@ use Xplaya\Core\Access\UserContext;
  */
 final class AutomationEngine implements AutomationEngineInterface
 {
-    /** True while the engine is executing: anything it writes must not start it again. */
-    private bool $running = false;
+    /**
+     * How many rules may be nested: a rule's own writes start the rules of the
+     * records they touch, and those start others. Going deeper than this is an
+     * error (a failure of the rule, never a silent stop).
+     */
+    public const MAX_DEPTH = 5;
+
+    /** @var array<string, true> "ruleId|recordId" of every rule running right now, to refuse a loop. */
+    private array $active = [];
 
     public function __construct(
         private readonly AutomationRuleGatewayInterface $rules,
@@ -53,7 +60,7 @@ final class AutomationEngine implements AutomationEngineInterface
 
     public function handles(string $entityName, ChangeKind $kind, AutomationMode $mode): bool
     {
-        return !$this->running && $this->candidates($entityName, $kind, $mode) !== [];
+        return $this->candidates($entityName, $kind, $mode) !== [];
     }
 
     /**
@@ -69,10 +76,6 @@ final class AutomationEngine implements AutomationEngineInterface
 
     public function run(RecordChange $change, AutomationMode $mode): array
     {
-        if ($this->running) {
-            return [];
-        }
-
         $candidates = $this->candidates($change->entityName, $change->kind, $mode);
 
         if ($candidates === []) {
@@ -82,17 +85,12 @@ final class AutomationEngine implements AutomationEngineInterface
         $meta = $this->entities->get($change->entityName);
         $actor = $this->systemActor->actor();
 
-        $this->running = true;
-        try {
-            $results = [];
-            foreach ($candidates as $row) {
-                $results[] = $this->runRule($row, $meta, $change, $mode, $actor);
-            }
-
-            return $results;
-        } finally {
-            $this->running = false;
+        $results = [];
+        foreach ($candidates as $row) {
+            $results[] = $this->runRule($row, $meta, $change, $mode, $actor);
         }
+
+        return $results;
     }
 
     /**
@@ -105,7 +103,16 @@ final class AutomationEngine implements AutomationEngineInterface
         $runId = null;
         $step = 0;
 
+        $activeKey = $ruleId . '|' . $change->recordId;
+        if (isset($this->active[$activeKey])) {
+            return RuleResult::skipped($ruleId, $ruleName, RuleResult::REASON_CYCLE);
+        }
+
         try {
+            if (count($this->active) >= self::MAX_DEPTH) {
+                throw new \LogicException(sprintf('Las reglas se encadenaron más de %d niveles; revisa que no se disparen entre sí sin fin.', self::MAX_DEPTH));
+            }
+
             $rule = $this->parser->parseRule($row);
 
             if (!$this->conditions->matches($rule->conditions, $meta, $change)) {
@@ -117,6 +124,8 @@ final class AutomationEngine implements AutomationEngineInterface
                 return RuleResult::skipped($ruleId, $ruleName, RuleResult::REASON_CLAIMED);
             }
 
+            $this->active[$activeKey] = true;
+
             return $this->execute($rule, $runId, $change, $mode, $actor, 0, $step);
         } catch (\Throwable $e) {
             if ($mode === AutomationMode::Atomic) {
@@ -126,6 +135,8 @@ final class AutomationEngine implements AutomationEngineInterface
             $this->logFailure($runId, $row, $change, $mode, $step, $e);
 
             return RuleResult::failed($ruleId, $ruleName, $step, $e->getMessage());
+        } finally {
+            unset($this->active[$activeKey]);
         }
     }
 
@@ -186,8 +197,8 @@ final class AutomationEngine implements AutomationEngineInterface
         $step = $run['currentStep'];
         $change = RecordChange::fromSnapshot($run['snapshot'], $run['entityName'], $run['recordId'], $run['triggerKey']);
 
-        $wasRunning = $this->running;
-        $this->running = true;
+        $activeKey = (string) $row['id'] . '|' . $run['recordId'];
+        $this->active[$activeKey] = true;
         try {
             $rule = $this->parser->parseRule($row);
 
@@ -197,7 +208,7 @@ final class AutomationEngine implements AutomationEngineInterface
 
             return RuleResult::failed((string) $row['id'], (string) $row['name'], $step, $e->getMessage());
         } finally {
-            $this->running = $wasRunning;
+            unset($this->active[$activeKey]);
         }
     }
 

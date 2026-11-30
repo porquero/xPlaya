@@ -179,7 +179,7 @@ final class AutomationRetryTest extends AutomationTestCase
         $this->engine->retry('run-1');
     }
 
-    public function test_what_a_retry_writes_does_not_start_the_engine_again(): void
+    public function test_a_write_during_a_retry_that_loops_back_is_skipped_as_a_cycle(): void
     {
         $this->twoStepRule();
         $this->data->failOn['update:Cliente#c1'] = 'boom';
@@ -187,7 +187,8 @@ final class AutomationRetryTest extends AutomationTestCase
         unset($this->data->failOn['update:Cliente#c1']);
 
         $this->data->onWrite = function (): void {
-            self::assertSame([], $this->engine->run($this->change(), AutomationMode::Eventual), 'the engine is busy retrying');
+            $results = $this->engine->run($this->change(), AutomationMode::Eventual);
+            self::assertSame(RuleResult::REASON_CYCLE, $results[0]->reason, 'the same rule on the same record is already retrying');
         };
         $this->engine->retry('run-1');
 

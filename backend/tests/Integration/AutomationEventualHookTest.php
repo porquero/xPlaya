@@ -266,7 +266,7 @@ final class AutomationEventualHookTest extends KernelTestCase
         self::assertSame(0, $this->rows('SELECT COUNT(*) FROM xplaya_salida'));
     }
 
-    public function test_what_an_eventual_rule_creates_does_not_trigger_other_eventual_rules(): void
+    public function test_what_an_eventual_rule_creates_triggers_other_eventual_rules(): void
     {
         $ids = $this->seedSale();
         $this->addRule('pay', 'Venta', 'afterCreateOrUpdate', $this->paid(), $this->paidSaleActions());
@@ -276,7 +276,7 @@ final class AutomationEventualHookTest extends KernelTestCase
 
         $this->dataAccess->update('Venta', $ids['venta'], ['estado' => 'Pagada'], $this->camila);
 
-        self::assertSame(0, $this->rows("SELECT COUNT(*) FROM xplaya_producto WHERE name = 'cascade'"));
-        self::assertSame(1, $this->rows('SELECT COUNT(*) FROM xplaya_automation_run'));
+        self::assertSame(1, $this->rows("SELECT COUNT(*) FROM xplaya_producto WHERE name = 'cascade'"));
+        self::assertSame(2, $this->rows('SELECT COUNT(*) FROM xplaya_automation_run'), 'one run per rule that fired');
     }
 }

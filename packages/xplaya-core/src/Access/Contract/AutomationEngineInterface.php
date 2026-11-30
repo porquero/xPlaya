@@ -32,8 +32,10 @@ interface AutomationEngineInterface
      * Eventual mode never throws for a rule's failure: it logs it and goes on
      * to the next rule, and the result says what happened.
      *
-     * A write the engine itself makes does not start the engine again: while it
-     * is running, run() does nothing. Rules never trigger rules.
+     * A write the engine itself makes starts the rules of the record it touches
+     * (the entity's formula has already run by then). The same rule never runs
+     * again on a record it is already running for, and the chain is capped at a
+     * few levels so two rules can never feed each other forever.
      *
      * @return array<int, RuleResult> One per rule that was considered, in execution order.
      * @throws \Xplaya\Core\Access\Exception\AutomationRuleException In atomic mode, when a rule fails.

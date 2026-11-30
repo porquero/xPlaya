@@ -347,10 +347,10 @@ final class AutomationAtomicHookTest extends KernelTestCase
     }
 
     // ------------------------------------------------------------------
-    // Rules never trigger rules
+    // Rules trigger rules (formulas first, then rules)
     // ------------------------------------------------------------------
 
-    public function test_what_a_rule_creates_does_not_trigger_the_rules_of_the_created_entity(): void
+    public function test_what_a_rule_creates_triggers_the_rules_of_the_created_entity(): void
     {
         $ids = $this->seedSale();
         $this->addPaidSaleRule();
@@ -360,11 +360,35 @@ final class AutomationAtomicHookTest extends KernelTestCase
 
         $this->dataAccess->update('Venta', $ids['venta'], ['estado' => 'Pagada'], $this->camila);
         self::assertSame(1, $this->rows('SELECT COUNT(*) FROM xplaya_salida'));
-        self::assertSame(0, $this->rows("SELECT COUNT(*) FROM xplaya_producto WHERE name = 'cascade'"), 'the rule on exits did not fire for the exit another rule created');
+        self::assertSame(1, $this->rows("SELECT COUNT(*) FROM xplaya_producto WHERE name = 'cascade'"), 'the rule on exits fired for the exit another rule created');
+    }
 
-        // The same rule is perfectly alive when a person creates an exit.
-        $this->dataAccess->create('Salida', ['name' => 'manual', 'ventaId' => $ids['venta']], $this->camila);
-        self::assertSame(1, $this->rows("SELECT COUNT(*) FROM xplaya_producto WHERE name = 'cascade'"));
+    public function test_a_rule_adjusting_a_number_triggers_the_rules_of_that_record(): void
+    {
+        $ids = $this->seedSale();
+        $this->addPaidSaleRule();
+        $this->addRule('low-stock', 'Producto', 'afterUpdate', [
+            ['field' => 'stock', 'operator' => 'changed'],
+        ], [
+            ['type' => 'createRecord', 'entity' => 'Salida', 'set' => [['field' => 'name', 'value' => 'aviso']]],
+        ]);
+
+        $this->dataAccess->update('Venta', $ids['venta'], ['estado' => 'Pagada'], $this->camila);
+
+        self::assertSame(2, $this->rows("SELECT COUNT(*) FROM xplaya_salida WHERE name = 'aviso'"), 'one per adjusted product');
+    }
+
+    public function test_two_rules_that_start_each_other_stop_instead_of_looping(): void
+    {
+        $ids = $this->seedSale();
+        $this->addRule('a', 'Venta', 'afterUpdate', [['field' => 'estado', 'operator' => 'changed']], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'name', 'value' => 'tocada']]],
+        ]);
+
+        // The rule updates its own record: it must not start itself again.
+        $this->dataAccess->update('Venta', $ids['venta'], ['estado' => 'Pagada'], $this->camila);
+
+        self::assertSame('tocada', $this->connection->fetchOne('SELECT name FROM xplaya_venta WHERE id = ?', [$ids['venta']]));
     }
 
     public function test_an_entity_without_rules_saves_exactly_as_before(): void

@@ -404,8 +404,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
      * so two adjustments of the same row at once cannot overwrite each other.
      * The permission engine applies as for update(): Edit on the row, and the
      * field must be editable by the actor. The entity's own formula runs again
-     * on the adjusted value so computed fields stay in step. It does not start
-     * automation rules: this is the write path the rules themselves use.
+     * on the adjusted value so computed fields stay in step, and only then do
+     * the automation rules of the entity run, as for any other update.
      */
     public function adjustNumeric(string $entityType, string $id, string $field, string $delta, UserContext $actor): void
     {
@@ -417,7 +417,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             throw new FieldNotAllowedException($entityType, $field);
         }
 
-        $this->gateway->transactional(function () use ($meta, $predicate, $actor, $entityType, $id, $field, $delta, $definition): void {
+        $before = null;
+        $this->gateway->transactional(function () use ($meta, $predicate, $actor, $entityType, $id, $field, $delta, $definition, &$before): void {
             $row = $this->gateway->fetchRowForUpdate($meta->table, $id, $predicate->where);
             if ($row === null) {
                 throw new AccessDeniedException($entityType, Action::Edit, $id);
@@ -446,7 +447,18 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
                     $this->gateway->update($meta->table, $id, $computed);
                 }
             }
+
+            $before = $this->logicalRecordFrom($meta, $row) + ['id' => $id];
+
+            if ($this->automation?->handles($entityType, ChangeKind::Updated, AutomationMode::Atomic)) {
+                $this->automation->run(
+                    new RecordChange($entityType, $id, ChangeKind::Updated, $before, $this->currentRecord($meta, $id), $this->ids->generate()),
+                    AutomationMode::Atomic,
+                );
+            }
         });
+
+        $this->runEventualRules($meta, ChangeKind::Updated, $id, $before);
     }
 
     /**

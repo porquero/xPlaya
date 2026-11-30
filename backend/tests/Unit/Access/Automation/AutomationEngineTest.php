@@ -588,10 +588,10 @@ final class AutomationEngineTest extends AutomationTestCase
     }
 
     // ------------------------------------------------------------------
-    // Rules never trigger rules
+    // Rules trigger rules, with a loop guard and a depth cap
     // ------------------------------------------------------------------
 
-    public function test_what_the_engine_writes_does_not_start_the_engine_again(): void
+    public function test_a_write_that_loops_back_to_the_same_rule_and_record_is_skipped_as_a_cycle(): void
     {
         $this->seedSale();
         $this->rules->add(['actions' => [
@@ -601,14 +601,17 @@ final class AutomationEngineTest extends AutomationTestCase
 
         // What DataAccess will do after each write: report the change to the engine.
         $nested = [];
-        $other = $this->updated('Venta', 'v2', ['estado' => 'x'], ['estado' => 'y'], 'inner');
+        $other = $this->updated('Venta', 'v1', ['estado' => 'x'], ['estado' => 'y'], 'inner');
         $this->data->onWrite = function () use (&$nested, $other): void {
             $nested[] = $this->engine->run($other, AutomationMode::Atomic);
         };
 
         $this->engine->run($this->updated('Venta', 'v1', ['estado' => 'a'], ['estado' => 'b']), AutomationMode::Atomic);
 
-        self::assertSame([[], []], $nested, 'both writes asked, both were ignored');
+        self::assertCount(2, $nested);
+        foreach ($nested as $results) {
+            self::assertSame(RuleResult::REASON_CYCLE, $results[0]->reason, 'the same rule on the same record is already running');
+        }
         self::assertCount(2, $this->data->callsOf('update'));
     }
 
