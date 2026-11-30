@@ -24,6 +24,9 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
+use Twig\Markup as TwigMarkup;
+use Xplaya\Core\Http\Labels;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -66,6 +69,7 @@ final class EntityCreatePageController
 {
     public function __construct(
         private readonly DataAccessInterface $dataAccess,
+        private readonly Labels $labels,
         private readonly EntityMetaProviderInterface $entities,
         private readonly UserContextFactory $userContexts,
         private readonly TokenStorageInterface $tokenStorage,
@@ -192,7 +196,7 @@ final class EntityCreatePageController
                     'fields' => $fields,
                     'fieldsByName' => array_column($fields, null, 'name'),
                     'layoutRows' => $formMeta->detailLayout->rows,
-                    'error' => $e->getMessage(),
+                    'error' => $e instanceof RequiredFieldMissingException ? new TwigMarkup(RequiredFieldMissingException::htmlMessageFor($this->labels->field($e->entityType, $e->field)), 'UTF-8') : $e->getMessage(),
                     'parentContext' => $parentContext,
                     'picker' => $picker,
                 ]));

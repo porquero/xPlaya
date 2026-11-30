@@ -20,8 +20,18 @@ namespace Xplaya\Core\Access\Exception;
  */
 final class RequiredFieldMissingException extends AccessException
 {
-    public function __construct(string $entityType, string $field)
+    public function __construct(public readonly string $entityType, public readonly string $field)
     {
-        parent::__construct("El campo '{$field}' es requerido en '{$entityType}' y no se indicó ningún valor.");
+        parent::__construct("El campo {$field} es requerido.");
+    }
+
+    /**
+     * Mismo mensaje en HTML con la etiqueta visible del campo en negrita,
+     * en vez de su nombre lógico (la resuelve quien tiene acceso a las
+     * etiquetas). La etiqueta se escapa aquí.
+     */
+    public static function htmlMessageFor(string $fieldLabel): string
+    {
+        return 'El campo <strong>' . htmlspecialchars($fieldLabel, ENT_QUOTES, 'UTF-8') . '</strong> es requerido.';
     }
 }
