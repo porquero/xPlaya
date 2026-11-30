@@ -152,9 +152,26 @@ final class EntityMeta
         $knownFieldNames = array_map(static fn (FieldDefinition $f): string => $f->logicalName, $fields);
         $defaultSmallFields = array_values(array_intersect(self::DEFAULT_SMALL_FIELDS, $knownFieldNames));
 
+        // El formulario compacto por defecto también debe poder guardarse:
+        // un campo requerido sin valor de respaldo que no esté a la vista
+        // haría fallar siempre el alta desde el panel del padre.
+        $requiredSmallFields = [];
+        foreach ($fields as $f) {
+            if ($f->required
+                && $f->requiredDefault === null
+                && $f->defaultExpression === null
+                && !$f->computed
+                && $f->visibility === FieldVisibility::Standard
+                && !in_array($f->logicalName, $defaultSmallFields, true)
+            ) {
+                $requiredSmallFields[] = $f->logicalName;
+            }
+        }
+        $defaultSmallDetailFields = array_merge($defaultSmallFields, $requiredSmallFields);
+
         $this->smallListFields = $layout->smallListFields ?? $defaultSmallFields;
         $this->smallDetailLayout = $smallDetailLayout
-            ?? DetailLayout::fallbackFromFieldNames($layout->smallDetailFields ?? $defaultSmallFields, DetailLayout::DEFAULT_SMALL_FIELDS_PER_ROW);
+            ?? DetailLayout::fallbackFromFieldNames($layout->smallDetailFields ?? $defaultSmallDetailFields, DetailLayout::DEFAULT_SMALL_FIELDS_PER_ROW);
     }
 
     public function fieldByLogicalName(string $logicalName): ?FieldDefinition

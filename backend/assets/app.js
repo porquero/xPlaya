@@ -287,10 +287,20 @@ document.addEventListener('DOMContentLoaded', function () {
                     id: event.data.id,
                     label: event.data.label,
                 });
-                bootstrap.Modal.getOrCreateInstance(modal).hide();
+                closePickerModal(modal);
             }
         });
     });
+
+    // Cierra un modal de selección con el mismo mecanismo declarativo que
+    // "Cancelar" (data-bs-dismiss): Modal.hide() a mano no cerraba de forma
+    // confiable desde un click propio o un postMessage.
+    function closePickerModal(modal) {
+        var dismiss = modal ? modal.querySelector('[data-bs-dismiss="modal"].btn:not(.relation-picker-confirm)') : null;
+        if (dismiss) {
+            dismiss.click();
+        }
+    }
 
     function runSearch(input, resultsEl, term) {
         var entity = input.getAttribute('data-target-entity');
@@ -510,20 +520,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 // queda "pendiente" hasta que el usuario confirme con el
                 // botón "Relacionar" del modal-footer (o se arrepienta con
                 // "Cancelar").
+                // Menos clics: elegir un resultado lo aplica y cierra el modal
+                // al toque (el botón "Seleccionar" queda como respaldo).
                 row.addEventListener('click', function () {
                     var modal = input.closest('.modal');
-                    var confirmBtn = modal ? modal.querySelector('.relation-picker-confirm') : null;
-
-                    resultsEl.querySelectorAll('.list-group-item-action').forEach(function (el) {
-                        el.classList.remove('active');
+                    setSingleValue(singleFor, input.getAttribute('data-single-display'), {
+                        id: item.id,
+                        label: item.label,
                     });
-                    row.classList.add('active');
-
-                    if (confirmBtn) {
-                        confirmBtn.dataset.pendingId = item.id;
-                        confirmBtn.dataset.pendingLabel = item.label;
-                        confirmBtn.disabled = false;
-                    }
+                    closePickerModal(modal);
                 });
             } else if (chipsId) {
                 if (chipHeldFor(chipsId, item.id)) {
