@@ -193,8 +193,8 @@
                                                 <span class="badge bg-red-lt">No</span>
                                             {%- elseif value is null or value == '' -%}
                                                 <span class="text-muted">—</span>
-                                            {%- elseif moneyFields[cell.name] is defined -%}
-                                                ${{ value }}
+                                            {%- elseif numberFields[cell.name] is defined -%}
+                                                {{ value|amount(numberFields[cell.name] == 'money') }}
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'phone' -%}
                                                 <a href="tel:{{ value }}">{{ value }}</a>
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'email' -%}
@@ -347,11 +347,19 @@
                                             <i class="ti ti-pencil"></i>
                                         </button>
                                     {% endif %}
-                                    {% if section.canChangeLinks %}
+                                    {% if section.canChangeLinks and section.canDetach %}
                                     <form method="post" action="{{ path('xplaya_entity_relation_detach', { type: type, id: id, relationName: section.name }) }}" onsubmit="return confirm('¿Quitar esta relación?');" class="d-inline">
                                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_detach') }}">
                                         <input type="hidden" name="targetId" value="{{ related.id }}">
                                         <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
+                                    </form>
+                                    {% endif %}
+                                    {% if section.canDeleteChild and not section.canDetach %}
+                                    <form method="post" action="{{ path('xplaya_entity_delete', { type: section.targetEntity, id: related.id }) }}" onsubmit="return confirm('¿Eliminar este registro?');" class="d-inline">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_delete') }}">
+                                        <input type="hidden" name="backType" value="{{ type }}">
+                                        <input type="hidden" name="backId" value="{{ id }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Eliminar</button>
                                     </form>
                                     {% endif %}
                                 </td>

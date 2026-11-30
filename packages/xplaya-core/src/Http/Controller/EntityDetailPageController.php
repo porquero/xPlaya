@@ -21,11 +21,13 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\LinkTemplate;
+use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
 
@@ -94,7 +96,7 @@ final class EntityDetailPageController
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
-            'moneyFields' => $this->moneyFields($meta),
+            'numberFields' => NumberFields::of($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
             'relationTargets' => $this->relationTargets($meta),
             'oneToOneFields' => $this->oneToOneFields($meta, $type, $id, $actor),
@@ -146,50 +148,6 @@ final class EntityDetailPageController
         }
 
         return $formats;
-    }
-
-    /**
-     * Nombre lógico => true para cada campo Decimal que forma parte de un
-     * bundle de moneda (B036, Admin\SchemaSynchronizer::addCurrencyField()):
-     * el monto en sí ({base}) y su calculado ({base}Convertido) - nunca el
-     * selector ({base}MonedaId) en sí mismo. entity/detail.html.twig lo usa
-     * para anteponer "$" al valor, solo en modo vista (nunca en el
-     * formulario de edición) - pedido explícito de Cristian ("a los dos
-     * montos").
-     *
-     * Detectado por convención de nombre, sin ninguna metadata nueva en
-     * FieldDefinition (instrucción explícita de Cristian: "con lo que está
-     * ahora... es suficiente"): un campo Decimal "X" (o "XConvertido") es
-     * un monto cuando existe un campo hermano "XMonedaId" que sea Enum con
-     * enumSourceEntity === 'Moneda' - exactamente el trío que
-     * addCurrencyField() siempre provisiona junto. Es pura metadata de
-     * $meta (no I/O, no depende de $row) - un campo hermano MonedaId
-     * inalcanzable para este actor no cambia nada acá, distinto de
-     * enumSourceLabels() de más abajo.
-     *
-     * @return array<string, true>
-     */
-    private function moneyFields(EntityMeta $meta): array
-    {
-        $fields = [];
-
-        foreach ($meta->fields as $field) {
-            if ($field->type !== FieldType::Decimal) {
-                continue;
-            }
-
-            $base = str_ends_with($field->logicalName, 'Convertido')
-                ? substr($field->logicalName, 0, -strlen('Convertido'))
-                : $field->logicalName;
-
-            $monedaField = $meta->fieldByLogicalName($base . 'MonedaId');
-
-            if ($monedaField !== null && $monedaField->type === FieldType::Enum && $monedaField->enumSourceEntity === 'Moneda') {
-                $fields[$field->logicalName] = true;
-            }
-        }
-
-        return $fields;
     }
 
     /**
@@ -583,6 +541,10 @@ final class EntityDetailPageController
         $value = (string) $raw;
         $field = $targetMeta->fieldByLogicalName($fieldName);
 
+        if ($field !== null && $field->type === FieldType::Decimal) {
+            return NumberFields::format($raw, (NumberFields::of($targetMeta)[$fieldName] ?? null) === NumberFields::MONEY);
+        }
+
         $targetEntity = null;
         foreach ($targetMeta->relations as $relation) {
             if ($relation->type === RelationType::BelongsTo && $relation->name . 'Id' === $fieldName) {
@@ -634,7 +596,7 @@ final class EntityDetailPageController
      * silently omitted rather than shown empty or erroring the whole page -
      * same "reveal nothing extra" instinct as find()'s 404 above.
      *
-     * @return array<int, array{name: string, targetEntity: string, columns: array<int, string>, rows: array<int, array{id: string, cells: array<int, string>}>, total: int, canCreateChild: bool, canEditChild: bool, showCreateButton: bool, showAttachButton: bool}>
+     * @return array<int, array{name: string, targetEntity: string, columns: array<int, string>, rows: array<int, array{id: string, cells: array<int, string>}>, total: int, canCreateChild: bool, canEditChild: bool, canDetach: bool, canDeleteChild: bool, showCreateButton: bool, showAttachButton: bool}>
      */
     private function relatedSections(EntityMeta $meta, string $type, string $id, UserContext $actor): array
     {
@@ -750,12 +712,39 @@ final class EntityDetailPageController
                 // para "Nuevo"; el botón "Seleccionar registros relacionados"
                 // no tenía ningún permiso propio previo a esto, así que
                 // showAttachButton es la ÚNICA condición nueva para él.
+                // "Quitar" en una relación FK deja en blanco el campo de
+                // relación del hijo; si ese campo es requerido el guardado
+                // siempre falla, así que el botón no se ofrece y, con
+                // permiso de borrado sobre el hijo, se ofrece "Eliminar".
+                'canDetach' => $isManagedManyToMany || !$this->reciprocalFkIsRequired($targetMeta, $relation, $type),
+                'canDeleteChild' => $isForeignKeyHasMany && $this->dataAccess->canDeleteAny($relation->targetEntity, $actor),
                 'showCreateButton' => $relation->effectiveShowCreateButton($targetMeta->layout->smallListShowCreateButton ?? true),
                 'showAttachButton' => $relation->effectiveShowAttachButton($targetMeta->layout->smallListShowAttachButton ?? true),
             ];
         }
 
         return $sections;
+    }
+
+    /** Whether the child's foreign-key field pointing back at $parentType cannot be left empty. */
+    private function reciprocalFkIsRequired(EntityMeta $targetMeta, RelationDefinition $relation, string $parentType): bool
+    {
+        $belongsToName = $relation->counterpartName;
+        if ($belongsToName === null) {
+            foreach ($targetMeta->relations as $candidate) {
+                if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $parentType) {
+                    $belongsToName = $candidate->name;
+                    break;
+                }
+            }
+        }
+        if ($belongsToName === null) {
+            return false;
+        }
+
+        $field = $targetMeta->fieldByLogicalName($belongsToName . 'Id');
+
+        return $field !== null && ($field->required || !$field->nullable);
     }
 
     /**

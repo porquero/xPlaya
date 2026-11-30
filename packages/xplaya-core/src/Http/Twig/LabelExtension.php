@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http\Twig;
 
 use Twig\Extension\AbstractExtension;
+use Twig\TwigFilter;
 use Twig\TwigFunction;
 use Xplaya\Core\Http\Labels;
 use Xplaya\Core\Http\LocaleContext;
+use Xplaya\Core\Http\NumberFields;
 
 /**
  * Expone Http\Labels a las plantillas: `{{ label('Account') }}`,
@@ -25,6 +27,13 @@ final class LabelExtension extends AbstractExtension
         private readonly Labels $labels,
         private readonly LocaleContext $localeContext,
     ) {
+    }
+
+    public function getFilters(): array
+    {
+        return [
+            new TwigFilter('amount', static fn (mixed $value, bool $withSymbol = false): string => NumberFields::format($value, $withSymbol)),
+        ];
     }
 
     public function getFunctions(): array

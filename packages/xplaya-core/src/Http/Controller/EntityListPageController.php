@@ -27,6 +27,7 @@ use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
 
@@ -96,6 +97,7 @@ final class EntityListPageController
             'offset' => $offset,
             'search' => $search,
             'fieldFormats' => $this->fieldFormats($meta),
+            'numberFields' => NumberFields::of($meta),
             'enumLabels' => $this->enumLabels($meta),
             'enumSourceLabels' => $this->enumSourceLabels($meta, $result->rows, $actor),
             'relationLabels' => $this->relationLabels($meta, $result->rows, $actor),

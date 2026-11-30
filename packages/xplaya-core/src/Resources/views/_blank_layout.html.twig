@@ -12,6 +12,14 @@
 {% extends '@XplayaCore/base.html.twig' %}
 
 {% block body %}
+    {# Dentro de un modal el espacio es poco: una celda del layout con poco
+       ancho dejaba un campo (sobre todo un <select>) tan angosto que cortaba
+       su texto. Cada celda tiene un ancho mínimo y, si no cabe, pasa a la
+       línea siguiente. #}
+    <style>
+        .container-xl .row > [class*="col-"] { min-width: 14rem; }
+        .container-xl .form-select { text-overflow: ellipsis; }
+    </style>
     <div class="container-xl py-3">
         {% for label, messages in app.flashes %}
             {% for message in messages %}

@@ -70,6 +70,14 @@ final class EntityDeletePageController
 
         $request->getSession()->getFlashBag()->add('success', sprintf('%s#%s eliminado.', $type, $id));
 
+        // Eliminado desde el panel de registros relacionados de otro
+        // registro: se vuelve a ese registro, no al listado del hijo.
+        $backType = (string) $request->request->get('backType', '');
+        $backId = (string) $request->request->get('backId', '');
+        if ($backType !== '' && $backId !== '' && $this->entities->has($backType)) {
+            return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $backType, 'id' => $backId]));
+        }
+
         return new RedirectResponse($this->router->generate('xplaya_entity_list', ['type' => $type]));
     }
 }

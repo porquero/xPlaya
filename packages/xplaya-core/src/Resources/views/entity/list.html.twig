@@ -183,6 +183,8 @@
                                                 {%- set value = enumSourceLabels[column][value] -%}
                                             {%- elseif value is not null and value != '' and relationLabels[column] is defined and relationLabels[column][value] is defined -%}
                                                 {%- set value = relationLabels[column][value] -%}
+                                            {%- elseif value is not null and value != '' and numberFields[column] is defined -%}
+                                                {%- set value = value|amount(numberFields[column] == 'money') -%}
                                             {%- elseif value is not null and value != '' and dateDisplayValues[column] is defined and dateDisplayValues[column][value] is defined -%}
                                                 {# B045: campo Date/Time/DateTime - texto ya formateado segun "/admin/settings" (Http\Controller\EntityListPageController::dateDisplayValues()). #}
                                                 {%- set value = dateDisplayValues[column][value] -%}
