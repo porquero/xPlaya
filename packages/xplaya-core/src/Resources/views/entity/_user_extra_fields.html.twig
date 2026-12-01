@@ -18,9 +18,9 @@
 <div class="hr-text">Usuario</div>
 
 <div class="mb-3">
-    <label class="form-label" for="user-extra-password">Contraseña</label>
-    <input type="password" class="form-control" id="user-extra-password" name="_password" autocomplete="new-password" placeholder="Dejar en blanco para no cambiarla">
-    <small class="form-hint">Solo aplica a usuarios de tipo "Regular" — los de tipo "Service" se autentican con token de API, no con contraseña.</small>
+    <label class="form-label{{ isNew|default(false) ? ' required' : '' }}" for="user-extra-password">Contraseña</label>
+    <input type="password" class="form-control" id="user-extra-password" name="_password" autocomplete="new-password" placeholder="{{ isNew|default(false) ? 'Contraseña para iniciar sesión' : 'Dejar en blanco para no cambiarla' }}">
+    <small class="form-hint">{{ isNew|default(false) ? 'Obligatoria para usuarios de tipo "Regular".' : 'Solo aplica a usuarios de tipo "Regular".' }} Los de tipo "Servicio" se autentican con token de API, no con contraseña.</small>
 </div>
 
 <div class="mb-3">

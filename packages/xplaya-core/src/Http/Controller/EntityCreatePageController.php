@@ -25,6 +25,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
+use Xplaya\Core\Access\Exception\PasswordRequiredException;
 use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
@@ -157,6 +158,14 @@ final class EntityCreatePageController
             }
 
             try {
+                if ($type === 'User'
+                    && $request->request->has('_userExtrasPresent')
+                    && (string) ($data['userType'] ?? 'regular') === 'regular'
+                    && (string) $request->request->get('_password', '') === ''
+                ) {
+                    throw new PasswordRequiredException();
+                }
+
                 $id = $this->dataAccess->create($type, $data, $actor);
 
                 // Ver EntityEditPageController::applyUserExtras() - misma
@@ -268,6 +277,12 @@ final class EntityCreatePageController
             if ($field->visibility === FieldVisibility::Standard && $field->requiredDefault !== null) {
                 $values[$field->logicalName] = $field->requiredDefault;
             }
+        }
+
+        // Un usuario nuevo nace activo y de tipo Regular: de otro modo se
+        // crearía inactivo y no podría iniciar sesión.
+        if ($meta->name === 'User') {
+            $values += ['userType' => 'regular', 'isActive' => '1'];
         }
 
         // Bug real reportado por Cristian: "en el listado IdMoneda de los

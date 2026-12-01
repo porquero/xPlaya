@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Schema\Definition;
 
 use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldEnumOption;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\Layout;
@@ -39,7 +40,10 @@ final class UserDefinition extends EntityDefinition
             new FieldDefinition('email', 'email', FieldType::String, FieldVisibility::Standard, nullable: false, isPersonalData: true),
             // Never leaves the access layer through the generic CRUD path - see FieldVisibility::Internal.
             new FieldDefinition('passwordHash', 'password_hash', FieldType::String, FieldVisibility::Internal),
-            new FieldDefinition('userType', 'user_type', FieldType::Enum, FieldVisibility::Standard, nullable: false),
+            new FieldDefinition('userType', 'user_type', FieldType::Enum, FieldVisibility::Standard, nullable: false, enumOptions: [
+                new FieldEnumOption('regular', 'Regular'),
+                new FieldEnumOption('service', 'Servicio'),
+            ]),
             // Privilegio de administrador - eje aparte de userType
             // (humano vs credencial de servicio). Internal, igual que
             // passwordHash: nunca sale por el CRUD generico pase lo que pase

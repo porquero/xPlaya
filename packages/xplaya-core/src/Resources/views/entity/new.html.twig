@@ -31,7 +31,7 @@
                 {% include '@XplayaCore/entity/_form_fields.html.twig' %}
 
                 {% if type == 'User' and is_granted('ROLE_ADMIN') %}
-                    {% include '@XplayaCore/entity/_user_extra_fields.html.twig' with { userTeams: [] } %}
+                    {% include '@XplayaCore/entity/_user_extra_fields.html.twig' with { userTeams: [], userRoles: [], isNew: true } %}
                 {% endif %}
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_create') }}">
