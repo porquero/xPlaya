@@ -899,7 +899,20 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             && $meta->fieldByLogicalName($labelField) !== null
             && in_array($labelField, $readable, true);
 
-        if (!$hasUsableLabel || $term === '') {
+        // Se busca en los campos de búsqueda de la entidad (el mismo criterio
+        // que el cuadro de búsqueda del listado: nombre, descripción...) y
+        // además en la primera columna del listado. Buscar solo en esa
+        // columna dejaba sin resultados un nombre que existe cuando el
+        // listado empieza por otro campo.
+        $searchColumns = $term === '' ? [] : $this->buildSearchColumns($meta, $term, $readable);
+        if ($hasUsableLabel) {
+            $labelColumn = $this->mapper->columnForReadableField($meta, $labelField, $readable);
+            if (!in_array($labelColumn, $searchColumns, true)) {
+                $searchColumns[] = $labelColumn;
+            }
+        }
+
+        if ($searchColumns === [] || $term === '') {
             // Sin campo etiqueta legible por este actor, o sin término
             // todavía (el picker recién abrió el modal) - se degrada a
             // listar sin filtrar en vez de fallar: un picker vacío es peor
@@ -909,8 +922,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), count($rows));
         }
 
-        $column = $this->mapper->columnForReadableField($meta, $labelField, $readable);
-        $rows = $this->gateway->searchRows($meta->table, $scope, $column, $term, $limit);
+        $rows = $this->gateway->fetchRows($meta->table, $scope, [], [], $limit, 0, $searchColumns, $term);
 
         return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), count($rows));
     }

@@ -141,6 +141,15 @@ INSERT INTO xplaya_user (id, name, email, user_type, password_hash, api_token_se
     ('user-svc-bi',   'svc-bi-dashboard',  'svc-bi-dashboard@example.com',  'service',
      'fcb924e7628489408ce934122c6ff841cb82d7a5b088bcbd2272dedfd8d1a456', '0b2a7b64d426530f785a2875');
 
+-- Camila inicia sesion con la clave de desarrollo "1324" y es administradora
+-- del sistema (acceso a /admin). Es clave de demostracion para una base de
+-- desarrollo: nunca la uses en una instalacion real. Se fija aqui para que
+-- recargar este seed (lo hacen las pruebas) no la pierda.
+UPDATE xplaya_user
+SET password_hash = '$2y$12$N.Wm6SwHYaAaPiaOyAXUQu0TosdDfBTzomOYKaTjT8IFh1BLItT86',
+    is_admin = 1
+WHERE id = 'user-camila';
+
 -- ------------------------------------------------------------
 -- USER_ROLE - the multi-role case lives here:
 -- Rocio Fernandez = Sales Representative + Account Manager at once

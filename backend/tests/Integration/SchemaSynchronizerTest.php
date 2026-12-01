@@ -711,6 +711,31 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
+     * El buscador de los modals de selección de un registro foráneo busca
+     * "%término%" y no solo en la primera columna del listado: con el listado
+     * empezando por otro campo, "Cri" debe encontrar el registro "Cristian".
+     */
+    public function test_search_label_finds_a_partial_name_even_when_the_list_does_not_start_with_name(): void
+    {
+        $this->synchronizer->createEntity('Persona', 'persona');
+        $this->synchronizer->addField('Persona', 'ciudad', 'ciudad', FieldType::String, nullable: true);
+        $this->synchronizer->setListColumns('Persona', ['ciudad', 'name']);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $cristian = $this->dataAccess->create('Persona', ['name' => 'Cristian', 'ciudad' => 'Santiago'], $camila);
+        $this->dataAccess->create('Persona', ['name' => 'Ana', 'ciudad' => 'Temuco'], $camila);
+
+        $porNombre = array_map(static fn (array $row): string => $row['id'], $this->dataAccess->searchLabel('Persona', 'Cri', $camila)->rows);
+        self::assertSame([$cristian], $porNombre);
+
+        $enMedio = array_map(static fn (array $row): string => $row['id'], $this->dataAccess->searchLabel('Persona', 'stia', $camila)->rows);
+        self::assertSame([$cristian], $enMedio, 'el criterio es %criterio%, no solo el inicio');
+
+        $porColumnaDelListado = array_map(static fn (array $row): string => $row['id'], $this->dataAccess->searchLabel('Persona', 'Temu', $camila)->rows);
+        self::assertCount(1, $porColumnaDelListado, 'la primera columna del listado sigue siendo buscable');
+    }
+
+    /**
      * Reproduce el caso real que reportó Cristian - una relación
      * HasMany sin junction (Hijo BelongsTo Padre via "papaId"/papa_id) - y
      * confirmar que searchLabel() con excludeRelatedToType/Id (lo que llama
