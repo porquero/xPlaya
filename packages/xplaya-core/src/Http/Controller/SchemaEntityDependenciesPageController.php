@@ -96,8 +96,25 @@ final class SchemaEntityDependenciesPageController
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException|\InvalidArgumentException $e) {
-            return $this->render($meta, $actor, $rules, $e->getMessage());
+            return $this->render($meta, $actor, $rules, $this->readableMessage($meta, $e->getMessage()));
         }
+    }
+
+    /**
+     * Los mensajes del sincronizador nombran los campos por su nombre
+     * lógico entre comillas; aquí se muestran con la etiqueta visible.
+     */
+    private function readableMessage(EntityMeta $meta, string $message): string
+    {
+        foreach ($meta->fields as $field) {
+            $message = str_replace(
+                '"' . $field->logicalName . '"',
+                '"' . $this->labels->field($meta->name, $field->logicalName) . '"',
+                $message,
+            );
+        }
+
+        return $message;
     }
 
     /**

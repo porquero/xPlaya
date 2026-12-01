@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http;
 
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldType;
 
 /**
  * Las dependencias de una entidad en la forma que el formulario necesita
@@ -21,5 +22,42 @@ final class FormDependencyRules
     public static function of(EntityMeta $meta): array
     {
         return array_map(static fn ($rule): array => $rule->toStoredArray(), $meta->fieldDependencies);
+    }
+
+    /**
+     * Los valores de una condición tal como los ve la persona: "Sí"/"No"
+     * para un campo Sí/No, la etiqueta de cada opción de una lista, y la
+     * etiqueta del registro cuando la lista viene de otra entidad
+     * ($sourceLabel recibe entidad e id y devuelve null si no la resuelve).
+     * Lo que no se pueda traducir queda como llegó.
+     *
+     * @param array<int, string> $values
+     * @param \Closure(string, string): ?string $sourceLabel
+     * @return array<int, string>
+     */
+    public static function valueLabels(EntityMeta $meta, string $controllerField, array $values, \Closure $sourceLabel): array
+    {
+        $field = $meta->fieldByLogicalName($controllerField);
+        if ($field === null) {
+            return $values;
+        }
+
+        return array_map(static function (string $value) use ($field, $sourceLabel): string {
+            if ($field->type === FieldType::Bool) {
+                return $value === '1' ? 'Sí' : ($value === '0' ? 'No' : $value);
+            }
+
+            foreach ($field->enumOptions as $option) {
+                if ($option->value === $value) {
+                    return $option->label;
+                }
+            }
+
+            if ($field->enumSourceEntity !== null) {
+                return $sourceLabel($field->enumSourceEntity, $value) ?? $value;
+            }
+
+            return $value;
+        }, $values);
     }
 }

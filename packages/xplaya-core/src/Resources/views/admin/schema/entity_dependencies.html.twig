@@ -100,6 +100,11 @@
                 valuesBox.innerHTML = '';
                 if (operator === 'empty' || operator === 'notEmpty' || controller.options.length === 0) { return; }
 
+                var caption = document.createElement('div');
+                caption.className = 'form-label';
+                caption.textContent = operator === 'equals' ? 'Valor' : 'Valores (marca uno o más)';
+                valuesBox.appendChild(caption);
+
                 if (operator === 'equals') {
                     var select = document.createElement('select');
                     select.className = 'form-select';

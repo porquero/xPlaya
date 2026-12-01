@@ -3,14 +3,14 @@
    valores ya guardados viajan en data-initial-values para preseleccionarlos. #}
 <div class="dependency-row border rounded p-3 mb-3" data-index="{{ index }}" data-operator="{{ rule.operator }}">
     <div class="row g-2 align-items-end">
-        <div class="col-md-2">
+        <div class="col-sm-6 col-xl-2">
             <label class="form-label">Efecto</label>
             <select class="form-select" name="rules[{{ index }}][effect]">
                 <option value="visible" {% if rule.effect == 'visible' %}selected{% endif %}>Mostrar</option>
                 <option value="required" {% if rule.effect == 'required' %}selected{% endif %}>Obligatorio</option>
             </select>
         </div>
-        <div class="col-md-3">
+        <div class="col-sm-6 col-xl-3">
             <label class="form-label">Campo afectado</label>
             <select class="form-select" name="rules[{{ index }}][targetField]">
                 <option value="">— Elige un campo —</option>
@@ -19,7 +19,7 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-3">
+        <div class="col-sm-6 col-xl-3">
             <label class="form-label">Solo si el campo</label>
             <select class="form-select dependency-controller" name="rules[{{ index }}][controllerField]">
                 <option value="">— Elige un campo —</option>
@@ -28,11 +28,11 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-3">
+        <div class="col-sm-6 col-xl-3">
             <label class="form-label">Condición</label>
             <select class="form-select dependency-operator" name="rules[{{ index }}][operator]"></select>
         </div>
-        <div class="col-md-1 text-end">
+        <div class="col-12 col-xl-1 text-end">
             <button type="button" class="btn btn-outline-danger dependency-remove" title="Quitar regla" aria-label="Quitar regla">
                 <i class="ti ti-trash"></i>
             </button>

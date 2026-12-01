@@ -212,7 +212,7 @@ final class EntityEditPageController
                         'dependencyRules' => FormDependencyRules::of($meta),
                         'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
                         'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
-                        'error' => $e instanceof RequiredFieldMissingException ? new TwigMarkup(RequiredFieldMissingException::htmlMessageFor($this->labels->field($e->entityType, $e->field)), 'UTF-8') : ($e instanceof ConditionalRequiredFieldException ? new TwigMarkup(ConditionalRequiredFieldException::htmlMessageFor($this->labels->field($e->entityType, $e->field), $this->labels->field($e->entityType, $e->controllerField), $e->operator, $e->values), 'UTF-8') : $e->getMessage()),
+                        'error' => $e instanceof RequiredFieldMissingException ? new TwigMarkup(RequiredFieldMissingException::htmlMessageFor($this->labels->field($e->entityType, $e->field)), 'UTF-8') : ($e instanceof ConditionalRequiredFieldException ? new TwigMarkup(ConditionalRequiredFieldException::htmlMessageFor($this->labels->field($e->entityType, $e->field), $this->labels->field($e->entityType, $e->controllerField), $e->operator, $this->dependencyValueLabels($meta, $e, $actor)), 'UTF-8') : $e->getMessage()),
                         'notice' => null,
                         'parentContext' => $parentContext,
                         'editableByDefault' => $meta->editableByDefault,
@@ -499,6 +499,28 @@ final class EntityEditPageController
         }
 
         return $labels;
+    }
+
+    /**
+     * Valores de la condición de una dependencia incumplida, con el texto
+     * que ve la persona (Sí/No, etiqueta de la opción o del registro).
+     *
+     * @return array<int, string>
+     */
+    private function dependencyValueLabels(EntityMeta $meta, ConditionalRequiredFieldException $e, UserContext $actor): array
+    {
+        return FormDependencyRules::valueLabels($meta, $e->controllerField, $e->values, function (string $entity, string $id) use ($actor): ?string {
+            try {
+                $row = $this->dataAccess->find($entity, $id, $actor);
+                if ($row === null || !$this->entities->has($entity)) {
+                    return null;
+                }
+
+                return RecordLabel::of($this->entities->get($entity), $row, $id);
+            } catch (AccessException) {
+                return null;
+            }
+        });
     }
 
     /**
