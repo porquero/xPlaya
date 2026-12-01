@@ -92,6 +92,13 @@ interface DataAccessInterface
     public function canEditAny(string $entityType, UserContext $actor): bool;
 
     /**
+     * Si este actor tiene algún acceso de lectura a la entidad (propio,
+     * de equipo o total). Solo mira la entidad, no una fila: sirve para
+     * decidir qué ofrecer en el menú, no para autorizar una lectura.
+     */
+    public function canReadAny(string $entityType, UserContext $actor): bool;
+
+    /**
      * Misma idea que canEditAny() de arriba, para Delete: si este actor
      * tiene ALGUN acceso de borrado a $entityType, sin escopar a una fila
      * puntual. Existe para que una lista pueda mostrar la casilla de

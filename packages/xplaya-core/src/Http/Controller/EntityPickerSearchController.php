@@ -197,6 +197,11 @@ final class EntityPickerSearchController
             return $cache[$key];
         };
 
+        // Un rol del sistema no se asigna a nadie: no se ofrece en el buscador.
+        $rows = $type === 'Role'
+            ? array_values(array_filter($result->rows, static fn (array $row): bool => empty($row['isSynthetic'])))
+            : $result->rows;
+
         $data = array_map(
             static fn (array $row): array => [
                 'id' => (string) $row['id'],
@@ -206,7 +211,7 @@ final class EntityPickerSearchController
                     $columns,
                 ),
             ],
-            $result->rows,
+            $rows,
         );
 
         return new JsonResponse(['data' => $data, 'total' => $result->total, 'columnLabels' => $columnLabels, 'columnWidths' => $columnWidths]);

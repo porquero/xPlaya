@@ -169,3 +169,7 @@ services:
         alias: Xplaya\Core\Infrastructure\Persistence\DbalEntityGateway
         public: true
 
+
+    test.xplaya.menu_builder:
+        alias: Xplaya\Core\Http\MenuBuilder
+        public: true

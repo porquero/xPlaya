@@ -441,6 +441,9 @@ services:
     Xplaya\Core\Http\Twig\LabelExtension: ~
 
     # Arma el arbol del sidebar a partir de xplaya_menu_item.
+    Xplaya\Core\Http\Menu\DataAccessEntityVisibility: ~
+    Xplaya\Core\Http\Menu\EntityVisibilityInterface: '@Xplaya\Core\Http\Menu\DataAccessEntityVisibility'
+
     Xplaya\Core\Http\MenuBuilder: ~
 
     Xplaya\Core\Http\Twig\MenuExtension: ~

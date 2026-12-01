@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Xplaya\Core\Access\Contract\MenuGatewayInterface;
+use Xplaya\Core\Http\Menu\EntityVisibilityInterface;
 use Xplaya\Core\Http\Menu\MenuNode;
 
 /**
@@ -42,6 +43,7 @@ final class MenuBuilder
         private readonly UrlGeneratorInterface $router,
         private readonly RequestStack $requestStack,
         private readonly AuthorizationCheckerInterface $authChecker,
+        private readonly EntityVisibilityInterface $visibility,
     ) {
     }
 
@@ -60,6 +62,11 @@ final class MenuBuilder
         $nodes = [];
         foreach ($rows as $row) {
             if ($row['requiresAdmin'] && !$this->authChecker->isGranted('ROLE_ADMIN')) {
+                continue;
+            }
+
+            // Una entidad sin acceso de lectura no se ofrece en el menú.
+            if ($row['kind'] === 'entity' && !$this->visibility->canSee((string) $row['entityType'])) {
                 continue;
             }
 

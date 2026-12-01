@@ -15,6 +15,7 @@ use Xplaya\Core\Access\Contract\MenuGatewayInterface;
 use Xplaya\Core\Access\LabelResolver;
 use Xplaya\Core\Http\Labels;
 use Xplaya\Core\Http\LocaleContext;
+use Xplaya\Core\Http\Menu\EntityVisibilityInterface;
 use Xplaya\Core\Http\MenuBuilder;
 
 /**
@@ -36,6 +37,47 @@ use Xplaya\Core\Http\MenuBuilder;
  */
 final class MenuBuilderTest extends TestCase
 {
+    public function test_an_entity_without_read_access_is_not_offered(): void
+    {
+        $builder = $this->builder(
+            rows: [
+                $this->entityRow('Cuentas', 'Account'),
+                $this->entityRow('Tareas', 'Task'),
+            ],
+            isAdmin: false,
+            readable: ['Task'],
+        );
+
+        $labels = array_map(static fn ($node) => $node->label, $builder->build());
+
+        self::assertSame(['Tareas'], $labels);
+    }
+
+    public function test_a_group_disappears_when_the_user_can_read_none_of_its_entities(): void
+    {
+        $group = $this->groupRow('administracion', requiresAdmin: false, children: [
+            $this->entityRow('Roles', 'Role'),
+            $this->entityRow('Etiquetas', 'Label'),
+        ]);
+
+        $builder = $this->builder(rows: [$group], isAdmin: false, readable: []);
+
+        self::assertSame([], $builder->build());
+    }
+
+    public function test_a_group_keeps_only_the_entities_the_user_can_read(): void
+    {
+        $group = $this->groupRow('administracion', requiresAdmin: false, children: [
+            $this->entityRow('Roles', 'Role'),
+            $this->entityRow('Etiquetas', 'Label'),
+        ]);
+
+        $nodes = $this->builder(rows: [$group], isAdmin: false, readable: ['Label'])->build();
+
+        self::assertCount(1, $nodes);
+        self::assertSame(['Etiquetas'], array_map(static fn ($node) => $node->label, $nodes[0]->children));
+    }
+
     public function test_admin_only_items_are_hidden_from_a_non_admin(): void
     {
         $builder = $this->builder(
@@ -293,7 +335,8 @@ final class MenuBuilderTest extends TestCase
     }
 
     /** @param list<array<string, mixed>> $rows */
-    private function builder(array $rows, bool $isAdmin, ?Request $currentRequest = null): MenuBuilder
+    /** @param list<string>|null $readable Entidades que la persona puede leer; null = todas */
+    private function builder(array $rows, bool $isAdmin, ?Request $currentRequest = null, ?array $readable = null): MenuBuilder
     {
         $gateway = new class ($rows) implements MenuGatewayInterface {
             /** @param list<array<string, mixed>> $rows */
@@ -384,6 +427,18 @@ final class MenuBuilderTest extends TestCase
             }
         };
 
-        return new MenuBuilder($gateway, $labels, $router, $menuRequestStack, $authChecker);
+        $visibility = new class ($readable) implements EntityVisibilityInterface {
+            /** @param list<string>|null $readable */
+            public function __construct(private readonly ?array $readable)
+            {
+            }
+
+            public function canSee(string $entityType): bool
+            {
+                return $this->readable === null || in_array($entityType, $this->readable, true);
+            }
+        };
+
+        return new MenuBuilder($gateway, $labels, $router, $menuRequestStack, $authChecker, $visibility);
     }
 }

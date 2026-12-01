@@ -619,6 +619,11 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         return !$this->scopeResolver->resolve($actor, $entityType, Action::Edit)->noAccess;
     }
 
+    public function canReadAny(string $entityType, UserContext $actor): bool
+    {
+        return !$this->scopeResolver->resolve($actor, $entityType, Action::Read)->noAccess;
+    }
+
     public function canDeleteAny(string $entityType, UserContext $actor): bool
     {
         return !$this->scopeResolver->resolve($actor, $entityType, Action::Delete)->noAccess;
