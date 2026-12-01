@@ -9,9 +9,9 @@
    _embedded_create_success.html.twig - asi el modal se cierra solo). #}
 {% extends (parentContext is defined and parentContext is not null) or (picker is defined and picker) ?'@XplayaCore/_blank_layout.html.twig' : '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Nuevo {{ label(type, type) }} — xPlaya{% endblock %}
+{% block title %}Nuevo registro de {{ label(type, type) }} — xPlaya{% endblock %}
 
-{% block page_title %}Nuevo {{ label(type, type) }}{% endblock %}
+{% block page_title %}Nuevo registro de {{ label(type, type) }}{% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 

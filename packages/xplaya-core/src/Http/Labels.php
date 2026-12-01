@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http;
 
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\LabelResolverInterface;
+use Xplaya\Core\Access\Meta\RelationType;
 
 /**
  * Punto unico de resolucion de etiquetas para la capa Http:
@@ -23,6 +25,7 @@ final class Labels
     public function __construct(
         private readonly LabelResolverInterface $resolver,
         private readonly LocaleContext $localeContext,
+        private readonly ?EntityMetaProviderInterface $entities = null,
     ) {
     }
 
@@ -53,7 +56,7 @@ final class Labels
     {
         if ($default === null) {
             $lastSegment = str_contains($key, '.') ? substr($key, strrpos($key, '.') + 1) : $key;
-            $default = self::humanize($lastSegment);
+            $default = $this->foreignKeyDefault($key) ?? self::humanize($lastSegment);
         }
 
         return $this->resolver->resolve(
@@ -61,6 +64,48 @@ final class Labels
             $this->localeContext->current(),
             $this->localeContext->defaultLocale(),
             $default,
+        );
+    }
+
+    /**
+     * Etiqueta por defecto del campo que guarda la clave de una relación
+     * ("Contact.accountId" cuando Contact tiene la relación "account"): el
+     * nombre de la entidad a la que apunta ("Cuenta"), o la etiqueta que se
+     * le haya puesto a la relación. Solo es el valor de respaldo: una etiqueta
+     * cargada para el campo siempre gana. Sin relación que lo explique, null y
+     * se humaniza el nombre como siempre.
+     */
+    private function foreignKeyDefault(string $key): ?string
+    {
+        if ($this->entities === null || !str_contains($key, '.')) {
+            return null;
+        }
+
+        $dot = strrpos($key, '.');
+        $entityType = substr($key, 0, $dot);
+        $field = substr($key, $dot + 1);
+
+        if (strlen($field) <= 2 || !str_ends_with($field, 'Id')) {
+            return null;
+        }
+
+        $relationName = substr($field, 0, -2);
+
+        try {
+            $relation = $this->entities->get($entityType)->relation($relationName);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if ($relation === null || $relation->type !== RelationType::BelongsTo) {
+            return null;
+        }
+
+        return $this->resolver->resolve(
+            $entityType . '.' . $relationName,
+            $this->localeContext->current(),
+            $this->localeContext->defaultLocale(),
+            $this->entity($relation->targetEntity),
         );
     }
 
