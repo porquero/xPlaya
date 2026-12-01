@@ -25,6 +25,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
+use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
@@ -138,7 +139,16 @@ final class EntityEditPageController
         // el docblock de parentContext() para la validacion completa
         // (incluye que $currentRow en efecto pertenezca a ESE padre).
         $parentContext = $this->parentContext($request, $meta, $actor, $currentRow);
-        $lockedFields = $parentContext !== null ? [$parentContext['fkField']] : [];
+        if ($parentContext !== null) {
+            // Una dependencia del padre puede dejar esta relación de solo
+            // lectura según su estado: se rechaza de forma explícita.
+            try {
+                $this->dataAccess->assertRelationUnlocked($parentContext['type'], $parentContext['id'], $parentContext['relation'], $actor);
+            } catch (RelationLockedException $e) {
+                throw new AccessDeniedException($e->getMessage(), $e);
+            }
+        }
+        $lockedFields =$parentContext !== null ? [$parentContext['fkField']] : [];
         $formMeta = $parentContext !== null
             ? $this->withDetailLayoutOverride($meta, $meta->smallDetailLayout)
             : $meta;

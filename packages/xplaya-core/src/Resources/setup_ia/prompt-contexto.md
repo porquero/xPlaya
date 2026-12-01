@@ -98,6 +98,8 @@ Cada regla: `{"field": "motivo", "effect": "visible" | "required" | "readonly", 
 
 Un campo de solo lectura se muestra pero la persona no lo puede modificar (las fórmulas y reglas automáticas sí lo escriben; lo que se envíe se ignora). Un campo oculto no se guarda y nunca es obligatorio ni de solo lectura; un campo oculto cuenta como vacío para quien dependa de él. Varias reglas del mismo campo y el mismo efecto se combinan con "o". Un campo no puede depender de sí mismo ni formar un ciclo, y no se puede usar un campo calculado como afectado. Va **después** de crear los campos y los valores de lista que nombra. No existe: condiciones con "y", comparar con `>` o `<`, ni referirse a campos de otra entidad.
 
+**Registros relacionados bloqueados**: `field` también puede ser el nombre de una relación que se haya creado con `createRelation`, `createOneToOneRelation` o `createManyToManyRelation` (el nombre de su lado en esta entidad), solo con el efecto `readonly`. Mientras se cumpla la condición, desde este registro no se pueden agregar, seleccionar, quitar ni modificar los registros relacionados (el panel se sigue viendo). Útil para "con la factura pagada no se tocan sus líneas". No bloquea la edición directa de cada registro relacionado desde su propia pantalla.
+
 Ejemplo: `{"entity": "Reclamo", "rules": [{"field": "motivo", "effect": "visible", "whenField": "estado", "operator": "equals", "values": ["rechazado"]}, {"field": "motivo", "effect": "required", "whenField": "estado", "operator": "equals", "values": ["rechazado"]}]}`
 
 ### 6. Vistas (opcionales; el sistema genera valores por defecto)

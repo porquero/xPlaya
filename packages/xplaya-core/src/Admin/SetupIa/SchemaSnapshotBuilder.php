@@ -62,6 +62,7 @@ final class SchemaSnapshotBuilder implements SchemaSnapshotSource
                     'type' => $relation->type->value,
                     'target' => $relation->targetEntity,
                     'viaTable' => $relation->viaTable,
+                    'managed' => $relation->isManaged,
                 ];
             }
 

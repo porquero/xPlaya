@@ -74,7 +74,7 @@ La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son 
 | `setFieldRequired` | `entity`, `field`, `required`, `requiredDefault?` | Marca un campo como obligatorio |
 | `setFieldDefaultExpression` | `entity`, `field`, `expression` | Valor por defecto calculado de un campo para registros nuevos (`currentUser()`, `lookup()`) |
 | `setFieldReadOnly` | `entity`, `field`, `readOnly` | Marca un campo como solo lectura para personas e integraciones externas; las fórmulas y reglas automáticas siguen pudiendo escribirlo |
-| `setFieldDependencies` | `entity`, `rules` (`field`, `effect`: `visible`/`required`/`readonly`, `whenField`, `operator`, `values?`) | Dependencias entre campos: un campo se muestra, obliga o queda de solo lectura según el valor de otro; reemplaza todas las de la entidad |
+| `setFieldDependencies` | `entity`, `rules` (`field`, `effect`: `visible`/`required`/`readonly`, `whenField`, `operator`, `values?`) | Dependencias entre campos: un campo se muestra, obliga o queda de solo lectura según el valor de otro; `field` también puede ser una relación creada por el plan o por un administrador, solo con `readonly` (bloquea agregar, seleccionar, quitar y modificar sus registros desde este); reemplaza todas las de la entidad |
 | `createRelation` | `manyEntity`, `oneEntity`, `belongsToName`, `hasManyName`, `fkColumn` | Relación uno a muchos |
 | `createOneToOneRelation` | los mismos que `createRelation` | Relación uno a uno |
 | `createManyToManyRelation` | `entityA`, `nameOnA`, `entityB`, `nameOnB`, `viaTable` | Relación muchos a muchos con tabla puente |

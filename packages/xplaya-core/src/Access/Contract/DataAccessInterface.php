@@ -192,4 +192,28 @@ interface DataAccessInterface
 
     /** The "Quitar" counterpart of attachManyToMany() - same scope and permission model. */
     public function detachManyToMany(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void;
+
+    /**
+     * Vincula $targetId al registro padre editando la clave foránea del hijo
+     * (relación HasMany sin tabla puente). Exige Action::Edit sobre el hijo,
+     * como cualquier edición suya, y además que la relación no esté bloqueada
+     * por una dependencia del padre (RelationLockedException).
+     */
+    public function attachByForeignKey(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void;
+
+    /** Contraparte de attachByForeignKey(): deja vacía la clave foránea del hijo. */
+    public function detachByForeignKey(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void;
+
+    /**
+     * Nombres de las relaciones del registro que una dependencia deja de
+     * solo lectura en su estado actual: no se puede agregar, seleccionar,
+     * quitar ni modificar sus registros desde el padre. Vacío si el registro
+     * no existe o no se puede leer, y siempre vacío para el actor Sistema.
+     *
+     * @return array<int, string>
+     */
+    public function lockedRelations(string $entityType, string $id, UserContext $actor): array;
+
+    /** @throws \Xplaya\Core\Access\Exception\RelationLockedException si la relación está bloqueada para ese registro */
+    public function assertRelationUnlocked(string $entityType, string $id, string $relationName, UserContext $actor): void;
 }

@@ -18,7 +18,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
-use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Security\UserContextFactory;
 
@@ -92,11 +92,6 @@ final class EntityRelationAttachController
             return $back;
         }
 
-        // Solo hace falta para el caso FK - resolveManyToManyRelation()
-        // (adentro de attachManyToMany()) no necesita, ni podría resolver,
-        // un BelongsTo recíproco: una relación ManyToMany no tiene ese lado.
-        $fkField = $isForeignKeyHasMany ? $this->reciprocalFkField($this->entities->get($relation->targetEntity), $type) : null;
-
         $ids = array_values(array_unique(array_map('strval', $request->request->all('ids'))));
         $attached = 0;
         $failed = 0;
@@ -106,9 +101,15 @@ final class EntityRelationAttachController
                 if ($isManagedManyToMany) {
                     $this->dataAccess->attachManyToMany($type, $id, $relationName, $targetId, $actor);
                 } else {
-                    $this->dataAccess->update($relation->targetEntity, $targetId, [$fkField => $id], $actor);
+                    $this->dataAccess->attachByForeignKey($type, $id, $relationName, $targetId, $actor);
                 }
                 $attached++;
+            } catch (RelationLockedException $e) {
+                // Bloqueada por el estado del padre: ningún id del lote
+                // puede entrar, así que se avisa una vez y se corta.
+                $request->getSession()->getFlashBag()->add('error', $e->getMessage());
+
+                return $back;
             } catch (AccessException) {
                 $failed++;
             }
@@ -125,28 +126,5 @@ final class EntityRelationAttachController
         }
 
         return $back;
-    }
-
-    /**
-     * The logical FK field name on $targetMeta for its BelongsTo relation
-     * pointing back at $sourceEntityType - mirrors
-     * DataAccess::fkColumnFor() but returns the LOGICAL name (update()'s
-     * payload is logical-name-keyed; RowMapper does the column translation
-     * internally), so there is no need to go through EntityMeta::columnFor()
-     * here at all.
-     */
-    private function reciprocalFkField(EntityMeta $targetMeta, string $sourceEntityType): string
-    {
-        foreach ($targetMeta->relations as $candidate) {
-            if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $sourceEntityType) {
-                return $candidate->name . 'Id';
-            }
-        }
-
-        throw new \LogicException(sprintf(
-            '"%s" has no BelongsTo relation pointing back at "%s".',
-            $targetMeta->name,
-            $sourceEntityType,
-        ));
     }
 }

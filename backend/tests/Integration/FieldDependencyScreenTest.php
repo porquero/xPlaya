@@ -200,4 +200,47 @@ final class FieldDependencyScreenTest extends KernelTestCase
         $this->request();
         self::assertStringContainsString('datagrid-title">Reason', (string) $detail('Claim', 'c-2')->getContent());
     }
+
+    private function claimWithLines(): void
+    {
+        $synchronizer = self::getContainer()->get('test.xplaya.schema_synchronizer');
+        $synchronizer->createEntity('Line', 'line');
+        $synchronizer->createRelation('Line', 'Claim', 'claim', 'lines', 'claim_id');
+        $synchronizer->setFieldDependencies('Claim', [
+            ['targetField' => 'lines', 'effect' => 'readonly', 'controllerField' => 'status', 'operator' => 'equals', 'values' => ['rejected']],
+        ]);
+
+        $this->connection->executeStatement("INSERT INTO xplaya_claim (id, status, created_at, modified_at, deleted) VALUES ('c-open', 'open', NOW(), NOW(), 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_claim (id, status, created_at, modified_at, deleted) VALUES ('c-closed', 'rejected', NOW(), NOW(), 0)");
+    }
+
+    public function test_the_detail_shows_a_locked_related_panel_without_its_buttons(): void
+    {
+        $this->claimWithLines();
+        $detail = self::getContainer()->get(EntityDetailPageController::class);
+
+        $this->request();
+        $open = (string) $detail('Claim', 'c-open')->getContent();
+        self::assertStringContainsString('create-child-modal-lines', $open, 'abierto: el panel ofrece agregar');
+        self::assertStringContainsString('attach-modal-lines', $open);
+        self::assertStringNotContainsString('Esta relación está bloqueada', $open);
+
+        $this->request();
+        $closed = (string) $detail('Claim', 'c-closed')->getContent();
+        self::assertStringContainsString('Esta relación está bloqueada', $closed);
+        self::assertStringContainsString('Rechazado', $closed, 'el aviso nombra la condición con la etiqueta del valor');
+        self::assertStringNotContainsString('create-child-modal-lines', $closed);
+        self::assertStringNotContainsString('attach-modal-lines', $closed);
+    }
+
+    public function test_the_dependencies_screen_offers_relations_as_targets_in_their_own_group(): void
+    {
+        $this->claimWithLines();
+        $controller = self::getContainer()->get(SchemaEntityDependenciesPageController::class);
+
+        $html = (string) $controller('Claim', $this->request())->getContent();
+
+        self::assertStringContainsString('optgroup label="Registros relacionados"', $html);
+        self::assertStringContainsString('value="lines"', $html);
+    }
 }

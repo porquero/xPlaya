@@ -25,6 +25,7 @@ use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SchemaSynchronizer;
@@ -193,9 +194,40 @@ final class SchemaEntityDependenciesPageController
             'rules' => $rules,
             'candidates' => $candidates,
             'targets' => array_values(array_filter($candidates, static fn (array $c): bool => $c['isTarget'])),
+            'relationTargets' => $this->relationTargets($meta),
             'operatorLabels' => self::OPERATOR_LABELS,
             'error' => $error,
         ]));
+    }
+
+    /**
+     * Registros relacionados que se pueden dejar de solo lectura: los de las
+     * relaciones que declaró un administrador y que se muestran como panel
+     * o campo del registro (las hardcodeadas ya tienen su propia pantalla).
+     *
+     * @return array<int, array{name: string, label: string}>
+     */
+    private function relationTargets(EntityMeta $meta): array
+    {
+        $result = [];
+        foreach ($meta->relations as $relation) {
+            if (!$relation->isManaged || $meta->fieldByLogicalName($relation->name) !== null) {
+                continue;
+            }
+
+            $lockable = match ($relation->type) {
+                RelationType::HasMany => $relation->viaTable === null,
+                RelationType::ManyToMany => $relation->viaTable !== null,
+                RelationType::HasOne => true,
+                default => false,
+            };
+
+            if ($lockable) {
+                $result[] = ['name' => $relation->name, 'label' => $this->labels->field($meta->name, $relation->name)];
+            }
+        }
+
+        return $result;
     }
 
     /**

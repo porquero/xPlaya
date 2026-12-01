@@ -25,6 +25,7 @@ use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\ProtectedRecordException;
+use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -1081,7 +1082,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     {
         $relation = $this->resolveManyToManyRelation($sourceEntityType, $relationName);
 
-        $this->requireEditAccessToRow($sourceEntityType, $sourceId, $actor);
+        $sourceRow = $this->requireEditAccessToRow($sourceEntityType, $sourceId, $actor);
+        $this->assertRelationUnlockedForRow($this->entities->get($sourceEntityType), $sourceRow, $relationName, $actor);
 
         if ($this->find($relation->targetEntity, $targetId, $actor) === null) {
             throw new AccessDeniedException($relation->targetEntity, Action::Read, $targetId);
@@ -1101,7 +1103,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     {
         $relation = $this->resolveManyToManyRelation($sourceEntityType, $relationName);
 
-        $this->requireEditAccessToRow($sourceEntityType, $sourceId, $actor);
+        $sourceRow = $this->requireEditAccessToRow($sourceEntityType, $sourceId, $actor);
+        $this->assertRelationUnlockedForRow($this->entities->get($sourceEntityType), $sourceRow, $relationName, $actor);
 
         if ($this->find($relation->targetEntity, $targetId, $actor) === null) {
             throw new AccessDeniedException($relation->targetEntity, Action::Read, $targetId);
@@ -1114,6 +1117,132 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             $this->junctionColumnFor($relation->targetEntity),
             $targetId,
         );
+    }
+
+    /**
+     * Vincula $targetId al padre editando la clave foránea del hijo
+     * (HasMany sin tabla puente). Es el mismo update() de siempre sobre el
+     * hijo - con su permiso de Edición - precedido de la comprobación de que
+     * la relación no esté bloqueada por una dependencia del padre.
+     */
+    public function attachByForeignKey(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
+    {
+        $this->writeForeignKeyLink($sourceEntityType, $sourceId, $relationName, $targetId, $sourceId, $actor);
+    }
+
+    public function detachByForeignKey(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
+    {
+        $this->writeForeignKeyLink($sourceEntityType, $sourceId, $relationName, $targetId, null, $actor);
+    }
+
+    private function writeForeignKeyLink(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, ?string $value, UserContext $actor): void
+    {
+        $sourceMeta = $this->entities->get($sourceEntityType);
+        $relation = $sourceMeta->relation($relationName);
+
+        if ($relation === null || $relation->type !== RelationType::HasMany || $relation->viaTable !== null) {
+            throw new \InvalidArgumentException(sprintf(
+                '"%s" has no foreign-key relation "%s".',
+                $sourceEntityType,
+                $relationName,
+            ));
+        }
+
+        $predicate = $this->requireAccess($actor, $sourceEntityType, Action::Read);
+        $sourceRow = $this->gateway->fetchRow($sourceMeta->table, $sourceId, $predicate->where);
+        if ($sourceRow === null) {
+            throw new AccessDeniedException($sourceEntityType, Action::Read, $sourceId);
+        }
+
+        $this->assertRelationUnlockedForRow($sourceMeta, $sourceRow, $relationName, $actor);
+
+        $fkField = $relation->counterpartName !== null
+            ? $relation->counterpartName . 'Id'
+            : $this->reciprocalFkFieldName($this->entities->get($relation->targetEntity), $sourceEntityType);
+
+        $this->update($relation->targetEntity, $targetId, [$fkField => $value], $actor);
+    }
+
+    private function reciprocalFkFieldName(EntityMeta $targetMeta, string $sourceEntityType): string
+    {
+        foreach ($targetMeta->relations as $candidate) {
+            if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $sourceEntityType) {
+                return $candidate->name . 'Id';
+            }
+        }
+
+        throw new \LogicException(sprintf('"%s" has no BelongsTo relation pointing back at "%s".', $targetMeta->name, $sourceEntityType));
+    }
+
+    public function lockedRelations(string $entityType, string $id, UserContext $actor): array
+    {
+        $meta = $this->entities->get($entityType);
+        if ($meta->fieldDependencies === [] || $actor->userId === SystemRecords::USER_ID) {
+            return [];
+        }
+
+        $predicate = $this->scopeResolver->resolve($actor, $entityType, Action::Read);
+        if ($predicate->noAccess) {
+            return [];
+        }
+
+        $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
+
+        return $row === null ? [] : $this->lockedRelationNamesFor($meta, $row, $actor);
+    }
+
+    public function assertRelationUnlocked(string $entityType, string $id, string $relationName, UserContext $actor): void
+    {
+        if (in_array($relationName, $this->lockedRelations($entityType, $id, $actor), true)) {
+            throw new RelationLockedException($entityType, $relationName);
+        }
+    }
+
+    /** @param array<string, mixed> $row Fila física completa del padre */
+    private function assertRelationUnlockedForRow(EntityMeta $meta, array $row, string $relationName, UserContext $actor): void
+    {
+        if (in_array($relationName, $this->lockedRelationNamesFor($meta, $row, $actor), true)) {
+            throw new RelationLockedException($meta->name, $relationName);
+        }
+    }
+
+    /**
+     * Relaciones declaradas por un administrador (las hardcodeadas ya tienen
+     * su propia pantalla) a las que alguna dependencia de "solo lectura"
+     * apunta y cuya condición se cumple en $row. Si el nombre es también el de
+     * un campo, manda el campo.
+     *
+     * @param array<string, mixed> $row
+     * @return array<int, string>
+     */
+    private function lockedRelationNamesFor(EntityMeta $meta, array $row, UserContext $actor): array
+    {
+        if ($meta->fieldDependencies === [] || $actor->userId === SystemRecords::USER_ID) {
+            return [];
+        }
+
+        $state = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $this->logicalRecordFrom($meta, $row));
+
+        $locked = [];
+        foreach (array_keys($state->readOnly) as $name) {
+            $relation = $meta->relation((string) $name);
+            if ($relation === null || $meta->fieldByLogicalName((string) $name) !== null || !$relation->isManaged) {
+                continue;
+            }
+
+            $lockable = match ($relation->type) {
+                RelationType::HasMany => $relation->viaTable === null,
+                RelationType::ManyToMany => $relation->viaTable !== null,
+                RelationType::HasOne => true,
+                default => false,
+            };
+
+            if ($lockable) {
+                $locked[] = (string) $name;
+            }
+        }
+
+        return $locked;
     }
 
     /**
@@ -1154,7 +1283,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
      * for the write itself, this only ever needs to know whether access
      * exists at all.
      */
-    private function requireEditAccessToRow(string $entityType, string $id, UserContext $actor): void
+    /** @return array<string, mixed> La fila física del registro, ya autorizada */
+    private function requireEditAccessToRow(string $entityType, string $id, UserContext $actor): array
     {
         $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
@@ -1167,6 +1297,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         if ($this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Edit, $row) === []) {
             throw new AccessDeniedException($entityType, Action::Edit, $id);
         }
+
+        return $row;
     }
 
     /**

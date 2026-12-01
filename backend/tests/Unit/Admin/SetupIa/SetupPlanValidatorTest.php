@@ -415,6 +415,27 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame(['op1:V8'], self::keys($issues));
     }
 
+    public function testARelationCreatedByThePlanCanBeLockedWithTheReadOnlyEffectOnly(): void
+    {
+        $entity = ['op6', 'createEntity', ['name' => 'Pedido', 'table' => 'pedido']];
+        $relation = ['op7', 'createRelation', ['manyEntity' => 'Pedido', 'oneEntity' => 'Account', 'belongsToName' => 'cuenta', 'hasManyName' => 'pedidos', 'fkColumn' => 'cuenta_id']];
+
+        $issues = $this->validatePlan([...self::planWithStatusList(), $entity, $relation, ['op8', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'pedidos', 'effect' => 'readonly', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['abierto']],
+        ]]]]);
+        self::assertSame([], self::keys($issues), self::messages($issues));
+
+        $issues = $this->validatePlan([...self::planWithStatusList(), $entity, $relation, ['op8', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'pedidos', 'effect' => 'visible', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['abierto']],
+        ]]]]);
+        self::assertSame(['op8:V14'], self::keys($issues), 'una relación no se oculta ni se exige');
+
+        $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'pedidos', 'effect' => 'readonly', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['abierto']],
+        ]]]]);
+        self::assertSame(['op6:V14'], self::keys($issues), 'una relación que el plan no creó no existe todavía');
+    }
+
     public function testFieldDependenciesRejectValuesOutsideTheReferenceFieldsSet(): void
     {
         $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [

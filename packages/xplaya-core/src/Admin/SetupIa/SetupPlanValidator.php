@@ -514,8 +514,8 @@ final class SetupPlanValidator
         }
 
         $sim->addField($many, $sim->newField($belongsTo . 'Id', $fk, 'id', null, true));
-        $sim->addRelation($many, ['name' => $belongsTo, 'type' => 'belongsTo', 'target' => $one, 'viaTable' => null]);
-        $sim->addRelation($one, ['name' => $hasMany, 'type' => $oneToOne ? 'hasOne' : 'hasMany', 'target' => $many, 'viaTable' => null]);
+        $sim->addRelation($many, ['name' => $belongsTo, 'type' => 'belongsTo', 'target' => $one, 'viaTable' => null, 'managed' => true]);
+        $sim->addRelation($one, ['name' => $hasMany, 'type' => $oneToOne ? 'hasOne' : 'hasMany', 'target' => $many, 'viaTable' => null, 'managed' => true]);
     }
 
     private function createManyToMany(PlanOperation $op, SimulatedSchema $sim): void
@@ -547,8 +547,8 @@ final class SetupPlanValidator
             return;
         }
 
-        $sim->addRelation($a, ['name' => $nameA, 'type' => 'manyToMany', 'target' => $b, 'viaTable' => $via]);
-        $sim->addRelation($b, ['name' => $nameB, 'type' => 'manyToMany', 'target' => $a, 'viaTable' => $via]);
+        $sim->addRelation($a, ['name' => $nameA, 'type' => 'manyToMany', 'target' => $b, 'viaTable' => $via, 'managed' => true]);
+        $sim->addRelation($b, ['name' => $nameB, 'type' => 'manyToMany', 'target' => $a, 'viaTable' => $via, 'managed' => true]);
     }
 
     // ------------------------------------------------------------------- fórmulas
@@ -792,7 +792,8 @@ final class SetupPlanValidator
 
     /**
      * Dependencias entre campos: cada regla dice que el campo afectado solo
-     * se muestra, o solo es obligatorio, cuando el campo de referencia cumple
+     * se muestra, es obligatorio o queda de solo lectura (también unos
+     * registros relacionados), cuando el campo de referencia cumple
      * la condición. Lo que se puede comparar sale del campo de referencia en
      * este punto del plan (sus valores de lista, Sí/No, o solo vacío / con valor).
      */
@@ -814,16 +815,26 @@ final class SetupPlanValidator
             $targetName = is_string($rule['field'] ?? null) ? $rule['field'] : '';
             $controllerName = is_string($rule['whenField'] ?? null) ? $rule['whenField'] : '';
 
+            // El destino también puede ser una relación declarada (registros
+            // relacionados), solo con el efecto "readonly". Si el nombre es
+            // también el de un campo, manda el campo.
+            $targetIsRelation = $targetName !== '' && $sim->field($entity, $targetName) === null && $this->isLockableRelation($sim->relation($entity, $targetName));
+
             foreach (['field' => $targetName, 'whenField' => $controllerName] as $key => $name) {
-                if (($name === '' || $sim->field($entity, $name) === null) && !isset($this->poisonedMembers[$entity . '.' . $name])) {
+                $known = $sim->field($entity, $name) !== null || ($key === 'field' && $targetIsRelation);
+                if (($name === '' || !$known) && !isset($this->poisonedMembers[$entity . '.' . $name])) {
                     $this->fail($op, 'V14', sprintf('Regla %d: "%s" ("%s") no es un campo de "%s" en este punto del plan.', $n, $key, $name, $entity));
                 }
             }
 
-            $target = $sim->field($entity, $targetName);
+            $target = $targetIsRelation ? [] : $sim->field($entity, $targetName);
             $controller = $sim->field($entity, $controllerName);
             if ($target === null || $controller === null) {
                 continue;
+            }
+
+            if ($targetIsRelation && ($rule['effect'] ?? null) !== 'readonly') {
+                $this->fail($op, 'V14', sprintf('Regla %d: los registros relacionados "%s" solo admiten el efecto "readonly".', $n, $targetName));
             }
 
             if ($targetName === $controllerName) {
@@ -862,6 +873,27 @@ final class SetupPlanValidator
         foreach (array_keys($edges) as $field) {
             $visit($field);
         }
+    }
+
+    /**
+     * Una relación que una dependencia puede dejar de solo lectura: la
+     * declaró un administrador (o este plan) y se muestra como panel o campo
+     * del registro. Las hardcodeadas ya tienen su propia pantalla.
+     *
+     * @param array<string, mixed>|null $relation
+     */
+    private function isLockableRelation(?array $relation): bool
+    {
+        if ($relation === null || ($relation['managed'] ?? false) !== true) {
+            return false;
+        }
+
+        return match ($relation['type'] ?? '') {
+            'hasMany' => ($relation['viaTable'] ?? null) === null,
+            'manyToMany' => ($relation['viaTable'] ?? null) !== null,
+            'hasOne' => true,
+            default => false,
+        };
     }
 
     /**

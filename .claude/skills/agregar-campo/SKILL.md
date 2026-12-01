@@ -47,7 +47,7 @@ Valores de una lista (`enum`): `/admin/schema/entities/{Entidad}/fields/{campo}/
 
 ### Si el campo depende de otro (opcional)
 
-Para que el campo **se muestre**, sea **obligatorio** o quede de **solo lectura** solo cuando otro campo tenga cierto valor ("si el estado es Rechazado, aparece el motivo y es obligatorio"): botón **Dependencias** en `/admin/schema/entities/{Entidad}` (requiere `ROLE_ADMIN`), o `SchemaSynchronizer::setFieldDependencies()`. Solo se compara contra los valores posibles del campo de referencia: los valores de una lista, Sí/No, o "tiene valor / está vacío" para cualquier otro tipo. Un campo oculto no se guarda y nunca es obligatorio. Crea antes el campo y los valores de la lista que la regla nombra.
+Para que el campo **se muestre**, sea **obligatorio** o quede de **solo lectura** solo cuando otro campo tenga cierto valor ("si el estado es Rechazado, aparece el motivo y es obligatorio"): botón **Dependencias** en `/admin/schema/entities/{Entidad}` (requiere `ROLE_ADMIN`), o `SchemaSynchronizer::setFieldDependencies()`. Solo se compara contra los valores posibles del campo de referencia: los valores de una lista, Sí/No, o "tiene valor / está vacío" para cualquier otro tipo. Un campo oculto no se guarda y nunca es obligatorio. Crea antes el campo y los valores de la lista que la regla nombra. Con el efecto "Solo lectura" el destino también puede ser una relación del registro (registros relacionados): mientras se cumpla la condición no se pueden agregar, seleccionar, quitar ni modificar sus registros desde ese registro.
 
 ### Si el campo lo mantiene el sistema (solo lectura)
 

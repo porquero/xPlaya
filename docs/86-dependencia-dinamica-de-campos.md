@@ -4,7 +4,8 @@ Estado: **las cuatro fases implementadas** (fases 1 a 3 probadas en el navegador
 persistencia, formulario y detalle que reaccionan al valor de otro campo, y la
 pantalla "Dependencias" del administrador de esquema; la fase 4 sumó la
 operación `setFieldDependencies` del Setup IA, la skill `agregar-campo` y la
-fila de `CLAUDE.md`). Pedido de Cristian: que un campo se haga
+fila de `CLAUDE.md`). Después se sumó el efecto **solo lectura** (docs/87) y el
+bloqueo de **registros relacionados** (§12). Pedido de Cristian: que un campo se haga
 **visible** u **obligatorio** según el valor de otro, configurable por el
 administrador, y que lo que se compara pertenezca al conjunto posible del
 campo de referencia (si es una lista, solo contra los valores de esa lista).
@@ -262,8 +263,9 @@ nombrar los campos afectados (ya implementado en `deleteEnumValue()`).
 - Varias condiciones por regla con "Y"/"O" anidados.
 - Operadores de orden (`>`, `<`), "contiene" y comparación contra otro campo.
 - Referencia a un campo de otra entidad (a través de una relación).
-- Otros efectos (solo lectura, valor por defecto, filtrar las opciones de una
-  lista según otra). La tabla y los enums quedan preparados para sumarlos.
+- Otros efectos (valor por defecto, filtrar las opciones de una lista según
+  otra). El de solo lectura ya existe (docs/87). La tabla y los enums quedan
+  preparados para sumar más.
 - Importación masiva: no hay importación genérica todavía.
 
 ## 10. Fases y pruebas
@@ -302,3 +304,64 @@ autoservicio.
 - **Rendimiento:** la evaluación es sobre el registro en memoria y un puñado
   de reglas por entidad; el catálogo ya va en `cache.app`, así que no suma
   consultas por petición.
+
+## 12. Bloquear registros relacionados
+
+Estado: **implementado**. El efecto "solo lectura" (docs/87) cubre los campos del
+propio registro, pero el panel de registros relacionados de un padre ("Nuevo
+{hijo}", "Seleccionar registros relacionados", "Quitar", "Editar" en el modal)
+seguía disponible con el padre en un estado cerrado (pagado, aprobado, anulado).
+
+### 12.1 Qué cambia
+
+- `target_field` de `xplaya_field_dependency` acepta también el **nombre de una
+  relación** del padre. Sin cambio de esquema: ya era texto libre; solo se valida
+  en la aplicación.
+- Solo con el efecto `readonly`; la condición y los operadores no cambian y la
+  condición sigue mirando un campo del propio padre. Con otro efecto se rechaza.
+- Solo las relaciones que declaró un administrador (`RelationDefinition::$isManaged`):
+  panel de Uno a Muchos, Muchos a Muchos con tabla puente propia y el lado Uno a Uno
+  recíproco. Las hardcodeadas (equipos y roles de un usuario) ya tienen su propia
+  pantalla y se ignoran. Si el nombre existe como campo y como relación, manda el campo.
+- Al borrar la relación se borran las dependencias que la bloqueaban.
+
+### 12.2 Qué significa "bloqueada"
+
+Con la condición cumplida, desde el padre no se puede: agregar ("Nuevo {hijo}"),
+seleccionar (picker y vínculo de un existente), quitar (por fila, también en Muchos a
+Muchos) ni modificar (modal "Editar"). El panel sigue visible con su listado y los
+enlaces al detalle de cada hijo. También se oculta "Eliminar" del panel (solo UX).
+
+### 12.3 Cumplimiento en el servidor
+
+Un intento sobre una relación bloqueada se **rechaza con un error explícito**
+(`RelationLockedException`, 403 en las pantallas, 422 en la API); no se ignora en
+silencio, porque cada operación es una acción puntual y descartarla dejaría a la
+persona creyendo que se hizo. La comprobación vive en `DataAccess`, no en los
+controladores:
+
+- `attachManyToMany()` / `detachManyToMany()`.
+- `attachByForeignKey()` / `detachByForeignKey()` (nuevos; los controladores de
+  vincular y quitar ya no hacen el `update()` del hijo por su cuenta).
+- Alta y edición de un hijo con contexto de padre (`parentType`/`parentId`/
+  `parentRelation`): los controladores consultan `assertRelationUnlocked()`.
+- El actor Sistema queda exento, igual que con los campos.
+
+### 12.4 Interfaz
+
+`relatedSections()` entrega `locked` y `lockedBy` (campo, operador y valores de la
+regla que se cumple) por relación; con `locked` los permisos de agregar, seleccionar,
+quitar, editar y eliminar del panel salen en falso, así que la plantilla no pinta
+ni los botones ni sus modales, y muestra "Esta relación está bloqueada mientras ...".
+El estado se calcula al cargar la página; el servidor es el árbitro final. En la
+pantalla de administración, "Campo afectado" agrupa "Campos" y "Registros
+relacionados", y este último solo se habilita con el efecto "Solo lectura".
+
+### 12.5 Límites
+
+- **No bloquea la edición directa del hijo** (`/entities/{hijo}/{id}/edit`, la API
+  del hijo ni su borrado): la regla pertenece al padre y el hijo no la conoce. Cubrirlo
+  exigiría que una dependencia del hijo use un campo del padre como controlador
+  (por ejemplo `padre.estado`), un cambio mayor que se decidirá aparte.
+- Un solo nivel: el bloqueo no se propaga a los hijos de los hijos.
+- No es una regla de permisos: se suma a los permisos de rol, nunca los reemplaza.

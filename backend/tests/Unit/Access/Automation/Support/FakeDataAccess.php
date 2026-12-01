@@ -180,4 +180,23 @@ final class FakeDataAccess implements DataAccessInterface, NumericAdjusterInterf
     {
         throw new \LogicException('not used by the engine');
     }
+
+    public function attachByForeignKey(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
+    {
+        throw new \LogicException('not used by the engine');
+    }
+
+    public function detachByForeignKey(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
+    {
+        throw new \LogicException('not used by the engine');
+    }
+
+    public function lockedRelations(string $entityType, string $id, UserContext $actor): array
+    {
+        return [];
+    }
+
+    public function assertRelationUnlocked(string $entityType, string $id, string $relationName, UserContext $actor): void
+    {
+    }
 }

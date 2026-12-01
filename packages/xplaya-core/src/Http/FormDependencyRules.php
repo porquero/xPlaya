@@ -21,7 +21,14 @@ final class FormDependencyRules
     /** @return array<int, array{targetField: string, effect: string, controllerField: string, operator: string, values: array<int, string>}> */
     public static function of(EntityMeta $meta): array
     {
-        return array_map(static fn ($rule): array => $rule->toStoredArray(), $meta->fieldDependencies);
+        // Las reglas que apuntan a una relación (registros relacionados) no
+        // son del formulario: el detalle las aplica y el servidor las exige.
+        $fieldRules = array_filter(
+            $meta->fieldDependencies,
+            static fn ($rule): bool => $meta->fieldByLogicalName($rule->targetField) !== null,
+        );
+
+        return array_values(array_map(static fn ($rule): array => $rule->toStoredArray(), $fieldRules));
     }
 
     /**

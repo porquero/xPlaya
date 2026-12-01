@@ -34,6 +34,7 @@ use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\JunctionNaming;
 use Xplaya\Core\Access\Meta\LinkTemplate;
+use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
@@ -2050,6 +2051,10 @@ final class SchemaSynchronizer
 
         $this->relations->delete($relation['id']);
 
+        // Una dependencia que bloqueaba esta relación queda sin destino.
+        $this->dropDependenciesOf($relation['manyEntity'], $relation['belongsToName']);
+        $this->dropDependenciesOf($relation['oneEntity'], $relation['hasManyName']);
+
         $this->entities->invalidate();
     }
 
@@ -2175,19 +2180,30 @@ final class SchemaSynchronizer
         $targetName = (string) ($rule['targetField'] ?? '');
         $controllerName = (string) ($rule['controllerField'] ?? '');
 
-        $target = $meta->fieldByLogicalName($targetName)
-            ?? throw new \LogicException(sprintf('Campo desconocido en "%s": "%s".', $meta->name, $targetName));
+        $target = $meta->fieldByLogicalName($targetName);
+        // El destino también puede ser una relación declarada por un
+        // administrador (registros relacionados del padre). Si el nombre
+        // existe como campo y como relación, manda el campo.
+        $targetRelation = $target === null ? $this->lockableRelation($meta, $targetName) : null;
+        if ($target === null && $targetRelation === null) {
+            throw new \LogicException(sprintf('Campo desconocido en "%s": "%s".', $meta->name, $targetName));
+        }
+
         $controller = $meta->fieldByLogicalName($controllerName)
             ?? throw new \LogicException(sprintf('Campo desconocido en "%s": "%s".', $meta->name, $controllerName));
 
         foreach ([$target, $controller] as $field) {
-            if ($field->visibility !== FieldVisibility::Standard) {
+            if ($field !== null && $field->visibility !== FieldVisibility::Standard) {
                 throw new \LogicException(sprintf('El campo "%s" no admite dependencias (es de sistema, interno o está deprecado).', $field->logicalName));
             }
         }
 
-        if ($target->computed) {
+        if ($target !== null && $target->computed) {
             throw new \LogicException(sprintf('El campo "%s" lo calcula una fórmula: no puede depender de otro.', $targetName));
+        }
+
+        if ($targetRelation !== null && ($rule['effect'] ?? '') !== DependencyEffect::ReadOnly->value) {
+            throw new \LogicException(sprintf('Los registros relacionados "%s" solo se pueden dejar de solo lectura: no se pueden ocultar ni exigir.', $targetName));
         }
 
         if ($targetName === $controllerName) {
@@ -2217,6 +2233,30 @@ final class SchemaSynchronizer
             'operator' => $operator->value,
             'values' => $values,
         ];
+    }
+
+    /**
+     * La relación de $meta que una dependencia puede dejar de solo lectura:
+     * solo las que declaró un administrador (las hardcodeadas, como los
+     * equipos y roles de un usuario, ya tienen su propia pantalla) y que se
+     * muestran como panel o campo del padre (HasMany sin tabla puente,
+     * Muchos a Muchos con tabla puente propia, Uno a Uno por el lado recíproco).
+     */
+    private function lockableRelation(EntityMeta $meta, string $name): ?RelationDefinition
+    {
+        $relation = $meta->relation($name);
+        if ($relation === null || !$relation->isManaged) {
+            return null;
+        }
+
+        $lockable = match ($relation->type) {
+            RelationType::HasMany => $relation->viaTable === null,
+            RelationType::ManyToMany => $relation->viaTable !== null,
+            RelationType::HasOne => true,
+            default => false,
+        };
+
+        return $lockable ? $relation : null;
     }
 
     /** @param array<int, string> $values */

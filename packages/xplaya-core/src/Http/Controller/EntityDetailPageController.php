@@ -16,6 +16,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\DateDisplayFormat;
 use Xplaya\Core\Access\Meta\DatePrecision;
+use Xplaya\Core\Access\Meta\DependencyEffect;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
@@ -28,6 +29,7 @@ use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Access\FieldDependencyEvaluator;
+use Xplaya\Core\Http\FormDependencyRules;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
@@ -95,7 +97,7 @@ final class EntityDetailPageController
             'canEdit' => $editableFields !== [],
             'canDelete' => $this->dataAccess->isDeletable($type, $id, $actor),
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
-            'relatedSections' => $this->relatedSections($meta, $type, $id, $actor),
+            'relatedSections' => $this->relatedSections($meta, $type, $id, $actor, $row),
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'numberFields' => NumberFields::of($meta),
@@ -349,6 +351,7 @@ final class EntityDetailPageController
     private function oneToOneFields(EntityMeta $meta, string $type, string $id, UserContext $actor): array
     {
         $fields = [];
+        $lockedRelations = $this->dataAccess->lockedRelations($type, $id, $actor);
 
         foreach ($meta->relations as $relation) {
             if ($relation->type !== RelationType::HasOne) {
@@ -382,6 +385,7 @@ final class EntityDetailPageController
 
             $fields[] = [
                 'name' => $relation->name,
+                'locked' => in_array($relation->name, $lockedRelations, true),
                 'targetEntity' => $relation->targetEntity,
                 'label' => $label,
                 'id' => $label === null ? null : $targetId,
@@ -613,9 +617,10 @@ final class EntityDetailPageController
      *
      * @return array<int, array{name: string, targetEntity: string, columns: array<int, string>, rows: array<int, array{id: string, cells: array<int, string>}>, total: int, canCreateChild: bool, canEditChild: bool, canDetach: bool, canDeleteChild: bool, showCreateButton: bool, showAttachButton: bool}>
      */
-    private function relatedSections(EntityMeta $meta, string $type, string $id, UserContext $actor): array
+    private function relatedSections(EntityMeta $meta, string $type, string $id, UserContext $actor, array $row): array
     {
         $sections = [];
+        $lockedRelations = $this->dataAccess->lockedRelations($type, $id, $actor);
 
         foreach ($meta->relations as $relation) {
             $isForeignKeyHasMany = $relation->type === RelationType::HasMany && $relation->viaTable === null;
@@ -671,8 +676,16 @@ final class EntityDetailPageController
                 $result->rows,
             );
 
+            // Una dependencia del padre puede dejar esta relación de solo
+            // lectura según su estado: el panel sigue visible, pero sin
+            // agregar, seleccionar, quitar ni modificar. Solo UX: el
+            // servidor lo exige igual (DataAccess::assertRelationUnlocked()).
+            $locked = in_array($relation->name, $lockedRelations, true);
+
             $sections[] = [
                 'name' => $relation->name,
+                'locked' => $locked,
+                'lockedBy' => $locked ? $this->lockCondition($meta, $relation->name, $row, $actor) : null,
                 'targetEntity' => $relation->targetEntity,
                 'columns' => $columns,
                 // Pedido de Cristian, con capturas: ancho explícito por
@@ -693,7 +706,7 @@ final class EntityDetailPageController
                 // mismo criterio "revelar lo minimo" que canCreate en
                 // EntityListPageController) - un rol de solo lectura sobre
                 // el hijo no ve el boton.
-                'canCreateChild' => $isForeignKeyHasMany && $this->dataAccess->creatableFieldNames($relation->targetEntity, $actor) !== [],
+                'canCreateChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->creatableFieldNames($relation->targetEntity, $actor) !== [],
                 // B041: "Editar" en modal por fila - mismo caso FK que
                 // canCreateChild de arriba (editar un hijo en un modal
                 // embebido necesita el mismo contexto de padre/relación
@@ -704,14 +717,14 @@ final class EntityDetailPageController
                 // el formulario en solo lectura (mismo comportamiento que
                 // la pantalla de edición de página completa) - el enforcement
                 // real sigue siendo DataAccess::update().
-                'canEditChild' => $isForeignKeyHasMany && $this->dataAccess->canEditAny($relation->targetEntity, $actor),
+                'canEditChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->canEditAny($relation->targetEntity, $actor),
                 // Relacionar / quitar: en el caso FK edita el campo de
                 // relación del hijo (permiso de edición sobre el hijo); en
                 // Muchos a Muchos edita este registro. Solo UX: el servidor
                 // sigue decidiendo.
-                'canChangeLinks' => $isForeignKeyHasMany
+                'canChangeLinks' => !$locked && ($isForeignKeyHasMany
                     ? $this->dataAccess->canEditAny($relation->targetEntity, $actor)
-                    : $this->dataAccess->editableFieldNames($type, $id, $actor) !== [],
+                    : $this->dataAccess->editableFieldNames($type, $id, $actor) !== []),
                 // B048, pedido de Cristian: "los botones ... son opcionales
                 // segun contexto del proceso y relacion padre-hijo" - esto
                 // es "mostrar el botón a este actor si nada más lo impide"
@@ -732,13 +745,50 @@ final class EntityDetailPageController
                 // siempre falla, así que el botón no se ofrece y, con
                 // permiso de borrado sobre el hijo, se ofrece "Eliminar".
                 'canDetach' => $isManagedManyToMany || !$this->reciprocalFkIsRequired($targetMeta, $relation, $type),
-                'canDeleteChild' => $isForeignKeyHasMany && $this->dataAccess->canDeleteAny($relation->targetEntity, $actor),
+                'canDeleteChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->canDeleteAny($relation->targetEntity, $actor),
                 'showCreateButton' => $relation->effectiveShowCreateButton($targetMeta->layout->smallListShowCreateButton ?? true),
                 'showAttachButton' => $relation->effectiveShowAttachButton($targetMeta->layout->smallListShowAttachButton ?? true),
             ];
         }
 
         return $sections;
+    }
+
+    /**
+     * Qué condición mantiene bloqueada una relación, para el aviso del
+     * panel: la primera regla de solo lectura de esa relación que se cumple
+     * con este registro. Etiquetas y valores se resuelven en la plantilla.
+     *
+     * @param array<string, mixed> $row
+     * @return array{field: string, operator: string, values: array<int, string>}|null
+     */
+    private function lockCondition(EntityMeta $meta, string $relationName, array $row, UserContext $actor): ?array
+    {
+        foreach ($meta->fieldDependencies as $rule) {
+            if ($rule->targetField !== $relationName || $rule->effect !== DependencyEffect::ReadOnly) {
+                continue;
+            }
+
+            if ($this->dependencyEvaluator->evaluate([$rule], $row)->isReadOnly($relationName)) {
+                return [
+                    'field' => $rule->controllerField,
+                    'operator' => $rule->operator->value,
+                    'values' => FormDependencyRules::valueLabels($meta, $rule->controllerField, $rule->values, function (string $entity, string $targetId) use ($actor): ?string {
+                        try {
+                            $found = $this->dataAccess->find($entity, $targetId, $actor);
+
+                            return $found === null || !$this->entities->has($entity)
+                                ? null
+                                : RecordLabel::of($this->entities->get($entity), $found, $targetId);
+                        } catch (AccessException) {
+                            return null;
+                        }
+                    }),
+                ];
+            }
+        }
+
+        return null;
     }
 
     /** Whether the child's foreign-key field pointing back at $parentType cannot be left empty. */

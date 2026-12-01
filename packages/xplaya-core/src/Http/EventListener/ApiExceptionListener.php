@@ -17,6 +17,7 @@ use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
 use Xplaya\Core\Access\Exception\AutomationRuleException;
 use Xplaya\Core\Access\Exception\ProtectedRecordException;
+use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
@@ -75,6 +76,7 @@ final class ApiExceptionListener implements EventSubscriberInterface
             $e instanceof InvalidEnumValueException,
             $e instanceof RequiredFieldMissingException,
             $e instanceof ConditionalRequiredFieldException,
+            $e instanceof RelationLockedException,
             // An atomic rule failed: the save was undone with it.
             $e instanceof AutomationRuleException => 422,
             $e instanceof \JsonException => 400,

@@ -18,7 +18,6 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
-use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Security\UserContextFactory;
 
@@ -92,8 +91,7 @@ final class EntityRelationDetachController
             if ($isManagedManyToMany) {
                 $this->dataAccess->detachManyToMany($type, $id, $relationName, $targetId, $actor);
             } else {
-                $fkField = $this->reciprocalFkField($this->entities->get($relation->targetEntity), $type);
-                $this->dataAccess->update($relation->targetEntity, $targetId, [$fkField => null], $actor);
+                $this->dataAccess->detachByForeignKey($type, $id, $relationName, $targetId, $actor);
             }
             $request->getSession()->getFlashBag()->add('success', 'Relación quitada.');
         } catch (AccessException $e) {
@@ -101,21 +99,5 @@ final class EntityRelationDetachController
         }
 
         return $back;
-    }
-
-    /** Same as EntityRelationAttachController::reciprocalFkField() - see there for why it stays a small duplicated helper. */
-    private function reciprocalFkField(EntityMeta $targetMeta, string $sourceEntityType): string
-    {
-        foreach ($targetMeta->relations as $candidate) {
-            if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $sourceEntityType) {
-                return $candidate->name . 'Id';
-            }
-        }
-
-        throw new \LogicException(sprintf(
-            '"%s" has no BelongsTo relation pointing back at "%s".',
-            $targetMeta->name,
-            $sourceEntityType,
-        ));
     }
 }

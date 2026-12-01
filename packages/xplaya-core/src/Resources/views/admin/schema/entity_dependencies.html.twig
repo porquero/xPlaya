@@ -24,6 +24,11 @@
         otro campo tenga cierto valor. Solo se puede comparar contra los valores posibles del campo de
         referencia: si es una lista, contra los valores de esa lista; si es Sí/No, contra Sí o No; para
         cualquier otro tipo, solo si tiene o no valor. Un campo de solo lectura se ve pero no se puede modificar (las reglas automáticas y las fórmulas sí lo escriben). Un campo oculto no se guarda y nunca es obligatorio.
+        {% if relationTargets is not empty %}
+            También puedes dejar de solo lectura unos <strong>registros relacionados</strong>: mientras se cumpla la condición,
+            desde este registro no se podrán agregar, seleccionar, quitar ni modificar sus registros (el panel se sigue viendo).
+            No bloquea la edición directa de cada registro relacionado desde su propia pantalla.
+        {% endif %}
     </p>
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_dependencies', { entity: meta.name }) }}" id="admin-form"
@@ -34,7 +39,7 @@
         <div class="card">
             <div class="card-body" id="dependency-rules">
                 {% for rule in rules %}
-                    {% include '@XplayaCore/admin/schema/_dependency_row.html.twig' with { index: loop.index0, rule: rule, targets: targets, candidates: candidates } only %}
+                    {% include '@XplayaCore/admin/schema/_dependency_row.html.twig' with { index: loop.index0, rule: rule, targets: targets, relationTargets: relationTargets, candidates: candidates } only %}
                 {% endfor %}
                 <p class="text-secondary mb-0 {% if rules|length > 0 %}d-none{% endif %}" id="dependency-empty">
                     Esta entidad todavía no tiene dependencias. Usa "Agregar regla" para crear la primera.
@@ -50,7 +55,7 @@
     </form>
 
     <template id="dependency-row-template">
-        {% include '@XplayaCore/admin/schema/_dependency_row.html.twig' with { index: '__INDEX__', rule: { effect: 'visible', targetField: '', controllerField: '', operator: '', values: [] }, targets: targets, candidates: candidates } only %}
+        {% include '@XplayaCore/admin/schema/_dependency_row.html.twig' with { index: '__INDEX__', rule: { effect: 'visible', targetField: '', controllerField: '', operator: '', values: [] }, targets: targets, relationTargets: relationTargets, candidates: candidates } only %}
     </template>
 
     <script>
@@ -138,7 +143,21 @@
                 });
             }
 
+            // Los registros relacionados solo admiten "Solo lectura": con otro efecto se desactivan.
+            function syncTargets(row) {
+                var group = row.querySelector('.dependency-relation-targets');
+                if (!group) { return; }
+                var readonly = row.querySelector('.dependency-effect').value === 'readonly';
+                group.disabled = !readonly;
+                var target = row.querySelector('.dependency-target');
+                if (!readonly && target.selectedOptions.length && target.selectedOptions[0].parentNode === group) {
+                    target.value = '';
+                }
+            }
+
             function wire(row) {
+                syncTargets(row);
+                row.querySelector('.dependency-effect').addEventListener('change', function () { syncTargets(row); });
                 row.querySelector('.dependency-controller').addEventListener('change', function () { refresh(row, null, []); });
                 row.querySelector('.dependency-operator').addEventListener('change', function () {
                     var controller = byName[row.querySelector('.dependency-controller').value];

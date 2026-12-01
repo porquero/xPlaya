@@ -25,6 +25,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\HumanUserGatewayInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
+use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
@@ -103,7 +104,16 @@ final class EntityCreatePageController
         // Se resuelve UNA sola vez, antes de distinguir GET/POST, porque
         // las tres ramas de abajo lo necesitan.
         $parentContext = $this->parentContext($request, $meta, $actor);
-        $lockedFields = $parentContext !== null ? [$parentContext['fkField']] : [];
+        if ($parentContext !== null) {
+            // Una dependencia del padre puede dejar esta relación de solo
+            // lectura según su estado: se rechaza de forma explícita.
+            try {
+                $this->dataAccess->assertRelationUnlocked($parentContext['type'], $parentContext['id'], $parentContext['relation'], $actor);
+            } catch (RelationLockedException $e) {
+                throw new AccessDeniedException($e->getMessage(), $e);
+            }
+        }
+        $lockedFields =$parentContext !== null ? [$parentContext['fkField']] : [];
 
         // Alta embebida desde el selector de un campo de registro foráneo
         // (botón "Crear nuevo" del modal): corre en un iframe, igual que el

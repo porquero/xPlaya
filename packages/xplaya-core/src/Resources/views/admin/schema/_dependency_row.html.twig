@@ -5,7 +5,7 @@
     <div class="row g-2 align-items-end">
         <div class="col-sm-6 col-xl-2">
             <label class="form-label">Efecto</label>
-            <select class="form-select" name="rules[{{ index }}][effect]">
+            <select class="form-select dependency-effect" name="rules[{{ index }}][effect]">
                 <option value="visible" {% if rule.effect == 'visible' %}selected{% endif %}>Mostrar</option>
                 <option value="required" {% if rule.effect == 'required' %}selected{% endif %}>Obligatorio</option>
                 <option value="readonly" {% if rule.effect == 'readonly' %}selected{% endif %}>Solo lectura</option>
@@ -13,11 +13,21 @@
         </div>
         <div class="col-sm-6 col-xl-3">
             <label class="form-label">Campo afectado</label>
-            <select class="form-select" name="rules[{{ index }}][targetField]">
+            <select class="form-select dependency-target" name="rules[{{ index }}][targetField]">
                 <option value="">— Elige un campo —</option>
+                {% if relationTargets is not empty %}<optgroup label="Campos">{% endif %}
                 {% for target in targets %}
                     <option value="{{ target.name }}" {% if rule.targetField == target.name %}selected{% endif %}>{{ target.label }}</option>
                 {% endfor %}
+                {% if relationTargets is not empty %}
+                    </optgroup>
+                    {# Registros relacionados: solo con el efecto "Solo lectura". Bloquearlos impide agregar, seleccionar, quitar y modificar sus registros desde este registro. #}
+                    <optgroup label="Registros relacionados" class="dependency-relation-targets">
+                        {% for target in relationTargets %}
+                            <option value="{{ target.name }}" {% if rule.targetField == target.name %}selected{% endif %}>{{ target.label }}</option>
+                        {% endfor %}
+                    </optgroup>
+                {% endif %}
             </select>
         </div>
         <div class="col-sm-6 col-xl-3">
