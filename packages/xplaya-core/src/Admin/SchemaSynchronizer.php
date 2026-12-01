@@ -1720,12 +1720,56 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Cambia o quita el patrón de validación de un campo de texto en
+     * cualquier momento. Solo vale para lo que se guarde de ahí en
+     * adelante: los registros ya guardados no se revisan. Se rechaza un
+     * patrón que no compile como expresión regular, más de 255 caracteres
+     * o un campo que no sea de texto.
+     */
+    public function setFieldValidationPattern(string $entityName, string $logicalName, ?string $pattern): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $field = $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+
+        if ($field['deprecated']) {
+            throw new \LogicException(sprintf('Field "%s" on "%s" is deprecated - it cannot be edited.', $logicalName, $entityName));
+        }
+
+        $pattern = $pattern === null ? null : trim($pattern);
+        if ($pattern === '') {
+            $pattern = null;
+        }
+
+        if ($pattern !== null) {
+            if (!in_array(FieldType::from($field['type']), [FieldType::String, FieldType::Text], true)) {
+                throw new \InvalidArgumentException('El patrón de validación solo aplica a campos de tipo "Texto corto" o "Texto largo".');
+            }
+
+            if (mb_strlen($pattern) > 255) {
+                throw new \InvalidArgumentException('El patrón de validación no puede superar los 255 caracteres.');
+            }
+
+            if (@preg_match('#' . $pattern . '#u', '') === false) {
+                throw new \InvalidArgumentException('El patrón de validación no es una expresión regular válida.');
+            }
+        }
+
+        if ($pattern !== $field['validationPattern']) {
+            $this->schema->updateFieldValidationPattern($field['id'], $pattern);
+            $this->entities->invalidate();
+        }
+    }
+
+    /**
      * Read-only lookup for the edit-field form - the only place
      * a field's raw default_value needs to reach outside this class,
      * since EntityMeta/FieldDefinition never carries it (nothing in the
      * engine reads it back - see FieldDefinition's docblock).
      *
-     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, helpText: ?string}
+     * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, helpText: ?string, validationPattern: ?string}
      */
     public function findFieldForEdit(string $entityName, string $logicalName): array
     {

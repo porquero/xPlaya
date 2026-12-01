@@ -38,7 +38,7 @@ un `Enum`, no solo texto. `Admin\SchemaSynchronizer::addField()` no le
 aplica ningún `if ($type !== ...)` — el único chequeo es el largo máximo.
 
 **Editable después de creado el campo** — a diferencia de
-`$linkTemplate`/`$validationPattern` (regla 11, congelados para siempre),
+`$linkTemplate` (regla 11, congelado para siempre; el patrón de validación ya se puede editar, ver docs/68),
 el texto de ayuda es metadata puramente cosmética, sin ninguna implicancia
 de esquema/datos que justifique congelarla: `field_edit.html.twig`
 ("Editar campo") lo ofrece como un campo más, y

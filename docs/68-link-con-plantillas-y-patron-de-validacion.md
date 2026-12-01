@@ -205,3 +205,7 @@ real — no se pudieron correr desde este lado del puente, solo `php -l`):
   para cada plantilla (incluido `wa.me/` para WhatsApp), y que guardar un
   valor que no matchea el patrón de validación de un campo lo rechaza con
   un mensaje que no expone la expresión regular.
+
+## Ajuste posterior: el patrón de validación se puede editar
+
+Pedido: el patrón de validación (por ejemplo el formato de un RUT) se definía solo al crear el campo y no se podía ver ni cambiar después. Ahora "Editar campo" lo muestra, para campos de texto corto y largo, y permite cambiarlo o quitarlo cuando se quiera (`Admin/SchemaSynchronizer::setFieldValidationPattern()`, mismas validaciones que al crear: compila como expresión regular, máximo 255 caracteres, solo texto). Es metadata pura, sin cambio de esquema ni migración. Vale para lo que se guarde de ahí en adelante: los registros ya guardados no se revisan. La plantilla del Link sigue congelada tras crear el campo.

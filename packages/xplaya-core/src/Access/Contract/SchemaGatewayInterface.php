@@ -108,7 +108,7 @@ interface SchemaGatewayInterface
     /** Whether a SOFT-DELETED field_definition row already holds this logical name - the unique key covers deleted rows too, so such a name can never be inserted again. */
     public function deletedFieldExists(string $entityDefinitionId, string $logicalName): bool;
 
-    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string, helpText: ?string, defaultExpression: ?string, readOnly: bool}|null */
+    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string, helpText: ?string, defaultExpression: ?string, readOnly: bool, validationPattern: ?string}|null */
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array;
 
     /** @return array<int, string> Logical names of every non-deleted field_definition row for this entity - the schema-managed fields editField()/deleteField() can act on, as opposed to a field hardcoded in a *Definition class or a system column, neither of which ever has a field_definition row. */
@@ -227,6 +227,13 @@ interface SchemaGatewayInterface
      * ALTER TABLE.
      */
     public function updateFieldDefaultExpression(string $id, ?string $expression): void;
+
+    /**
+     * Escribe el patrón de validación (expresión regular sin delimitadores)
+     * de un campo de texto; null lo quita. Metadata pura: nunca corre ALTER
+     * TABLE ni revisa los datos ya guardados.
+     */
+    public function updateFieldValidationPattern(string $id, ?string $pattern): void;
 
     /**
      * Marca o desmarca un campo como "solo lectura" para las personas y las

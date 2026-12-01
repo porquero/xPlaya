@@ -54,6 +54,14 @@
                     <small class="form-hint">Si lo completas, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier tipo de campo. A diferencia del resto de este formulario, esto no toca ninguna columna ni valida datos ya guardados.</small>
                 </div>
 
+                {% if current.type in ['string', 'text'] %}
+                    <div class="mb-3">
+                        <label for="field-validationPattern" class="form-label">Patrón de validación (opcional)</label>
+                        <input type="text" id="field-validationPattern" name="validationPattern" class="form-control font-monospace" maxlength="255" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">
+                        <small class="form-hint">Una expresión regular (sin delimitadores) que debe cumplir lo que se escriba en este campo. Vale para lo que se guarde de ahora en adelante: los registros que ya existen no se revisan. Déjalo vacío para quitarlo.</small>
+                    </div>
+                {% endif %}
+
                 <div class="mb-3">
                     <label for="field-defaultExpression" class="form-label">Valor por defecto calculado (opcional)</label>
                     <textarea id="field-defaultExpression" name="defaultExpression" class="form-control font-monospace" rows="2" maxlength="500" placeholder="lookup('Proyecto', {assignedUserId: currentUser(), estado: 'activo'})">{{ values.defaultExpression }}</textarea>

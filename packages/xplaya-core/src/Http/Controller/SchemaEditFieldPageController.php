@@ -100,6 +100,7 @@ final class SchemaEditFieldPageController
             'helpText' => trim((string) $request->request->get('helpText', '')),
             'defaultExpression' => trim((string) $request->request->get('defaultExpression', '')),
             'readOnly' => $request->request->has('readOnly'),
+            'validationPattern' => trim((string) $request->request->get('validationPattern', '')),
         ];
 
         try {
@@ -132,6 +133,14 @@ final class SchemaEditFieldPageController
 
             $this->synchronizer->setFieldReadOnly($entity, $field, $values['readOnly']);
 
+            if (in_array($current['type'], ['string', 'text'], true)) {
+                $this->synchronizer->setFieldValidationPattern(
+                    $entity,
+                    $field,
+                    $values['validationPattern'] === '' ? null : $values['validationPattern'],
+                );
+            }
+
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException|\InvalidArgumentException $e) {
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_edit.html.twig', [
@@ -151,7 +160,7 @@ final class SchemaEditFieldPageController
      * ya regía para 'notNull' antes de que "Requerido" lo reemplazara).
      *
      * @param array{defaultValue: ?string, isPersonalData: bool, required: bool, requiredDefault: ?string, helpText: ?string, defaultExpression: ?string, ...} $current
-     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string, defaultExpression: string, readOnly: bool}
+     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string, defaultExpression: string, readOnly: bool, validationPattern: string}
      */
     private function valuesFromCurrent(array $current): array
     {
@@ -163,6 +172,7 @@ final class SchemaEditFieldPageController
             'helpText' => (string) ($current['helpText'] ?? ''),
             'defaultExpression' => (string) ($current['defaultExpression'] ?? ''),
             'readOnly' => (bool) ($current['readOnly'] ?? false),
+            'validationPattern' => (string) ($current['validationPattern'] ?? ''),
         ];
     }
 }

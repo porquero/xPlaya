@@ -2750,6 +2750,50 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame('^[A-Z]{2}\d{6}$', $field->validationPattern);
     }
 
+    public function test_the_validation_pattern_can_be_changed_and_removed_after_the_field_exists(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'code', 'code', FieldType::String, nullable: true);
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+
+        $this->synchronizer->setFieldValidationPattern('Vendor', 'code', '^\d{7,8}-[\dkK]$');
+        self::assertSame('^\d{7,8}-[\dkK]$', $this->entities->get('Vendor')->fieldByLogicalName('code')?->validationPattern);
+
+        try {
+            $this->dataAccess->create('Vendor', ['code' => 'no-es-un-rut'], $camila);
+            self::fail('Se esperaba InvalidFieldPatternException.');
+        } catch (\Xplaya\Core\Access\Exception\InvalidFieldPatternException) {
+            // esperado
+        }
+        $this->dataAccess->create('Vendor', ['code' => '12345678-k'], $camila);
+
+        $this->synchronizer->setFieldValidationPattern('Vendor', 'code', '');
+        self::assertNull($this->entities->get('Vendor')->fieldByLogicalName('code')?->validationPattern);
+        $this->dataAccess->create('Vendor', ['code' => 'ya-no-se-valida'], $camila);
+    }
+
+    public function test_an_invalid_validation_pattern_is_rejected_when_editing(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'code', 'code', FieldType::String, nullable: true, validationPattern: '^a$');
+
+        try {
+            $this->synchronizer->setFieldValidationPattern('Vendor', 'code', '[unclosed');
+            self::fail('Se esperaba InvalidArgumentException.');
+        } catch (\InvalidArgumentException) {
+            self::assertSame('^a$', $this->entities->get('Vendor')->fieldByLogicalName('code')?->validationPattern, 'un patrón inválido no pisa el anterior');
+        }
+    }
+
+    public function test_a_validation_pattern_cannot_be_set_on_a_non_text_field_when_editing(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'age', 'age', FieldType::Int, nullable: true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->setFieldValidationPattern('Vendor', 'age', '^\d+$');
+    }
+
     /**
      * El punto de todo lo anterior: el rechazo llega también por el camino
      * real de guardado (DataAccess::create() -> Access\RowMapper::
@@ -2841,8 +2885,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     /**
-     * A diferencia de $linkTemplate/$validationPattern (regla 11, congelados
-     * para siempre), el texto de ayuda es metadata cosmetica pura - SI se
+     * A diferencia de $linkTemplate (regla 11, congelado para siempre), el
+     * texto de ayuda es metadata cosmetica pura - SI se
      * puede cambiar despues de creado el campo, via editField().
      */
     public function test_editing_a_field_updates_its_help_text(): void
