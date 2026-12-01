@@ -16,4 +16,11 @@ enum DependencyEffect: string
 
     /** El campo exige un valor cuando se cumple la condición. */
     case Required = 'required';
+
+    /**
+     * El campo se muestra pero no se puede modificar cuando se cumple la
+     * condición. Lo escribe el sistema (fórmulas, reglas automáticas), no la
+     * persona ni una integración externa.
+     */
+    case ReadOnly = 'readonly';
 }

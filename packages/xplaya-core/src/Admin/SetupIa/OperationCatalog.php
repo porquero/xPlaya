@@ -51,6 +51,10 @@ final class OperationCatalog
             'required' => ['entity' => 'string', 'field' => 'string', 'required' => 'bool'],
             'optional' => ['requiredDefault' => 'string'],
         ],
+        'setFieldReadOnly' => [
+            'required' => ['entity' => 'string', 'field' => 'string', 'readOnly' => 'bool'],
+            'optional' => [],
+        ],
         'setFieldDefaultExpression' => [
             'required' => ['entity' => 'string', 'field' => 'string', 'expression' => 'string'],
             'optional' => [],

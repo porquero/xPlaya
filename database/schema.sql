@@ -372,6 +372,10 @@ CREATE TABLE xplaya_field_definition (
     -- buscar otro registro con lookup() y usar currentUser()); editable en
     -- cualquier momento. Sin CHECK ni FK a proposito, misma regla 8.
     default_expression    VARCHAR(500) NULL,
+    -- Campo de solo lectura para las personas y las integraciones externas: el
+    -- formulario no lo deja editar y un guardado externo que lo escriba se
+    -- rechaza. El sistema (formulas y reglas automaticas) si lo escribe.
+    read_only             TINYINT(1)   NOT NULL DEFAULT 0,
     -- B045: granularidad de un campo field_type = 'date' (Access\Meta\
     -- DatePrecision: 'full'/'month'), NULL en cualquier otro tipo y
     -- tambien en un Date sembrado antes de B045 - cada consumidor lo trata

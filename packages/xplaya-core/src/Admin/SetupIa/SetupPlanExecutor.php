@@ -161,6 +161,10 @@ final class SetupPlanExecutor
                 $this->schema->setFieldRequired($op->string('entity'), $op->string('field'), $this->bool($a, 'required', false), $this->text($a, 'requiredDefault'));
                 break;
 
+            case 'setFieldReadOnly':
+                $this->schema->setFieldReadOnly($op->string('entity'), $op->string('field'), $this->bool($a, 'readOnly', false));
+                break;
+
             case 'setFieldDefaultExpression':
                 $this->schema->setFieldDefaultExpression($op->string('entity'), $op->string('field'), $op->string('expression'));
                 break;
@@ -329,6 +333,7 @@ final class SetupPlanExecutor
             'addEnumValue' => sprintf('Valor "%s" agregado a "%s.%s".', $s('value'), $s('entity'), $s('field')),
             'setFieldEnumSource' => sprintf('"%s.%s" ahora toma sus valores de "%s".', $s('entity'), $s('field'), $s('sourceEntity')),
             'setFieldRequired' => sprintf('Obligatoriedad de "%s.%s" actualizada.', $s('entity'), $s('field')),
+            'setFieldReadOnly' => sprintf('Solo lectura de "%s.%s" actualizado.', $s('entity'), $s('field')),
             'setFieldDefaultExpression' => sprintf('Valor por defecto de "%s.%s" definido.', $s('entity'), $s('field')),
             'setFieldDependencies' => sprintf('Dependencias entre campos de "%s" guardadas.', $s('entity')),
             'createRelation', 'createOneToOneRelation' => sprintf('Relación "%s" entre "%s" y "%s" creada.', $s('belongsToName'), $s('manyEntity'), $s('oneEntity')),

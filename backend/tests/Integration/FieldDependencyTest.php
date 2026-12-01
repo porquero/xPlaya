@@ -319,4 +319,89 @@ final class FieldDependencyTest extends KernelTestCase
 
         self::assertCount(2, $this->synchronizer->enumValuesForField('Claim', 'status'));
     }
+
+    /** @return array<int, array<string, mixed>> */
+    private function readOnlyRule(): array
+    {
+        return [['targetField' => 'priority', 'effect' => 'readonly', 'controllerField' => 'status', 'operator' => 'equals', 'values' => ['closed']]];
+    }
+
+    public function test_a_field_read_only_by_dependency_ignores_what_a_person_sends(): void
+    {
+        $this->synchronizer->setFieldDependencies('Claim', $this->readOnlyRule());
+
+        $id = $this->dataAccess->create('Claim', ['status' => 'open', 'priority' => 'alta'], $this->camila());
+        self::assertSame('alta', $this->dataAccess->find('Claim', $id, $this->camila())['priority'], 'con el estado abierto el campo se puede escribir');
+
+        // Cierra el reclamo y, en el mismo guardado, intenta cambiar la prioridad: queda de solo lectura.
+        $this->dataAccess->update('Claim', $id, ['status' => 'closed', 'priority' => 'baja'], $this->camila());
+        $row = $this->dataAccess->find('Claim', $id, $this->camila());
+        self::assertSame('closed', $row['status']);
+        self::assertSame('alta', $row['priority'], 'el valor enviado se ignora mientras el campo es de solo lectura');
+
+        $this->dataAccess->update('Claim', $id, ['priority' => 'media'], $this->camila());
+        self::assertSame('alta', $this->dataAccess->find('Claim', $id, $this->camila())['priority']);
+
+        $noWrite = $this->dataAccess->create('Claim', ['status' => 'closed', 'priority' => 'x'], $this->camila());
+        self::assertNull($this->dataAccess->find('Claim', $noWrite, $this->camila())['priority'], 'tampoco se escribe al crear');
+    }
+
+    public function test_the_system_actor_can_still_write_a_field_read_only_by_dependency(): void
+    {
+        $this->synchronizer->setFieldDependencies('Claim', $this->readOnlyRule());
+        $id = $this->dataAccess->create('Claim', ['status' => 'closed'], $this->camila());
+
+        $system = self::getContainer()->get(\Xplaya\Core\Access\Contract\SystemActorProviderInterface::class)->actor();
+        $this->dataAccess->update('Claim', $id, ['priority' => 'sistema'], $system);
+
+        self::assertSame('sistema', $this->dataAccess->find('Claim', $id, $this->camila())['priority']);
+    }
+
+    public function test_a_required_field_that_is_read_only_at_the_same_time_is_not_demanded(): void
+    {
+        $this->synchronizer->setFieldDependencies('Claim', [
+            ['targetField' => 'priority', 'effect' => 'required', 'controllerField' => 'status', 'operator' => 'equals', 'values' => ['closed']],
+            ['targetField' => 'priority', 'effect' => 'readonly', 'controllerField' => 'status', 'operator' => 'equals', 'values' => ['closed']],
+        ]);
+
+        $id = $this->dataAccess->create('Claim', ['status' => 'closed'], $this->camila());
+
+        self::assertNotSame('', $id, 'no se puede exigir lo que la persona no puede escribir');
+    }
+
+    public function test_a_field_marked_read_only_cannot_be_written_by_people_but_can_by_the_system(): void
+    {
+        $this->synchronizer->setFieldReadOnly('Claim', 'priority', true);
+
+        self::assertNotContains('priority', $this->dataAccess->creatableFieldNames('Claim', $this->camila()));
+        self::assertTrue($this->entities->get('Claim')->fieldByLogicalName('priority')?->readOnly);
+
+        try {
+            $this->dataAccess->create('Claim', ['status' => 'open', 'priority' => 'alta'], $this->camila());
+            self::fail('Se esperaba un rechazo por campo de solo lectura.');
+        } catch (\Xplaya\Core\Access\Exception\FieldNotAllowedException) {
+            self::assertTrue(true);
+        }
+
+        $id = $this->dataAccess->create('Claim', ['status' => 'open'], $this->camila());
+        self::assertNotContains('priority', $this->dataAccess->editableFieldNames('Claim', $id, $this->camila()));
+
+        $system = self::getContainer()->get(\Xplaya\Core\Access\Contract\SystemActorProviderInterface::class)->actor();
+        $this->dataAccess->update('Claim', $id, ['priority' => 'sistema'], $system);
+        self::assertSame('sistema', $this->dataAccess->find('Claim', $id, $this->camila())['priority']);
+
+        $this->synchronizer->setFieldReadOnly('Claim', 'priority', false);
+        $this->dataAccess->update('Claim', $id, ['priority' => 'persona'], $this->camila());
+        self::assertSame('persona', $this->dataAccess->find('Claim', $id, $this->camila())['priority']);
+    }
+
+    public function test_a_read_only_field_still_gets_its_default_value_on_create(): void
+    {
+        $this->synchronizer->setFieldDefaultExpression('Claim', 'priority', "'normal'");
+        $this->synchronizer->setFieldReadOnly('Claim', 'priority', true);
+
+        $id = $this->dataAccess->create('Claim', ['status' => 'open'], $this->camila());
+
+        self::assertSame('normal', $this->dataAccess->find('Claim', $id, $this->camila())['priority']);
+    }
 }

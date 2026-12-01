@@ -146,7 +146,7 @@ final class SchemaAddFieldPageController
                 'typeOptions' => [],
                 'linkTemplateOptions' => [],
                 'datePrecisionOptions' => [],
-                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
+                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false, 'readOnly' => false],
                 'error' => null,
                 'unmanaged' => $customizable === null,
                 'disabled' => $customizable === false,
@@ -163,7 +163,7 @@ final class SchemaAddFieldPageController
                 'typeOptions' => $typeOptions,
                 'linkTemplateOptions' => $linkTemplateOptions,
                 'datePrecisionOptions' => $datePrecisionOptions,
-                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false],
+                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false, 'readOnly' => false],
                 'error' => null,
                 'unmanaged' => false,
             ]));
@@ -186,6 +186,7 @@ final class SchemaAddFieldPageController
             'required' => $request->request->has('required'),
             'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
             'personalData' => $request->request->has('personalData'),
+            'readOnly' => $request->request->has('readOnly'),
         ];
 
         // Un único valor de "Tipo" ($values['type']) se descompone acá en
@@ -274,6 +275,10 @@ final class SchemaAddFieldPageController
                     $values['required'],
                     $values['requiredDefault'] === '' ? null : $values['requiredDefault'],
                 );
+
+                if ($values['readOnly']) {
+                    $this->synchronizer->setFieldReadOnly($entity, $values['field'], true);
+                }
 
                 return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
             } catch (\LogicException|\InvalidArgumentException $e) {

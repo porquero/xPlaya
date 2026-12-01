@@ -403,6 +403,18 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame([], self::keys($issues), self::messages($issues));
     }
 
+    public function testReadOnlyEffectAndTheSetFieldReadOnlyOperationAreAccepted(): void
+    {
+        $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [
+            ['field' => 'detail', 'effect' => 'readonly', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['abierto']],
+        ]]], ['op7', 'setFieldReadOnly', ['entity' => 'Account', 'field' => 'motivo', 'readOnly' => true]]]);
+
+        self::assertSame([], self::keys($issues), self::messages($issues));
+
+        $issues = $this->validatePlan([['op1', 'setFieldReadOnly', ['entity' => 'Account', 'field' => 'noExiste', 'readOnly' => true]]]);
+        self::assertSame(['op1:V8'], self::keys($issues));
+    }
+
     public function testFieldDependenciesRejectValuesOutsideTheReferenceFieldsSet(): void
     {
         $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [

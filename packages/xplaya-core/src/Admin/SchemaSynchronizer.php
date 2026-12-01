@@ -1648,6 +1648,30 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Marca un campo como "solo lectura" para las personas y las
+     * integraciones externas (o quita la marca): el formulario lo muestra sin
+     * poder editarlo y un guardado externo que lo escriba se rechaza. Las
+     * fórmulas y las reglas automáticas siguen pudiendo escribirlo. Metadata
+     * pura, como setFieldRequired(): sin DDL, editable en cualquier momento.
+     */
+    public function setFieldReadOnly(string $entityName, string $logicalName, bool $readOnly): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $field = $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+
+        if ($field['deprecated']) {
+            throw new \LogicException(sprintf('Field "%s" on "%s" is deprecated - it cannot be edited.', $logicalName, $entityName));
+        }
+
+        $this->schema->updateFieldReadOnly($field['id'], $readOnly);
+
+        $this->entities->invalidate();
+    }
+
+    /**
      * Sets (or, with null/empty, removes) the expression that calculates the
      * default value of a NEW record's field - for example the open shift of
      * the person connected:

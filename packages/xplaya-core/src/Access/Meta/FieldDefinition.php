@@ -216,6 +216,17 @@ final class FieldDefinition
          * mismo motivo que los parámetros de arriba.
          */
         public readonly ?string $defaultExpression = null,
+        /**
+         * "Solo lectura" para las personas y las integraciones externas: el
+         * formulario muestra el campo sin poder editarlo y un guardado que
+         * intente escribirlo se rechaza. El sistema (fórmulas, reglas
+         * automáticas) sí lo puede escribir, así que sirve para campos que
+         * el sistema calcula o mantiene. Es un eje aparte de $computed (que
+         * nadie escribe a mano, ni siquiera una regla) y de los permisos de
+         * rol. Va al final del constructor por el mismo motivo que los
+         * parámetros de arriba.
+         */
+        public readonly bool $readOnly = false,
     ) {
     }
 }

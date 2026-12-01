@@ -35,20 +35,22 @@ final class FieldDependencyEvaluator
 
         $visibleRules = [];
         $requiredRules = [];
+        $readOnlyRules = [];
         foreach ($rules as $rule) {
-            if ($rule->effect === DependencyEffect::Visible) {
-                $visibleRules[$rule->targetField][] = $rule;
-            } else {
-                $requiredRules[$rule->targetField][] = $rule;
-            }
+            match ($rule->effect) {
+                DependencyEffect::Visible => $visibleRules[$rule->targetField][] = $rule,
+                DependencyEffect::Required => $requiredRules[$rule->targetField][] = $rule,
+                DependencyEffect::ReadOnly => $readOnlyRules[$rule->targetField][] = $rule,
+            };
         }
 
         $memo = [];
         $inProgress = [];
         $hidden = [];
         $required = [];
+        $readOnly = [];
 
-        foreach (array_keys($visibleRules + $requiredRules) as $field) {
+        foreach (array_keys($visibleRules + $requiredRules + $readOnlyRules) as $field) {
             if (!$this->isVisible($field, $visibleRules, $record, $memo, $inProgress)) {
                 $hidden[$field] = true;
 
@@ -62,9 +64,17 @@ final class FieldDependencyEvaluator
                     break;
                 }
             }
+
+            foreach ($readOnlyRules[$field] ?? [] as $rule) {
+                if ($this->holds($rule, $this->effectiveValue($rule->controllerField, $visibleRules, $record, $memo, $inProgress))) {
+                    $readOnly[$field] = true;
+
+                    break;
+                }
+            }
         }
 
-        return new DependencyState($hidden, $required);
+        return new DependencyState($hidden, $required, $readOnly);
     }
 
     /**

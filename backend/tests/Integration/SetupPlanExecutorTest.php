@@ -213,7 +213,10 @@ final class SetupPlanExecutorTest extends KernelTestCase
             ['op5', 'addField', ['entity' => 'Reclamo', 'name' => 'motivo', 'column' => 'motivo', 'type' => 'string']],
             ['op6', 'setFieldDependencies', ['entity' => 'Reclamo', 'rules' => [
                 ['field' => 'motivo', 'effect' => 'required', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['rechazado']],
+                ['field' => 'motivo', 'effect' => 'readonly', 'whenField' => 'estado', 'operator' => 'equals', 'values' => ['abierto']],
             ]]],
+            ['op7', 'addField', ['entity' => 'Reclamo', 'name' => 'total', 'column' => 'total', 'type' => 'decimal']],
+            ['op8', 'setFieldReadOnly', ['entity' => 'Reclamo', 'field' => 'total', 'readOnly' => true]],
         ])));
 
         self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
@@ -222,6 +225,8 @@ final class SetupPlanExecutorTest extends KernelTestCase
         $user = new \Xplaya\Core\Access\UserContext('user-camila', ['role-admin'], [], \Xplaya\Core\Access\Permission\UserType::Regular);
 
         $dataAccess->create('Reclamo', ['estado' => 'abierto'], $user);
+
+        self::assertTrue(self::getContainer()->get(\Xplaya\Core\Access\Contract\EntityMetaProviderInterface::class)->get('Reclamo')->fieldByLogicalName('total')?->readOnly);
 
         $this->expectException(\Xplaya\Core\Access\Exception\ConditionalRequiredFieldException::class);
         $dataAccess->create('Reclamo', ['estado' => 'rechazado'], $user);

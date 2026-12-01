@@ -47,7 +47,11 @@ Valores de una lista (`enum`): `/admin/schema/entities/{Entidad}/fields/{campo}/
 
 ### Si el campo depende de otro (opcional)
 
-Para que el campo **se muestre** o sea **obligatorio** solo cuando otro campo tenga cierto valor ("si el estado es Rechazado, aparece el motivo y es obligatorio"): botón **Dependencias** en `/admin/schema/entities/{Entidad}` (requiere `ROLE_ADMIN`), o `SchemaSynchronizer::setFieldDependencies()`. Solo se compara contra los valores posibles del campo de referencia: los valores de una lista, Sí/No, o "tiene valor / está vacío" para cualquier otro tipo. Un campo oculto no se guarda y nunca es obligatorio. Crea antes el campo y los valores de la lista que la regla nombra.
+Para que el campo **se muestre**, sea **obligatorio** o quede de **solo lectura** solo cuando otro campo tenga cierto valor ("si el estado es Rechazado, aparece el motivo y es obligatorio"): botón **Dependencias** en `/admin/schema/entities/{Entidad}` (requiere `ROLE_ADMIN`), o `SchemaSynchronizer::setFieldDependencies()`. Solo se compara contra los valores posibles del campo de referencia: los valores de una lista, Sí/No, o "tiene valor / está vacío" para cualquier otro tipo. Un campo oculto no se guarda y nunca es obligatorio. Crea antes el campo y los valores de la lista que la regla nombra.
+
+### Si el campo lo mantiene el sistema (solo lectura)
+
+Marca **"Solo lectura"** al crear o editar el campo (`/admin/schema/entities/{Entidad}/fields/{campo}/edit`, o `SchemaSynchronizer::setFieldReadOnly()`): las personas y las integraciones externas no lo escriben, pero las fórmulas y las reglas automáticas sí. Distinto de un campo calculado de la moneda, que ni una regla puede escribir.
 
 ### Después de crear el campo
 

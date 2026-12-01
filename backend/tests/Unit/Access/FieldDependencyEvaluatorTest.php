@@ -113,6 +113,27 @@ final class FieldDependencyEvaluatorTest extends TestCase
         self::assertFalse($state->isRequired('a'));
     }
 
+    public function test_read_only_rule_marks_the_field_only_while_the_condition_holds(): void
+    {
+        $rules = [$this->rule('total', DependencyEffect::ReadOnly, 'status', DependencyOperator::Equals, ['closed'])];
+
+        self::assertTrue($this->state($rules, ['status' => 'closed'])->isReadOnly('total'));
+        self::assertFalse($this->state($rules, ['status' => 'open'])->isReadOnly('total'));
+        self::assertFalse($this->state($rules, ['status' => 'closed'])->isHidden('total'));
+    }
+
+    public function test_a_hidden_field_is_neither_required_nor_read_only(): void
+    {
+        $rules = [
+            $this->rule('a', DependencyEffect::Visible, 'x', DependencyOperator::Equals, ['1']),
+            $this->rule('a', DependencyEffect::ReadOnly, 'y', DependencyOperator::Equals, ['1']),
+        ];
+
+        $state = $this->state($rules, ['x' => '0', 'y' => '1']);
+        self::assertTrue($state->isHidden('a'));
+        self::assertFalse($state->isReadOnly('a'));
+    }
+
     public function test_a_hidden_field_is_never_required(): void
     {
         $rules = [

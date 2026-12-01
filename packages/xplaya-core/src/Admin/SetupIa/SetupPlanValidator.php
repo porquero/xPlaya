@@ -132,6 +132,7 @@ final class SetupPlanValidator
                 'setFieldEnumSource' => $this->setFieldEnumSource($op, $sim),
                 'setFieldRequired' => $this->setFieldRequired($op, $sim),
                 'setFieldDefaultExpression' => $this->setFieldDefaultExpression($op, $sim),
+                'setFieldReadOnly' => $this->setFieldReadOnly($op, $sim),
                 'setFieldDependencies' => $this->fieldDependencies($op, $sim),
                 'createRelation' => $this->createRelation($op, $sim, false),
                 'createOneToOneRelation' => $this->createRelation($op, $sim, true),
@@ -440,6 +441,11 @@ final class SetupPlanValidator
         }
 
         $sim->setRequired($entity, $fieldName, $required);
+    }
+
+    private function setFieldReadOnly(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $this->requireField($op, $sim, $op->string('entity'), $op->string('field'));
     }
 
     private function setFieldDefaultExpression(PlanOperation $op, SimulatedSchema $sim): void
@@ -829,8 +835,8 @@ final class SetupPlanValidator
             }
 
             $effect = $rule['effect'] ?? null;
-            if ($effect !== 'visible' && $effect !== 'required') {
-                $this->fail($op, 'V14', sprintf('Regla %d: "effect" debe ser "visible" o "required".', $n));
+            if ($effect !== 'visible' && $effect !== 'required' && $effect !== 'readonly') {
+                $this->fail($op, 'V14', sprintf('Regla %d: "effect" debe ser "visible", "required" o "readonly".', $n));
             }
 
             $edges[$targetName][$controllerName] = true;

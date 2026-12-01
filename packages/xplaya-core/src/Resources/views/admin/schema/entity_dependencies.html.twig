@@ -20,10 +20,10 @@
     {% endif %}
 
     <p class="text-secondary">
-        Haz que un campo de <strong>{{ label(meta.name) }}</strong> se muestre, o sea obligatorio, solo cuando
+        Haz que un campo de <strong>{{ label(meta.name) }}</strong> se muestre, sea obligatorio o quede de solo lectura solo cuando
         otro campo tenga cierto valor. Solo se puede comparar contra los valores posibles del campo de
         referencia: si es una lista, contra los valores de esa lista; si es Sí/No, contra Sí o No; para
-        cualquier otro tipo, solo si tiene o no valor. Un campo oculto no se guarda y nunca es obligatorio.
+        cualquier otro tipo, solo si tiene o no valor. Un campo de solo lectura se ve pero no se puede modificar (las reglas automáticas y las fórmulas sí lo escriben). Un campo oculto no se guarda y nunca es obligatorio.
     </p>
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_dependencies', { entity: meta.name }) }}" id="admin-form"

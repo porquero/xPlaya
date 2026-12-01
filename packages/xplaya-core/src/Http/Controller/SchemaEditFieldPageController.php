@@ -99,6 +99,7 @@ final class SchemaEditFieldPageController
             'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
             'helpText' => trim((string) $request->request->get('helpText', '')),
             'defaultExpression' => trim((string) $request->request->get('defaultExpression', '')),
+            'readOnly' => $request->request->has('readOnly'),
         ];
 
         try {
@@ -129,6 +130,8 @@ final class SchemaEditFieldPageController
                 $values['defaultExpression'] === '' ? null : $values['defaultExpression'],
             );
 
+            $this->synchronizer->setFieldReadOnly($entity, $field, $values['readOnly']);
+
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException|\InvalidArgumentException $e) {
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_edit.html.twig', [
@@ -148,7 +151,7 @@ final class SchemaEditFieldPageController
      * ya regía para 'notNull' antes de que "Requerido" lo reemplazara).
      *
      * @param array{defaultValue: ?string, isPersonalData: bool, required: bool, requiredDefault: ?string, helpText: ?string, defaultExpression: ?string, ...} $current
-     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string, defaultExpression: string}
+     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string, defaultExpression: string, readOnly: bool}
      */
     private function valuesFromCurrent(array $current): array
     {
@@ -159,6 +162,7 @@ final class SchemaEditFieldPageController
             'requiredDefault' => (string) ($current['requiredDefault'] ?? ''),
             'helpText' => (string) ($current['helpText'] ?? ''),
             'defaultExpression' => (string) ($current['defaultExpression'] ?? ''),
+            'readOnly' => (bool) ($current['readOnly'] ?? false),
         ];
     }
 }

@@ -78,6 +78,14 @@
 
                 <div class="mb-3">
                     <label class="form-check">
+                        <input type="checkbox" class="form-check-input" name="readOnly" value="1" {% if values.readOnly %}checked{% endif %}>
+                        <span class="form-check-label">Solo lectura</span>
+                    </label>
+                    <small class="form-hint">Las personas ven el valor pero no lo pueden editar, y una integración externa que intente escribirlo se rechaza. Las fórmulas y las reglas automáticas sí lo pueden escribir: útil para campos que calcula o mantiene el sistema. Se puede cambiar en cualquier momento.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="personalData" value="1" {% if values.personalData %}checked{% endif %}>
                         <span class="form-check-label">Dato personal</span>
                     </label>

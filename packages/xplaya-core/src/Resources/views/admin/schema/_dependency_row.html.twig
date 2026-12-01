@@ -8,6 +8,7 @@
             <select class="form-select" name="rules[{{ index }}][effect]">
                 <option value="visible" {% if rule.effect == 'visible' %}selected{% endif %}>Mostrar</option>
                 <option value="required" {% if rule.effect == 'required' %}selected{% endif %}>Obligatorio</option>
+                <option value="readonly" {% if rule.effect == 'readonly' %}selected{% endif %}>Solo lectura</option>
             </select>
         </div>
         <div class="col-sm-6 col-xl-3">

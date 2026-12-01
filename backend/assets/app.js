@@ -1197,11 +1197,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var visibleRules = {};
     var requiredRules = {};
+    var readOnlyRules = {};
     rules.forEach(function (rule) {
-        var bucket = rule.effect === 'visible' ? visibleRules : requiredRules;
+        var bucket = rule.effect === 'visible' ? visibleRules : (rule.effect === 'readonly' ? readOnlyRules : requiredRules);
         (bucket[rule.targetField] = bucket[rule.targetField] || []).push(rule);
     });
-    var targets = Object.keys(Object.assign({}, visibleRules, requiredRules));
+    var targets = Object.keys(Object.assign({}, visibleRules, requiredRules, readOnlyRules));
 
     function isEmpty(value) {
         return value === null || value === '';
@@ -1289,6 +1290,7 @@ document.addEventListener('DOMContentLoaded', function () {
         targets.forEach(function (field) {
             var visible = isVisible(field);
             var required = false;
+            var readOnly = false;
             if (visible) {
                 (requiredRules[field] || []).forEach(function (rule) {
                     var value = effective(rule.controllerField);
@@ -1296,8 +1298,14 @@ document.addEventListener('DOMContentLoaded', function () {
                         required = true;
                     }
                 });
+                (readOnlyRules[field] || []).forEach(function (rule) {
+                    var value = effective(rule.controllerField);
+                    if (value !== undefined && holds(rule, value)) {
+                        readOnly = true;
+                    }
+                });
             }
-            state[field] = { visible: visible, required: required };
+            state[field] = { visible: visible, required: required && !readOnly, readOnly: readOnly };
         });
         return state;
     }
@@ -1311,8 +1319,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             cell.classList.toggle('d-none', !state[field].visible);
+            // Oculto o de solo lectura: los campos no viajan en el envío (el
+            // servidor deja el valor guardado tal cual). En solo lectura
+            // también se bloquean el buscador y el botón de quitar de una relación.
             cell.querySelectorAll('input[name], select[name], textarea[name]').forEach(function (el) {
-                el.disabled = !state[field].visible;
+                el.disabled = !state[field].visible || state[field].readOnly;
+            });
+            cell.querySelectorAll('button[data-bs-toggle="modal"], .relation-clear').forEach(function (el) {
+                el.disabled = state[field].readOnly;
             });
 
             var label = cell.querySelector('label.form-label');
@@ -1325,6 +1339,16 @@ document.addEventListener('DOMContentLoaded', function () {
                     label.insertBefore(mark, label.firstChild.nextSibling);
                 } else if (!state[field].required && mark) {
                     mark.remove();
+                }
+
+                var lock = label.querySelector('.dep-readonly-mark');
+                if (state[field].readOnly && !lock) {
+                    lock = document.createElement('span');
+                    lock.className = 'dep-readonly-mark badge bg-secondary-lt ms-1';
+                    lock.textContent = 'Solo lectura';
+                    label.appendChild(lock);
+                } else if (!state[field].readOnly && lock) {
+                    lock.remove();
                 }
             }
         });

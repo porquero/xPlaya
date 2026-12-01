@@ -197,17 +197,29 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
         // A field the request left empty starts with its default expression;
         // a value that came in always wins.
-        foreach ($this->expressionDefaults($meta, $actor, $this->fieldSecurity->editableFields($rolesForCreate, $entityType)) as $name => $value) {
+        $editableByRole = $this->fieldSecurity->editableFields($rolesForCreate, $entityType);
+        $appliedDefaults = [];
+        foreach ($this->expressionDefaults($meta, $actor, $editableByRole) as $name => $value) {
             if (!array_key_exists($name, $data) || $data[$name] === null || $data[$name] === '') {
                 $data[$name] = $value;
+                $appliedDefaults[] = $name;
             }
+        }
+
+        // Un campo de solo lectura no lo escribe la persona, pero sí puede
+        // arrancar con su valor por defecto.
+        $editableForCreate = array_values(array_unique([...$this->withoutReadOnly($meta, $editableByRole, $actor), ...$appliedDefaults]));
+
+        // Lo que una dependencia deja de solo lectura se ignora (salvo un
+        // valor por defecto); se vuelve a evaluar sin esos valores.
+        $dependencyState = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $data);
+        if ($this->dropDependencyReadOnly($dependencyState, $data, $appliedDefaults, $actor)) {
+            $dependencyState = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $data);
         }
 
         // enforceMissingRequired: true - un alta debe dejar resuelto todo
         // campo "Requerido", venga o no en $data, a diferencia de
         // update() más abajo.
-        $editableForCreate = $this->fieldSecurity->editableFields($rolesForCreate, $entityType);
-        $dependencyState = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $data);
         $columns = $this->mapper->toColumns($meta, $data, $editableForCreate, enforceMissingRequired: true, hiddenFields: $dependencyState->hiddenNames());
         $this->assertConditionalRequired($meta, $dependencyState, $editableForCreate, $columns, null, null);
 
@@ -340,7 +352,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // exactamente como estaba, mismo principio que resolveTeams() usa
         // para equipos - solo un valor PRESENTE-pero-vacío en $changes
         // dispara la validación, adentro del propio toColumns().
-        $editableForUpdate = $this->fieldSecurity->editableFields($rolesWithAccess, $entityType);
+        $editableForUpdate = $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor);
 
         // Dependencias: se comparan el estado antes y después de este
         // cambio. Solo se vacía u obliga lo que el propio cambio provoca (o
@@ -348,6 +360,13 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // que hoy no cumple una regla sigue pudiéndose editar en otras cosas.
         $dependencyBefore = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $this->logicalRecordFrom($meta, $row));
         $dependencyAfter = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, [...$this->logicalRecordFrom($meta, $row), ...$changes]);
+
+        // Lo que una dependencia deja de solo lectura no se modifica: se
+        // ignora lo recibido y se vuelve a evaluar sin eso.
+        if ($this->dropDependencyReadOnly($dependencyAfter, $changes, [], $actor)) {
+            $dependencyAfter = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, [...$this->logicalRecordFrom($meta, $row), ...$changes]);
+        }
+
         $hiddenNow = [];
         foreach ($dependencyAfter->hiddenNames() as $name) {
             if (array_key_exists($name, $changes)) {
@@ -528,7 +547,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             return [];
         }
 
-        return $this->fieldSecurity->editableFields($rolesWithAccess, $entityType);
+        return $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor);
     }
 
     public function creatableFieldNames(string $entityType, UserContext $actor): array
@@ -542,7 +561,52 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             ? $this->rolesGrantingFullAccess($predicate)
             : $predicate->contributingRoleIds;
 
-        return $this->fieldSecurity->editableFields($rolesForCreate, $entityType);
+        return $this->withoutReadOnly($this->entities->get($entityType), $this->fieldSecurity->editableFields($rolesForCreate, $entityType), $actor);
+    }
+
+    /**
+     * Quita de lo editable los campos marcados "solo lectura": las personas y
+     * las integraciones externas no los escriben. El actor Sistema (fórmulas
+     * y reglas automáticas) sí.
+     *
+     * @param array<int, string> $editable
+     * @return array<int, string>
+     */
+    private function withoutReadOnly(EntityMeta $meta, array $editable, UserContext $actor): array
+    {
+        if ($actor->userId === SystemRecords::USER_ID) {
+            return $editable;
+        }
+
+        return array_values(array_filter(
+            $editable,
+            static fn (string $name): bool => $meta->fieldByLogicalName($name)?->readOnly !== true,
+        ));
+    }
+
+    /**
+     * Elimina de $values los campos que una dependencia deja de solo lectura
+     * para este registro (menos los que acaban de recibir su valor por
+     * defecto). Devuelve si quitó alguno. El actor Sistema no se ve afectado.
+     *
+     * @param array<string, mixed> $values
+     * @param array<int, string> $keep
+     */
+    private function dropDependencyReadOnly(DependencyState $state, array &$values, array $keep, UserContext $actor): bool
+    {
+        if ($state->readOnly === [] || $actor->userId === SystemRecords::USER_ID) {
+            return false;
+        }
+
+        $dropped = false;
+        foreach (array_keys($state->readOnly) as $name) {
+            if (array_key_exists($name, $values) && !in_array($name, $keep, true)) {
+                unset($values[$name]);
+                $dropped = true;
+            }
+        }
+
+        return $dropped;
     }
 
     /**
@@ -1303,7 +1367,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
                 continue;
             }
 
-            if (!in_array($rule->targetField, $editable, true)) {
+            if (!in_array($rule->targetField, $editable, true) || $state->isReadOnly($rule->targetField)) {
                 continue;
             }
 
