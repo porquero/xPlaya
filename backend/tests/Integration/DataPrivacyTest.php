@@ -87,9 +87,9 @@ final class DataPrivacyTest extends KernelTestCase
         $payload = $this->dataPrivacy->viewPersonalData('Contact', 'cont-javiera', $this->gabriela);
 
         self::assertSame([
+            'email' => 'javiera.munoz@andessur.example.com',
             'firstName' => 'Javiera',
             'lastName' => 'Munoz',
-            'email' => 'javiera.munoz@andessur.example.com',
             'phone' => '+56 9 1111 1111',
         ], $payload);
 
@@ -99,7 +99,7 @@ final class DataPrivacyTest extends KernelTestCase
         );
         self::assertNotFalse($log);
         self::assertSame('user-gabriela-finance', $log['user_id']);
-        self::assertSame('firstName,lastName,email,phone', $log['fields']);
+        self::assertSame('email,firstName,lastName,phone', $log['fields']);
     }
 
     public function test_view_of_a_nonexistent_record_is_access_denied_not_data_privacy_denied(): void

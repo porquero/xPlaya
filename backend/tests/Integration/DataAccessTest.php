@@ -543,8 +543,8 @@ final class DataAccessTest extends KernelTestCase
     public function test_personal_data_marking_is_independent_from_permissions(): void
     {
         $container = self::getContainer();
-        /** @var \Xplaya\Core\Schema\EntityRegistry $registry */
-        $registry = $container->get('test.xplaya.entity_registry');
+        /** @var \Xplaya\Core\Access\Contract\EntityMetaProviderInterface $registry */
+        $registry = $container->get(\Xplaya\Core\Access\Contract\EntityMetaProviderInterface::class);
 
         $personal = array_map(
             static fn ($field) => $field->logicalName,

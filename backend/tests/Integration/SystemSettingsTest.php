@@ -75,16 +75,12 @@ final class SystemSettingsTest extends KernelTestCase
 
         $meta = $this->entities->get('Moneda');
 
-        // El punto central del ajuste de esta entrega (B036): 'name'
-        // tiene que quedar primero pese a que los cuatro campos de
-        // negocio se siembran con el mismo NOW() - database/schema.sql
-        // escalona created_at un segundo por fila para lograrlo, ya que
-        // SchemaGateway::findReadyFields() desempata por
-        // "created_at ASC, id ASC" y los ids no ordenan alfabeticamente
-        // en el orden deseado.
-        self::assertSame('name', $meta->layout->listFields[0]);
+        // Moneda se lista por su codigo ("CLP"): una fila de layout de
+        // lista guardada en el seed lo pone primero, y es la etiqueta
+        // que muestra cualquier selector que apunte a Moneda.
+        self::assertSame('codigo', $meta->layout->listFields[0]);
         self::assertSame(
-            ['name', 'detail', 'codigo', 'tasaConversion'],
+            ['codigo', 'name', 'tasaConversion'],
             $meta->layout->listFields,
         );
     }

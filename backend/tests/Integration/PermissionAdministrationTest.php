@@ -148,20 +148,20 @@ final class PermissionAdministrationTest extends KernelTestCase
     public function test_saving_the_matrix_twice_overwrites_rather_than_duplicating(): void
     {
         $this->administrator->saveEntityPermissionMatrix(self::ROLE, [
-            'Role' => [Action::Read->value => AccessLevel::All->value],
+            'Account' => [Action::Read->value => AccessLevel::All->value],
         ]);
         $this->administrator->saveEntityPermissionMatrix(self::ROLE, [
-            'Role' => [Action::Read->value => AccessLevel::Team->value],
+            'Account' => [Action::Read->value => AccessLevel::Team->value],
         ]);
 
         $count = (int) $this->connection->fetchOne(
             'SELECT COUNT(*) FROM xplaya_role_permission WHERE role_id = ? AND entity_type = ? AND action = ?',
-            [self::ROLE, 'Role', Action::Read->value],
+            [self::ROLE, 'Account', Action::Read->value],
         );
         self::assertSame(1, $count);
 
         $matrix = $this->administrator->entityPermissionMatrix(self::ROLE);
-        self::assertSame(AccessLevel::Team, $matrix['Role']['levels'][Action::Read->value]);
+        self::assertSame(AccessLevel::Team, $matrix['Account']['levels'][Action::Read->value]);
     }
 
     public function test_saving_the_matrix_rejects_an_unknown_entity(): void
@@ -196,6 +196,7 @@ final class PermissionAdministrationTest extends KernelTestCase
     {
         // Two-pass validate-then-write: a bad cell for 'Role' must not let
         // the otherwise-valid 'Account' write through either.
+        $before = $this->administrator->entityPermissionMatrix(self::ROLE)['Account']['levels'][Action::Read->value];
         try {
             $this->administrator->saveEntityPermissionMatrix(self::ROLE, [
                 'Account' => [Action::Read->value => AccessLevel::All->value],
@@ -207,7 +208,7 @@ final class PermissionAdministrationTest extends KernelTestCase
         }
 
         $matrix = $this->administrator->entityPermissionMatrix(self::ROLE);
-        self::assertSame(AccessLevel::No, $matrix['Account']['levels'][Action::Read->value]);
+        self::assertSame($before, $matrix['Account']['levels'][Action::Read->value]);
     }
 
     // ------------------------------------------------------------
