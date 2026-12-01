@@ -184,7 +184,22 @@ final class EntityEditPageController
             // vuelve a exigirlo del lado del servidor, la única guardia real.
             $userNotices = [];
             if ($type === 'User' && $request->request->has('_userExtrasPresent')) {
+                $teamsBefore = array_map('strval', array_column($this->userTeams($id, $actor), 'id'));
+                $rolesBefore = array_map('strval', $this->humanUsers->findRoleIds($id));
+
                 $userNotices = $this->applyUserExtras($id, (string) ($currentRow['userType'] ?? ''), (string) ($currentRow['email'] ?? ''), $request);
+
+                // Cambiar solo equipos o roles también es un cambio real: sin
+                // este aviso la pantalla diría que no se modificó nada.
+                $sorted = static function (array $ids): array {
+                    $ids = array_values(array_unique(array_map('strval', $ids)));
+                    sort($ids);
+
+                    return $ids;
+                };
+                if ($sorted($teamsBefore) !== $sorted($request->request->all('_teamIds')) || $sorted($rolesBefore) !== $sorted($request->request->all('_roleIds'))) {
+                    $userNotices[] = 'Equipos y roles actualizados.';
+                }
             }
 
             if ($changes === [] && $userNotices === []) {

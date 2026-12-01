@@ -580,7 +580,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var hidden = document.createElement('input');
         hidden.type = 'hidden';
-        hidden.name = 'ids[]';
+        // Un contenedor puede pedir otro nombre de campo (el formulario de
+        // usuario envía _teamIds[] y _roleIds[]); sin él, 'ids[]' de siempre.
+        hidden.name = container.getAttribute('data-chip-name') || 'ids[]';
         hidden.value = item.id;
         hidden.setAttribute('data-chip-id', item.id);
         chip.appendChild(hidden);

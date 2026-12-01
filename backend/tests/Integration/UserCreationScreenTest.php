@@ -14,6 +14,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Xplaya\Core\Http\Controller\EntityCreatePageController;
+use Xplaya\Core\Http\Controller\EntityEditPageController;
 use Xplaya\Core\Security\Human\XplayaUser;
 
 /**
@@ -132,5 +133,28 @@ final class UserCreationScreenTest extends KernelTestCase
 
         self::assertInstanceOf(RedirectResponse::class, $response);
         self::assertNotFalse($this->storedUser());
+    }
+
+    public function test_editing_only_the_roles_of_a_user_saves_them_and_reports_a_change(): void
+    {
+        $request = Request::create('/entities/User/user-matias/edit', 'POST', [
+            'name' => 'Matias Contreras',
+            'email' => 'matias.contreras@example.com',
+            'userType' => 'regular',
+            'isActive' => '1',
+            '_userExtrasPresent' => '1',
+            '_teamIds' => ['team-sales'],
+            '_roleIds' => ['role-sales-rep', 'role-finance'],
+        ]);
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        $container = self::getContainer();
+        $container->get('request_stack')->push($request);
+        $request->request->set('_csrf_token', $container->get(CsrfTokenManagerInterface::class)->getToken('xplaya_entity_edit')->getValue());
+
+        $response = $container->get(EntityEditPageController::class)('User', 'user-matias', $request);
+
+        self::assertInstanceOf(RedirectResponse::class, $response);
+        $roles = $this->connection->fetchFirstColumn("SELECT role_id FROM xplaya_user_role WHERE user_id = 'user-matias' AND deleted = 0 ORDER BY role_id");
+        self::assertSame(['role-finance', 'role-sales-rep'], $roles);
     }
 }
