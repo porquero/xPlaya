@@ -264,7 +264,11 @@ final class EntityEditPageController
                 ]));
             }
 
-            return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
+            // Una entidad que abre directo en edición vuelve a la edición tras guardar.
+            return new RedirectResponse($this->router->generate(
+                $meta->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail',
+                ['type' => $type, 'id' => $id],
+            ));
         }
 
         $fields = $this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);

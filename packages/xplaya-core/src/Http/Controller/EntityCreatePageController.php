@@ -203,7 +203,11 @@ final class EntityCreatePageController
                     ]));
                 }
 
-                return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
+                // Una entidad que abre directo en edición vuelve a la edición tras guardar.
+                return new RedirectResponse($this->router->generate(
+                    $meta->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail',
+                    ['type' => $type, 'id' => $id],
+                ));
             } catch (AccessException $e) {
                 $creatableFields = $this->dataAccess->creatableFieldNames($type, $actor);
                 $relationLabelsForForm = $this->relationLabels($meta, $data, $actor);
