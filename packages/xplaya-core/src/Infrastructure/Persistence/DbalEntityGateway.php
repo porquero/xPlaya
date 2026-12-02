@@ -64,6 +64,42 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         return $qb;
     }
 
+    public function fetchNeighbourId(string $table, string $id, ?QueryFragment $scope, bool $newer): ?string
+    {
+        $createdAt = $this->connection->createQueryBuilder()
+            ->select($table . '.created_at')
+            ->from($table)
+            ->where($table . '.id = :currentId')
+            ->setParameter('currentId', $id)
+            ->executeQuery()
+            ->fetchOne();
+        if ($createdAt === false) {
+            return null;
+        }
+
+        $cmp = $newer ? '>' : '<';
+        $qb = $this->connection->createQueryBuilder()
+            ->select($table . '.id')
+            ->from($table)
+            ->where($table . '.deleted = 0')
+            ->andWhere(sprintf(
+                '(%1$s.created_at %2$s :neighbourCreatedAt OR (%1$s.created_at = :neighbourCreatedAt AND %1$s.id %2$s :neighbourId))',
+                $table,
+                $cmp,
+            ))
+            ->setParameter('neighbourCreatedAt', $createdAt)
+            ->setParameter('neighbourId', $id)
+            ->addOrderBy($table . '.created_at', $newer ? 'ASC' : 'DESC')
+            ->addOrderBy($table . '.id', $newer ? 'ASC' : 'DESC')
+            ->setMaxResults(1);
+
+        $this->applyScope($qb, $scope);
+
+        $found = $qb->executeQuery()->fetchOne();
+
+        return $found === false ? null : (string) $found;
+    }
+
     public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset, array $searchColumns = [], ?string $searchTerm = null): array
     {
         $qb = $this->connection->createQueryBuilder()

@@ -4,6 +4,26 @@
 
 {% block page_title %}{{ label(type, type) }}: {{ recordLabel }}{% endblock %}
 
+{% block page_actions_left %}
+    {#- Volver al listado, y anterior/siguiente en el orden del listado
+       (más reciente primero), solo entre los registros que este actor
+       puede leer. #}
+    <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left"></i>
+        Volver
+    </a>
+    {% if neighbours.previous %}
+        <a href="{{ path('xplaya_entity_detail', { type: type, id: neighbours.previous }) }}" class="btn btn-outline-secondary" title="Registro anterior" aria-label="Registro anterior">&lt;</a>
+    {% else %}
+        <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="Registro anterior">&lt;</span>
+    {% endif %}
+    {% if neighbours.next %}
+        <a href="{{ path('xplaya_entity_detail', { type: type, id: neighbours.next }) }}" class="btn btn-outline-secondary" title="Registro siguiente" aria-label="Registro siguiente">&gt;</a>
+    {% else %}
+        <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="Registro siguiente">&gt;</span>
+    {% endif %}
+{% endblock %}
+
 {% block page_actions %}
     {#- B003: antes los dos se mostraban siempre, aun sin el permiso
        correspondiente - recien se enteraba al enviar (edición) o con un
@@ -481,7 +501,4 @@
         {% endif %}
     {% endfor %}
 
-    <p class="mt-3">
-        <a href="{{ path('xplaya_entity_list', { type: type }) }}"><i class="ti ti-arrow-left"></i> Volver a {{ label(type ~ '.plural', type) }}</a>
-    </p>
 {% endblock %}

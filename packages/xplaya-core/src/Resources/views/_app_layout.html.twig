@@ -136,8 +136,10 @@
                     {% endif %}
 
                     {% set toolbarActions %}{% block page_actions %}{% endblock %}{% endset %}
-                    {% if toolbarActions|trim is not empty %}
-                        <div class="mb-3 d-flex justify-content-end d-print-none {% block page_actions_class %}{% endblock %}">
+                    {% set toolbarLeft %}{% block page_actions_left %}{% endblock %}{% endset %}
+                    {% if toolbarActions|trim is not empty or toolbarLeft|trim is not empty %}
+                        <div class="mb-3 d-flex justify-content-between align-items-center d-print-none {% block page_actions_class %}{% endblock %}">
+                            <div class="btn-list">{{ toolbarLeft }}</div>
                             <div class="btn-list">{{ toolbarActions }}</div>
                         </div>
                     {% endif %}

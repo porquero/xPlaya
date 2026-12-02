@@ -94,6 +94,7 @@ final class EntityDetailPageController
             'layoutRows' => $meta->detailLayout->rows,
             'row' => $row,
             'recordLabel' => RecordLabel::of($meta, $row, $id),
+            'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
             'canEdit' => $editableFields !== [],
             'canDelete' => $this->dataAccess->isDeletable($type, $id, $actor),
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),

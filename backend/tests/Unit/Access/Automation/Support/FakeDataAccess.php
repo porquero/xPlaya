@@ -139,6 +139,11 @@ final class FakeDataAccess implements DataAccessInterface, NumericAdjusterInterf
         throw new \LogicException('not used by the engine');
     }
 
+    public function neighbours(string $entityType, string $id, UserContext $actor): array
+    {
+        throw new \LogicException('not used by the engine');
+    }
+
     public function canReadAny(string $entityType, UserContext $actor): bool
     {
         throw new \LogicException('not used by the engine');

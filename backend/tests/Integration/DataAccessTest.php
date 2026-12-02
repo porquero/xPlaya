@@ -293,6 +293,32 @@ final class DataAccessTest extends KernelTestCase
         self::assertTrue($this->dataAccess->canDeleteAny('Account', $this->rocio));
     }
 
+    public function test_neighbours_follow_the_list_order_and_stop_at_the_ends(): void
+    {
+        $first = $this->dataAccess->create('Account', ['name' => 'Primera'], $this->camila);
+        $second = $this->dataAccess->create('Account', ['name' => 'Segunda'], $this->camila);
+        $third = $this->dataAccess->create('Account', ['name' => 'Tercera'], $this->camila);
+        // Mismo created_at para los tres: el id desempata, igual que el listado.
+        $this->connection->executeStatement("UPDATE xplaya_account SET created_at = '2030-01-01 00:00:00' WHERE id IN (?, ?, ?)", [$first, $second, $third]);
+
+        $listed = array_map(
+            static fn (array $r): string => $r['id'],
+            $this->dataAccess->list('Account', new QueryCriteria(filters: [], limit: 200), $this->camila)->rows,
+        );
+        // Los tres ids son aleatorios: el del medio del listado es el que importa.
+        $pos = 1;
+        self::assertGreaterThanOrEqual(3, count($listed));
+
+        $middle = $this->dataAccess->neighbours('Account', $listed[$pos], $this->camila);
+        self::assertSame($listed[$pos - 1], $middle['previous']);
+        self::assertSame($listed[$pos + 1], $middle['next']);
+
+        $top = $this->dataAccess->neighbours('Account', $listed[0], $this->camila);
+        self::assertNull($top['previous']);
+        $bottom = $this->dataAccess->neighbours('Account', $listed[count($listed) - 1], $this->camila);
+        self::assertNull($bottom['next']);
+    }
+
     public function test_can_delete_any_is_false_with_no_delete_access_at_all(): void
     {
         // Sales Rep (matias) no tiene permiso de borrado sobre Account -

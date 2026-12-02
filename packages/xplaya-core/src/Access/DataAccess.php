@@ -624,6 +624,17 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         return !$this->scopeResolver->resolve($actor, $entityType, Action::Read)->noAccess;
     }
 
+    public function neighbours(string $entityType, string $id, UserContext $actor): array
+    {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Read);
+
+        return [
+            'previous' => $this->gateway->fetchNeighbourId($meta->table, $id, $predicate->where, true),
+            'next' => $this->gateway->fetchNeighbourId($meta->table, $id, $predicate->where, false),
+        ];
+    }
+
     public function canDeleteAny(string $entityType, UserContext $actor): bool
     {
         return !$this->scopeResolver->resolve($actor, $entityType, Action::Delete)->noAccess;

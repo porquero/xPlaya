@@ -99,6 +99,16 @@ interface DataAccessInterface
     public function canReadAny(string $entityType, UserContext $actor): bool;
 
     /**
+     * Ids del registro anterior y siguiente a $id, en el mismo orden que el
+     * listado por defecto (más reciente primero) y solo entre los que este
+     * actor puede leer. "previous" es el que queda justo arriba en el
+     * listado. Cada uno es null si no existe en esa dirección.
+     *
+     * @return array{previous: ?string, next: ?string}
+     */
+    public function neighbours(string $entityType, string $id, UserContext $actor): array;
+
+    /**
      * Misma idea que canEditAny() de arriba, para Delete: si este actor
      * tiene ALGUN acceso de borrado a $entityType, sin escopar a una fila
      * puntual. Existe para que una lista pueda mostrar la casilla de

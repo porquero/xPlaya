@@ -24,6 +24,14 @@ interface EntityGatewayInterface
     public function fetchRow(string $table, string $id, ?QueryFragment $scope): ?array;
 
     /**
+     * Id del registro vecino a $id en el orden por defecto del listado
+     * (más reciente primero), dentro del alcance dado. $newer = true
+     * devuelve el que está justo arriba en el listado; false, el de
+     * justo abajo. Null si no hay vecino en esa dirección.
+     */
+    public function fetchNeighbourId(string $table, string $id, ?QueryFragment $scope, bool $newer): ?string;
+
+    /**
      * fetchRow(), but the row stays locked (SELECT ... FOR UPDATE) until the
      * surrounding transaction ends: any other transaction that tries to lock
      * or write that row waits for this one.
