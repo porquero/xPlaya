@@ -162,6 +162,13 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoListLayoutGateway'
             => 'list-view column catalog reads/writes',
 
+        // Reads/writes xplaya_entity_search_layout - qué campos recorre el
+        // cuadro de búsqueda de una entidad. Mismo motivo de bootstrapping
+        // que PdoListLayoutGateway: alimenta EntityMeta, que DataAccess
+        // necesita antes de poder existir.
+        'Xplaya\Core\Infrastructure\Persistence\PdoSearchLayoutGateway'
+            => 'search field catalog reads/writes',
+
         // Reads/writes xplaya_entity_small_list_layout - qué columnas
         // muestra la tabla compacta de un hijo dentro de la vista de su
         // padre (B041). Misma tabla de bootstrapping que PdoListLayoutGateway

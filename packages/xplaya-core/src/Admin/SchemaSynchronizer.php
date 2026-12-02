@@ -16,6 +16,7 @@ use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\LabelAdminGatewayInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\SearchLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationButtonLayoutGatewayInterface;
@@ -113,6 +114,7 @@ final class SchemaSynchronizer
         private readonly TableNaming $naming = new TableNaming(),
         private readonly ?ExpressionEvaluatorInterface $expressions = null,
         private readonly ?FieldDependencyGatewayInterface $dependencies = null,
+        private readonly ?SearchLayoutGatewayInterface $searchLayouts = null,
     ) {
     }
 
@@ -2540,6 +2542,46 @@ final class SchemaSynchronizer
         // EntityMeta (CompositeEntityMetaProvider::withListColumns()) - sin
         // invalidar, un get() posterior en el mismo request/test seguiria
         // viendo la lista vieja.
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Define qué campos recorre el cuadro de búsqueda del listado de una
+     * entidad. Una lista vacía vuelve al conjunto por defecto. Valida que
+     * cada nombre sea un campo conocido, buscable (ni interno ni
+     * deprecado) y sin repetir, antes de guardar nada.
+     *
+     * @param array<int, string> $fields
+     */
+    public function setSearchFields(string $entityName, array $fields): void
+    {
+        if ($this->searchLayouts === null) {
+            throw new \LogicException('La búsqueda configurable no está disponible en esta instancia.');
+        }
+        if (!$this->entities->has($entityName)) {
+            throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+        }
+
+        $meta = $this->entities->get($entityName);
+        $searchable = [];
+        foreach ($meta->fields as $field) {
+            if ($field->visibility !== FieldVisibility::Internal && $field->visibility !== FieldVisibility::Deprecated) {
+                $searchable[$field->logicalName] = true;
+            }
+        }
+
+        $seen = [];
+        foreach ($fields as $name) {
+            if (!is_string($name) || !isset($searchable[$name])) {
+                throw new \LogicException(sprintf('Campo no buscable en "%s": "%s".', $meta->name, is_string($name) ? $name : gettype($name)));
+            }
+            if (isset($seen[$name])) {
+                throw new \LogicException(sprintf('Campo repetido en la búsqueda de "%s": "%s".', $meta->name, $name));
+            }
+            $seen[$name] = true;
+        }
+
+        $this->searchLayouts->save($entityName, array_values($fields));
         $this->entities->invalidate();
     }
 

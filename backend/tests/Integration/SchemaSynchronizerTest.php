@@ -1726,6 +1726,56 @@ final class SchemaSynchronizerTest extends KernelTestCase
     }
 
     // ------------------------------------------------------------------
+    // Campos de búsqueda configurables por entidad.
+    // ------------------------------------------------------------------
+
+    public function test_set_search_fields_rejects_an_unknown_field(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setSearchFields('Vendor', ['noExiste']);
+    }
+
+    public function test_set_search_fields_rejects_a_duplicate_field(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setSearchFields('Vendor', ['name', 'name']);
+    }
+
+    public function test_set_search_fields_is_reflected_in_entity_meta_and_clearing_restores_the_default(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+
+        $defaults = $this->entities->get('Vendor')->searchFields;
+
+        $this->synchronizer->setSearchFields('Vendor', ['industry']);
+        self::assertSame(['industry'], $this->entities->get('Vendor')->searchFields);
+
+        $this->synchronizer->setSearchFields('Vendor', []);
+        self::assertSame($defaults, $this->entities->get('Vendor')->searchFields);
+    }
+
+    public function test_a_search_field_added_by_the_administrator_is_searched_by_the_list(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'industry', 'industry', FieldType::String, nullable: true);
+        $this->synchronizer->setSearchFields('Vendor', ['industry']);
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $this->dataAccess->create('Vendor', ['name' => 'Uno', 'industry' => 'Textiles'], $camila);
+        $this->dataAccess->create('Vendor', ['name' => 'Dos', 'industry' => 'Minería'], $camila);
+
+        $result = $this->dataAccess->list('Vendor', new QueryCriteria(search: 'Textiles'), $camila);
+
+        self::assertSame(1, $result->total);
+        self::assertSame('Uno', $result->rows[0]['name']);
+    }
+
+    // ------------------------------------------------------------------
     // Ancho explícito por columna en layout/list (pedido de Cristian, con
     // capturas: la cabecera y los datos del picker de registros
     // relacionados no quedaban alineados en columnas iguales, ni siendo

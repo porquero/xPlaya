@@ -980,6 +980,19 @@ CREATE TABLE xplaya_entity_list_layout (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- Campos que recorre el cuadro de busqueda del listado de una entidad
+-- (array de nombres de campo). Una entidad sin fila usa
+-- EntityMeta::searchFields por defecto. Sin FK, tabla propia.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_entity_search_layout (
+    entity_name  VARCHAR(100) NOT NULL,
+    fields       JSON         NOT NULL,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- B041: que columnas muestra la tabla COMPACTA de una entidad cuando
 -- aparece como HIJO en la vista de un padre (panel de registros
 -- relacionados, EntityDetailPageController::relatedSections()) - pedido

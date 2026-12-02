@@ -282,6 +282,13 @@ services:
     Xplaya\Core\Access\Contract\ListLayoutGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoListLayoutGateway
 
+    # Campos que recorre el cuadro de búsqueda del listado, por entidad.
+    Xplaya\Core\Infrastructure\Persistence\PdoSearchLayoutGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\SearchLayoutGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoSearchLayoutGateway
+
     # Columnas compactas (tabla del hijo en la vista del padre) y detalle
     # compacto (modal de crear/editar un hijo) - B041, mismo patron que
     # PdoLayoutGateway/PdoListLayoutGateway de arriba.
@@ -481,6 +488,7 @@ services:
     Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailSaveController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutListPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityLayoutSearchPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallListPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutRelationsPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityDependenciesPageController: ~

@@ -1,0 +1,41 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Búsqueda · Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
+    / Layout / Búsqueda
+{% endblock %}
+
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" form="search-fields-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <p class="text-secondary">
+        Marca los campos en los que busca el cuadro de búsqueda del listado de <strong>{{ label(meta.name) }}</strong>.
+        Quien no tenga permiso de lectura sobre un campo no lo busca, aunque esté marcado.
+        Si no marcas ninguno, se usa el conjunto por defecto.
+    </p>
+
+    <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_search', { entity: meta.name }) }}" id="search-fields-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_search') }}">
+        <div class="card">
+            <div class="list-group list-group-flush">
+                {% for name in candidates %}
+                    <label class="list-group-item d-flex align-items-center gap-2">
+                        <input type="checkbox" class="form-check-input m-0" name="fields[]" value="{{ name }}"{{ name in selected ? ' checked' : '' }}>
+                        <span>{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
+                    </label>
+                {% endfor %}
+            </div>
+        </div>
+    </form>
+{% endblock %}

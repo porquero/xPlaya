@@ -11,6 +11,7 @@ use Xplaya\Core\Access\Contract\FieldDependencyGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\LayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\ListLayoutGatewayInterface;
+use Xplaya\Core\Access\Contract\SearchLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallDetailLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\SmallListLayoutGatewayInterface;
 use Xplaya\Core\Access\Contract\RelationButtonLayoutGatewayInterface;
@@ -92,6 +93,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         private readonly CacheInterface $cache,
         private readonly TableNaming $naming = new TableNaming(),
         private readonly ?FieldDependencyGatewayInterface $fieldDependencies = null,
+        private readonly ?SearchLayoutGatewayInterface $searchLayouts = null,
     ) {
     }
 
@@ -302,6 +304,14 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         foreach ($this->listLayouts->findAll() as $name => $columns) {
             if (isset($metaByName[$name]) && $columns !== []) {
                 $metaByName[$name] = $this->withListColumns($metaByName[$name], $columns);
+            }
+        }
+
+        // Campos de búsqueda configurables por entidad: una entidad sin fila
+        // (o con lista vacía) conserva los que ya traía.
+        foreach ($this->searchLayouts?->findAll() ?? [] as $name => $fields) {
+            if (isset($metaByName[$name]) && $fields !== []) {
+                $metaByName[$name] = $this->withSearchFields($metaByName[$name], $fields);
             }
         }
 
@@ -581,6 +591,26 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->formula,
             DetailLayout::fromStoredArray($tree),
             searchFields: $meta->searchFields,
+            editableByDefault: $meta->editableByDefault,
+            fieldDependencies: $meta->fieldDependencies,
+        );
+    }
+
+    /** @param array<int, string> $fields */
+    private function withSearchFields(EntityMeta $meta, array $fields): EntityMeta
+    {
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            $meta->layout,
+            $meta->formula,
+            $meta->detailLayout,
+            searchFields: $fields,
+            smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
             fieldDependencies: $meta->fieldDependencies,
         );
