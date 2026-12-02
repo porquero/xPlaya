@@ -66,7 +66,7 @@
                     <div class="col-{{ cell.width }}" data-field-cell="{{ cell.name }}">
                         {% if not field.editable %}
                             <div class="mb-3">
-                                <label class="form-label">{{ field.label }}{{ _self.help_icon(field) }} <span class="badge bg-secondary-lt">Solo lectura</span></label>
+                                <label class="form-label">{{ field.label }}{{ _self.help_icon(field) }}</label>
                                 <div class="form-control-plaintext">
                                     {% if field.widget == 'checkbox' %}
                                         {{ field.value ? 'Sí' : 'No' }}
