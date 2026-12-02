@@ -9,9 +9,9 @@
    asi el modal se cierra solo). #}
 {% extends parentContext is defined and parentContext is not null ? '@XplayaCore/_blank_layout.html.twig' : '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Editar registro de {{ label(type, type) }} — xPlaya{% endblock %}
+{% block title %}Editando {{ label(type, type) }}: {{ recordLabel }} — xPlaya{% endblock %}
 
-{% block page_title %}Editar registro de {{ label(type, type) }}{% endblock %}
+{% block page_title %}Editando {{ label(type, type) }}: {{ recordLabel }}{% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 

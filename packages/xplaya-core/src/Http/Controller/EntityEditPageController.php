@@ -219,6 +219,7 @@ final class EntityEditPageController
                     'parentContext' => $parentContext,
                     'editableByDefault' => $meta->editableByDefault,
                     'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
+                    'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
                 ]));
             }
 
@@ -243,6 +244,7 @@ final class EntityEditPageController
                         'parentContext' => $parentContext,
                         'editableByDefault' => $meta->editableByDefault,
                         'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
+                        'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
                     ]));
                 }
             }
@@ -287,6 +289,7 @@ final class EntityEditPageController
             'parentContext' => $parentContext,
             'editableByDefault' => $meta->editableByDefault,
             'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
+            'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
         ]));
     }
 
