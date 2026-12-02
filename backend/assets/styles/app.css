@@ -563,3 +563,39 @@ html[data-bs-theme="dark"] {
     background: var(--tblr-body-bg);
     border-bottom: 1px solid var(--tblr-border-color);
 }
+
+/* Densidad: márgenes internos más compactos y botones sin negrita, para que
+   el sistema se vea menos tosco. Bloque independiente: borrarlo devuelve las
+   medidas originales de Tabler. */
+.btn {
+    --tblr-btn-padding-y: 0.3125rem;
+    --tblr-btn-padding-x: 0.75rem;
+    --tblr-btn-font-weight: 400;
+    font-weight: 400;
+}
+.btn-sm {
+    --tblr-btn-padding-y: 0.1875rem;
+    --tblr-btn-padding-x: 0.5rem;
+}
+.form-control,
+.form-select {
+    padding-top: 0.3125rem;
+    padding-bottom: 0.3125rem;
+}
+.card {
+    --tblr-card-spacer-y: 0.75rem;
+    --tblr-card-spacer-x: 1rem;
+    --tblr-card-cap-padding-y: 0.5rem;
+    --tblr-card-cap-padding-x: 1rem;
+}
+.table > :not(caption) > * > * {
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+}
+.list-group-item {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+.page-body {
+    margin-top: 1rem;
+}
