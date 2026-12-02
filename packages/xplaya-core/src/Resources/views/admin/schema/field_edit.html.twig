@@ -66,6 +66,9 @@
                     <label for="field-defaultExpression" class="form-label">Valor por defecto calculado (opcional)</label>
                     <textarea id="field-defaultExpression" name="defaultExpression" class="form-control font-monospace" rows="2" maxlength="500" placeholder="lookup('Proyecto', {assignedUserId: currentUser(), estado: 'activo'})">{{ values.defaultExpression }}</textarea>
                     <small class="form-hint">Una expresión que calcula el valor con el que empieza un registro nuevo: se precarga en el formulario y se completa al guardar si el campo llega vacío. Lo que la persona escriba siempre gana. <code>currentUser()</code> es quien está guardando, y <code>lookup('Entidad', {campo: valor})</code> devuelve el registro más reciente de esa entidad que cumpla todos los filtros (solo entre los que esa persona puede leer). Para un campo de lista usa el valor guardado, no la etiqueta. Si no encuentra nada, el campo queda vacío. Se puede cambiar en cualquier momento.</small>
+                    {% if field in formulaTargets %}
+                        <small class="form-hint d-block mt-1">Este campo lo calcula la <a href="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}">fórmula de la entidad</a>: si dejas de marcarlo, las personas podrán editarlo, pero la fórmula lo sobrescribirá al guardar.</small>
+                    {% endif %}
                 </div>
 
                 <div class="mb-3">

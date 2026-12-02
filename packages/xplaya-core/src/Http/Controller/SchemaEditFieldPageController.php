@@ -18,6 +18,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Admin\SchemaSynchronizer;
+use Xplaya\Core\Http\FormulaTargets;
 
 /**
  * GET/POST /admin/schema/entities/{entity}/fields/{field}/edit -
@@ -74,6 +75,7 @@ final class SchemaEditFieldPageController
                 'values' => $this->valuesFromCurrent($current),
                 'error' => null,
                 'deprecated' => true,
+                'formulaTargets' => FormulaTargets::of($this->entities->get($entity)->formula),
             ]), 422);
         }
 
@@ -85,6 +87,7 @@ final class SchemaEditFieldPageController
                 'values' => $this->valuesFromCurrent($current),
                 'error' => null,
                 'deprecated' => false,
+                'formulaTargets' => FormulaTargets::of($this->entities->get($entity)->formula),
             ]));
         }
 
@@ -150,6 +153,7 @@ final class SchemaEditFieldPageController
                 'values' => $values,
                 'error' => $e->getMessage(),
                 'deprecated' => false,
+                'formulaTargets' => FormulaTargets::of($this->entities->get($entity)->formula),
             ]));
         }
     }

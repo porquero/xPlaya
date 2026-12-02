@@ -44,7 +44,6 @@ interface EntityDefinitionGatewayInterface
      *     required: bool,
      *     requiredDefault: ?string,
      *     enumSourceEntity: ?string,
-     *     computed: bool,
      *     helpText: ?string,
      *     datePrecision: ?\Xplaya\Core\Access\Meta\DatePrecision,
      *     defaultExpression: ?string,
@@ -54,8 +53,7 @@ interface EntityDefinitionGatewayInterface
      *     son la regla de negocio "Requerido" - completamente separada de
      *     "nullable", que solo describe la columna física. "enumSourceEntity"
      *     (B034) solo tiene contenido real cuando type === 'enum' - ver
-     *     FieldDefinition::$enumSourceEntity. "computed" (B036) - ver
-     *     FieldDefinition::$computed. "linkTemplate"/"validationPattern"
+     *     FieldDefinition::$enumSourceEntity. "linkTemplate"/"validationPattern"
      *     (B035) - ver FieldDefinition::$linkTemplate/$validationPattern.
      *     "helpText" (B044) - ver FieldDefinition::$helpText, aplica a
      *     cualquier tipo de campo, no solo String/Text. "datePrecision"

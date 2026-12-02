@@ -202,6 +202,11 @@ final class SimulatedSchema
         $this->entities[$entityName]['fields'][$fieldName]['required'] = $required;
     }
 
+    public function setReadOnly(string $entityName, string $fieldName, bool $readOnly): void
+    {
+        $this->entities[$entityName]['fields'][$fieldName]['readOnly'] = $readOnly;
+    }
+
     public function addEnumValue(string $entityName, string $fieldName, string $value, string $label): void
     {
         $this->entities[$entityName]['fields'][$fieldName]['enumValues'][] = ['value' => $value, 'label' => $label];
@@ -220,7 +225,7 @@ final class SimulatedSchema
     /**
      * @return array<string, mixed>
      */
-    public function newField(string $name, string $column, string $type, ?string $format, bool $nullable, bool $computed = false): array
+    public function newField(string $name, string $column, string $type, ?string $format, bool $nullable, bool $readOnly = false): array
     {
         return [
             'name' => $name,
@@ -229,7 +234,7 @@ final class SimulatedSchema
             'format' => $format,
             'nullable' => $nullable,
             'required' => false,
-            'computed' => $computed,
+            'readOnly' => $readOnly,
             'enumValues' => [],
             'enumSource' => null,
         ];

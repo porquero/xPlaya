@@ -13,6 +13,7 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Admin\SchemaSynchronizer;
+use Xplaya\Core\Http\FormulaTargets;
 use Xplaya\Core\Http\Labels;
 
 /**
@@ -85,6 +86,7 @@ final class SchemaEntityDetailPageController
 
         return new Response($this->twig->render('@XplayaCore/admin/schema/entity_detail.html.twig', [
             'meta' => $meta,
+            'formulaTargets' => FormulaTargets::of($meta->formula),
             'fields' => $this->sortedFields($meta->name, $meta->fields),
             'managed' => $managed,
             'isCustomizable' => $this->synchronizer->isCustomizable($entity),

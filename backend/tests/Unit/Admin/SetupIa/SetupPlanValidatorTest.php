@@ -62,7 +62,7 @@ final class SetupPlanValidatorTest extends TestCase
     {
         return array_merge([
             'name' => $name, 'column' => $column, 'label' => $name, 'type' => $type, 'format' => null,
-            'nullable' => $nullable, 'required' => false, 'computed' => false, 'enumValues' => [], 'enumSource' => null,
+            'nullable' => $nullable, 'required' => false, 'readOnly' => false, 'enumValues' => [], 'enumSource' => null,
         ], $extra);
     }
 

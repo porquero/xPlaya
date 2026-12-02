@@ -249,7 +249,7 @@ final class SchemaEntityDependenciesPageController
             $result[] = [
                 'name' => $field->logicalName,
                 'label' => $this->labels->field($meta->name, $field->logicalName),
-                'isTarget' => !$field->computed,
+                'isTarget' => true,
                 'operators' => array_map(static fn (DependencyOperator $o): string => $o->value, $operators),
                 'options' => $options,
             ];

@@ -12,7 +12,7 @@ namespace Xplaya\Core\Admin\SetupIa;
  * Forma de cada entidad:
  *   name, label, table (sin prefijo), codeDefined, customizable, ownScope,
  *   teamScope, formula (?string),
- *   fields:    [{name, column, type, format?, nullable, required, computed,
+ *   fields:    [{name, column, type, format?, nullable, required, readOnly,
  *                enumValues: [{value, label}], enumSource?}],
  *   relations: [{name, type, target, viaTable?}]
  *

@@ -237,7 +237,12 @@
                        meta.fields directo, que trae el orden de creación. #}
                     {% for field in fields %}
                         <tr{% if field.visibility.value == 'deprecated' %} class="text-secondary"{% endif %}>
-                            <td>{{ label(meta.name ~ '.' ~ field.logicalName) }} <code class="text-secondary">{{ field.logicalName }}</code></td>
+                            <td>{{ label(meta.name ~ '.' ~ field.logicalName) }} <code class="text-secondary">{{ field.logicalName }}</code>
+                                {% if field.readOnly %}
+                                    <span class="badge bg-secondary-lt ms-1">Solo lectura</span>
+                                    {% if field.logicalName in formulaTargets %}<a href="{{ path('xplaya_admin_schema_entity_formula', { entity: meta.name }) }}" class="badge bg-blue-lt ms-1" title="Este campo lo llena la fórmula de la entidad">Calculado por la fórmula</a>{% endif %}
+                                {% endif %}
+                            </td>
                             <td><code>{{ field.column }}</code></td>
                             <td>{{ field.type.value }}</td>
                             <td>{{ field.nullable ? 'sí' : 'no' }}</td>

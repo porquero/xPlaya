@@ -347,8 +347,8 @@ final class SchemaSynchronizer
      * nullable, or NOT NULL with an explicit default. Anything else is
      * rejected outright - there is no queue in this phase to send it to.
      *
-     * @return string The new field's id (B036: addCurrencyField() necesita
-     *     el id del tercer campo del bundle para marcarlo computed - antes
+     * @return string The new field's id (B036: addCurrencyField() lo
+     *     usaba para marcar el tercer campo del bundle - antes
      *     de eso, ningún llamador leía este valor, así que devolverlo
      *     recién ahora es seguro).
      */
@@ -558,7 +558,7 @@ final class SchemaSynchronizer
      *      importar $label/$labelPlural del monto) - pedido explícito de
      *      Cristian: a diferencia del monto y su calculado, este selector
      *      nunca necesita un nombre propio por entidad.
-     *   3. "{$baseLogicalName}Convertido" (Decimal, $computed = true) - el
+     *   3. "{$baseLogicalName}Convertido" (Decimal, solo lectura) - el
      *      resultado, jamás editable a mano
      *      (Access\FieldSecurity::editableFields()).
      * y agrega, al script de fórmula que ya tenga $entityName (o lo crea
@@ -674,14 +674,15 @@ final class SchemaSynchronizer
         // selector).
         $this->setLabel($entityName, $monedaLogicalName, 'Moneda');
 
-        $convertidoFieldId = $this->addField(
+        $this->addField(
             $entityName,
             $convertidoLogicalName,
             self::snakeCase($convertidoLogicalName),
             FieldType::Decimal,
             nullable: true,
         );
-        $this->schema->markFieldComputed($convertidoFieldId);
+        // Solo lectura: nadie lo teclea, solo lo llena la fórmula de la entidad.
+        $this->setFieldReadOnly($entityName, $convertidoLogicalName, true);
         $this->entities->invalidate();
 
         $meta = $this->entities->get($entityName);
@@ -2270,8 +2271,11 @@ final class SchemaSynchronizer
             }
         }
 
-        if ($target !== null && $target->computed) {
-            throw new \LogicException(sprintf('El campo "%s" lo calcula una fórmula: no puede depender de otro.', $targetName));
+        // Un campo de solo lectura (fijo o calculado por la fórmula) nadie lo
+        // rellena a mano ni se vuelve a dejar de solo lectura: solo se puede
+        // mostrar u ocultar según otro campo.
+        if ($target !== null && $target->readOnly && ($rule['effect'] ?? '') !== DependencyEffect::Visible->value) {
+            throw new \LogicException(sprintf('El campo "%s" es de solo lectura (fijo o calculado por la fórmula): solo se puede mostrar u ocultar según otro campo.', $targetName));
         }
 
         if ($targetRelation !== null && ($rule['effect'] ?? '') !== DependencyEffect::ReadOnly->value) {

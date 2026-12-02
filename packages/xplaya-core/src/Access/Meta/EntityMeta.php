@@ -167,7 +167,7 @@ final class EntityMeta
             if ($f->required
                 && $f->requiredDefault === null
                 && $f->defaultExpression === null
-                && !$f->computed
+                && !$f->readOnly
                 && $f->visibility === FieldVisibility::Standard
                 && !in_array($f->logicalName, $defaultSmallFields, true)
             ) {

@@ -75,7 +75,7 @@ final class AiPlanGeneratorTest extends TestCase
                         'name' => 'Account', 'label' => 'Account', 'table' => 'account', 'codeDefined' => false,
                         'customizable' => true, 'ownScope' => true, 'teamScope' => true, 'formula' => null,
                         'fields' => [['name' => 'name', 'column' => 'name', 'label' => 'Nombre', 'type' => 'string', 'format' => null,
-                            'nullable' => true, 'required' => false, 'computed' => false, 'enumValues' => [], 'enumSource' => null]],
+                            'nullable' => true, 'required' => false, 'readOnly' => false, 'enumValues' => [], 'enumSource' => null]],
                         'relations' => [],
                     ],
                 ], true, ['label']);

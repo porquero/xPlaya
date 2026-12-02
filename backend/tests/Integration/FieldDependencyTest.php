@@ -404,4 +404,19 @@ final class FieldDependencyTest extends KernelTestCase
 
         self::assertSame('normal', $this->dataAccess->find('Claim', $id, $this->camila())['priority']);
     }
+
+    public function test_a_read_only_field_can_only_be_shown_or_hidden_by_a_dependency(): void
+    {
+        $this->synchronizer->setFieldReadOnly('Claim', 'reason', true);
+
+        $this->synchronizer->setFieldDependencies('Claim', [
+            ['targetField' => 'reason', 'effect' => 'visible', 'controllerField' => 'status', 'operator' => 'equals', 'values' => ['rejected']],
+        ]);
+        self::assertCount(1, $this->entities->get('Claim')->fieldDependencies);
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setFieldDependencies('Claim', [
+            ['targetField' => 'reason', 'effect' => 'required', 'controllerField' => 'status', 'operator' => 'equals', 'values' => ['rejected']],
+        ]);
+    }
 }

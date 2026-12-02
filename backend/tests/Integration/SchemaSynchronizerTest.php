@@ -2495,18 +2495,18 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $monto = $meta->fieldByLogicalName('monto');
         self::assertNotNull($monto);
         self::assertSame(FieldType::Decimal, $monto->type);
-        self::assertFalse($monto->computed);
+        self::assertFalse($monto->readOnly);
 
         $monedaId = $meta->fieldByLogicalName('montoMonedaId');
         self::assertNotNull($monedaId, 'el selector de moneda se deriva del nombre base');
         self::assertSame(FieldType::Enum, $monedaId->type);
         self::assertSame('Moneda', $monedaId->enumSourceEntity, 'B034: fuente en vivo, no catalogo estatico');
-        self::assertFalse($monedaId->computed);
+        self::assertFalse($monedaId->readOnly);
 
         $convertido = $meta->fieldByLogicalName('montoConvertido');
         self::assertNotNull($convertido, 'el calculado tambien se deriva del nombre base');
         self::assertSame(FieldType::Decimal, $convertido->type);
-        self::assertTrue($convertido->computed, 'B036: el tercer campo del bundle SIEMPRE nace computed');
+        self::assertTrue($convertido->readOnly, 'el tercer campo del bundle nace de solo lectura');
 
         self::assertSame(
             "montoConvertido: related(\"montoMonedaId\") ? monto * related(\"montoMonedaId\")['tasaConversion'] : null",

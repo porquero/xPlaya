@@ -115,33 +115,6 @@ final class FieldDefinition
          */
         public readonly ?string $enumSourceEntity = null,
         /**
-         * B036: true marca un campo cuyo valor SIEMPRE lo recalcula la
-         * formula de la entidad al guardar (Infrastructure\Formula\
-         * SymfonyFormulaEvaluator, B032) - nunca un dato que el propio
-         * usuario tipea. Nacio para "campo tipo Moneda"
-         * ({base}Convertido, ver Admin\SchemaSynchronizer::
-         * addCurrencyField()) pero es generico: cualquier campo futuro
-         * calculado por formula puede marcarse asi, no solo el de moneda.
-         *
-         * Es un eje MAS, separado de $required/$nullable/visibilidad:
-         * Access\FieldSecurity::editableFields() es el unico lugar que lo
-         * lee, y lo hace para sacar el campo de la lista de editables sin
-         * tocar readableFields() - sigue siendo un campo Standard normal
-         * para lectura/ACL, simplemente nunca aparece como editable en un
-         * formulario ni se acepta en un payload de escritura
-         * (Access\RowMapper::toColumns() ya rechaza cualquier campo fuera
-         * de $editableFields, sin necesidad de un caso especial para
-         * este). DataAccess::applyComputedFields() sigue escribiendolo
-         * igual que a cualquier otro campo calculado por formula, porque
-         * ese camino nunca pasa por editableFields() (ver su propio
-         * docblock).
-         *
-         * Va al final del constructor, mismo motivo que $enumSourceEntity
-         * arriba: todo *Definition de codigo y DbEntityMetaProvider llaman
-         * a este constructor posicionalmente.
-         */
-        public readonly bool $computed = false,
-        /**
          * B035: solo tiene sentido cuando $format === FieldFormat::Link -
          * null en cualquier otro caso, forzado por Admin\SchemaSynchronizer::
          * addField() (que también rechaza un Link SIN plantilla: a

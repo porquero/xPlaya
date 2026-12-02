@@ -445,7 +445,11 @@ final class SetupPlanValidator
 
     private function setFieldReadOnly(PlanOperation $op, SimulatedSchema $sim): void
     {
-        $this->requireField($op, $sim, $op->string('entity'), $op->string('field'));
+        if ($this->requireField($op, $sim, $op->string('entity'), $op->string('field')) === null) {
+            return;
+        }
+
+        $sim->setReadOnly($op->string('entity'), $op->string('field'), $this->bool($op, 'readOnly', false));
     }
 
     private function setFieldDefaultExpression(PlanOperation $op, SimulatedSchema $sim): void
@@ -740,7 +744,7 @@ final class SetupPlanValidator
                 format: $format,
                 enumOptions: $options,
                 enumSourceEntity: $field['enumSource'] ?? null,
-                computed: (bool) ($field['computed'] ?? false),
+                readOnly: (bool) ($field['readOnly'] ?? false),
             );
         }
 
@@ -841,8 +845,8 @@ final class SetupPlanValidator
                 $this->fail($op, 'V14', sprintf('Regla %d: un campo no puede depender de sí mismo ("%s").', $n, $targetName));
                 continue;
             }
-            if (($target['computed'] ?? false) === true) {
-                $this->fail($op, 'V14', sprintf('Regla %d: "%s" lo calcula una fórmula y no puede depender de otro campo.', $n, $targetName));
+            if (($target['readOnly'] ?? false) === true && ($rule['effect'] ?? null) !== 'visible') {
+                $this->fail($op, 'V14', sprintf('Regla %d: "%s" es de solo lectura (fijo o calculado por la fórmula): solo admite el efecto "visible".', $n, $targetName));
             }
 
             $effect = $rule['effect'] ?? null;

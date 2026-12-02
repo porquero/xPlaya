@@ -124,7 +124,7 @@ final class SchemaSnapshotBuilder implements SchemaSnapshotSource
             'format' => $field->format?->value,
             'nullable' => $field->nullable,
             'required' => $field->required,
-            'computed' => $field->computed,
+            'readOnly' => $field->readOnly,
             'enumValues' => array_map(
                 static fn ($option): array => ['value' => $option->value, 'label' => $option->label],
                 $field->enumOptions,

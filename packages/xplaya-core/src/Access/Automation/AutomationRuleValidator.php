@@ -227,7 +227,7 @@ final class AutomationRuleValidator
 
     private function isWritable(\Xplaya\Core\Access\Meta\FieldDefinition $field): bool
     {
-        return $field->visibility === FieldVisibility::Standard && !$field->computed;
+        return $field->visibility === FieldVisibility::Standard;
     }
 
     /** @param array<int, string> $issues */
