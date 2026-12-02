@@ -15,11 +15,30 @@
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
+{% block page_actions_left %}
+    {#- Volver y anterior/siguiente, igual que en el detalle. Anterior y
+       siguiente abren la edición del registro vecino. #}
+    {% if parentContext is not defined or parentContext is null %}
+        <a href="{{ path(editableByDefault|default(false) ? 'xplaya_entity_list' : 'xplaya_entity_detail', editableByDefault|default(false) ? { type: type } : { type: type, id: id }) }}" class="btn btn-outline-secondary" data-leave-guard>
+            <i class="ti ti-arrow-left"></i>
+            Volver
+        </a>
+        {% if neighbours.previous %}
+            <a href="{{ path('xplaya_entity_edit', { type: type, id: neighbours.previous }) }}" class="btn btn-outline-secondary" title="Registro anterior" aria-label="Registro anterior" data-leave-guard>&lt;</a>
+        {% else %}
+            <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="Registro anterior">&lt;</span>
+        {% endif %}
+        {% if neighbours.next %}
+            <a href="{{ path('xplaya_entity_edit', { type: type, id: neighbours.next }) }}" class="btn btn-outline-secondary" title="Registro siguiente" aria-label="Registro siguiente" data-leave-guard>&gt;</a>
+        {% else %}
+            <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="Registro siguiente">&gt;</span>
+        {% endif %}
+    {% endif %}
+{% endblock %}
+
 {% block page_actions %}
-    {% if editableByDefault|default(false) %}
-        <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-outline-secondary">Volver</a>
-    {% else %}
-        <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-outline-secondary">Cancelar</a>
+    {% if parentContext is defined and parentContext is not null %}
+        <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-outline-secondary">Cancelar</a>
     {% endif %}
     <button type="submit" form="entity-form" class="btn btn-primary">Guardar</button>
 {% endblock %}
@@ -64,4 +83,49 @@
             </form>
         </div>
     </div>
+
+    {% if parentContext is not defined or parentContext is null %}
+        <script>
+            (function () {
+                var form = document.getElementById('entity-form');
+                if (!form) {
+                    return;
+                }
+                function snapshot() {
+                    return JSON.stringify(Array.prototype.map.call(form.elements, function (el) {
+                        return [el.name, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value];
+                    }));
+                }
+                // Foto inicial tras la carga completa: los scripts de la página (dependencias,
+                // selectores) pueden ajustar valores al arrancar y eso no cuenta como cambio.
+                var initial = null;
+                window.addEventListener('load', function () { initial = snapshot(); });
+                var leaving = false;
+                var message = 'Hay cambios sin guardar. ¿Salir sin guardar?';
+                function dirty() { return initial !== null && !leaving && snapshot() !== initial; }
+
+                form.addEventListener('submit', function () { leaving = true; });
+                document.querySelectorAll('[data-leave-guard]').forEach(function (link) {
+                    link.addEventListener('click', function (event) {
+                        if (!dirty()) {
+                            return;
+                        }
+                        if (window.confirm(message)) {
+                            // Ya confirmó: el aviso nativo del navegador no vuelve a preguntar.
+                            leaving = true;
+                        } else {
+                            event.preventDefault();
+                        }
+                    });
+                });
+                // Cerrar o recargar la pestaña con cambios: aviso nativo del navegador.
+                window.addEventListener('beforeunload', function (event) {
+                    if (dirty()) {
+                        event.preventDefault();
+                        event.returnValue = '';
+                    }
+                });
+            })();
+        </script>
+    {% endif %}
 {% endblock %}

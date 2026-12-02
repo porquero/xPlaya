@@ -218,6 +218,7 @@ final class EntityEditPageController
                     'notice' => 'No realizaste ninguna modificación.',
                     'parentContext' => $parentContext,
                     'editableByDefault' => $meta->editableByDefault,
+                    'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
                 ]));
             }
 
@@ -241,6 +242,7 @@ final class EntityEditPageController
                         'notice' => null,
                         'parentContext' => $parentContext,
                         'editableByDefault' => $meta->editableByDefault,
+                        'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
                     ]));
                 }
             }
@@ -280,6 +282,7 @@ final class EntityEditPageController
             'notice' => null,
             'parentContext' => $parentContext,
             'editableByDefault' => $meta->editableByDefault,
+            'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
         ]));
     }
 
