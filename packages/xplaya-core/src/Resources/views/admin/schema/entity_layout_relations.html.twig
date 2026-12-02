@@ -1,10 +1,10 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}Botones de relaciones · Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
+{% block title %}Relaciones · Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
 
 {% block page_title %}
     <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
-    / Layout / Botones de relaciones
+    / Layout / Relaciones
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
