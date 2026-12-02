@@ -229,6 +229,8 @@
                                             {%- elseif relationTargets[column] is defined and relationLabels[column][rawValue] is defined -%}
                                                 {#- Solo hay etiqueta (y por lo tanto enlace) cuando la persona puede leer el registro foráneo. -#}
                                                 <a href="{{ path('xplaya_entity_detail', { type: relationTargets[column], id: rawValue }) }}">{{ value }}</a>
+                                            {%- elseif enumColors[column] is defined and enumColors[column][rawValue] is defined -%}
+                                                <span class="badge" style="background-color: {{ enumColors[column][rawValue].bg }}; color: {{ enumColors[column][rawValue].fg }};">{{ value }}</span>
                                             {%- else -%}
                                                 {{ value }}
                                             {%- endif -%}

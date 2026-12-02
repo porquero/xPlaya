@@ -148,7 +148,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
             $enumOptions = [];
             if ($type === FieldType::Enum && $enumSourceEntity === null) {
                 foreach ($enumOptionsByField[$row['logicalName']] ?? [] as $option) {
-                    $enumOptions[] = new FieldEnumOption($option['value'], $option['label']);
+                    $enumOptions[] = new FieldEnumOption($option['value'], $option['label'], $option['color'] ?? null);
                 }
             }
 

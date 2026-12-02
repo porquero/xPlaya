@@ -228,7 +228,11 @@
                                                 {# B045: campo Date/Time/DateTime - texto ya formateado segun "/admin/settings" (Http\Controller\EntityDetailPageController::dateDisplayValues()); el <input> nativo del formulario de edicion sigue usando el value crudo, esto es solo para la vista. #}
                                                 {{ dateDisplayValues[cell.name][value] }}
                                             {%- elseif enumLabels[cell.name] is defined and enumLabels[cell.name][value] is defined -%}
-                                                {{ enumLabels[cell.name][value] }}
+                                                {%- if enumColors[cell.name] is defined and enumColors[cell.name][value] is defined -%}
+                                                    <span class="badge" style="background-color: {{ enumColors[cell.name][value].bg }}; color: {{ enumColors[cell.name][value].fg }};">{{ enumLabels[cell.name][value] }}</span>
+                                                {%- else -%}
+                                                    {{ enumLabels[cell.name][value] }}
+                                                {%- endif -%}
                                             {%- elseif relationLabels[cell.name] is defined -%}
                                                 {%- if relationTargets[cell.name] is defined -%}
                                                     <a href="{{ path('xplaya_entity_detail', { type: relationTargets[cell.name], id: value }) }}">{{ relationLabels[cell.name] }}</a>

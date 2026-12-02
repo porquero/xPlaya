@@ -31,7 +31,7 @@ interface FieldEnumValueGatewayInterface
      * poblar `FieldDefinition::$enumOptions` de cada campo Enum que
      * encuentre, mismo espíritu que `LayoutGatewayInterface::findAll()`.
      *
-     * @return array<string, array<string, array<int, array{value: string, label: string}>>>
+     * @return array<string, array<string, array<int, array{value: string, label: string, color: ?string}>>>
      *         entityDefinitionId => logicalName => valores, en el orden de
      *         `sort_order` (el orden en que se agregaron - no hay
      *         reordenado todavía).
@@ -44,14 +44,17 @@ interface FieldEnumValueGatewayInterface
      * borrar una fila puntual (Admin\SchemaSynchronizer no expone el id a
      * ningún otro consumidor).
      *
-     * @return array<int, array{id: string, value: string, label: string}>
+     * @return array<int, array{id: string, value: string, label: string, color: ?string}>
      */
     public function valuesForField(string $fieldDefinitionId): array;
 
     /** Si ya existe un valor ACTIVO igual (comparación exacta, sensible a mayúsculas) para este campo. */
     public function valueExistsForField(string $fieldDefinitionId, string $value): bool;
 
-    public function insertValue(string $id, string $fieldDefinitionId, string $value, string $label, int $sortOrder): void;
+    public function insertValue(string $id, string $fieldDefinitionId, string $value, string $label, int $sortOrder, ?string $color = null): void;
+
+    /** Color '#RRGGBB' del valor, o null para quitarlo. */
+    public function updateValueColor(string $id, ?string $color): void;
 
     /** Nunca cambia `value` - ver el docblock de la clase. */
     public function updateValueLabel(string $id, string $label): void;

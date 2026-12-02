@@ -459,6 +459,9 @@ CREATE TABLE xplaya_field_enum_value (
     field_definition_id   VARCHAR(24)  NOT NULL,
     value                 VARCHAR(100) NOT NULL,
     label                 VARCHAR(200) NOT NULL,
+    -- Color opcional del valor, '#RRGGBB' (uno de los 5 predefinidos o uno
+    -- personalizado); NULL = sin color. Solo presentacion.
+    color                 VARCHAR(7)   NULL,
     -- Orden de aparicion en el <select> - el orden en que se agregaron,
     -- sin reordenado todavia.
     sort_order            INT          NOT NULL DEFAULT 0,

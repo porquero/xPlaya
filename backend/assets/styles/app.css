@@ -604,3 +604,7 @@ html[data-bs-theme="dark"] {
     height: 1rem;
     margin-top: 0.15rem;
 }
+
+/* Selector de color de los valores de Lista */
+.enum-color-chip { cursor: pointer; border: 2px solid transparent; }
+.enum-color-radio:checked + .enum-color-chip { border-color: var(--tblr-body-color, #1f2937); }

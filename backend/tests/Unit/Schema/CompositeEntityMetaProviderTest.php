@@ -190,7 +190,11 @@ final class CompositeEntityMetaProviderTest extends TestCase
                 return false;
             }
 
-            public function insertValue(string $id, string $fieldDefinitionId, string $value, string $label, int $sortOrder): void
+            public function insertValue(string $id, string $fieldDefinitionId, string $value, string $label, int $sortOrder, ?string $color = null): void
+            {
+            }
+
+            public function updateValueColor(string $id, ?string $color): void
             {
             }
 

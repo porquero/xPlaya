@@ -331,4 +331,37 @@ final class FieldEnumValueTest extends KernelTestCase
             $valueId => 'Sin iniciar',
         ], '', '');
     }
+
+    public function test_enum_values_can_carry_a_preset_or_custom_hex_color(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'a', 'A', '#2FB344');
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'b', 'B');
+        $ids = array_column($this->synchronizer->enumValuesForField('Vendor', 'status'), 'id');
+
+        $this->synchronizer->saveEnumValues('Vendor', 'status', [$ids[0] => 'A', $ids[1] => 'B'], '', '', [$ids[1] => '#1A73E8'], null);
+
+        $options = $this->entities->get('Vendor')->fieldByLogicalName('status')->enumOptions;
+        self::assertSame('#2fb344', $options[0]->color);
+        self::assertSame('#1a73e8', $options[1]->color);
+
+        $this->synchronizer->saveEnumValues('Vendor', 'status', [$ids[0] => 'A'], 'c', 'C', [$ids[0] => ''], '#d63939');
+        $options = $this->entities->get('Vendor')->fieldByLogicalName('status')->enumOptions;
+        self::assertNull($options[0]->color);
+        self::assertSame('#d63939', $options[2]->color);
+    }
+
+    public function test_an_invalid_hex_color_is_rejected_without_writing_anything(): void
+    {
+        $this->createVendorWithStatusField();
+        $this->synchronizer->addEnumValue('Vendor', 'status', 'a', 'A');
+        $id = $this->synchronizer->enumValuesForField('Vendor', 'status')[0]['id'];
+
+        $this->expectException(\InvalidArgumentException::class);
+        try {
+            $this->synchronizer->saveEnumValues('Vendor', 'status', [$id => 'Nueva'], '', '', [$id => 'rojo']);
+        } finally {
+            self::assertSame('A', $this->synchronizer->enumValuesForField('Vendor', 'status')[0]['label']);
+        }
+    }
 }

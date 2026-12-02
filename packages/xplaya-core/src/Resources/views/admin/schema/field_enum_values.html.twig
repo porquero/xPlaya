@@ -1,5 +1,23 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
+{% macro color_picker(name, selected, presets, idPrefix) %}
+    <div class="d-flex align-items-center gap-1 flex-wrap enum-color-picker">
+        <label class="form-selectgroup-item m-0" title="Sin color">
+            <input type="radio" name="{{ name }}" value="" class="d-none enum-color-radio" {% if selected is empty %}checked{% endif %}>
+            <span class="badge bg-secondary-lt enum-color-chip">Sin color</span>
+        </label>
+        {% for hex, nombre in presets %}
+            <label class="m-0" title="{{ nombre }}">
+                <input type="radio" name="{{ name }}" value="{{ hex }}" class="d-none enum-color-radio" {% if selected|lower == hex %}checked{% endif %}>
+                <span class="badge enum-color-chip" style="background-color: {{ hex }}; color: transparent;">&nbsp;&nbsp;&nbsp;</span>
+            </label>
+        {% endfor %}
+        {% set isCustom = selected is not empty and presets[selected|lower] is not defined %}
+        <input type="text" class="form-control form-control-sm enum-color-custom" style="width: 6.5rem;" maxlength="7" placeholder="#RRGGBB" value="{{ isCustom ? selected : '' }}" pattern="#[0-9A-Fa-f]{6}" title="Color personalizado en hexadecimal, p. ej. #1a73e8" onkeydown="return event.key !== 'Enter';" aria-label="Color personalizado">
+        <input type="hidden" name="{{ name }}" value="{{ isCustom ? selected : '' }}" class="enum-color-custom-value" disabled>
+    </div>
+{% endmacro %}
+
 {% block title %}Valores de {{ label(entity ~ '.' ~ field) }} · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
@@ -67,6 +85,7 @@
                         <tr>
                             <th>Valor</th>
                             <th>Etiqueta</th>
+                            <th>Color</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -74,10 +93,11 @@
                             <tr>
                                 <td><code>{{ item.value }}</code></td>
                                 <td>{{ item.label }}</td>
+                                <td>{% if item.color %}<span class="badge" style="background-color: {{ item.color }}; color: transparent;">&nbsp;&nbsp;&nbsp;</span> <code>{{ item.color }}</code>{% else %}<span class="text-muted">—</span>{% endif %}</td>
                             </tr>
                         {% else %}
                             <tr>
-                                <td colspan="2" class="text-secondary">Sin valores cargados.</td>
+                                <td colspan="3" class="text-secondary">Sin valores cargados.</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -91,6 +111,7 @@
                             <tr>
                                 <th>Valor</th>
                                 <th>Etiqueta</th>
+                                <th>Color</th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -101,13 +122,14 @@
                                     <td>
                                         <input type="text" name="labels[{{ item.id }}]" class="form-control form-control-sm" value="{{ item.label }}" onkeydown="return event.key !== 'Enter';" required>
                                     </td>
+                                    <td>{{ _self.color_picker('colors[' ~ item.id ~ ']', item.color, presetColors) }}</td>
                                     <td class="w-1 text-nowrap">
                                         <button type="submit" class="btn btn-outline-danger btn-sm" formaction="{{ path('xplaya_admin_schema_field_enum_value_delete', { entity: entity, field: field, valueId: item.id }) }}" formnovalidate name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_delete') }}" onclick="return confirm('¿Borrar el valor \'' + {{ item.value|json_encode }} + '\'? Un registro que ya lo tenga guardado lo conserva tal cual, sin resolver a ninguna etiqueta.');">Borrar</button>
                                     </td>
                                 </tr>
                             {% else %}
                                 <tr>
-                                    <td colspan="3" class="text-secondary">Sin valores cargados todavía — el campo se comporta como texto libre hasta que agregues el primero.</td>
+                                    <td colspan="4" class="text-secondary">Sin valores cargados todavía — el campo se comporta como texto libre hasta que agregues el primero.</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -127,6 +149,12 @@
                         <small class="form-hint">Lo que se guarda de verdad en la base - inmutable una vez creado (si hace falta corregirlo, hay que borrar este valor y cargar uno nuevo). Se autocompleta desde la etiqueta, pero puedes editarlo a mano antes de guardar. Déjalo vacío (junto con "Etiqueta") si solo quieres guardar cambios de etiquetas de arriba.</small>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label">Color (opcional)</label>
+                        {{ _self.color_picker('color', newValue.color, presetColors) }}
+                        <small class="form-hint">Elige uno de los cinco predefinidos o escribe uno personalizado en hexadecimal (p. ej. #1a73e8).</small>
+                    </div>
+
                     <div class="form-footer">
                         <button type="submit" class="btn btn-primary" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_values_save') }}">Guardar</button>
                     </div>
@@ -136,6 +164,39 @@
     </div>
 
     {% if not deprecated %}
+        <script>
+            (function () {
+                // Un color personalizado válido pisa a los predefinidos: se
+                // desmarcan los radios y el hidden (que lleva el mismo name)
+                // se habilita con el hex. Al elegir un predefinido, el
+                // hidden se deshabilita y el campo personalizado se limpia.
+                document.querySelectorAll('.enum-color-picker').forEach(function (box) {
+                    var custom = box.querySelector('.enum-color-custom');
+                    var hidden = box.querySelector('.enum-color-custom-value');
+                    function sync() {
+                        var v = custom.value.trim();
+                        if (v !== '' && v.charAt(0) !== '#') { v = '#' + v; custom.value = v; }
+                        if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+                            hidden.value = v;
+                            hidden.disabled = false;
+                            box.querySelectorAll('.enum-color-radio').forEach(function (r) { r.checked = false; r.disabled = true; });
+                        } else {
+                            hidden.disabled = true;
+                            box.querySelectorAll('.enum-color-radio').forEach(function (r) { r.disabled = false; });
+                        }
+                    }
+                    custom.addEventListener('input', sync);
+                    box.querySelectorAll('.enum-color-radio').forEach(function (r) {
+                        r.addEventListener('change', function () { custom.value = ''; sync(); });
+                    });
+                    sync();
+                    // Sin personalizado ni radio marcado: vuelve a "Sin color".
+                    if (hidden.disabled && !box.querySelector('.enum-color-radio:checked')) {
+                        box.querySelector('.enum-color-radio').checked = true;
+                    }
+                });
+            })();
+        </script>
         {# Autocompletado de "Valor" a partir de "Etiqueta" - mismo mecanismo
            que "Nombre del campo" en el alta de campos (field_new.html.twig):
            corre al SALIR del campo ("blur"), separa acentos, y solo pisa

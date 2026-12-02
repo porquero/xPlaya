@@ -27,6 +27,7 @@ use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DependencyEffect;
+use Xplaya\Core\Access\Meta\EnumColor;
 use Xplaya\Core\Access\Meta\DependencyOperator;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
@@ -1789,7 +1790,7 @@ final class SchemaSynchronizer
      * SchemaEditFieldPageController usa para mostrar el campo sin
      * formulario en vez de un 404).
      *
-     * @return array<int, array{id: string, value: string, label: string}>
+     * @return array<int, array{id: string, value: string, label: string, color: ?string}>
      */
     public function enumValuesForField(string $entityName, string $logicalName): array
     {
@@ -1809,7 +1810,7 @@ final class SchemaSynchronizer
      * "Nombre del campo" en el alta de campos) en vez de pedirlo como el
      * dato principal.
      */
-    public function addEnumValue(string $entityName, string $logicalName, string $value, string $label): void
+    public function addEnumValue(string $entityName, string $logicalName, string $value, string $label, ?string $color = null): void
     {
         $field = $this->resolveEnumField($entityName, $logicalName);
         $this->assertEnumFieldEditable($field, $logicalName);
@@ -1821,6 +1822,8 @@ final class SchemaSynchronizer
             throw new \InvalidArgumentException('El valor y la etiqueta son obligatorios.');
         }
 
+        $color = EnumColor::normalize($color);
+
         $existing = $this->enumValues->valuesForField($field['id']);
 
         foreach ($existing as $row) {
@@ -1829,7 +1832,7 @@ final class SchemaSynchronizer
             }
         }
 
-        $this->enumValues->insertValue($this->ids->generate(), $field['id'], $value, $label, count($existing));
+        $this->enumValues->insertValue($this->ids->generate(), $field['id'], $value, $label, count($existing), $color);
 
         // Bug fix (mismo patrón que setEntityFormula()/setDetailLayout()):
         // FieldDefinition::$enumOptions viaja dentro de EntityMeta - sin
@@ -1885,6 +1888,9 @@ final class SchemaSynchronizer
      *        no se está agregando nada en este submit
      * @param string $newLabel "Etiqueta" del mismo renglón - '' si no se
      *        está agregando nada
+     * @param array<string, string> $colorsByValueId value id => color
+     *        '#RRGGBB' ('' = sin color); un id ausente conserva su color
+     * @param string|null $newColor color del valor nuevo
      */
     public function saveEnumValues(
         string $entityName,
@@ -1892,6 +1898,8 @@ final class SchemaSynchronizer
         array $labelsByValueId,
         string $newValue,
         string $newLabel,
+        array $colorsByValueId = [],
+        ?string $newColor = null,
     ): void {
         $field = $this->resolveEnumField($entityName, $logicalName);
         $this->assertEnumFieldEditable($field, $logicalName);
@@ -1918,6 +1926,20 @@ final class SchemaSynchronizer
             }
         }
 
+        $colorChanges = [];
+        foreach ($colorsByValueId as $valueId => $color) {
+            if (!isset($existingById[$valueId])) {
+                throw new \LogicException('El valor indicado no existe (o no pertenece a este campo).');
+            }
+
+            $color = EnumColor::normalize((string) $color);
+            if (($existingById[$valueId]['color'] ?? null) !== $color) {
+                $colorChanges[$valueId] = $color;
+            }
+        }
+
+        $newColor = EnumColor::normalize($newColor);
+
         $newValue = trim($newValue);
         $newLabel = trim($newLabel);
         $addsValue = $newValue !== '' || $newLabel !== '';
@@ -1940,13 +1962,17 @@ final class SchemaSynchronizer
             $this->enumValues->updateValueLabel($valueId, $label);
         }
 
+        foreach ($colorChanges as $valueId => $color) {
+            $this->enumValues->updateValueColor($valueId, $color);
+        }
+
         if ($addsValue) {
             // Reusa addEnumValue() para el INSERT real (mismo id/sort_order
             // que ya calcula ahí, e invalida el catálogo por su cuenta) -
             // la validación de arriba está repetida a propósito, para que
             // el error salga ANTES de tocar las etiquetas editadas, nunca
             // después.
-            $this->addEnumValue($entityName, $logicalName, $newValue, $newLabel);
+            $this->addEnumValue($entityName, $logicalName, $newValue, $newLabel, $newColor);
         } else {
             $this->entities->invalidate();
         }

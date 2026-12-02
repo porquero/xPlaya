@@ -18,6 +18,7 @@ use Xplaya\Core\Access\Meta\DateDisplayFormat;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DependencyEffect;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\EnumColor;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -101,6 +102,7 @@ final class EntityDetailPageController
             'relatedSections' => $this->relatedSections($meta, $type, $id, $actor, $row),
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
+            'enumColors' => $this->enumColors($meta),
             'numberFields' => NumberFields::of($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
             'relationTargets' => $this->relationTargets($meta),
@@ -166,6 +168,30 @@ final class EntityDetailPageController
         }
 
         return $formats;
+    }
+
+    /**
+     * Nombre lógico => (valor crudo => [fondo, texto]) de los valores de
+     * Lista que tienen color; la plantilla los pinta como insignia.
+     *
+     * @return array<string, array<string, array{bg: string, fg: string}>>
+     */
+    private function enumColors(EntityMeta $meta): array
+    {
+        $colors = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Enum) {
+                continue;
+            }
+
+            foreach ($field->enumOptions as $option) {
+                if ($option->color !== null) {
+                    $colors[$field->logicalName][$option->value] = ['bg' => $option->color, 'fg' => EnumColor::textColorFor($option->color)];
+                }
+            }
+        }
+
+        return $colors;
     }
 
     /**

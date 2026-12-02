@@ -17,6 +17,7 @@ use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\EnumColor;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
@@ -73,7 +74,8 @@ final class SchemaFieldEnumValuesPageController
                 'field' => $field,
                 'current' => $current,
                 'values' => $this->synchronizer->enumValuesForField($entity, $field),
-                'newValue' => ['value' => '', 'label' => ''],
+                'newValue' => ['value' => '', 'label' => '', 'color' => ''],
+                'presetColors' => EnumColor::PRESETS,
                 'error' => null,
                 'deprecated' => $current['deprecated'],
                 'otherEntities' => $this->otherEntities($entity),
@@ -86,13 +88,16 @@ final class SchemaFieldEnumValuesPageController
 
         /** @var array<string, string> $labels */
         $labels = $request->request->all('labels');
+        /** @var array<string, string> $colors */
+        $colors = $request->request->all('colors');
         $newValue = [
             'value' => trim((string) $request->request->get('value', '')),
             'label' => trim((string) $request->request->get('label', '')),
+            'color' => trim((string) $request->request->get('color', '')),
         ];
 
         try {
-            $this->synchronizer->saveEnumValues($entity, $field, $labels, $newValue['value'], $newValue['label']);
+            $this->synchronizer->saveEnumValues($entity, $field, $labels, $newValue['value'], $newValue['label'], $colors, $newValue['color']);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_field_enum_values', ['entity' => $entity, 'field' => $field]));
         } catch (\LogicException|\InvalidArgumentException $e) {
@@ -106,6 +111,7 @@ final class SchemaFieldEnumValuesPageController
                     'id' => $row['id'],
                     'value' => $row['value'],
                     'label' => $labels[$row['id']] ?? $row['label'],
+                    'color' => $colors[$row['id']] ?? $row['color'],
                 ],
                 $this->synchronizer->enumValuesForField($entity, $field),
             );
@@ -116,6 +122,7 @@ final class SchemaFieldEnumValuesPageController
                 'current' => $current,
                 'values' => $values,
                 'newValue' => $newValue,
+                'presetColors' => EnumColor::PRESETS,
                 'error' => $e->getMessage(),
                 'deprecated' => $current['deprecated'],
                 'otherEntities' => $this->otherEntities($entity),
