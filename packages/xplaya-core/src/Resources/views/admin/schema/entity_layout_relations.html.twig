@@ -65,7 +65,7 @@
                                         <small class="text-secondary">{{ relation.name }} → {{ label(relation.targetEntity, relation.targetEntity) }}</small>
                                     </td>
                                     <td>
-                                        {% if relation.isForeignKeyHasMany %}
+                                        {% if relation.isForeignKeyHasMany and not relation.isOneToOne %}
                                             <select class="form-select form-select-sm" name="showCreateButton[{{ relation.name }}]">
                                                 <option value="inherit" {% if relation.showCreateButton is null %}selected{% endif %}>Heredar</option>
                                                 <option value="show" {% if relation.showCreateButton is same as(true) %}selected{% endif %}>Mostrar</option>
@@ -76,11 +76,15 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <select class="form-select form-select-sm" name="showAttachButton[{{ relation.name }}]">
-                                            <option value="inherit" {% if relation.showAttachButton is null %}selected{% endif %}>Heredar</option>
-                                            <option value="show" {% if relation.showAttachButton is same as(true) %}selected{% endif %}>Mostrar</option>
-                                            <option value="hide" {% if relation.showAttachButton is same as(false) %}selected{% endif %}>Ocultar</option>
-                                        </select>
+                                        {% if relation.isOneToOne %}
+                                            <span class="text-secondary">No aplica</span>
+                                        {% else %}
+                                            <select class="form-select form-select-sm" name="showAttachButton[{{ relation.name }}]">
+                                                <option value="inherit" {% if relation.showAttachButton is null %}selected{% endif %}>Heredar</option>
+                                                <option value="show" {% if relation.showAttachButton is same as(true) %}selected{% endif %}>Mostrar</option>
+                                                <option value="hide" {% if relation.showAttachButton is same as(false) %}selected{% endif %}>Ocultar</option>
+                                            </select>
+                                        {% endif %}
                                     </td>
                                 </tr>
                             {% endfor %}

@@ -123,7 +123,9 @@ final class SchemaEntityLayoutRelationsPageController
                 $isForeignKeyHasMany = $relation->type === RelationType::HasMany && $relation->viaTable === null;
                 $isManagedManyToMany = $relation->type === RelationType::ManyToMany && $relation->viaTable !== null && $relation->isManaged;
 
-                return $isForeignKeyHasMany || $isManagedManyToMany;
+                // HasOne (uno a uno) no tiene panel ni botones, pero sí se puede
+                // mostrar/ocultar y ordenar.
+                return $isForeignKeyHasMany || $isManagedManyToMany || $relation->type === RelationType::HasOne;
             },
         ));
     }
@@ -146,6 +148,7 @@ final class SchemaEntityLayoutRelationsPageController
                 'name' => $relation->name,
                 'targetEntity' => $relation->targetEntity,
                 'isForeignKeyHasMany' => $relation->type === RelationType::HasMany && $relation->viaTable === null,
+                'isOneToOne' => $relation->type === RelationType::HasOne,
                 'showCreateButton' => $relation->showCreateButton,
                 'showAttachButton' => $relation->showAttachButton,
                 'visible' => $relation->visible,

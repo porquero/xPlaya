@@ -2772,7 +2772,7 @@ final class SchemaSynchronizer
             $isForeignKeyHasMany = $relation->type === RelationType::HasMany && $relation->viaTable === null;
             $isManagedManyToMany = $relation->type === RelationType::ManyToMany && $relation->viaTable !== null && $relation->isManaged;
 
-            if ($isForeignKeyHasMany || $isManagedManyToMany) {
+            if ($isForeignKeyHasMany || $isManagedManyToMany || $relation->type === RelationType::HasOne) {
                 $eligibleNames[$relation->name] = true;
             }
         }

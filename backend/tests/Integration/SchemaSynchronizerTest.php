@@ -977,6 +977,23 @@ final class SchemaSynchronizerTest extends KernelTestCase
         }
     }
 
+    public function test_one_to_one_relation_can_be_hidden_and_ordered(): void
+    {
+        $this->synchronizer->createEntity('Person', 'person');
+        $this->synchronizer->createEntity('Passport', 'passport');
+        $this->synchronizer->createOneToOneRelation('Passport', 'Person', 'person', 'passport', 'person_id');
+
+        $this->synchronizer->setRelationButtonLayout('Person', [
+            'passport' => ['showCreateButton' => null, 'showAttachButton' => null, 'visible' => false, 'position' => 0],
+        ]);
+
+        foreach ($this->entities->get('Person')->relations as $relation) {
+            if ($relation->name === 'passport') {
+                self::assertFalse($relation->visible);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------
     // B005: Uno a Uno (createOneToOneRelation())
     // ------------------------------------------------------------------

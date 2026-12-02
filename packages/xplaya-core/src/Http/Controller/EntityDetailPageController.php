@@ -380,8 +380,11 @@ final class EntityDetailPageController
         $fields = [];
         $lockedRelations = $this->dataAccess->lockedRelations($type, $id, $actor);
 
-        foreach ($meta->relations as $relation) {
-            if ($relation->type !== RelationType::HasOne) {
+        $orderedRelations = array_values($meta->relations);
+        usort($orderedRelations, static fn (RelationDefinition $a, RelationDefinition $b): int => ($a->position ?? PHP_INT_MAX) <=> ($b->position ?? PHP_INT_MAX));
+
+        foreach ($orderedRelations as $relation) {
+            if ($relation->type !== RelationType::HasOne || !$relation->visible) {
                 continue;
             }
 
