@@ -944,6 +944,39 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame([$hija], $hijosIds, 'el override de botón no debe romper la resolución de la columna FK');
     }
 
+    public function test_relation_panels_can_be_hidden_and_ordered(): void
+    {
+        $this->synchronizer->createEntity('Categoria', 'categoria');
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'padre', 'hijos', 'padre_id');
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'revisor', 'revisados', 'revisor_id');
+
+        $this->synchronizer->setRelationButtonLayout('Categoria', [
+            'hijos' => ['showCreateButton' => null, 'showAttachButton' => null, 'visible' => false, 'position' => 1],
+            'revisados' => ['showCreateButton' => null, 'showAttachButton' => null, 'visible' => true, 'position' => 0],
+        ]);
+
+        $relations = [];
+        foreach ($this->entities->get('Categoria')->relations as $relation) {
+            $relations[$relation->name] = $relation;
+        }
+        self::assertFalse($relations['hijos']->visible);
+        self::assertSame(1, $relations['hijos']->position);
+        self::assertTrue($relations['revisados']->visible);
+        self::assertSame(0, $relations['revisados']->position);
+
+        // Volver a los valores por defecto borra la fila.
+        $this->synchronizer->setRelationButtonLayout('Categoria', [
+            'hijos' => ['showCreateButton' => null, 'showAttachButton' => null],
+            'revisados' => ['showCreateButton' => null, 'showAttachButton' => null],
+        ]);
+        foreach ($this->entities->get('Categoria')->relations as $relation) {
+            if ($relation->name === 'hijos') {
+                self::assertTrue($relation->visible);
+                self::assertNull($relation->position);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------
     // B005: Uno a Uno (createOneToOneRelation())
     // ------------------------------------------------------------------

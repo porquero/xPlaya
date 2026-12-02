@@ -21,7 +21,7 @@
 
     <p class="text-secondary">
         Para cada relación de <strong>{{ label(meta.name) }}</strong> con un panel de registros relacionados,
-        elige si los botones "Nuevo" y "Seleccionar registros relacionados" se muestran, se ocultan, o heredan
+        elige si el panel se muestra en el detalle y en qué orden aparece (usa las flechas), y si los botones "Nuevo" y "Seleccionar registros relacionados" se muestran, se ocultan, o heredan
         el valor por defecto que la propia entidad hija trae desde su pantalla "Lista compacta"
         (<em>layout/small-list</em>). "Heredar" es el valor inicial de toda relación que nunca se tocó aquí.
     </p>
@@ -41,6 +41,8 @@
                     <table class="table table-vcenter card-table mb-0">
                         <thead>
                             <tr>
+                                <th class="w-1">Orden</th>
+                                <th class="w-1">Mostrar</th>
                                 <th>Relación</th>
                                 <th>Botón "Nuevo"</th>
                                 <th>Botón "Seleccionar registros relacionados"</th>
@@ -49,6 +51,14 @@
                         <tbody>
                             {% for relation in relations %}
                                 <tr>
+                                    <td class="text-nowrap">
+                                        <input type="hidden" name="order[]" value="{{ relation.name }}">
+                                        <button type="button" class="btn btn-sm btn-ghost-secondary relation-move" data-dir="-1" title="Subir" aria-label="Subir"><i class="ti ti-arrow-up"></i></button>
+                                        <button type="button" class="btn btn-sm btn-ghost-secondary relation-move" data-dir="1" title="Bajar" aria-label="Bajar"><i class="ti ti-arrow-down"></i></button>
+                                    </td>
+                                    <td>
+                                        <input type="checkbox" class="form-check-input" name="visible[{{ relation.name }}]" value="1" {% if relation.visible %}checked{% endif %} aria-label="Mostrar el panel">
+                                    </td>
                                     <td>
                                         {{ label(meta.name ~ '.' ~ relation.name, relation.name) }}
                                         <br>
@@ -80,5 +90,16 @@
             </div>
 
         </form>
+        <script>
+            document.querySelectorAll('.relation-move').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var row = btn.closest('tr');
+                    var dir = parseInt(btn.dataset.dir, 10);
+                    var other = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
+                    if (!other) { return; }
+                    if (dir < 0) { row.parentNode.insertBefore(row, other); } else { row.parentNode.insertBefore(other, row); }
+                });
+            });
+        </script>
     {% endif %}
 {% endblock %}

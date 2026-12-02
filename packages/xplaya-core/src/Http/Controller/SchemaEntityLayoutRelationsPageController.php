@@ -135,10 +135,12 @@ final class SchemaEntityLayoutRelationsPageController
      * cada fila y preseleccionar el <select> correcto.
      *
      * @param array<int, RelationDefinition> $eligible
-     * @return array<int, array{name: string, targetEntity: string, isForeignKeyHasMany: bool, showCreateButton: ?bool, showAttachButton: ?bool}>
+     * @return array<int, array{name: string, targetEntity: string, isForeignKeyHasMany: bool, showCreateButton: ?bool, showAttachButton: ?bool, visible: bool}>
      */
     private function relationsView(array $eligible): array
     {
+        usort($eligible, static fn (RelationDefinition $a, RelationDefinition $b): int => ($a->position ?? PHP_INT_MAX) <=> ($b->position ?? PHP_INT_MAX));
+
         return array_map(
             static fn (RelationDefinition $relation): array => [
                 'name' => $relation->name,
@@ -146,6 +148,7 @@ final class SchemaEntityLayoutRelationsPageController
                 'isForeignKeyHasMany' => $relation->type === RelationType::HasMany && $relation->viaTable === null,
                 'showCreateButton' => $relation->showCreateButton,
                 'showAttachButton' => $relation->showAttachButton,
+                'visible' => $relation->visible,
             ],
             $eligible,
         );
@@ -153,13 +156,17 @@ final class SchemaEntityLayoutRelationsPageController
 
     /**
      * @param array<int, RelationDefinition> $eligible
-     * @return array<string, array{showCreateButton: ?bool, showAttachButton: ?bool}>
+     * @return array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible: bool, position: ?int}>
      */
     private function parseSettings(Request $request, array $eligible): array
     {
         $settings = [];
+        $visible = $request->request->all('visible');
+        $order = array_flip(array_map('strval', array_values($request->request->all('order'))));
         foreach ($eligible as $relation) {
             $settings[$relation->name] = [
+                'visible' => isset($visible[$relation->name]),
+                'position' => $order[$relation->name] ?? null,
                 'showCreateButton' => $this->parseTriState($request, 'showCreateButton', $relation->name),
                 'showAttachButton' => $this->parseTriState($request, 'showAttachButton', $relation->name),
             ];

@@ -502,7 +502,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
     }
 
     /**
-     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool}> $settingsByRelationName
+     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible?: bool, position?: ?int}> $settingsByRelationName
      *        Nombre de relacion => flags, SOLO para las relaciones de
      *        $meta que tienen fila guardada (RelationButtonLayoutGatewayInterface::
      *        saveAll() nunca guarda una relacion en estado "heredar en
@@ -540,6 +540,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                     // un override de botón configurado perdería la columna
                     // FK exacta y relate() volvería a tener que adivinar).
                     $relation->counterpartName,
+                    $flags['visible'] ?? true,
+                    $flags['position'] ?? null,
                 );
             },
             $meta->relations,

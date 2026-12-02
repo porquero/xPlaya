@@ -2755,7 +2755,10 @@ final class SchemaSynchronizer
      * su estado completo (mismo motivo que saveEnumValues() valida "todo o
      * nada": esta pantalla no tiene forma de guardar una relacion sola).
      *
-     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool}> $settingsByRelationName
+     * Cada relación también puede traer 'visible' (si su panel se muestra en
+     * el detalle, por defecto sí) y 'position' (orden de los paneles).
+     *
+     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible?: bool, position?: ?int}> $settingsByRelationName
      */
     public function setRelationButtonLayout(string $parentEntity, array $settingsByRelationName): void
     {

@@ -69,6 +69,14 @@ final class RelationDefinition
          * codigo (ninguna de esas es HasMany-sin-junction hoy).
          */
         public readonly ?string $counterpartName = null,
+        /**
+         * Si el panel de esta relación se muestra en el detalle del registro
+         * (por defecto sí) y en qué posición (null = orden natural, después
+         * de las que tienen posición). Se configuran por entidad padre en
+         * layout/relations.
+         */
+        public readonly bool $visible = true,
+        public readonly ?int $position = null,
     ) {
     }
 

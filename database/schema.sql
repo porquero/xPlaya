@@ -1049,6 +1049,9 @@ CREATE TABLE xplaya_relation_button_layout (
     relation_name       VARCHAR(100) NOT NULL,
     show_create_button  TINYINT(1)   NULL,
     show_attach_button  TINYINT(1)   NULL,
+    -- Panel visible en el detalle del padre (1 por defecto) y su posicion (NULL = orden natural).
+    visible             TINYINT(1)   NOT NULL DEFAULT 1,
+    sort_position       INT          NULL,
     created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (parent_entity, relation_name)

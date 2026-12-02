@@ -649,11 +649,20 @@ final class EntityDetailPageController
         $sections = [];
         $lockedRelations = $this->dataAccess->lockedRelations($type, $id, $actor);
 
-        foreach ($meta->relations as $relation) {
+        // Orden configurado en layout/relations (las que no tienen posición
+        // quedan al final, en su orden natural) y paneles ocultos omitidos.
+        $orderedRelations = array_values($meta->relations);
+        usort($orderedRelations, static fn (RelationDefinition $a, RelationDefinition $b): int => ($a->position ?? PHP_INT_MAX) <=> ($b->position ?? PHP_INT_MAX));
+
+        foreach ($orderedRelations as $relation) {
             $isForeignKeyHasMany = $relation->type === RelationType::HasMany && $relation->viaTable === null;
             $isManagedManyToMany = $relation->type === RelationType::ManyToMany && $relation->viaTable !== null && $relation->isManaged;
 
             if (!$isForeignKeyHasMany && !$isManagedManyToMany) {
+                continue;
+            }
+
+            if (!$relation->visible) {
                 continue;
             }
 
