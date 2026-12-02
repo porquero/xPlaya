@@ -106,7 +106,7 @@ final class EntityDetailPageController
             'numberFields' => NumberFields::of($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
             'relationTargets' => $this->relationTargets($meta),
-            'oneToOneFields' => $this->oneToOneFields($meta, $type, $id, $actor),
+            'relationBlocks' => $this->relationBlocks($meta, $type, $id, $actor, $row),
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
             'hiddenFields' => $this->hiddenByDependency($meta, $row),
         ]));
@@ -375,6 +375,30 @@ final class EntityDetailPageController
      *
      * @return list<array{name: string, targetEntity: string, label: ?string, id: ?string}>
      */
+    /**
+     * Campos Uno a Uno y paneles de registros relacionados en una sola
+     * secuencia, ordenada por la posición configurada en layout/relations
+     * (las relaciones sin posición quedan al final: primero los campos
+     * Uno a Uno, luego los paneles).
+     *
+     * @param array<string, mixed> $row
+     * @return list<array{kind: string, position: ?int, item: array<string, mixed>}>
+     */
+    private function relationBlocks(EntityMeta $meta, string $type, string $id, UserContext $actor, array $row): array
+    {
+        $blocks = [];
+        foreach ($this->oneToOneFields($meta, $type, $id, $actor) as $field) {
+            $blocks[] = ['kind' => 'field', 'position' => $field['position'], 'item' => $field];
+        }
+        foreach ($this->relatedSections($meta, $type, $id, $actor, $row) as $section) {
+            $blocks[] = ['kind' => 'panel', 'position' => $section['position'], 'item' => $section];
+        }
+
+        usort($blocks, static fn (array $a, array $b): int => ($a['position'] ?? PHP_INT_MAX) <=> ($b['position'] ?? PHP_INT_MAX));
+
+        return $blocks;
+    }
+
     private function oneToOneFields(EntityMeta $meta, string $type, string $id, UserContext $actor): array
     {
         $fields = [];
@@ -419,6 +443,7 @@ final class EntityDetailPageController
                 'targetEntity' => $relation->targetEntity,
                 'label' => $label,
                 'id' => $label === null ? null : $targetId,
+                'position' => $relation->position,
             ];
         }
 
@@ -723,6 +748,7 @@ final class EntityDetailPageController
 
             $sections[] = [
                 'name' => $relation->name,
+                'position' => $relation->position,
                 'locked' => $locked,
                 'lockedBy' => $locked ? $this->lockCondition($meta, $relation->name, $row, $actor) : null,
                 'targetEntity' => $relation->targetEntity,

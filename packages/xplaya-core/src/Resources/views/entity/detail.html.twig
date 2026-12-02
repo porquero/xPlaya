@@ -261,13 +261,15 @@
        configurable de más arriba - se muestra en su propia franja fija,
        siempre en el mismo lugar, igual que el panel de registros
        relacionados tampoco es configurable. #}
-    {% if oneToOneFields is not empty %}
+    {# Panel de registros relacionados - uno por cada relación
+       HasMany sin tabla de junction. ManyToMany queda fuera de
+       esta ronda. #}
+    {% for block in relationBlocks %}
+    {% if block.kind == 'field' %}
+        {% set field = block.item %}
         <div class="card mt-3">
             <div class="card-body">
-                <div class="row g-3">
-                    {% for field in oneToOneFields %}
-                        <div class="col-12 col-md-4">
-                            <div class="datagrid-item">
+                <div class="datagrid-item">
                                 <div class="datagrid-title">{{ label(type ~ '.' ~ field.name) }}{% if field.locked %} <i class="ti ti-lock text-muted" title="Bloqueado por el estado actual de este registro" aria-label="Bloqueado"></i>{% endif %}</div>
                                 <div class="datagrid-content">
                                     {%- if field.label is null -%}
@@ -279,17 +281,10 @@
                                     {%- endif -%}
                                 </div>
                             </div>
-                        </div>
-                    {% endfor %}
-                </div>
             </div>
         </div>
-    {% endif %}
-
-    {# Panel de registros relacionados - uno por cada relación
-       HasMany sin tabla de junction. ManyToMany queda fuera de
-       esta ronda. #}
-    {% for section in relatedSections %}
+    {% else %}
+    {% set section = block.item %}
         <div class="card mt-3">
             <div class="card-header">
                 <h3 class="card-title">{{ label(type ~ '.' ~ section.name) }}</h3>
@@ -503,6 +498,7 @@
                 </div>
             </div>
         {% endif %}
+    {% endif %}
     {% endfor %}
 
 {% endblock %}
