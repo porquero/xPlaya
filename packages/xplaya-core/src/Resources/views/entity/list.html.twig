@@ -140,20 +140,20 @@
             <input type="hidden" name="q" value="{{ search }}">
             <div class="card">
                 <div class="table-responsive">
-                    {#- Con algún ancho configurado, "table-layout: fixed" hace que el
-                       navegador respete esos anchos en vez de estirar la columna para
-                       llenar la tarjeta; si TODAS las columnas tienen ancho, una columna
-                       de relleno absorbe el espacio sobrante. #}
+                    {#- Un ancho configurado se fija con width + min/max-width para que
+                       la columna no se estire; las columnas sin ancho siguen repartiendo
+                       el espacio igual que siempre. Si TODAS tienen ancho, una columna
+                       de relleno absorbe el sobrante. #}
                     {%- set hasWidths = false -%}
                     {%- set allWidths = true -%}
                     {%- for column in columns -%}
                         {%- if columnWidths[column] is defined -%}{%- set hasWidths = true -%}{%- else -%}{%- set allWidths = false -%}{%- endif -%}
                     {%- endfor -%}
-                    <table class="table table-vcenter card-table"{% if hasWidths %} style="table-layout: fixed;"{% endif %}>
+                    <table class="table table-vcenter card-table">
                         <thead>
                             <tr>
                                 {% if canDeleteAny or canRunFormula %}
-                                    <th class="w-1"{% if hasWidths %} style="width: 2.5rem;"{% endif %}>
+                                    <th class="w-1">
                                         <input type="checkbox" class="form-check-input" id="bulk-select-all" aria-label="Seleccionar todos">
                                     </th>
                                 {% endif %}
@@ -162,10 +162,10 @@
                                        en layout/list (columnWidths, ver EntityListPageController) - una
                                        columna sin ancho guardado no lleva "style" y reparte el espacio
                                        sobrante proporcionalmente, igual que siempre. #}
-                                    <th{% if columnWidths[column] is defined %} style="width: {{ columnWidths[column] }};"{% endif %}>{{ label(type ~ '.' ~ column) }}</th>
+                                    <th{% if columnWidths[column] is defined %} style="width: {{ columnWidths[column] }};{% if columnWidths[column] ends with 'px' %} min-width: {{ columnWidths[column] }}; max-width: {{ columnWidths[column] }};{% endif %}"{% endif %}>{{ label(type ~ '.' ~ column) }}</th>
                                 {% endfor %}
                                 {% if hasWidths and allWidths %}<th></th>{% endif %}
-                                <th class="w-1"{% if hasWidths %} style="width: 3rem;"{% endif %}></th>
+                                <th class="w-1"></th>
                             </tr>
                         </thead>
                         <tbody>
