@@ -189,7 +189,7 @@ final class EntityCreatePageController
                 // existir.
                 if ($parentContext !== null) {
                     return new Response($this->twig->render('@XplayaCore/entity/_embedded_create_success.html.twig', [
-                        'redirectUrl' => $this->router->generate('xplaya_entity_detail', ['type' => $parentContext['type'], 'id' => $parentContext['id']]),
+                        'redirectUrl' => $this->router->generate($this->entities->get($parentContext['type'])->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail', ['type' => $parentContext['type'], 'id' => $parentContext['id']]),
                     ]));
                 }
 

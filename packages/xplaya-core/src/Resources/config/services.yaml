@@ -458,6 +458,7 @@ services:
     Xplaya\Core\Http\EntityFormFields: ~
 
     Xplaya\Core\Http\Controller\EntityListPageController: ~
+    Xplaya\Core\Http\RelatedBlocks: ~
     Xplaya\Core\Http\Controller\EntityDetailPageController: ~
     Xplaya\Core\Http\Controller\EntityCreatePageController: ~
     Xplaya\Core\Http\Controller\EntityEditPageController: ~

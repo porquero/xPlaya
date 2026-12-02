@@ -33,6 +33,7 @@ use Xplaya\Core\Access\FieldDependencyEvaluator;
 use Xplaya\Core\Http\FormDependencyRules;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
+use Xplaya\Core\Http\RelatedBlocks;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -63,6 +64,7 @@ final class EntityDetailPageController
         private readonly Environment $twig,
         private readonly SystemSettingsAdministrator $systemSettings,
         private readonly FieldDependencyEvaluator $dependencyEvaluator,
+        private readonly RelatedBlocks $relatedBlocks,
     ) {
     }
 
@@ -99,14 +101,13 @@ final class EntityDetailPageController
             'canEdit' => $editableFields !== [],
             'canDelete' => $this->dataAccess->isDeletable($type, $id, $actor),
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
-            'relatedSections' => $this->relatedSections($meta, $type, $id, $actor, $row),
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'enumColors' => $this->enumColors($meta),
             'numberFields' => NumberFields::of($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
             'relationTargets' => $this->relationTargets($meta),
-            'relationBlocks' => $this->relationBlocks($meta, $type, $id, $actor, $row),
+            'relationBlocks' => $this->relatedBlocks->build($meta, $type, $id, $actor, $row),
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
             'hiddenFields' => $this->hiddenByDependency($meta, $row),
         ]));
@@ -376,81 +377,6 @@ final class EntityDetailPageController
      * @return list<array{name: string, targetEntity: string, label: ?string, id: ?string}>
      */
     /**
-     * Campos Uno a Uno y paneles de registros relacionados en una sola
-     * secuencia, ordenada por la posición configurada en layout/relations
-     * (las relaciones sin posición quedan al final: primero los campos
-     * Uno a Uno, luego los paneles).
-     *
-     * @param array<string, mixed> $row
-     * @return list<array{kind: string, position: ?int, item: array<string, mixed>}>
-     */
-    private function relationBlocks(EntityMeta $meta, string $type, string $id, UserContext $actor, array $row): array
-    {
-        $blocks = [];
-        foreach ($this->oneToOneFields($meta, $type, $id, $actor) as $field) {
-            $blocks[] = ['kind' => 'field', 'position' => $field['position'], 'item' => $field];
-        }
-        foreach ($this->relatedSections($meta, $type, $id, $actor, $row) as $section) {
-            $blocks[] = ['kind' => 'panel', 'position' => $section['position'], 'item' => $section];
-        }
-
-        usort($blocks, static fn (array $a, array $b): int => ($a['position'] ?? PHP_INT_MAX) <=> ($b['position'] ?? PHP_INT_MAX));
-
-        return $blocks;
-    }
-
-    private function oneToOneFields(EntityMeta $meta, string $type, string $id, UserContext $actor): array
-    {
-        $fields = [];
-        $lockedRelations = $this->dataAccess->lockedRelations($type, $id, $actor);
-
-        $orderedRelations = array_values($meta->relations);
-        usort($orderedRelations, static fn (RelationDefinition $a, RelationDefinition $b): int => ($a->position ?? PHP_INT_MAX) <=> ($b->position ?? PHP_INT_MAX));
-
-        foreach ($orderedRelations as $relation) {
-            if ($relation->type !== RelationType::HasOne || !$relation->visible) {
-                continue;
-            }
-
-            try {
-                $result = $this->dataAccess->relate($type, $id, $relation->name, new QueryCriteria(limit: 1), $actor);
-            } catch (AccessException) {
-                // Mismo criterio que relatedSections(): el lado destino fue
-                // borrado sin cascada, se omite el campo en vez de romper
-                // toda la página.
-                continue;
-            } catch (\InvalidArgumentException) {
-                // EntityMeta::columnFor() sobre el campo FK, borrado
-                // directamente del lado BelongsTo sin borrar la relación -
-                // mismo criterio de nuevo.
-                continue;
-            }
-
-            $targetRow = $result->rows[0] ?? null;
-            $label = null;
-            $targetId = null;
-
-            if ($targetRow !== null) {
-                $targetId = isset($targetRow['id']) ? (string) $targetRow['id'] : null;
-                $targetMeta = $this->entities->get($relation->targetEntity);
-                $label = RecordLabel::of($targetMeta, $targetRow, '');
-                $label = $label === '' ? null : $label;
-            }
-
-            $fields[] = [
-                'name' => $relation->name,
-                'locked' => in_array($relation->name, $lockedRelations, true),
-                'targetEntity' => $relation->targetEntity,
-                'label' => $label,
-                'id' => $label === null ? null : $targetId,
-                'position' => $relation->position,
-            ];
-        }
-
-        return $fields;
-    }
-
-    /**
      * La franja fija de "quién y cuándo" que se muestra arriba del layout
      * administrable de detalle - a diferencia de éste, NO es configurable
      * por administrador: son los mismos cinco datos, en el mismo lugar,
@@ -589,292 +515,6 @@ final class EntityDetailPageController
             static fn (array $team): array => ['id' => (string) $team['id'], 'label' => (string) ($team['name'] ?? $team['id'])],
             $result->rows,
         );
-    }
-
-    /**
-     * Texto de una celda de la tabla compacta de registros relacionados:
-     * un campo que apunta a otro registro (relación BelongsTo o Lista con
-     * entidad fuente) muestra el nombre de ese registro, y una Lista con
-     * catálogo muestra su etiqueta, nunca el valor guardado. Lo que no se
-     * puede resolver (sin permiso de lectura, registro borrado) cae al
-     * valor crudo.
-     *
-     * @param array<string, mixed> $targetRow
-     */
-    private function relatedCell(EntityMeta $targetMeta, string $fieldName, array $targetRow, UserContext $actor): string
-    {
-        $raw = $targetRow[$fieldName] ?? null;
-        if ($raw === null || $raw === '') {
-            return '';
-        }
-
-        if (is_bool($raw)) {
-            return $raw ? 'Sí' : 'No';
-        }
-
-        $value = (string) $raw;
-        $field = $targetMeta->fieldByLogicalName($fieldName);
-
-        if ($field !== null && $field->type === FieldType::Decimal) {
-            return NumberFields::format($raw, (NumberFields::of($targetMeta)[$fieldName] ?? null) === NumberFields::MONEY);
-        }
-
-        $targetEntity = null;
-        foreach ($targetMeta->relations as $relation) {
-            if ($relation->type === RelationType::BelongsTo && $relation->name . 'Id' === $fieldName) {
-                $targetEntity = $relation->targetEntity;
-                break;
-            }
-        }
-
-        if ($targetEntity === null && $field !== null && $field->type === FieldType::Enum) {
-            foreach ($field->enumOptions as $option) {
-                if ($option->value === $value) {
-                    return $option->label;
-                }
-            }
-            $targetEntity = $field->enumSourceEntity;
-        }
-
-        if ($targetEntity === null || !$this->entities->has($targetEntity)) {
-            return $value;
-        }
-
-        $cacheKey = $targetEntity . "\0" . $value;
-        if (!array_key_exists($cacheKey, $this->relatedCellLabels)) {
-            try {
-                $found = $this->dataAccess->find($targetEntity, $value, $actor);
-            } catch (AccessException) {
-                $found = null;
-            }
-
-            $this->relatedCellLabels[$cacheKey] = $found === null
-                ? $value
-                : RecordLabel::of($this->entities->get($targetEntity), $found, $value);
-        }
-
-        return $this->relatedCellLabels[$cacheKey];
-    }
-
-    /**
-     * One entry per HasMany relation with no junction table, plus (B004)
-     * every admin-declared ManyToMany relation with a dedicated junction
-     * table - the two shapes EntityRelationAttachController/
-     * EntityRelationDetachController know how to write to.
-     * RelationDefinition::$isManaged is what excludes a hardcoded
-     * ManyToMany (Task.teams, User.roles/teams, Team.users, Role.users):
-     * those stay read-only wherever they already surface today (the
-     * "Equipos" audit strip, a dedicated permissions/roles screen), never
-     * gaining a second, generic attach/detach panel here. A relation this
-     * actor cannot read at all (no access to the target entity) is
-     * silently omitted rather than shown empty or erroring the whole page -
-     * same "reveal nothing extra" instinct as find()'s 404 above.
-     *
-     * @return array<int, array{name: string, targetEntity: string, columns: array<int, string>, rows: array<int, array{id: string, cells: array<int, string>}>, total: int, canCreateChild: bool, canEditChild: bool, canDetach: bool, canDeleteChild: bool, showCreateButton: bool, showAttachButton: bool}>
-     */
-    private function relatedSections(EntityMeta $meta, string $type, string $id, UserContext $actor, array $row): array
-    {
-        $sections = [];
-        $lockedRelations = $this->dataAccess->lockedRelations($type, $id, $actor);
-
-        // Orden configurado en layout/relations (las que no tienen posición
-        // quedan al final, en su orden natural) y paneles ocultos omitidos.
-        $orderedRelations = array_values($meta->relations);
-        usort($orderedRelations, static fn (RelationDefinition $a, RelationDefinition $b): int => ($a->position ?? PHP_INT_MAX) <=> ($b->position ?? PHP_INT_MAX));
-
-        foreach ($orderedRelations as $relation) {
-            $isForeignKeyHasMany = $relation->type === RelationType::HasMany && $relation->viaTable === null;
-            $isManagedManyToMany = $relation->type === RelationType::ManyToMany && $relation->viaTable !== null && $relation->isManaged;
-
-            if (!$isForeignKeyHasMany && !$isManagedManyToMany) {
-                continue;
-            }
-
-            if (!$relation->visible) {
-                continue;
-            }
-
-            try {
-                $result = $this->dataAccess->relate($type, $id, $relation->name, new QueryCriteria(limit: self::RELATED_LIMIT), $actor);
-            } catch (AccessException) {
-                // Incluye UnknownEntityException (subclase de AccessException) -
-                // el lado destino de esta relación fue borrado
-                // (SchemaSynchronizer::deleteEntity()) sin cascada a propósito.
-                continue;
-            } catch (\InvalidArgumentException) {
-                // EntityMeta::columnFor() sobre el campo FK que la relación
-                // necesita - lo tira cuando ese campo fue borrado directamente
-                // (SchemaSynchronizer::deleteField()) sin borrar la
-                // relación en sí, la misma decisión "sin cascada". Omitir la
-                // sección en vez de romper toda la página, mismo criterio que
-                // el caso de arriba.
-                continue;
-            }
-
-            $targetMeta = $this->entities->get($relation->targetEntity);
-
-            // B041: la tabla compacta ahora muestra TODAS las columnas de
-            // $targetMeta->smallListFields (ya resuelto por EntityMeta -
-            // ver su docblock: lo que la *Definition de código declaró, o
-            // 'name'/'description' filtrado contra los campos reales), en
-            // vez de una sola etiqueta armada a partir de listFields[0].
-            // Sin ninguna columna configurable (entidad sin 'name' ni
-            // 'description', y sin declarar la suya propia) se cae al
-            // mismo listFields[0] de siempre, para no dejar la sección
-            // completamente en blanco.
-            $columns = $targetMeta->smallListFields;
-            if ($columns === []) {
-                $fallbackField = $targetMeta->layout->listFields[0] ?? null;
-                $columns = $fallbackField !== null ? [$fallbackField] : [];
-            }
-
-            $rows = array_map(
-                fn (array $targetRow): array => [
-                    'id' => (string) $targetRow['id'],
-                    'label' => RecordLabel::of($targetMeta, $targetRow, (string) $targetRow['id']),
-                    'cells' => array_map(
-                        fn (string $field): string => $this->relatedCell($targetMeta, $field, $targetRow, $actor),
-                        $columns,
-                    ),
-                ],
-                $result->rows,
-            );
-
-            // Una dependencia del padre puede dejar esta relación de solo
-            // lectura según su estado: el panel sigue visible, pero sin
-            // agregar, seleccionar, quitar ni modificar. Solo UX: el
-            // servidor lo exige igual (DataAccess::assertRelationUnlocked()).
-            $locked = in_array($relation->name, $lockedRelations, true);
-
-            $sections[] = [
-                'name' => $relation->name,
-                'position' => $relation->position,
-                'locked' => $locked,
-                'lockedBy' => $locked ? $this->lockCondition($meta, $relation->name, $row, $actor) : null,
-                'targetEntity' => $relation->targetEntity,
-                'columns' => $columns,
-                // Pedido de Cristian, con capturas: ancho explícito por
-                // columna, configurable en layout/small-list (ver el
-                // docblock de Access\Meta\Layout::$smallListColumnWidths) -
-                // una columna ausente de este mapa reparte el espacio
-                // sobrante proporcionalmente, mismo comportamiento de
-                // siempre.
-                'columnWidths' => $targetMeta->layout->smallListColumnWidths,
-                'rows' => $rows,
-                'total' => $result->total,
-                // B037: "Nuevo {hijo}" solo tiene sentido para el caso FK
-                // (crear un hijo y asociarlo automaticamente es asignarle
-                // su propio campo FK, algo que ManyToMany no tiene - ver
-                // el docblock de EntityCreatePageController::
-                // parentContext()) y solo si el actor puede de verdad
-                // crear esa entidad (DataAccess::creatableFieldNames(),
-                // mismo criterio "revelar lo minimo" que canCreate en
-                // EntityListPageController) - un rol de solo lectura sobre
-                // el hijo no ve el boton.
-                'canCreateChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->creatableFieldNames($relation->targetEntity, $actor) !== [],
-                // B041: "Editar" en modal por fila - mismo caso FK que
-                // canCreateChild de arriba (editar un hijo en un modal
-                // embebido necesita el mismo contexto de padre/relación
-                // recíproca que EntityCreatePageController::parentContext()
-                // ya exige para crear). A diferencia de canCreateChild, no
-                // se filtra por creatableFieldNames acá: un actor sin
-                // ningún campo editable igual puede abrir el modal y ver
-                // el formulario en solo lectura (mismo comportamiento que
-                // la pantalla de edición de página completa) - el enforcement
-                // real sigue siendo DataAccess::update().
-                'canEditChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->canEditAny($relation->targetEntity, $actor),
-                // Relacionar / quitar: en el caso FK edita el campo de
-                // relación del hijo (permiso de edición sobre el hijo); en
-                // Muchos a Muchos edita este registro. Solo UX: el servidor
-                // sigue decidiendo.
-                'canChangeLinks' => !$locked && ($isForeignKeyHasMany
-                    ? $this->dataAccess->canEditAny($relation->targetEntity, $actor)
-                    : $this->dataAccess->editableFieldNames($type, $id, $actor) !== []),
-                // B048, pedido de Cristian: "los botones ... son opcionales
-                // segun contexto del proceso y relacion padre-hijo" - esto
-                // es "mostrar el botón a este actor si nada más lo impide"
-                // (RelationDefinition::effectiveShowCreateButton()/
-                // effectiveShowAttachButton() resuelven la cadena completa:
-                // la excepción de ESTA relación puntual, Admin\SchemaSynchronizer::
-                // setRelationButtonLayout(), gana; si no hay ninguna, cae al
-                // default GLOBAL de $targetMeta como hijo de cualquier
-                // padre, Access\Meta\Layout::$smallListShowCreateButton/
-                // $smallListShowAttachButton; si tampoco hay eso, true). Ni
-                // uno ni otro es un control de seguridad - la vista/plantilla
-                // sigue combinando esto con canCreateChild (el permiso real)
-                // para "Nuevo"; el botón "Seleccionar registros relacionados"
-                // no tenía ningún permiso propio previo a esto, así que
-                // showAttachButton es la ÚNICA condición nueva para él.
-                // "Quitar" en una relación FK deja en blanco el campo de
-                // relación del hijo; si ese campo es requerido el guardado
-                // siempre falla, así que el botón no se ofrece y, con
-                // permiso de borrado sobre el hijo, se ofrece "Eliminar".
-                'canDetach' => $isManagedManyToMany || !$this->reciprocalFkIsRequired($targetMeta, $relation, $type),
-                'canDeleteChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->canDeleteAny($relation->targetEntity, $actor),
-                'showCreateButton' => $relation->effectiveShowCreateButton($targetMeta->layout->smallListShowCreateButton ?? true),
-                'showAttachButton' => $relation->effectiveShowAttachButton($targetMeta->layout->smallListShowAttachButton ?? true),
-            ];
-        }
-
-        return $sections;
-    }
-
-    /**
-     * Qué condición mantiene bloqueada una relación, para el aviso del
-     * panel: la primera regla de solo lectura de esa relación que se cumple
-     * con este registro. Etiquetas y valores se resuelven en la plantilla.
-     *
-     * @param array<string, mixed> $row
-     * @return array{field: string, operator: string, values: array<int, string>}|null
-     */
-    private function lockCondition(EntityMeta $meta, string $relationName, array $row, UserContext $actor): ?array
-    {
-        foreach ($meta->fieldDependencies as $rule) {
-            if ($rule->targetField !== $relationName || $rule->effect !== DependencyEffect::ReadOnly) {
-                continue;
-            }
-
-            if ($this->dependencyEvaluator->evaluate([$rule], $row)->isReadOnly($relationName)) {
-                return [
-                    'field' => $rule->controllerField,
-                    'operator' => $rule->operator->value,
-                    'values' => FormDependencyRules::valueLabels($meta, $rule->controllerField, $rule->values, function (string $entity, string $targetId) use ($actor): ?string {
-                        try {
-                            $found = $this->dataAccess->find($entity, $targetId, $actor);
-
-                            return $found === null || !$this->entities->has($entity)
-                                ? null
-                                : RecordLabel::of($this->entities->get($entity), $found, $targetId);
-                        } catch (AccessException) {
-                            return null;
-                        }
-                    }),
-                ];
-            }
-        }
-
-        return null;
-    }
-
-    /** Whether the child's foreign-key field pointing back at $parentType cannot be left empty. */
-    private function reciprocalFkIsRequired(EntityMeta $targetMeta, RelationDefinition $relation, string $parentType): bool
-    {
-        $belongsToName = $relation->counterpartName;
-        if ($belongsToName === null) {
-            foreach ($targetMeta->relations as $candidate) {
-                if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $parentType) {
-                    $belongsToName = $candidate->name;
-                    break;
-                }
-            }
-        }
-        if ($belongsToName === null) {
-            return false;
-        }
-
-        $field = $targetMeta->fieldByLogicalName($belongsToName . 'Id');
-
-        return $field !== null && ($field->required || !$field->nullable);
     }
 
     /**

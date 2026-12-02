@@ -29,6 +29,7 @@ use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
+use Xplaya\Core\Http\RelatedBlocks;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -113,7 +114,26 @@ final class EntityEditPageController
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
         private readonly SystemSettingsAdministrator $systemSettings,
+        private readonly RelatedBlocks $relatedBlocks,
     ) {
+    }
+
+    /**
+     * Relaciones del registro bajo el formulario: solo para una entidad
+     * editable por defecto (su listado manda directo a esta pantalla) y
+     * nunca dentro del modal embebido de un padre.
+     *
+     * @param array<string, mixed> $currentRow
+     * @param array<string, mixed>|null $parentContext
+     * @return list<array{kind: string, position: ?int, item: array<string, mixed>}>
+     */
+    private function relationBlocksFor(EntityMeta $meta, string $type, string $id, UserContext $actor, array $currentRow, ?array $parentContext): array
+    {
+        if (!$meta->editableByDefault || $parentContext !== null) {
+            return [];
+        }
+
+        return $this->relatedBlocks->build($meta, $type, $id, $actor, $currentRow);
     }
 
     #[Route(path: '/entities/{type}/{id}/edit', name: 'xplaya_entity_edit', methods: ['GET', 'POST'])]
@@ -220,6 +240,7 @@ final class EntityEditPageController
                     'editableByDefault' => $meta->editableByDefault,
                     'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
                     'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
+                    'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
                 ]));
             }
 
@@ -245,6 +266,7 @@ final class EntityEditPageController
                         'editableByDefault' => $meta->editableByDefault,
                         'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
                         'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
+                        'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
                     ]));
                 }
             }
@@ -262,7 +284,7 @@ final class EntityEditPageController
             // al detalle del PADRE.
             if ($parentContext !== null) {
                 return new Response($this->twig->render('@XplayaCore/entity/_embedded_edit_success.html.twig', [
-                    'redirectUrl' => $this->router->generate('xplaya_entity_detail', ['type' => $parentContext['type'], 'id' => $parentContext['id']]),
+                    'redirectUrl' => $this->router->generate($this->entities->get($parentContext['type'])->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail', ['type' => $parentContext['type'], 'id' => $parentContext['id']]),
                 ]));
             }
 
@@ -290,6 +312,7 @@ final class EntityEditPageController
             'editableByDefault' => $meta->editableByDefault,
             'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
             'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
+            'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
         ]));
     }
 

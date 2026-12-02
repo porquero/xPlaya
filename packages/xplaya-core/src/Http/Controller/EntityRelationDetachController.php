@@ -64,7 +64,7 @@ final class EntityRelationDetachController
 
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
         $meta = $this->entities->get($type);
-        $back = new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
+        $back = new RedirectResponse($this->router->generate($meta->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail', ['type' => $type, 'id' => $id]));
 
         $relation = $meta->relation($relationName);
         $isForeignKeyHasMany = $relation !== null && $relation->type === RelationType::HasMany && $relation->viaTable === null;

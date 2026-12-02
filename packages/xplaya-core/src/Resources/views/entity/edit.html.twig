@@ -84,6 +84,10 @@
         </div>
     </div>
 
+    {% if relationBlocks|default([]) is not empty %}
+        {% include '@XplayaCore/entity/_related_blocks.html.twig' %}
+    {% endif %}
+
     {% if parentContext is not defined or parentContext is null %}
         <script>
             (function () {
