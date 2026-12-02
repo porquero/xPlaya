@@ -599,3 +599,8 @@ html[data-bs-theme="dark"] {
 .page-body {
     margin-top: 1rem;
 }
+.form-check-input {
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+}

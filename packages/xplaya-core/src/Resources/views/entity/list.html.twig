@@ -27,6 +27,42 @@
     {% endif %}
 {% endblock %}
 
+{% block page_actions_left %}
+    {% if canDeleteAny or canRunFormula %}
+        {#- La selección está asociada a las acciones, así que vive en la
+           misma fila que los botones de acción, a la izquierda. Oculta por
+           defecto - updateBulkToolbar() del script de más abajo la muestra
+           apenas hay 1+ casilla tildada. Los botones de envío apuntan al
+           formulario de la tabla con form="bulk-actions-form". #}
+        <div class="d-none align-items-center gap-2" id="bulk-actions-bar">
+            <span class="text-muted" id="bulk-selected-count"></span>
+            <div class="dropdown">
+                <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    Acción masiva
+                </button>
+                <ul class="dropdown-menu">
+                    {% if canRunFormula %}
+                        <li>
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
+                                <i class="ti ti-calculator"></i>
+                                Ejecutar fórmula
+                            </button>
+                        </li>
+                    {% endif %}
+                    {% if canDeleteAny %}
+                        <li>
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item text-danger" formaction="{{ path('xplaya_entity_bulk_delete', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_delete') }}" onclick="return confirm('¿Eliminar los registros seleccionados? Esta acción no se puede deshacer.');">
+                                <i class="ti ti-trash"></i>
+                                Eliminar seleccionados
+                            </button>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
 {% block toolbar_search %}
     {#- Cuadro de busqueda: por ahora busca por los campos por defecto
        (name, description, firstName, lastName) que la entidad tenga - ver
@@ -103,36 +139,6 @@
             <input type="hidden" name="offset" value="{{ offset }}">
             <input type="hidden" name="q" value="{{ search }}">
             <div class="card">
-                {% if canDeleteAny or canRunFormula %}
-                    {#- Oculta por defecto - updateBulkToolbar() del script de
-                       mas abajo la muestra apenas hay 1+ casilla tildada. #}
-                    <div class="card-header d-none align-items-center gap-2" id="bulk-actions-bar">
-                        <span class="text-muted" id="bulk-selected-count"></span>
-                        <div class="dropdown ms-auto">
-                            <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                                Acción masiva
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-end">
-                                {% if canRunFormula %}
-                                    <li>
-                                        <button type="submit" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
-                                            <i class="ti ti-calculator"></i>
-                                            Ejecutar fórmula
-                                        </button>
-                                    </li>
-                                {% endif %}
-                                {% if canDeleteAny %}
-                                    <li>
-                                        <button type="submit" class="dropdown-item text-danger" formaction="{{ path('xplaya_entity_bulk_delete', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_delete') }}" onclick="return confirm('¿Eliminar los registros seleccionados? Esta acción no se puede deshacer.');">
-                                            <i class="ti ti-trash"></i>
-                                            Eliminar seleccionados
-                                        </button>
-                                    </li>
-                                {% endif %}
-                            </ul>
-                        </div>
-                    </div>
-                {% endif %}
                 <div class="table-responsive">
                     <table class="table table-vcenter card-table">
                         <thead>
