@@ -137,6 +137,21 @@ services:
         alias: Xplaya\Core\Admin\AutomationAdministrator
         public: true
 
+    # Impresion de registros: el test de integracion arma el arbol de datos y
+    # renderiza la plantilla sin pasar por el PDF.
+    test.xplaya.print_template_administrator:
+        alias: Xplaya\Core\Admin\PrintTemplateAdministrator
+        public: true
+    test.xplaya.record_printer:
+        alias: Xplaya\Core\Access\Print\RecordPrinter
+        public: true
+    test.xplaya.print_template_renderer:
+        alias: Xplaya\Core\Access\Contract\PrintTemplateRendererInterface
+        public: true
+    test.xplaya.entity_meta_provider:
+        alias: Xplaya\Core\Access\Contract\EntityMetaProviderInterface
+        public: true
+
     # Configuracion general del sistema (B036): el test de integracion
     # necesita el gateway directamente, igual que MenuGatewayInterface/
     # LabelGatewayInterface arriba.

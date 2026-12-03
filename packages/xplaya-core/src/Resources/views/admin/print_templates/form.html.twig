@@ -1,0 +1,237 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ existing ? 'Editar plantilla' : 'Nueva plantilla' }} · Plantillas de impresión — xPlaya{% endblock %}
+
+{% block page_title %}{{ existing ? 'Editar plantilla de impresión' : 'Nueva plantilla de impresión' }}{% endblock %}
+
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions_left %}
+    <a href="{{ path('xplaya_admin_print_templates') }}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left"></i>
+        Volver
+    </a>
+{% endblock %}
+
+{% block page_actions %}
+    {% if existing %}
+        <a href="{{ path('xplaya_admin_print_template_preview', { id: existing.id }) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+            <i class="ti ti-eye"></i>
+            Vista previa
+        </a>
+    {% endif %}
+    <button type="submit" form="print-template-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
+{% block content %}
+    {% if issues %}
+        <div class="alert alert-danger" role="alert">
+            <strong>La plantilla no se guardó:</strong>
+            <ul class="mb-0">
+                {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <form id="print-template-form" method="post" action="{{ existing ? path('xplaya_admin_print_template_edit', { id: existing.id }) : path('xplaya_admin_print_template_new') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_print_template_form') }}">
+
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="pt-name" class="form-label required">Nombre</label>
+                                <input id="pt-name" type="text" name="name" class="form-control" maxlength="150" value="{{ form.name }}" required>
+                                <small class="form-hint">Es lo que ve la persona al elegir qué imprimir.</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="pt-entity" class="form-label required">Entidad</label>
+                                {% if existing %}
+                                    <input id="pt-entity" type="text" class="form-control" value="{{ label(form.entityName) }} ({{ form.entityName }})" disabled>
+                                    <small class="form-hint">La entidad no cambia: el texto usa sus campos. Para otra entidad, crea otra plantilla.</small>
+                                {% else %}
+                                    <select id="pt-entity" name="entityName" class="form-select" required>
+                                        <option value="">— Elige una entidad —</option>
+                                        {% for entityName in entityNames %}
+                                            <option value="{{ entityName }}" {% if entityName == form.entityName %}selected{% endif %}>{{ label(entityName) }} ({{ entityName }})</option>
+                                        {% endfor %}
+                                    </select>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-3">
+                                <label for="pt-paper" class="form-label required">Papel</label>
+                                <select id="pt-paper" name="paperSize" class="form-select" required>
+                                    {% for size in paperSizes %}
+                                        <option value="{{ size }}" {% if size == form.paperSize %}selected{% endif %}>{{ size }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="pt-orientation" class="form-label required">Orientación</label>
+                                <select id="pt-orientation" name="orientation" class="form-select" required>
+                                    <option value="portrait" {% if form.orientation == 'portrait' %}selected{% endif %}>Vertical</option>
+                                    <option value="landscape" {% if form.orientation == 'landscape' %}selected{% endif %}>Horizontal</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="pt-header-height" class="form-label required">Alto de la cabecera (mm)</label>
+                                <input id="pt-header-height" type="number" name="headerHeight" class="form-control" min="0" max="100" value="{{ form.headerHeight }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="pt-footer-height" class="form-label required">Alto del pie (mm)</label>
+                                <input id="pt-footer-height" type="number" name="footerHeight" class="form-control" min="0" max="100" value="{{ form.footerHeight }}" required>
+                            </div>
+                            <div class="col-md-8">
+                                <label for="pt-file" class="form-label">Nombre del archivo</label>
+                                <input id="pt-file" type="text" name="fileNamePattern" class="form-control font-monospace" maxlength="150" value="{{ form.fileNamePattern }}" placeholder="cotizacion-{{ '{{ registro.folio }}' }}">
+                                <small class="form-hint">Opcional; admite variables. Sin esto se usa el nombre de la plantilla y el id del registro.</small>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <label class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" name="isActive" value="1" {% if form.isActive %}checked{% endif %}>
+                                    <span class="form-check-label">Activa</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header"><h3 class="card-title">Cabecera</h3></div>
+                    <div class="card-body">
+                        <textarea name="headerHtml" class="form-control font-monospace" rows="5" spellcheck="false" aria-label="Cabecera">{{ form.headerHtml }}</textarea>
+                        <small class="form-hint d-block mt-2">Opcional. Se repite en cada página y ocupa el alto indicado arriba.</small>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h3 class="card-title">Cuerpo</h3>
+                        <div class="card-actions">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="pt-insert-starter">Insertar plantilla base</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <textarea id="pt-body" name="body" class="form-control font-monospace" rows="18" spellcheck="false" aria-label="Cuerpo" required>{{ form.body }}</textarea>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header"><h3 class="card-title">Pie de página</h3></div>
+                    <div class="card-body">
+                        <textarea name="footerHtml" class="form-control font-monospace" rows="5" spellcheck="false" aria-label="Pie de página">{{ form.footerHtml }}</textarea>
+                        <small class="form-hint d-block mt-2">
+                            Opcional. Se repite en cada página. Para numerar:
+                            <code>Página &lt;span class="xp-page-number"&gt;&lt;/span&gt; de &lt;span class="xp-page-count"&gt;&lt;/span&gt;</code>.
+                        </small>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card mb-3" id="pt-variables-card">
+                <div class="card-header"><h3 class="card-title">Qué puedes escribir</h3></div>
+                <div class="card-body">
+                    <p class="text-secondary small mb-2" id="pt-variables-empty">Elige una entidad para ver sus campos.</p>
+                    <div id="pt-variables"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h3 class="card-title">Formatos</h3></div>
+                <div class="card-body small">
+                    <p>Se aplican con una barra: <code>{{ '{{ registro.total|money }}' }}</code>.</p>
+                    <ul class="ps-3">
+                        <li><strong>Números:</strong> <code>number(decimales, ',', '.')</code>, <code>money(decimales, '$')</code>, <code>percent(decimales)</code>, <code>padLeft(largo, '0')</code>, <code>round</code></li>
+                        <li><strong>Texto:</strong> <code>upper</code>, <code>lower</code>, <code>title</code>, <code>capitalize</code>, <code>trim</code>, <code>left(n)</code>, <code>right(n)</code>, <code>substr(inicio, largo)</code>, <code>word(n)</code>, <code>truncate(n, '…')</code>, <code>replace(a, b)</code>, <code>alnum</code></li>
+                        <li><strong>Fechas:</strong> <code>fecha('d-m-Y')</code>, <code>hora('H:i')</code>, <code>fechaHora('d-m-Y H:i')</code></li>
+                        <li><strong>Listas:</strong> <code>sumBy('campo')</code>, <code>length</code>, <code>first</code>, <code>last</code>, <code>join(', ')</code></li>
+                        <li><strong>Otros:</strong> <code>default('—')</code></li>
+                    </ul>
+                    <p class="mb-1"><strong>Recorrer varios:</strong></p>
+                    <pre class="mb-2">{{ "{% for l in registro.lineas %}\n  {{ l.nombre }}\n{% endfor %}" }}</pre>
+                    <p class="mb-0">También están <code>{{ '{{ sistema.ahora }}' }}</code> y <code>{{ '{{ sistema.usuario }}' }}</code>. Un campo que no puedes leer sale vacío.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="application/json" id="pt-variables-data">{{ variables|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}</script>
+    <script>
+        (function () {
+            var data = JSON.parse(document.getElementById('pt-variables-data').textContent);
+            var entity = document.getElementById('pt-entity');
+            var panel = document.getElementById('pt-variables');
+            var empty = document.getElementById('pt-variables-empty');
+            var body = document.getElementById('pt-body');
+
+            function current() {
+                var name = entity.tagName === 'SELECT' ? entity.value : Object.keys(data)[0];
+                return data[name] || null;
+            }
+
+            function code(text) {
+                var el = document.createElement('code');
+                el.textContent = text;
+                return el;
+            }
+
+            function section(title, items, render) {
+                if (!items.length) { return; }
+                var h = document.createElement('div');
+                h.className = 'fw-bold mt-2';
+                h.textContent = title;
+                panel.appendChild(h);
+                var ul = document.createElement('ul');
+                ul.className = 'ps-3 mb-1 small';
+                items.forEach(function (item) {
+                    var li = document.createElement('li');
+                    render(li, item);
+                    ul.appendChild(li);
+                });
+                panel.appendChild(ul);
+            }
+
+            function refresh() {
+                var vars = current();
+                panel.textContent = '';
+                empty.hidden = !!vars;
+                if (!vars) { return; }
+                section('Campos', vars.fields, function (li, f) {
+                    li.appendChild(code('registro.' + f.name));
+                    li.appendChild(document.createTextNode(' — ' + f.label));
+                });
+                section('Un registro relacionado', vars.one, function (li, r) {
+                    li.appendChild(code('registro.' + r.name + '.campo'));
+                    li.appendChild(document.createTextNode(' — ' + r.target));
+                });
+                section('Varios registros (recorrer)', vars.many, function (li, r) {
+                    li.appendChild(code('registro.' + r.name));
+                    li.appendChild(document.createTextNode(' — ' + r.target));
+                });
+            }
+
+            if (entity.tagName === 'SELECT') {
+                entity.addEventListener('change', function () {
+                    refresh();
+                    // Menos clics: con el cuerpo vacío, precarga la plantilla base de la entidad elegida.
+                    var vars = current();
+                    if (vars && body.value.trim() === '') { body.value = vars.starter; }
+                });
+            }
+            refresh();
+
+            document.getElementById('pt-insert-starter').addEventListener('click', function () {
+                var vars = current();
+                if (!vars) { alert('Elige primero una entidad.'); return; }
+                if (body.value.trim() !== '' && !confirm('Esto reemplaza el cuerpo actual. ¿Continuar?')) { return; }
+                body.value = vars.starter;
+            });
+        })();
+    </script>
+{% endblock %}

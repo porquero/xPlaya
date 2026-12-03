@@ -53,6 +53,7 @@ final class PermissionRolePageController
         'user' => 'Ver actividad de otros usuarios',
         'dataPrivacy' => 'Ver/anonimizar datos personales',
         'export' => 'Exportar registros',
+        'print' => 'Imprimir registros (PDF)',
         'massUpdate' => 'Actualización masiva',
         'groupEmailAccount' => 'Cuentas de correo grupales',
         'followerManagement' => 'Gestión de seguidores',

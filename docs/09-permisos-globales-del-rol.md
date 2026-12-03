@@ -34,6 +34,7 @@ Los ocho parámetros están declarados en `Domain/Permission/GlobalPermission.ph
 | `user` | all · team · no | no |
 | `dataPrivacy` | yes · no | **sí** |
 | `export` | yes · no | **sí** (docs/73, B015) |
+| `print` | yes · no | **sí** (docs/98) |
 | `massUpdate` | yes · no | no |
 | `groupEmailAccount` | yes · no | no |
 | `followerManagement` | yes · no | no |
@@ -79,3 +80,10 @@ A propósito, el seed NO le da `export` a ningún rol, ni siquiera Administrator
 # Lo que sigue pendiente
 
 Los otros cinco parámetros (`user`, `massUpdate`, `groupEmailAccount`, `followerManagement`, `message`) esperan a que exista la función que gobiernan.
+
+
+# `print`, el cuarto aplicado
+
+(docs/98) Gobierna `Http\Controller\EntityPrintController` (`GET /entities/{type}/{id}/print/{templateId}`) y el botón "Imprimir" del detalle: generar el PDF de un registro con una plantilla de impresión. Compone con el acceso de Lectura: hace falta `print` Y poder leer ese registro, y la plantilla solo ve lo que el actor que imprime puede leer (los campos enmascarados para su rol salen vacíos). La vista previa de `/admin/print-templates` es de `ROLE_ADMIN` y no usa este permiso.
+
+Como `export`, el seed no se lo da a nadie: se activa por rol desde `/admin/permissions/roles/{role}`.

@@ -1260,6 +1260,33 @@ CREATE TABLE xplaya_automation_rule (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- Plantillas de impresion: una o mas por entidad, con tres partes (cabecera,
+-- cuerpo y pie) escritas en HTML con Twig, que se convierten a PDF. Las alturas
+-- son los milimetros que cada pagina reserva arriba y abajo. Solo la edita un
+-- administrador; no es una entidad del motor (sin ACL por fila). Sin FK (regla 8).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_print_template (
+    id                VARCHAR(24)   NOT NULL,
+    entity_name       VARCHAR(100)  NOT NULL,
+    name              VARCHAR(150)  NOT NULL,
+    header_html       MEDIUMTEXT    NULL,
+    body              MEDIUMTEXT    NOT NULL,
+    footer_html       MEDIUMTEXT    NULL,
+    paper_size        VARCHAR(10)   NOT NULL DEFAULT 'A4',
+    orientation       VARCHAR(10)   NOT NULL DEFAULT 'portrait',
+    header_height     INT           NOT NULL DEFAULT 25,
+    footer_height     INT           NOT NULL DEFAULT 20,
+    file_name_pattern VARCHAR(150)  NULL,
+    is_active         TINYINT(1)    NOT NULL DEFAULT 1,
+    sort_order        INT           NOT NULL DEFAULT 0,
+    created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted           TINYINT(1)    NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_print_template_entity (entity_name, is_active, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- Registro de ejecuciones de reglas. Una fila por (regla, registro, clave de
 -- disparo): la clave única es lo que impide ejecutar dos veces el mismo
 -- disparo. "rule_name" es una copia del nombre al momento de ejecutar, para

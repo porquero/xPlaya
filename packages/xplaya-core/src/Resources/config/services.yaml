@@ -390,6 +390,30 @@ services:
     Xplaya\Core\Access\Contract\AutomationRunGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoAutomationRunGateway
 
+    # Impresion de registros a PDF: plantillas (HTML + Twig en sandbox) por
+    # entidad. Twig y Dompdf quedan en Infrastructure; el resto del motor solo
+    # ve las interfaces de Access/Contract.
+    Xplaya\Core\Infrastructure\Persistence\PdoPrintTemplateGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\PrintTemplateGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoPrintTemplateGateway
+    Xplaya\Core\Infrastructure\Print\TwigPrintTemplateRenderer: ~
+    Xplaya\Core\Access\Contract\PrintTemplateRendererInterface:
+        alias: Xplaya\Core\Infrastructure\Print\TwigPrintTemplateRenderer
+    Xplaya\Core\Infrastructure\Pdf\DompdfRenderer:
+        arguments:
+            $workDirectory: '%kernel.cache_dir%/xplaya_print'
+    Xplaya\Core\Access\Contract\PdfRendererInterface:
+        alias: Xplaya\Core\Infrastructure\Pdf\DompdfRenderer
+    Xplaya\Core\Access\Print\RecordPrinter: ~
+    Xplaya\Core\Admin\PrintTemplateAdministrator: ~
+    Xplaya\Core\Http\Controller\PrintTemplateListPageController: ~
+    Xplaya\Core\Http\Controller\PrintTemplateFormPageController: ~
+    Xplaya\Core\Http\Controller\PrintTemplateDeleteController: ~
+    Xplaya\Core\Http\Controller\PrintTemplatePreviewController: ~
+    Xplaya\Core\Http\Controller\EntityPrintController: ~
+
     # Motor de reglas automáticas. DataAccess lo llama al guardar y el motor
     # llama a DataAccess al ejecutar sus acciones: un ciclo que se corta
     # haciendo perezoso al motor (se construye la primera vez que se usa).

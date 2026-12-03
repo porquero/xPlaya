@@ -51,6 +51,13 @@ enum GlobalPermission: string
      */
     case Export = 'export';
 
+    /**
+     * Print a record to PDF with one of the entity's print templates.
+     * yes/no. ENFORCED - see Http\Controller\EntityPrintController. Being
+     * able to print also requires being able to read the record.
+     */
+    case Print = 'print';
+
     /** Mass-update records. yes/no. Not enforced yet: there is no mass update. */
     case MassUpdate = 'massUpdate';
 
@@ -89,7 +96,7 @@ enum GlobalPermission: string
     public function isEnforced(): bool
     {
         return match ($this) {
-            self::Assignment, self::DataPrivacy, self::Export => true,
+            self::Assignment, self::DataPrivacy, self::Export, self::Print => true,
             default => false,
         };
     }

@@ -204,6 +204,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Preparación para tareas y alertas automáticas: `lookup()` dentro de las reglas, entidad `Parameter`, reglas sobre el registro de origen de una tarea (`linkParent` + `entity`), `uniqueBy`/`uniqueWhileEmpty` en `createRecord`, campos `caseCode`/`actions`/`response` de `Task` con botones de acción (`FieldDefinition::$actionsTarget`, `DataAccess::assertActionResponse()`, `Http/Controller/EntityActionAnswerController.php`, `Resources/views/entity/detail.html.twig`) (docs/93) | `Access/Automation/{RecordLookup,ActionRunner,AutomationRuleParser,AutomationRuleValidator,ExecutionContext,ConditionEvaluator,RuleAction}.php`, `Infrastructure/Formula/SymfonyFormulaEvaluator.php`, `database/schema.sql` §5f, `database/migraciones/93-preparar-tareas-y-alertas-automaticas.sql` |
 | Historial de actividad de un registro (creado/actualizado/borrado, comentarios de usuario y de reglas con `addComment`), con interruptor por entidad y columna a la derecha del detalle (docs/94) | `Access/ActivityLog.php`, `Access/ActivityEntry.php`, `Access/Contract/{ActivityRecorderInterface,ActivityGatewayInterface}.php`, `Infrastructure/Persistence/PdoActivityGateway.php`, `Access/DataAccess.php` (create/update/delete), `Access/Meta/EntityMeta.php` (`$recordsHistory`), `Admin/SchemaSynchronizer.php::setRecordsHistory()`, `Http/ActivityFeed.php`, `Access/Automation/ActiveRule.php`, `Access/Automation/ActionRunner.php::addComment()`, `Resources/views/entity/{detail,edit,_activity}.html.twig`, `database/migraciones/94-historial-de-actividad.sql` |
 | Ids de campo sembrados por SQL con el nombre COMPLETO de la entidad (`fd-parameter-*`, no `fd-par-*`: un prefijo corto puede chocar con otra entidad de la misma base y tumba el INSERT entero); migración de reparación repetible; aviso en el detalle de esquema cuando una entidad no tiene campos (docs/95) | `database/schema.sql` §5c-§5f, `database/migraciones/{57,93,95}-*.sql`, `Resources/views/admin/schema/entity_detail.html.twig`, `backend/tests/Integration/SeededFieldIdsTest.php` |
+| Imprimir un registro a PDF con plantillas administrables (cabecera/cuerpo/pie, Twig en sandbox, Dompdf, filtros de número/texto/fecha, permiso global `print`) (docs/98) | `Access/Print/` (`PrintTemplate`, `PrintContext`, `PrintRecord`, `PrintCollection`, `PrintFormatter`, `RecordPrinter`), `Access/Text/TextOps.php` (compartido con las fórmulas), `Access/Contract/{PrintTemplateGateway,PrintTemplateRenderer,PdfRenderer}Interface.php`, `Infrastructure/Print/{TwigPrintTemplateRenderer,PrintSandboxPolicy}.php`, `Infrastructure/Pdf/DompdfRenderer.php`, `Infrastructure/Persistence/PdoPrintTemplateGateway.php`, `Admin/PrintTemplateAdministrator.php`, `Http/Controller/{EntityPrint,PrintTemplate*}Controller.php`, `Resources/views/admin/print_templates/*.html.twig`, `entity/detail.html.twig`, `database/migraciones/98-impresion-de-registros.sql` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 
@@ -1488,6 +1489,19 @@ y docs/73. Verificado con `php -l`, balance Twig, barrido Regla 14 y
 corresponda, escribir el test de integración (403 sin permiso, CSV
 correcto, paginado por lotes sin perder/duplicar filas) contra
 `phpunit`/kernel real, y que confirmes en el navegador la descarga.
+
+También implementado (docs/98, fases 0 y 1): **impresión de registros a PDF**
+con plantillas por entidad (varias por entidad, cada una con cabecera, cuerpo y
+pie, papel/orientación, logo propio). Twig en sandbox cerrado (solo `for`/`if`/
+`set`, sin funciones, sin `raw`, solo propiedades de `PrintRecord`), Dompdf sin
+PHP ni recursos remotos. Los datos salen siempre por `DataAccess` con el actor
+que imprime (relaciones únicas o colecciones, tope de profundidad 3 y 500 filas);
+formato de números/fechas decidido en cada plantilla, independiente de
+`/admin/settings`. Permiso global `print` (aplicado, el seed no se lo da a nadie)
+más lectura del registro. Pantallas: `/admin/print-templates` (con panel de
+variables y vista previa) y botón "Imprimir" en el detalle. Falta la fase 3
+(numeración documentada, `enPalabras`, operación de Setup IA) y el aviso de
+nombres desconocidos. Sin commitear.
 
 Fix en vivo aparte (reportado por Cristian probando el CRUD de
 `Role`): crear un rol dejando `isSynthetic`/`grantsFullEntityAccess`

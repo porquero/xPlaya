@@ -27,9 +27,13 @@ use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
+use Xplaya\Core\Access\GlobalPermissionResolver;
+use Xplaya\Core\Access\Permission\GlobalPermission;
+use Xplaya\Core\Access\Print\PrintTemplate;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\SystemRecords;
 use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Admin\PrintTemplateAdministrator;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Access\FieldDependencyEvaluator;
 use Xplaya\Core\Http\ActivityFeed;
@@ -69,6 +73,8 @@ final class EntityDetailPageController
         private readonly FieldDependencyEvaluator $dependencyEvaluator,
         private readonly RelatedBlocks $relatedBlocks,
         private readonly ActivityFeed $activityFeed,
+        private readonly GlobalPermissionResolver $globalPermissions,
+        private readonly PrintTemplateAdministrator $printTemplates,
     ) {
     }
 
@@ -104,6 +110,7 @@ final class EntityDetailPageController
             'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
             'canEdit' => $editableFields !== [],
             'canDelete' => $this->dataAccess->isDeletable($type, $id, $actor),
+            'printTemplates' => $this->printTemplatesFor($type, $actor),
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
@@ -667,6 +674,25 @@ final class EntityDetailPageController
      * para una columna DATETIME. Sin espacio (dato corrupto/legado raro) se
      * formatea solo la parte de fecha, en vez de reventar.
      */
+    /**
+     * The templates the actor can print this record with: none unless the
+     * role has the global `print` permission. Hiding the button is only
+     * comfort; EntityPrintController checks the permission again.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    private function printTemplatesFor(string $type, UserContext $actor): array
+    {
+        if (!$this->globalPermissions->grants($actor, GlobalPermission::Print)) {
+            return [];
+        }
+
+        return array_map(
+            static fn (PrintTemplate $template): array => ['id' => $template->id, 'name' => $template->name],
+            $this->printTemplates->activeFor($type),
+        );
+    }
+
     private function formatDateTimeValue(string $raw, DateDisplayFormat $dateFormat, TimeDisplayFormat $timeFormat): string
     {
         $parts = explode(' ', $raw, 2);

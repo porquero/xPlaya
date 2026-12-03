@@ -1,0 +1,76 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Plantillas de impresión · Administración — xPlaya{% endblock %}
+
+{% block page_title %}Plantillas de impresión{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_print_template_new') }}" class="btn btn-primary">
+        <i class="ti ti-plus"></i>
+        Nueva plantilla
+    </a>
+{% endblock %}
+
+{% block toolbar_search %}
+    {% include '@XplayaCore/_table_filter.html.twig' with { target: '#print-templates-table', placeholder: 'Filtrar plantillas…' } only %}
+{% endblock %}
+
+{% block content %}
+    <div class="alert alert-info" role="alert">
+        <div>
+            Una plantilla convierte un registro en un PDF: cabecera y pie se repiten en cada página, el cuerpo fluye
+            entre ellos. Una entidad puede tener varias; quien tenga el permiso <strong>Imprimir registros</strong>
+            las elige desde el detalle del registro.
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table" id="print-templates-table">
+                <thead>
+                    <tr>
+                        <th>Plantilla</th>
+                        <th>Entidad</th>
+                        <th>Papel</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for template in templates %}
+                        <tr>
+                            <td><a href="{{ path('xplaya_admin_print_template_edit', { id: template.id }) }}"><strong>{{ template.name }}</strong></a></td>
+                            <td>{{ label(template.entityName) }} <code>{{ template.entityName }}</code></td>
+                            <td>{{ template.paperSize }} · {{ template.orientation == 'landscape' ? 'horizontal' : 'vertical' }}</td>
+                            <td>
+                                {% if template.isActive %}
+                                    <span class="badge bg-green-lt">Activa</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-lt">Desactivada</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <a href="{{ path('xplaya_admin_print_template_preview', { id: template.id }) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Vista previa</a>
+                                <a href="{{ path('xplaya_admin_print_template_edit', { id: template.id }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
+                                <form method="post" action="{{ path('xplaya_admin_print_template_delete', { id: template.id }) }}" class="d-inline"
+                                      onsubmit="return confirm('¿Borrar la plantilla «{{ template.name|e('js') }}»?');">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_print_template_delete') }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="empty">
+                                    <p class="empty-title">Todavía no hay plantillas de impresión</p>
+                                    <p class="empty-subtitle text-secondary">Crea la primera: eliges la entidad y partes de una plantilla base con todos sus campos.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

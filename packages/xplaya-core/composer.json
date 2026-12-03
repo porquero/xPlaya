@@ -7,6 +7,7 @@
         "php": ">=8.2",
         "ext-pdo": "*",
         "doctrine/dbal": "^4.2",
+        "dompdf/dompdf": "^3.1",
         "symfony/config": "^7.4",
         "symfony/dependency-injection": "^7.4",
         "symfony/console": "^7.4",
