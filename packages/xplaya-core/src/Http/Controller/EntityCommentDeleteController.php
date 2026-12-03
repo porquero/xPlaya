@@ -56,6 +56,6 @@ final class EntityCommentDeleteController
             $deleted ? 'Comentario eliminado.' : 'No puedes eliminar ese comentario.',
         );
 
-        return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
+        return new RedirectResponse($this->router->generate($this->entities->get($type)->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail', ['type' => $type, 'id' => $id]));
     }
 }

@@ -52,6 +52,8 @@
         <div class="alert alert-info" role="alert">{{ notice }}</div>
     {% endif %}
 
+    <div class="row">
+    <div class="col-12{{ activity|default(null) is not null ? ' col-xl-8' : '' }}">
     <div class="card">
         <div class="card-body">
             <form id="entity-form" method="post" action="{{ path('xplaya_entity_edit', parentContext is defined and parentContext is not null ? { type: type, id: id, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : { type: type, id: id }) }}">
@@ -87,6 +89,13 @@
     {% if relationBlocks|default([]) is not empty %}
         {% include '@XplayaCore/entity/_related_blocks.html.twig' %}
     {% endif %}
+    </div>
+    {% if activity|default(null) is not null %}
+        <div class="col-12 col-xl-4">
+            {% include '@XplayaCore/entity/_activity.html.twig' with { activityRoute: 'xplaya_entity_edit', recordLabel: recordLabel } %}
+        </div>
+    {% endif %}
+    </div>
 
     {% if parentContext is not defined or parentContext is null %}
         <script>

@@ -40,6 +40,7 @@ use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\SystemRecords;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\ActivityFeed;
 use Xplaya\Core\Http\EntityFormFields;
 use Xplaya\Core\Http\FormDependencyRules;
 use Xplaya\Core\Http\RecordLabel;
@@ -115,6 +116,7 @@ final class EntityEditPageController
         private readonly AuthorizationCheckerInterface $authorizationChecker,
         private readonly SystemSettingsAdministrator $systemSettings,
         private readonly RelatedBlocks $relatedBlocks,
+        private readonly ActivityFeed $activityFeed,
     ) {
     }
 
@@ -134,6 +136,24 @@ final class EntityEditPageController
         }
 
         return $this->relatedBlocks->build($meta, $type, $id, $actor, $currentRow);
+    }
+
+    /**
+     * Historial bajo la columna derecha: solo para una entidad editable por
+     * defecto (el detalle ya lo muestra para las demás) y nunca dentro del
+     * modal embebido de un padre.
+     *
+     * @param array<string, mixed> $currentRow
+     * @param array<string, mixed>|null $parentContext
+     * @return ?array<string, mixed>
+     */
+    private function activityFor(EntityMeta $meta, string $type, string $id, UserContext $actor, array $currentRow, ?array $parentContext, Request $request): ?array
+    {
+        if (!$meta->editableByDefault || $parentContext !== null) {
+            return null;
+        }
+
+        return $this->activityFeed->build($meta, $type, $id, $currentRow, $actor, $request->query->getInt('activity', ActivityFeed::PAGE_SIZE));
     }
 
     #[Route(path: '/entities/{type}/{id}/edit', name: 'xplaya_entity_edit', methods: ['GET', 'POST'])]
@@ -241,6 +261,7 @@ final class EntityEditPageController
                     'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
                     'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
                     'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
+            'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
                 ]));
             }
 
@@ -267,6 +288,7 @@ final class EntityEditPageController
                         'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
                         'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
                         'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
+            'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
                     ]));
                 }
             }
@@ -313,6 +335,7 @@ final class EntityEditPageController
             'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
             'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
             'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
+            'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
         ]));
     }
 

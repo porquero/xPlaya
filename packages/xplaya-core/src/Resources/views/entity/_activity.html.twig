@@ -50,7 +50,7 @@
             </div>
             {% if activity.hasMore %}
                 <div class="mt-3">
-                    <a href="{{ path('xplaya_entity_detail', {type: type, id: id, activity: activity.limit + 20}) }}" class="btn btn-sm">Ver más</a>
+                    <a href="{{ path(activityRoute|default('xplaya_entity_detail'), {type: type, id: id, activity: activity.limit + 20}) }}" class="btn btn-sm">Ver más</a>
                 </div>
             {% endif %}
         {% endif %}

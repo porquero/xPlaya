@@ -67,7 +67,7 @@ final class EntityCommentController
             throw new NotFoundHttpException(sprintf('%s#%s not found.', $type, $id));
         }
 
-        $back = new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
+        $back = new RedirectResponse($this->router->generate($this->entities->get($type)->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail', ['type' => $type, 'id' => $id]));
 
         try {
             $this->activityLog->recordComment($meta, $id, $actor, (string) $request->request->get('body'));
