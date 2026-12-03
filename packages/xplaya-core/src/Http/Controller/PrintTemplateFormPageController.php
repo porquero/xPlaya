@@ -17,6 +17,7 @@ use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Print\InvalidPrintTemplateException;
 use Xplaya\Core\Access\Print\PrintTemplate;
@@ -202,12 +203,75 @@ final class PrintTemplateFormPageController
             };
         }
 
-        $rows = '';
+        $starterFields = [];
         foreach ($meta->layout->detailFields as $name) {
-            $rows .= sprintf("    <tr><th style=\"text-align:left; width:35%%\">%s</th><td>{{ registro.%s }}</td></tr>\n", htmlspecialchars($this->labels->field($entityName, $name), ENT_QUOTES), $name);
+            $definition = $meta->fieldByLogicalName($name);
+            $starterFields[] = [
+                'name' => $name,
+                'label' => $this->labels->field($entityName, $name),
+                'isLongText' => $definition !== null && $definition->type === FieldType::Text,
+            ];
         }
-        $starter = sprintf("<h2>%s</h2>\n<table width=\"100%%\" cellpadding=\"4\" style=\"border-collapse:collapse\">\n%s</table>\n", htmlspecialchars($this->labels->entity($entityName), ENT_QUOTES), $rows);
+        $starter = self::starterFor($this->labels->entity($entityName), $starterFields);
 
         return ['fields' => $fields, 'one' => $one, 'many' => $many, 'starter' => $starter];
+    }
+
+    /**
+     * The starting template of a new print template: a header with the entity
+     * name and the creation date, the short fields in a four-column grid
+     * (label small above, value below, the first field in bold) and each long
+     * text as a full-width block below. Lines and text only, no fills, so it
+     * prints cheaply. Labels are escaped here; values are written as
+     * `{{ ... }}`, which the template engine escapes.
+     *
+     * @param list<array{name: string, label: string, isLongText: bool}> $fields
+     */
+    public static function starterFor(string $entityLabel, array $fields): string
+    {
+        $label = 'font-size:7.5pt; text-transform:uppercase; letter-spacing:1px; color:#6b7280';
+        $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES);
+
+        $html = "<div style=\"font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif; color:#1f2937; font-size:10pt; line-height:1.35\">\n"
+            . "  <table width=\"100%\" cellpadding=\"0\" style=\"border-collapse:collapse; border-bottom:2px solid #1f2937; margin-bottom:10px\">\n"
+            . "    <tr>\n"
+            . '      <td style="padding-bottom:6px; font-size:15pt; font-weight:700">' . $escape($entityLabel) . "</td>\n"
+            . "      <td style=\"padding-bottom:6px; text-align:right; color:#6b7280; font-size:9pt\">{{ registro.createdAt }}</td>\n"
+            . "    </tr>\n"
+            . "  </table>\n";
+
+        $short = array_values(array_filter($fields, static fn (array $f): bool => !$f['isLongText']));
+        $long = array_values(array_filter($fields, static fn (array $f): bool => $f['isLongText']));
+
+        if ($short !== []) {
+            $html .= "  <table width=\"100%\" cellpadding=\"0\" style=\"border-collapse:collapse; margin-bottom:10px\">\n";
+            foreach (array_chunk($short, 4) as $rowIndex => $row) {
+                $html .= "    <tr>\n";
+                for ($column = 0; $column < 4; $column++) {
+                    $padding = $column === 3 ? '0 0 6px 0' : '0 8px 6px 0';
+                    if (!isset($row[$column])) {
+                        $html .= "      <td style=\"width:25%; padding:{$padding}\"></td>\n";
+                        continue;
+                    }
+                    $field = $row[$column];
+                    $bold = $rowIndex === 0 && $column === 0 ? ' style="font-weight:600"' : '';
+                    $html .= "      <td style=\"width:25%; padding:{$padding}; vertical-align:top\">\n"
+                        . "        <div style=\"{$label}\">" . $escape($field['label']) . "</div>\n"
+                        . "        <div{$bold}>{{ registro.{$field['name']} }}</div>\n"
+                        . "      </td>\n";
+                }
+                $html .= "    </tr>\n";
+            }
+            $html .= "  </table>\n";
+        }
+
+        foreach ($long as $field) {
+            $html .= "  <div style=\"border-top:1px solid #d1d5db; padding-top:6px; margin-bottom:6px\">\n"
+                . "    <div style=\"{$label}; margin-bottom:2px\">" . $escape($field['label']) . "</div>\n"
+                . "    <div style=\"white-space:pre-line\">{{ registro.{$field['name']} }}</div>\n"
+                . "  </div>\n";
+        }
+
+        return $html . "</div>\n";
     }
 }
