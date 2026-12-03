@@ -86,6 +86,112 @@ final class PrintFormatter
         return self::date($value, $format);
     }
 
+    private const UNITS = [
+        'cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez',
+        'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte',
+        'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve',
+    ];
+
+    private const TENS = [3 => 'treinta', 4 => 'cuarenta', 5 => 'cincuenta', 6 => 'sesenta', 7 => 'setenta', 8 => 'ochenta', 9 => 'noventa'];
+
+    private const HUNDREDS = [1 => 'ciento', 2 => 'doscientos', 3 => 'trescientos', 4 => 'cuatrocientos', 5 => 'quinientos', 6 => 'seiscientos', 7 => 'setecientos', 8 => 'ochocientos', 9 => 'novecientos'];
+
+    /** Largest whole number written out; anything beyond gives ''. */
+    private const MAX_IN_WORDS = 999_999_999_999;
+
+    /**
+     * The amount written in Spanish words, for cheques and receipts:
+     * 1234 -> "mil doscientos treinta y cuatro". The value is rounded to a
+     * whole number. With a unit it follows the number and agrees with it
+     * ("un peso", "veintiún pesos", "un millón de pesos"); give the plural as
+     * the second argument when it is not the singular plus an "s" (that is the
+     * default only when the singular is one word ending in a vowel).
+     */
+    public static function inWords(mixed $value, mixed $singular = '', mixed $plural = null): string
+    {
+        $number = self::numeric($value);
+        if ($number === null) {
+            return '';
+        }
+        $whole = (int) round(abs($number));
+        if ($whole > self::MAX_IN_WORDS) {
+            return '';
+        }
+
+        $unit = is_string($singular) ? trim($singular) : '';
+        $words = self::wordsBelowTrillion($whole, $unit !== '');
+        if ($unit !== '') {
+            $plural = is_string($plural) && trim($plural) !== '' ? trim($plural) : (preg_match('/^\p{L}+[aeiouáéíóú]$/iu', $unit) === 1 ? $unit . 's' : $unit);
+            $words .= ($whole !== 0 && $whole % 1_000_000 === 0 ? ' de ' : ' ') . ($whole === 1 ? $unit : $plural);
+        }
+
+        return ($number < 0 && $whole !== 0 ? 'menos ' : '') . $words;
+    }
+
+    /** @param bool $beforeNoun "uno" becomes "un" when something follows it */
+    private static function wordsBelowTrillion(int $n, bool $beforeNoun): string
+    {
+        if ($n === 0) {
+            return self::UNITS[0];
+        }
+
+        $millions = intdiv($n, 1_000_000);
+        $rest = $n % 1_000_000;
+        $parts = [];
+
+        if ($millions > 0) {
+            // 1.000.000.000 is "mil millones", never "un mil millones".
+            $parts[] = $millions === 1 ? 'un millón' : self::thousands($millions, true) . ' millones';
+        }
+        if ($rest > 0) {
+            $parts[] = self::thousands($rest, $beforeNoun);
+        }
+
+        return implode(' ', $parts);
+    }
+
+    /** 1..999.999 written out; $apocope turns a final "uno" into "un". */
+    private static function thousands(int $n, bool $apocope): string
+    {
+        $thousands = intdiv($n, 1000);
+        $rest = $n % 1000;
+        $parts = [];
+
+        if ($thousands > 0) {
+            $parts[] = $thousands === 1 ? 'mil' : self::hundreds($thousands, true) . ' mil';
+        }
+        if ($rest > 0) {
+            $parts[] = self::hundreds($rest, $apocope);
+        }
+
+        return implode(' ', $parts);
+    }
+
+    /** 1..999 written out. */
+    private static function hundreds(int $n, bool $apocope): string
+    {
+        if ($n === 100) {
+            return 'cien';
+        }
+
+        $text = $n >= 100 ? self::HUNDREDS[intdiv($n, 100)] : '';
+        $rest = $n % 100;
+        if ($rest > 0) {
+            $text .= ($text === '' ? '' : ' ');
+            if ($rest <= 29) {
+                $text .= self::UNITS[$rest];
+            } else {
+                $text .= self::TENS[intdiv($rest, 10)] . ($rest % 10 > 0 ? ' y ' . self::UNITS[$rest % 10] : '');
+            }
+        }
+
+        if ($apocope) {
+            $text = preg_replace(['/veintiuno$/u', '/\buno$/u'], ['veintiún', 'un'], $text) ?? $text;
+        }
+
+        return $text;
+    }
+
     /**
      * Sum of one field over a list of records (or plain arrays); what is not
      * a number counts as zero.

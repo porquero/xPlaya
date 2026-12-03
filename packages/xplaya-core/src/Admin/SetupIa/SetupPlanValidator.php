@@ -11,6 +11,7 @@ use Xplaya\Core\Access\Automation\InvalidAutomationRuleException;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
+use Xplaya\Core\Access\Contract\PrintTemplateRendererInterface;
 use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
@@ -21,6 +22,8 @@ use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\Layout;
 use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Access\Print\PrintTemplate;
+use Xplaya\Core\Admin\PrintTemplateAdministrator;
 
 /**
  * Revisa un plan YA bien formado (SetupPlanParser cubrió V1-V4) contra la
@@ -80,6 +83,9 @@ final class SetupPlanValidator
     /** @var array<string, string> entidad => id de la operación que ya la agregó al módulo */
     private array $placedInModule = [];
 
+    /** @var array<string, array<string, true>> entidad => nombres (en minúscula) de las plantillas de impresión que el plan ya define */
+    private array $printTemplates = [];
+
     /** @var array{name: string, icon: string}|null */
     private ?array $module = null;
 
@@ -87,6 +93,7 @@ final class SetupPlanValidator
         private readonly FormulaEvaluatorInterface $formulas,
         private readonly ExpressionEvaluatorInterface $expressions,
         private readonly AutomationRuleParser $ruleParser = new AutomationRuleParser(),
+        private readonly ?PrintTemplateRendererInterface $printRenderer = null,
     ) {
     }
 
@@ -98,6 +105,7 @@ final class SetupPlanValidator
         $this->poisonedMembers = [];
         $this->laterEnables = [];
         $this->placedInModule = [];
+        $this->printTemplates = [];
         $this->module = $plan->module;
 
         $sim = SimulatedSchema::fromSnapshot($snapshot);
@@ -140,6 +148,7 @@ final class SetupPlanValidator
                 'createManyToManyRelation' => $this->createManyToMany($op, $sim),
                 'setEntityFormula' => $this->setEntityFormula($op, $sim),
                 'addAutomationRule' => $this->addAutomationRule($op, $sim),
+                'definePrintTemplate' => $this->definePrintTemplate($op, $sim),
                 'setListColumns', 'setSmallListColumns' => $this->listColumns($op, $sim),
                 'setDetailLayout', 'setSmallDetailLayout' => $this->detailLayout($op, $sim),
                 'addEntityToModule' => $this->addEntityToModule($op, $sim),
@@ -713,6 +722,65 @@ final class SetupPlanValidator
     }
 
     /** EntityMeta mínimo con el estado simulado, solo para que el evaluador parsee el script. */
+    // ------------------------------------------------------------ plantillas de impresión
+
+    private function definePrintTemplate(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $name = trim($op->string('name'));
+
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+
+        $ok = true;
+        if ($name === '' || mb_strlen($name) > PrintTemplateAdministrator::MAX_NAME_LENGTH) {
+            $ok = $this->fail($op, 'V18', sprintf('"name" debe tener entre 1 y %d caracteres.', PrintTemplateAdministrator::MAX_NAME_LENGTH));
+        } elseif (isset($this->printTemplates[$entity][mb_strtolower($name)])) {
+            $ok = $this->fail($op, 'V18', sprintf('Ya hay otra plantilla "%s" para "%s" en este plan.', $name, $entity));
+        }
+
+        $paper = $op->args['paperSize'] ?? 'A4';
+        if (!is_string($paper) || !in_array($paper, PrintTemplate::PAPER_SIZES, true)) {
+            $ok = $this->fail($op, 'V18', sprintf('"paperSize" debe ser uno de %s.', implode(', ', PrintTemplate::PAPER_SIZES)));
+        }
+        $orientation = $op->args['orientation'] ?? 'portrait';
+        if (!is_string($orientation) || !in_array($orientation, PrintTemplate::ORIENTATIONS, true)) {
+            $ok = $this->fail($op, 'V18', sprintf('"orientation" debe ser uno de %s.', implode(', ', PrintTemplate::ORIENTATIONS)));
+        }
+
+        $parts = ['body' => 'Cuerpo', 'header' => 'Cabecera', 'footer' => 'Pie de página', 'fileName' => 'Nombre del archivo'];
+        foreach ($parts as $arg => $label) {
+            $source = $op->args[$arg] ?? null;
+            if ($source === null) {
+                if ($arg === 'body') {
+                    $ok = $this->fail($op, 'V18', 'Cuerpo: es obligatorio.');
+                }
+                continue;
+            }
+            if (!is_string($source)) {
+                $ok = $this->fail($op, 'V18', sprintf('"%s" debe ser texto.', $arg));
+                continue;
+            }
+            if ($arg === 'body' && trim($source) === '') {
+                $ok = $this->fail($op, 'V18', 'Cuerpo: es obligatorio.');
+                continue;
+            }
+            if (mb_strlen($source) > PrintTemplateAdministrator::MAX_PART_LENGTH) {
+                $ok = $this->fail($op, 'V18', sprintf('%s: máximo %d caracteres.', $label, PrintTemplateAdministrator::MAX_PART_LENGTH));
+                continue;
+            }
+            // The same sandbox that refuses the template when it is saved.
+            foreach ($this->printRenderer?->validate($source, $label) ?? [] as $issue) {
+                $ok = $this->fail($op, 'V18', $issue);
+            }
+        }
+
+        if ($ok) {
+            $this->printTemplates[$entity][mb_strtolower($name)] = true;
+        }
+    }
+
     // ------------------------------------------------------------ reglas automáticas
 
     private function addAutomationRule(PlanOperation $op, SimulatedSchema $sim): void

@@ -10,6 +10,7 @@ use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Admin\AutomationAdministrator;
 use Xplaya\Core\Admin\MenuAdministrator;
+use Xplaya\Core\Admin\PrintTemplateAdministrator;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
@@ -34,6 +35,7 @@ final class SetupPlanExecutor
         private readonly SetupPlanValidator $validator,
         private readonly MenuAdministrator $menu,
         private readonly AutomationAdministrator $automations,
+        private readonly PrintTemplateAdministrator $printTemplates,
     ) {
     }
 
@@ -205,6 +207,21 @@ final class SetupPlanExecutor
                 $this->schema->setEntityFormula($op->string('entity'), $op->string('script'));
                 break;
 
+            case 'definePrintTemplate':
+                $this->printTemplates->create(
+                    $op->string('entity'),
+                    $op->string('name'),
+                    $this->text($a, 'header'),
+                    $op->string('body'),
+                    $this->text($a, 'footer'),
+                    $this->text($a, 'paperSize') ?? 'A4',
+                    $this->text($a, 'orientation') ?? 'portrait',
+                    25,
+                    20,
+                    $this->text($a, 'fileName'),
+                );
+                break;
+
             case 'setListColumns':
                 $this->schema->setListColumns($op->string('entity'), $this->columns($a), $this->widths($a));
                 break;
@@ -347,6 +364,7 @@ final class SetupPlanExecutor
             'createManyToManyRelation' => sprintf('Relación muchos a muchos entre "%s" y "%s" creada.', $s('entityA'), $s('entityB')),
             'setEntityFormula' => sprintf('Fórmula de "%s" guardada.', $s('entity')),
             'addAutomationRule' => sprintf('Regla automática "%s" creada en "%s".', $s('name'), $s('entity')),
+            'definePrintTemplate' => sprintf('Plantilla de impresión "%s" creada para "%s".', $s('name'), $s('entity')),
             'setListColumns' => sprintf('Columnas del listado de "%s" definidas.', $s('entity')),
             'setSmallListColumns' => sprintf('Columnas del listado compacto de "%s" definidas.', $s('entity')),
             'setDetailLayout' => sprintf('Diseño del detalle de "%s" guardado.', $s('entity')),

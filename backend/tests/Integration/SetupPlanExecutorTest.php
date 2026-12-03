@@ -244,6 +244,46 @@ final class SetupPlanExecutorTest extends KernelTestCase
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM xplaya_automation_rule'));
     }
 
+    public function test_a_plan_can_create_an_entity_and_its_print_template(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Venta', 'table' => 'venta']],
+            ['op2', 'definePrintTemplate', [
+                'entity' => 'Venta',
+                'name' => 'Comprobante',
+                'header' => '<h2>{{ registro.name|upper }}</h2>',
+                'body' => '<p>{{ registro.detail }}</p>',
+                'footer' => 'Página <span class="xp-page-number"></span> de <span class="xp-page-count"></span>',
+                'paperSize' => 'Letter',
+                'orientation' => 'landscape',
+                'fileName' => 'venta-{{ registro.name|alnum }}',
+            ]],
+        ])));
+
+        self::assertNull($run->failure()?->message);
+        self::assertTrue($run->isFinished());
+
+        $templates = self::getContainer()->get('test.xplaya.print_template_administrator')->all();
+        self::assertCount(1, $templates);
+        self::assertSame('Comprobante', $templates[0]->name);
+        self::assertSame('Venta', $templates[0]->entityName);
+        self::assertSame('Letter', $templates[0]->paperSize);
+        self::assertSame('landscape', $templates[0]->orientation);
+        self::assertSame('venta-{{ registro.name|alnum }}', $templates[0]->fileNamePattern);
+        self::assertTrue($templates[0]->isActive);
+    }
+
+    public function test_a_print_template_the_sandbox_refuses_fails_its_operation_and_saves_nothing(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Venta', 'table' => 'venta']],
+            ['op2', 'definePrintTemplate', ['entity' => 'Venta', 'name' => 'Mala', 'body' => '{% include "x" %}']],
+        ])));
+
+        self::assertSame('op2', $run->failure()?->operationId);
+        self::assertCount(0, self::getContainer()->get('test.xplaya.print_template_administrator')->all());
+    }
+
     public function test_failing_operation_stops_and_keeps_what_was_applied(): void
     {
         $ops = $this->butcherShopOps();

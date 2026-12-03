@@ -69,6 +69,45 @@ final class PrintFormatterTest extends TestCase
         self::assertSame(0.0, PrintFormatter::sumBy($rows, ''));
     }
 
+    /** @return iterable<string, array{mixed, array<int, mixed>, string}> */
+    public static function inWords(): iterable
+    {
+        yield 'zero' => [0, [], 'cero'];
+        yield 'one alone' => [1, [], 'uno'];
+        yield 'teens' => [16, [], 'dieciséis'];
+        yield 'twenty one alone' => [21, [], 'veintiuno'];
+        yield 'thirty one' => [31, [], 'treinta y uno'];
+        yield 'one hundred' => [100, [], 'cien'];
+        yield 'one hundred one' => [101, [], 'ciento uno'];
+        yield 'a thousand has no "un"' => [1000, [], 'mil'];
+        yield 'twenty one thousand' => [21000, [], 'veintiún mil'];
+        yield 'invoice amount' => [1234, [], 'mil doscientos treinta y cuatro'];
+        yield 'five hundred' => [500, [], 'quinientos'];
+        yield 'one million' => [1000000, [], 'un millón'];
+        yield 'two million and change' => [2500300, [], 'dos millones quinientos mil trescientos'];
+        yield 'a billion in Spanish' => [1000000000, [], 'mil millones'];
+        yield 'rounded' => [12.6, [], 'trece'];
+        yield 'negative' => [-5, [], 'menos cinco'];
+        yield 'numeric string' => ['150', [], 'ciento cincuenta'];
+        yield 'singular unit' => [1, ['peso'], 'un peso'];
+        yield 'plural unit' => [21, ['peso'], 'veintiún pesos'];
+        yield 'unit with plural given' => [2, ['dólar', 'dólares'], 'dos dólares'];
+        yield 'unit after thousands' => [1000, ['peso'], 'mil pesos'];
+        yield 'million takes "de"' => [1000000, ['peso'], 'un millón de pesos'];
+        yield 'millions take "de"' => [3000000, ['peso'], 'tres millones de pesos'];
+        yield 'zero with unit' => [0, ['peso'], 'cero pesos'];
+        yield 'null' => [null, [], ''];
+        yield 'not a number' => ['abc', [], ''];
+        yield 'too big' => [1e15, [], ''];
+    }
+
+    /** @param array<int, mixed> $args */
+    #[DataProvider('inWords')]
+    public function test_amount_in_words(mixed $value, array $args, string $expected): void
+    {
+        self::assertSame($expected, PrintFormatter::inWords($value, ...$args));
+    }
+
     public function test_new_text_operations(): void
     {
         self::assertSame('JOSÉ ÑANDÚ', TextOps::upper('José Ñandú'));

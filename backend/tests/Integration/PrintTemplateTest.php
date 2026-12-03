@@ -328,4 +328,18 @@ final class PrintTemplateTest extends KernelTestCase
         self::bootKernel();
         self::assertTrue(self::getContainer()->get('test.xplaya.global_permissions')->grants($this->camila, GlobalPermission::Print));
     }
+    public function test_names_the_entity_does_not_have_are_pointed_out(): void
+    {
+        $id = $this->createTemplate(
+            '{{ registro.folio }} {{ registro.totl }} {% for l in registro.lineas %}{{ l.cantidad }} {{ l.producto.name }} {{ l.precioo }}{% endfor %} {{ registro.raw.cualquiera }} {{ registro.id }}',
+        );
+
+        self::assertSame([
+            '«registro.totl»: «totl» no es un campo ni una relación de «Venta».',
+            '«l.precioo»: «precioo» no es un campo ni una relación de «Linea».',
+        ], $this->templates->unknownNames($this->templates->find($id)));
+
+        $clean = $this->createTemplate('{{ registro.name }}{{ registro.lineas|length }}', 'Limpia');
+        self::assertSame([], $this->templates->unknownNames($this->templates->find($clean)));
+    }
 }

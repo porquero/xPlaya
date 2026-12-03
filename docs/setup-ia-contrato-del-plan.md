@@ -81,6 +81,7 @@ La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son 
 | `createManyToManyRelation` | `entityA`, `nameOnA`, `entityB`, `nameOnB`, `viaTable` | Relación muchos a muchos con tabla puente |
 | `setEntityFormula` | `entity`, `script` | Guarda la fórmula de la entidad (una línea `campo: expresión` por campo) |
 | `addAutomationRule` | `entity`, `name`, `event`, `conditions`, `actions`, `executionMode?` (`atomic`) | Crea una regla automática (origen `setupIa`) que corre al crear, modificar o borrar un registro; ver docs/83 |
+| `definePrintTemplate` | `entity`, `name`, `body`, `header?`, `footer?`, `paperSize?` (`A4`/`Letter`/`Legal`), `orientation?` (`portrait`/`landscape`), `fileName?` | Crea una plantilla de impresión a PDF de un registro (Twig en sandbox); ver docs/98 |
 | `setListColumns` | `entity`, `columns`, `widths?` | Columnas del listado |
 | `setSmallListColumns` | `entity`, `columns`, `widths?` | Columnas de la tabla compacta del hijo |
 | `setDetailLayout` | `entity`, `rows` | Distribución del detalle y el formulario |
@@ -123,6 +124,10 @@ Se corren al recibir el plan y de nuevo después de cada edición del usuario. C
 **Reglas automáticas**
 
 - V17. La regla se valida contra el esquema simulado del plan: la entidad y lo que nombra deben existir en ese punto; `event` y `executionMode` válidos; la forma de `conditions` y `actions` es la del motor; los campos, relaciones y fórmulas existen y compilan; un campo que se suma o resta es numérico; una regla eventual de borrado solo crea registros. Los problemas salen todos juntos, cada uno con su ruta (`actions[0].field: ...`).
+
+**Plantillas de impresión**
+
+- V18. La entidad existe en ese punto del plan; `name` tiene entre 1 y 150 caracteres y no se repite para la misma entidad dentro del plan; `paperSize` y `orientation` son valores válidos; `body` no está vacío; cada parte (`body`, `header`, `footer`, `fileName`) compila dentro del mismo sandbox que rechaza la plantilla al guardarla a mano (sin `include`, `raw`, funciones ni llamadas a métodos). No se comprueba contra la base que el nombre ya exista: si choca, la operación falla al ejecutarse.
 
 **Vistas**
 

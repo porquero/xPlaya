@@ -120,6 +120,18 @@ Un campo de solo lectura se muestra pero la persona no lo puede modificar (las f
 
 Ejemplo: `{"entity": "Reclamo", "rules": [{"field": "motivo", "effect": "visible", "whenField": "estado", "operator": "equals", "values": ["rechazado"]}, {"field": "motivo", "effect": "required", "whenField": "estado", "operator": "equals", "values": ["rechazado"]}]}`
 
+### 5g. Plantillas de impresión (`definePrintTemplate(entity, name, body, header?, footer?, paperSize?, orientation?, fileName?)`)
+
+Una plantilla genera el PDF de **un registro** de la entidad (comprobante, ficha, orden). Se puede definir más de una por entidad, con distinto `name`. `body` es obligatorio; `header` y `footer` se repiten en cada página; `paperSize` es `A4` (por defecto), `Letter` o `Legal`; `orientation` es `portrait` (por defecto) o `landscape`; `fileName` es el nombre del archivo (puede usar variables). El logo se sube después a mano: no lo incluyas. La IA no da permiso de impresión a ningún rol (lo activa el administrador).
+
+El texto es HTML simple con variables de Twig: `{{ registro.campo }}` imprime un campo; `{{ registro.cliente.name }}` entra a una relación a uno; `{% for l in registro.lineas %}...{% endfor %}` recorre una relación a muchos (dentro, `{{ l.cantidad }}`); `{% if registro.estado == 'Pagada' %}...{% endif %}`. También `{{ sistema.ahora }}` y `{{ sistema.usuario }}`. Los nombres son los **nombres lógicos** de campos y relaciones (los mismos del plan), no sus etiquetas. Un campo Lista imprime su etiqueta.
+
+Se da formato con filtros, siempre explícito (el formato no depende de la configuración del sistema): `|number(2)` (decimales; `,` decimal y `.` miles), `|money(0, '$')`, `|percent(1)`, `|padLeft(6)` (folios `000123`), `|enPalabras('peso', 'pesos')` (monto en letras), `|fecha('d-m-Y')`, `|hora('H:i')`, `|fechaHora('d-m-Y H:i')`, `|upper`, `|lower`, `|title`, `|capitalize`, `|trim`, `|left(n)`, `|right(n)`, `|truncate(n)`, `|replace('a', 'b')`, `|alnum`, `|default('—')`, `|length`, `|join(', ')`, y para sumar una columna de una relación a muchos `registro.lineas|sumBy('subtotal')`. Para numerar páginas en `footer`: `Página <span class="xp-page-number"></span> de <span class="xp-page-count"></span>`.
+
+No existe: otras instrucciones de Twig (`include`, `macro`, `extends`), funciones, llamar métodos, HTML sin escapar, imágenes desde internet, ni imprimir varios registros en un solo PDF. Máximo 3 niveles de relaciones y 500 registros relacionados por impresión.
+
+Ejemplo: `{"entity": "Venta", "name": "Comprobante de venta", "paperSize": "A4", "header": "<h2>Comprobante {{ registro.folio|padLeft(6) }}</h2>", "body": "<p>Cliente: {{ registro.cliente.name }}</p><table width=\"100%\">{% for l in registro.lineas %}<tr><td>{{ l.producto.name }}</td><td align=\"right\">{{ l.subtotal|money }}</td></tr>{% endfor %}</table><p>Total: {{ registro.lineas|sumBy('subtotal')|money }}</p>", "footer": "Página <span class=\"xp-page-number\"></span> de <span class=\"xp-page-count\"></span>", "fileName": "venta-{{ registro.folio }}"}`
+
 ### 6. Vistas (opcionales; el sistema genera valores por defecto)
 
 - `setDetailLayout(entity, rows)`: grilla de 12 columnas; cada fila lleva celdas `{type: field|separator|spacer, name, width 1-12}`; el ancho de cada fila suma máximo 12.
@@ -137,7 +149,7 @@ Flujos con pasos que esperan una aprobación o un segundo cambio, reglas dispara
 
 ### 9. Orden de las operaciones
 
-1. `createEntity` (o `enableCustomization` si extiendes Task). 2. `addField` / `addCurrencyField`. 3. `addEnumValue` / `setFieldEnumSource` y `setFieldRequired`. 4. Relaciones. 5. `setEntityFormula` y `setFieldDefaultExpression`. 6. `addAutomationRule`. 7. `setFieldDependencies`. 8. Vistas.
+1. `createEntity` (o `enableCustomization` si extiendes Task). 2. `addField` / `addCurrencyField`. 3. `addEnumValue` / `setFieldEnumSource` y `setFieldRequired`. 4. Relaciones. 5. `setEntityFormula` y `setFieldDefaultExpression`. 6. `addAutomationRule`. 7. `setFieldDependencies`. 8. `definePrintTemplate` (después de relaciones y campos: usa sus nombres). 9. Vistas.
 
 ### 10. Criterios de diseño
 

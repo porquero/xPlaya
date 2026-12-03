@@ -17,6 +17,9 @@ use Xplaya\Core\Access\Print\PrintRenderException;
  */
 final class DompdfRenderer implements PdfRendererInterface
 {
+    /** Where a template writes the total number of pages (a regular expression). */
+    private const PAGE_COUNT_MARKER = '~<span\s+class=(["\'])xp-page-count\1\s*>\s*</span>~i';
+
     public function __construct(private readonly string $workDirectory)
     {
     }
@@ -36,14 +39,30 @@ final class DompdfRenderer implements PdfRendererInterface
         $options->set('chroot', $this->workDirectory);
 
         try {
-            $dompdf = new Dompdf($options);
-            $dompdf->loadHtml($html, 'UTF-8');
-            $dompdf->setPaper(strtolower($paperSize), $orientation);
-            $dompdf->render();
+            $dompdf = $this->renderOnce($options, $html, $paperSize, $orientation);
+
+            // Dompdf cannot count pages in CSS, so a document that asks for the
+            // total gets a second pass with the number already written in. The
+            // total sits in a fixed header or footer, so it cannot change how
+            // many pages the body takes.
+            if (preg_match(self::PAGE_COUNT_MARKER, $html) === 1) {
+                $count = (string) $dompdf->getCanvas()->get_page_count();
+                $dompdf = $this->renderOnce($options, (string) preg_replace(self::PAGE_COUNT_MARKER, '<span>' . $count . '</span>', $html), $paperSize, $orientation);
+            }
 
             return (string) $dompdf->output();
         } catch (\Throwable $e) {
             throw new PrintRenderException('No se pudo generar el PDF: ' . $e->getMessage(), 0, $e);
         }
+    }
+
+    private function renderOnce(Options $options, string $html, string $paperSize, string $orientation): Dompdf
+    {
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper(strtolower($paperSize), $orientation);
+        $dompdf->render();
+
+        return $dompdf;
     }
 }

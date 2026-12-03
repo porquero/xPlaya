@@ -111,7 +111,7 @@
                 <div class="container-xl">
                     {% for label, messages in app.flashes %}
                         {% for message in messages %}
-                            <div class="alert alert-{{ label == 'error' ? 'danger' : 'success' }} alert-dismissible" role="alert">
+                            <div class="alert alert-{{ label == 'error' ? 'danger' : (label == 'warning' ? 'warning' : 'success') }} alert-dismissible" role="alert">
                                 {{ message }}
                                 <a class="btn-close" data-bs-dismiss="alert" aria-label="close"></a>
                             </div>

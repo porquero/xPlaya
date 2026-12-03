@@ -1,6 +1,6 @@
 # 98 — Impresión de registros con plantillas (PDF)
 
-Estado: **plan aprobado, sin implementar.** Decisiones al final.
+Estado: **fases 0 a 3 implementadas.** Decisiones al final; ver "Estado".
 
 Un administrador define, por entidad, una o más plantillas de impresión. En el
 detalle de un registro, el usuario elige una plantilla y descarga/ve el PDF.
@@ -214,12 +214,27 @@ PDF en línea en pestaña nueva (`?download=1` fuerza descarga).
 
 ## Estado
 
-**Fases 0 y 1 implementadas y verificadas** (suite unitaria, pruebas de
-integración de impresión, deptrac, `lint:container`, `lint:twig` y navegador:
-crear plantilla, vista previa con PDF real, botón "Imprimir" visible solo con el
-permiso `print`, 403 en el endpoint sin él). Las colecciones (`for` sobre
-relaciones), el panel de variables y la vista previa de la fase 2 ya funcionan;
-falta el aviso de nombres desconocidos y la fase 3.
+**Fases 0 a 3 implementadas y verificadas** (suite completa, deptrac,
+`lint:container`, `lint:twig` y navegador). Manual para quien escribe plantillas:
+`docs/manual-impresion.md`.
+
+Fase 3 (lo que se agregó después del núcleo):
+
+- Filtro `enPalabras('peso', 'pesos')`: el monto en letras (cheques, comprobantes),
+  con concordancia ("un peso", "veintiún pesos", "un millón de pesos").
+- **Total de páginas**: Dompdf no cuenta páginas en CSS (`counter(pages)` da 0),
+  así que `DompdfRenderer` renderiza una primera vez, cuenta las páginas y
+  vuelve a renderizar con el número ya escrito donde la plantilla puso
+  `<span class="xp-page-count"></span>`. El número de página sigue siendo un
+  contador CSS (`xp-page-number`). Solo hay segunda pasada si la plantilla
+  pide el total.
+- Aviso de nombres desconocidos: al guardar, `PrintNameChecker` busca
+  `registro.x` (y la variable de cada `for`) que no sean campo ni relación de
+  la entidad y avisa con un mensaje amarillo; la plantilla se guarda igual.
+- Operación de Setup IA `definePrintTemplate` (validación V18, mismo sandbox) y
+  su sección en `prompt-contexto.md`.
+- Las líneas de una colección salen en el orden de creación (`createdAt`
+  ascendente), no lo más reciente primero.
 
 Diferencias respecto del plan original:
 
@@ -233,6 +248,8 @@ Diferencias respecto del plan original:
 - El tope de profundidad depende de la ruta: la caché de registros por
   impresión conserva la profundidad con que se cargó cada uno.
 - El SQL está en `database/migraciones/98-impresion-de-registros.sql`.
+- `definePrintTemplate` no admite alturas de cabecera/pie ni logo (quedan en
+  25/20 mm y sin logo; se ajustan a mano).
 
 ## Fases
 

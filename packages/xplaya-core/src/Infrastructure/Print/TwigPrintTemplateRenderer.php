@@ -168,6 +168,7 @@ final class TwigPrintTemplateRenderer implements PrintTemplateRendererInterface
             'money' => PrintFormatter::money(...),
             'percent' => PrintFormatter::percent(...),
             'padLeft' => PrintFormatter::padLeft(...),
+            'enPalabras' => PrintFormatter::inWords(...),
             'sumBy' => PrintFormatter::sumBy(...),
             // Dates.
             'fecha' => PrintFormatter::date(...),

@@ -1499,9 +1499,13 @@ que imprime (relaciones únicas o colecciones, tope de profundidad 3 y 500 filas
 formato de números/fechas decidido en cada plantilla, independiente de
 `/admin/settings`. Permiso global `print` (aplicado, el seed no se lo da a nadie)
 más lectura del registro. Pantallas: `/admin/print-templates` (con panel de
-variables y vista previa) y botón "Imprimir" en el detalle. Falta la fase 3
-(numeración documentada, `enPalabras`, operación de Setup IA) y el aviso de
-nombres desconocidos. Sin commitear.
+variables y vista previa) y botón "Imprimir" en el detalle. Fase 3 (docs/98,
+manual en `docs/manual-impresion.md`): filtro `enPalabras`, total de páginas
+(Dompdf no cuenta páginas en CSS: `DompdfRenderer` hace una segunda pasada con
+el número ya escrito), aviso de nombres desconocidos al guardar
+(`Access/Print/PrintNameChecker.php`), y la operación `definePrintTemplate` de
+Setup IA (V18, `Admin/SetupIa/`, sección 5g de `prompt-contexto.md`). Las
+colecciones salen en orden de creación. Sin commitear lo de la fase 3.
 
 Fix en vivo aparte (reportado por Cristian probando el CRUD de
 `Role`): crear un rol dejando `isSynthetic`/`grantsFullEntityAccess`

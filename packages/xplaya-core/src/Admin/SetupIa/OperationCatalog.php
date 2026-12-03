@@ -87,6 +87,10 @@ final class OperationCatalog
             'required' => ['entity' => 'string', 'name' => 'string', 'event' => 'string', 'conditions' => 'list', 'actions' => 'list'],
             'optional' => ['executionMode' => 'string'],
         ],
+        'definePrintTemplate' => [
+            'required' => ['entity' => 'string', 'name' => 'string', 'body' => 'string'],
+            'optional' => ['header' => 'string', 'footer' => 'string', 'paperSize' => 'string', 'orientation' => 'string', 'fileName' => 'string'],
+        ],
         'setListColumns' => [
             'required' => ['entity' => 'string', 'columns' => 'list'],
             'optional' => ['widths' => 'map'],

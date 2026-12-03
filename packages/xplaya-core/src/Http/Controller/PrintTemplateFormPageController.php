@@ -102,6 +102,7 @@ final class PrintTemplateFormPageController
                     $form['fileNamePattern'], $form['isActive'],
                 );
                 $request->getSession()->getFlashBag()->add('success', 'Plantilla creada.');
+                $this->warnAboutUnknownNames($request, $newId);
 
                 return new RedirectResponse($this->router->generate('xplaya_admin_print_template_edit', ['id' => $newId]));
             }
@@ -112,10 +113,20 @@ final class PrintTemplateFormPageController
                 $form['fileNamePattern'], $form['isActive'],
             );
             $request->getSession()->getFlashBag()->add('success', 'Plantilla guardada.');
+            $this->warnAboutUnknownNames($request, $existing->id);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_print_template_edit', ['id' => $existing->id]));
         } catch (InvalidPrintTemplateException $e) {
             return $this->render($form, $e->issues, $existing, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+    }
+
+    /** A name the entity does not have prints empty, so it is pointed out when the template is saved. */
+    private function warnAboutUnknownNames(Request $request, string $id): void
+    {
+        $unknown = $this->templates->unknownNames($this->templates->find($id));
+        if ($unknown !== []) {
+            $request->getSession()->getFlashBag()->add('warning', 'Plantilla guardada, pero revisa estos nombres, que saldrán vacíos al imprimir: ' . implode(' ', $unknown));
         }
     }
 

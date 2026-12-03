@@ -214,7 +214,7 @@ final class AiPlanGeneratorTest extends TestCase
         }
         self::assertStringContainsString('CONTEXTO DEL SISTEMA', $system);
         self::assertStringContainsString((string) SetupPlanValidator::MAX_OPERATIONS, $system);
-        self::assertStringNotContainsString('{{', $system, 'ningún marcador queda sin reemplazar');
+        self::assertDoesNotMatchRegularExpression('/\{\{[A-Z_]+\}\}/', $system, 'ningún marcador queda sin reemplazar');
     }
 }
 

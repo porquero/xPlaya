@@ -9,6 +9,7 @@ use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\PrintTemplateGatewayInterface;
 use Xplaya\Core\Access\Contract\PrintTemplateRendererInterface;
 use Xplaya\Core\Access\Print\InvalidPrintTemplateException;
+use Xplaya\Core\Access\Print\PrintNameChecker;
 use Xplaya\Core\Access\Print\PrintTemplate;
 
 /**
@@ -139,6 +140,22 @@ final class PrintTemplateAdministrator
     public function activeFor(string $entityName): array
     {
         return $this->templates->findActiveFor($entityName);
+    }
+
+    /**
+     * Names the template writes that its entity does not have. A warning, not
+     * an error: the template is saved either way.
+     *
+     * @return list<string>
+     */
+    public function unknownNames(PrintTemplate $template): array
+    {
+        $sources = array_values(array_filter(
+            [$template->headerHtml, $template->body, $template->footerHtml, $template->fileNamePattern],
+            static fn (?string $source): bool => $source !== null,
+        ));
+
+        return (new PrintNameChecker($this->entities))->unknownNames($template->entityName, $sources);
     }
 
     private function assertValid(PrintTemplate $template): void
