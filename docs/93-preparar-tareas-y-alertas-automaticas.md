@@ -16,7 +16,7 @@ el segundo puede no ocurrir nunca. Cada respuesta dispara su propia regla.
 
 1. **`lookup()` en las reglas.** Antes solo existía en el valor por defecto de
    un campo. Ahora una condición o una asignación puede hacer
-   `lookup('Parametro', {clave: 'x'}, 'valor')`. El tercer argumento
+   `lookup('Parameter', {code: 'x'}, 'value')`. El tercer argumento
    (opcional) devuelve ese campo del registro encontrado en vez de su id. En
    una regla lee como el actor Sistema; en un valor por defecto, como la
    persona que guarda. En una regla un error de nombre falla; en un valor por
@@ -41,8 +41,8 @@ el segundo puede no ocurrir nunca. Cada respuesta dispara su propia regla.
 
 5. **`uniqueWhileEmpty` en `createRecord`.** Junto con `uniqueBy`: el registro
    existente solo cuenta como duplicado mientras esos campos sigan vacíos.
-   Para tareas: `uniqueBy: [caso, assignedUserId, parentId]` y
-   `uniqueWhileEmpty: [respuesta]`. Una tarea ya respondida deja de bloquear
+   Para tareas: `uniqueBy: [caseCode, assignedUserId, parentId]` y
+   `uniqueWhileEmpty: [response]`. Una tarea ya respondida deja de bloquear
    una nueva del mismo caso.
 6. **Botones de acción.** Un campo Lista con `actionsTarget` (columna
    `field_definition.actions_target`, `FieldDefinition::$actionsTarget`) es una
@@ -55,22 +55,20 @@ el segundo puede no ocurrir nunca. Cada respuesta dispara su propia regla.
      de las ofrecidas y un segundo cambio de respuesta
      (`InvalidActionResponseException`, 422 en la API). Vale igual para la
      pantalla, la API y las reglas.
-   - Una regla escribe la lista como `["aprobar", "rechazar"]`; el parser
+   - Una regla escribe la lista como `["approve", "reject"]`; el parser
      acepta listas de textos solo para estos campos.
    - El formulario de alta/edición no muestra ni la paleta ni su respuesta.
    - `SchemaSynchronizer::setFieldActionsTarget()` la configura; todavía no hay
      pantalla ni operación de Setup IA para hacerlo (queda sembrada en `Task`).
-7. **Campos sembrados en `Task`** (`schema.sql`, migración 93): `caso`,
-   `acciones` (con el catálogo Aprobar, Rechazar, Enterado, Ejecutar) y
-   `respuesta`. Task queda abierta a personalización.
+7. **Campos sembrados en `Task`** (`schema.sql`, migración 93): `caseCode`,   `actions` (con el catálogo Aprobar, Rechazar, Enterado, Ejecutar) y
+   `response`. Task queda abierta a personalización.
 
 ## Cómo se arma el flujo de aprobación
 
-1. Regla sobre la entidad de origen: crea una tarea con `caso`,
-   `acciones: ["aprobar", "rechazar"]`, el usuario asignado y el origen
+1. Regla sobre la entidad de origen: crea una tarea con `caseCode`,   `actions: ["approve", "reject"]`, el usuario asignado y el origen
    (`parentType`/`parentId`), con `uniqueBy` y `uniqueWhileEmpty`.
-2. La persona elige un botón: se guarda `respuesta`.
-3. Una regla sobre `Task` (`afterUpdate`, `respuesta` cambió y `caso` igual al
+2. La persona elige un botón: se guarda `response`.
+3. Una regla sobre `Task` (`afterUpdate`, `response` cambió y `caseCode` igual al
    caso) actualiza el registro de origen con `relation: "parent"`.
 
 ## Qué NO se tocó, y por qué
@@ -88,3 +86,20 @@ el segundo puede no ocurrir nunca. Cada respuesta dispara su propia regla.
 una sola vez, casos distintos que no se bloquean, alias hacia el existente,
 valor vacío, regla sobre la tarea que actualiza el origen, origen de otro
 tipo).
+
+## Nombres en inglés (corrección)
+
+El esquema principal va en inglés (CLAUDE.md, "Idiomas"). La primera versión
+de esta ronda sembró identificadores en español; quedaron así:
+
+| Antes | Ahora |
+|---|---|
+| entidad `Parametro` (`xplaya_parametro`, `clave`, `valor`) | `Parameter` (`xplaya_parameter`, `code`, `value`) |
+| `Task.caso` | `Task.caseCode` (columna `case_code`) |
+| `Task.acciones` | `Task.actions` |
+| `Task.respuesta` | `Task.response` |
+| valores `aprobar`/`rechazar`/`enterado`/`ejecutar` | `approve`/`reject`/`acknowledge`/`execute` (las etiquetas siguen en español) |
+
+`database/migraciones/93-renombrar-a-ingles.sql` trae a este estado una base
+que ya corrió la primera versión del 93; una instalación nueva o una que aún
+no corrió el 93 no lo necesita.

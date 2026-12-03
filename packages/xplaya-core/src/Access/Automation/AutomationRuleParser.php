@@ -33,7 +33,7 @@ namespace Xplaya\Core\Access\Automation;
  *   ]
  *
  *   actions: [
- *     {"type": "createRecord", "entity": "Task", "uniqueBy": ["caso", "assignedUserId", "parentId"], "uniqueWhileEmpty": ["respuesta"], ...},
+ *     {"type": "createRecord", "entity": "Task", "uniqueBy": ["caseCode", "assignedUserId", "parentId"], "uniqueWhileEmpty": ["response"], ...},
  *     {"type": "createRecord", "entity": "Salida", "as": "salida",
  *      "set": [{"field": "ventaId", "formula": "id"}, {"field": "estado", "value": "Activa"}]},
  *     {"type": "updateRecord", "relation": "cliente", "set": [{"field": "ultimaCompra", "formula": "fecha"}]},

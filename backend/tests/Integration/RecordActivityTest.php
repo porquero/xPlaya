@@ -122,28 +122,28 @@ final class RecordActivityTest extends KernelTestCase
 
     public function test_a_catalog_entity_with_history_off_leaves_nothing(): void
     {
-        self::assertFalse($this->entities->get('Parametro')->recordsHistory);
+        self::assertFalse($this->entities->get('Parameter')->recordsHistory);
         self::assertFalse($this->entities->get('Label')->recordsHistory);
 
-        $id = $this->dataAccess->create('Parametro', ['name' => 'Tope', 'clave' => 'tope', 'valor' => '10'], $this->camila);
-        $this->dataAccess->update('Parametro', $id, ['valor' => '20'], $this->camila);
+        $id = $this->dataAccess->create('Parameter', ['name' => 'Tope', 'code' => 'tope', 'value' => '10'], $this->camila);
+        $this->dataAccess->update('Parameter', $id, ['value' => '20'], $this->camila);
 
-        self::assertSame([], $this->activityOf('Parametro', $id));
+        self::assertSame([], $this->activityOf('Parameter', $id));
     }
 
     public function test_history_can_be_switched_off_and_on_for_a_managed_entity(): void
     {
         self::assertTrue($this->entities->get('Task')->recordsHistory);
 
-        $this->synchronizer->setRecordsHistory('Parametro', true);
-        self::assertTrue($this->entities->get('Parametro')->recordsHistory);
+        $this->synchronizer->setRecordsHistory('Parameter', true);
+        self::assertTrue($this->entities->get('Parameter')->recordsHistory);
 
-        $id = $this->dataAccess->create('Parametro', ['name' => 'Tope', 'clave' => 'tope', 'valor' => '10'], $this->camila);
-        self::assertSame(['created'], array_column($this->activityOf('Parametro', $id), 'kind'));
+        $id = $this->dataAccess->create('Parameter', ['name' => 'Tope', 'code' => 'tope', 'value' => '10'], $this->camila);
+        self::assertSame(['created'], array_column($this->activityOf('Parameter', $id), 'kind'));
 
-        $this->synchronizer->setRecordsHistory('Parametro', false);
-        $this->dataAccess->update('Parametro', $id, ['valor' => '20'], $this->camila);
-        self::assertSame(['created'], array_column($this->activityOf('Parametro', $id), 'kind'));
+        $this->synchronizer->setRecordsHistory('Parameter', false);
+        $this->dataAccess->update('Parameter', $id, ['value' => '20'], $this->camila);
+        self::assertSame(['created'], array_column($this->activityOf('Parameter', $id), 'kind'));
     }
 
     public function test_a_failed_write_leaves_no_entry_behind(): void
@@ -190,10 +190,10 @@ final class RecordActivityTest extends KernelTestCase
 
     public function test_a_comment_on_an_entity_with_history_off_is_refused(): void
     {
-        $id = $this->dataAccess->create('Parametro', ['name' => 'Tope', 'clave' => 'tope', 'valor' => '10'], $this->camila);
+        $id = $this->dataAccess->create('Parameter', ['name' => 'Tope', 'code' => 'tope', 'value' => '10'], $this->camila);
 
         $this->expectException(\LogicException::class);
-        $this->activityLog->recordComment($this->entities->get('Parametro'), $id, $this->camila, 'Hola');
+        $this->activityLog->recordComment($this->entities->get('Parameter'), $id, $this->camila, 'Hola');
     }
 
     public function test_only_the_author_can_delete_a_comment_and_it_is_a_soft_delete(): void

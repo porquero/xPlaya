@@ -77,8 +77,8 @@ final class ClientApprovalExampleTest extends KernelTestCase
         self::assertFalse($this->isClient($id), 'the change waits for approval');
         $tasks = $this->tasksOf($id);
         self::assertCount(1, $tasks);
-        self::assertSame('aprobar_cliente', $tasks[0]['caso']);
-        self::assertSame('aprobar,rechazar', $tasks[0]['acciones']);
+        self::assertSame('approve_client', $tasks[0]['caseCode']);
+        self::assertSame('approve,reject', $tasks[0]['actions']);
         self::assertSame('Contact', $tasks[0]['parentType']);
         self::assertSame('user-camila', $tasks[0]['assignedUserId']);
     }
@@ -99,7 +99,7 @@ final class ClientApprovalExampleTest extends KernelTestCase
         $this->dataAccess->update('Contact', $id, ['cliente' => true], $this->camila);
         $taskId = (string) $this->tasksOf($id)[0]['id'];
 
-        $this->dataAccess->update('Task', $taskId, ['respuesta' => 'aprobar'], $this->camila);
+        $this->dataAccess->update('Task', $taskId, ['response' => 'approve'], $this->camila);
 
         self::assertTrue($this->isClient($id));
         self::assertCount(1, $this->tasksOf($id), 'approving must not open another request');
@@ -111,7 +111,7 @@ final class ClientApprovalExampleTest extends KernelTestCase
         $this->dataAccess->update('Contact', $id, ['cliente' => true], $this->camila);
         $taskId = (string) $this->tasksOf($id)[0]['id'];
 
-        $this->dataAccess->update('Task', $taskId, ['respuesta' => 'rechazar'], $this->camila);
+        $this->dataAccess->update('Task', $taskId, ['response' => 'reject'], $this->camila);
 
         self::assertFalse($this->isClient($id));
     }
@@ -120,7 +120,7 @@ final class ClientApprovalExampleTest extends KernelTestCase
     {
         $id = $this->newContact();
         $this->dataAccess->update('Contact', $id, ['cliente' => true], $this->camila);
-        $this->dataAccess->update('Task', (string) $this->tasksOf($id)[0]['id'], ['respuesta' => 'rechazar'], $this->camila);
+        $this->dataAccess->update('Task', (string) $this->tasksOf($id)[0]['id'], ['response' => 'reject'], $this->camila);
 
         $this->dataAccess->update('Contact', $id, ['cliente' => true], $this->camila);
 

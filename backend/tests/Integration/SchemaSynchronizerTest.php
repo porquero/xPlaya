@@ -2840,7 +2840,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->addField('Vendor', 'code', 'code', FieldType::String, nullable: true, validationPattern: '^[A-Z]{2}\d{6}$');
 
         $row = $this->connection->fetchAssociative(
-            "SELECT validation_pattern FROM xplaya_field_definition WHERE column_name = 'code'",
+            "SELECT f.validation_pattern FROM xplaya_field_definition f JOIN xplaya_entity_definition e ON e.id = f.entity_definition_id WHERE e.name = 'Vendor' AND f.column_name = 'code'",
         );
         self::assertNotFalse($row);
         self::assertSame('^[A-Z]{2}\d{6}$', $row['validation_pattern']);
@@ -2942,7 +2942,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->addField('Vendor', 'code', 'code', FieldType::String, nullable: true, helpText: 'Codigo interno, sin espacios.');
 
         $row = $this->connection->fetchAssociative(
-            "SELECT help_text FROM xplaya_field_definition WHERE column_name = 'code'",
+            "SELECT f.help_text FROM xplaya_field_definition f JOIN xplaya_entity_definition e ON e.id = f.entity_definition_id WHERE e.name = 'Vendor' AND f.column_name = 'code'",
         );
         self::assertNotFalse($row);
         self::assertSame('Codigo interno, sin espacios.', $row['help_text']);
@@ -2997,7 +2997,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->editField('Vendor', 'code', newDefaultValue: null, isPersonalData: false, relaxToNullable: false, helpText: 'Version nueva del texto.');
 
         $row = $this->connection->fetchAssociative(
-            "SELECT help_text FROM xplaya_field_definition WHERE column_name = 'code'",
+            "SELECT f.help_text FROM xplaya_field_definition f JOIN xplaya_entity_definition e ON e.id = f.entity_definition_id WHERE e.name = 'Vendor' AND f.column_name = 'code'",
         );
         self::assertNotFalse($row);
         self::assertSame('Version nueva del texto.', $row['help_text']);

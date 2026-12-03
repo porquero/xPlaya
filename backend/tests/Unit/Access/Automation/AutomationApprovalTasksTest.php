@@ -22,10 +22,10 @@ final class AutomationApprovalTasksTest extends AutomationTestCase
 
     public function test_a_condition_can_read_a_parameter_with_lookup(): void
     {
-        $this->data->rows['Parametro']['p1'] = ['id' => 'p1', 'clave' => 'maximo', 'valor' => '10'];
+        $this->data->rows['Parameter']['p1'] = ['id' => 'p1', 'code' => 'maximo', 'value' => '10'];
         $this->rules->add([
             'event' => 'afterCreate',
-            'conditions' => [['operator' => 'formula', 'expression' => "total > lookup('Parametro', {clave: 'maximo'}, 'valor')"]],
+            'conditions' => [['operator' => 'formula', 'expression' => "total > lookup('Parameter', {code: 'maximo'}, 'value')"]],
             'actions' => [['type' => 'createRecord', 'entity' => 'Salida', 'set' => [['field' => 'nota', 'value' => 'revisar']]]],
         ]);
 
@@ -39,7 +39,7 @@ final class AutomationApprovalTasksTest extends AutomationTestCase
     {
         $this->rules->add([
             'event' => 'afterCreate',
-            'conditions' => [['operator' => 'formula', 'expression' => "lookup('Parametro', {clave: 'otra'}, 'valor') == null"]],
+            'conditions' => [['operator' => 'formula', 'expression' => "lookup('Parameter', {code: 'otra'}, 'value') == null"]],
             'actions' => [['type' => 'createRecord', 'entity' => 'Salida', 'set' => [['field' => 'nota', 'value' => 'x']]]],
         ]);
         $this->engine->run($this->created('Venta', 'v1', []), AutomationMode::Atomic);
@@ -47,11 +47,11 @@ final class AutomationApprovalTasksTest extends AutomationTestCase
 
         $this->rules->add([
             'event' => 'afterCreate',
-            'conditions' => [['operator' => 'formula', 'expression' => "lookup('Parametro', {clave: 'a'}, 'noExiste') == null"]],
+            'conditions' => [['operator' => 'formula', 'expression' => "lookup('Parameter', {code: 'a'}, 'noExiste') == null"]],
             'actions' => [['type' => 'createRecord', 'entity' => 'Salida', 'set' => [['field' => 'nota', 'value' => 'y']]]],
         ]);
         $this->expectException(AutomationRuleException::class);
-        $this->expectExceptionMessage('"noExiste" no es un campo de Parametro');
+        $this->expectExceptionMessage('"noExiste" no es un campo de Parameter');
         $this->engine->run($this->created('Venta', 'v2', [], 'k2'), AutomationMode::Atomic);
     }
 
@@ -171,17 +171,17 @@ final class AutomationApprovalTasksTest extends AutomationTestCase
     {
         $this->rules->add([
             'event' => 'afterCreate',
-            'actions' => [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['action', 'parentId'], 'uniqueWhileEmpty' => ['respuesta'], 'set' => [
+            'actions' => [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['action', 'parentId'], 'uniqueWhileEmpty' => ['response'], 'set' => [
                 ['field' => 'action', 'value' => 'approve'],
                 ['field' => 'parentId', 'formula' => 'id'],
             ]]],
         ]);
 
-        $this->data->rows['Task']['t0'] = $this->task() + ['id' => 't0', 'respuesta' => null];
+        $this->data->rows['Task']['t0'] = $this->task() + ['id' => 't0', 'response' => null];
         $this->engine->run($this->created('Venta', 'v1', []), AutomationMode::Atomic);
         self::assertCount(0, $this->data->callsOf('create'), 'an unanswered task blocks the new one');
 
-        $this->data->rows['Task']['t0']['respuesta'] = 'aprobar';
+        $this->data->rows['Task']['t0']['response'] = 'approve';
         $this->engine->run($this->created('Venta', 'v1', [], 'k2'), AutomationMode::Atomic);
         self::assertCount(1, $this->data->callsOf('create'), 'once answered, a new case can be created');
     }
@@ -190,14 +190,14 @@ final class AutomationApprovalTasksTest extends AutomationTestCase
     {
         $this->rules->add([
             'event' => 'afterCreate',
-            'actions' => [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['parentId'], 'uniqueWhileEmpty' => ['respuesta'], 'set' => [
+            'actions' => [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['parentId'], 'uniqueWhileEmpty' => ['response'], 'set' => [
                 ['field' => 'parentId', 'formula' => 'id'],
             ]]],
         ]);
 
         // The newest record (listed first) is answered, an older one is still open.
-        $this->data->rows['Task']['t-old'] = $this->task() + ['id' => 't-old', 'respuesta' => null];
-        $this->data->rows['Task']['t-new'] = $this->task() + ['id' => 't-new', 'respuesta' => 'aprobar'];
+        $this->data->rows['Task']['t-old'] = $this->task() + ['id' => 't-old', 'response' => null];
+        $this->data->rows['Task']['t-new'] = $this->task() + ['id' => 't-new', 'response' => 'approve'];
 
         $this->engine->run($this->created('Venta', 'v1', []), AutomationMode::Atomic);
 
@@ -209,12 +209,12 @@ final class AutomationApprovalTasksTest extends AutomationTestCase
         $this->metas->addMeta($this->taskWithPalette());
         $this->rules->add([
             'event' => 'afterCreate',
-            'actions' => [['type' => 'createRecord', 'entity' => 'Task', 'set' => [['field' => 'acciones', 'value' => ['aprobar', 'rechazar']]]]],
+            'actions' => [['type' => 'createRecord', 'entity' => 'Task', 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]]],
         ]);
 
         $this->engine->run($this->created('Venta', 'v1', []), AutomationMode::Atomic);
 
-        self::assertSame('aprobar,rechazar', $this->data->callsOf('create')[0]['data']['acciones']);
+        self::assertSame('approve,reject', $this->data->callsOf('create')[0]['data']['actions']);
     }
 
     private function taskWithPalette(): \Xplaya\Core\Access\Meta\EntityMeta
@@ -222,8 +222,8 @@ final class AutomationApprovalTasksTest extends AutomationTestCase
         $fields = [
             new \Xplaya\Core\Access\Meta\FieldDefinition('id', 'id', \Xplaya\Core\Access\Meta\FieldType::Id, \Xplaya\Core\Access\Meta\FieldVisibility::System, nullable: false),
             new \Xplaya\Core\Access\Meta\FieldDefinition('name', 'name', \Xplaya\Core\Access\Meta\FieldType::String),
-            new \Xplaya\Core\Access\Meta\FieldDefinition('respuesta', 'respuesta', \Xplaya\Core\Access\Meta\FieldType::String),
-            new \Xplaya\Core\Access\Meta\FieldDefinition('acciones', 'acciones', \Xplaya\Core\Access\Meta\FieldType::Enum, actionsTarget: 'respuesta'),
+            new \Xplaya\Core\Access\Meta\FieldDefinition('response', 'response', \Xplaya\Core\Access\Meta\FieldType::String),
+            new \Xplaya\Core\Access\Meta\FieldDefinition('actions', 'actions', \Xplaya\Core\Access\Meta\FieldType::Enum, actionsTarget: 'response'),
         ];
 
         return new \Xplaya\Core\Access\Meta\EntityMeta(

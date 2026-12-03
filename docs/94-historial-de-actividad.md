@@ -11,8 +11,7 @@ registro es polimórfico (`parent_type`/`parent_id`), igual que el de Task.
 ## Decisiones (Cristian)
 
 1. Se registra también el **borrado**.
-2. **Interruptor por entidad**, activado por defecto. Se apaga para `Label`,
-   `Parametro` y `Moneda` al sembrarlas.
+2. **Interruptor por entidad**, activado por defecto. Se apaga para `Label`,   `Parameter` y `Moneda` al sembrarlas.
 3. Al anonimizar un registro (privacidad, Ley 21.719) el texto de sus
    comentarios se **reemplaza por letras X**.
 4. Comentar exige **poder leer** el registro; no pide editarlo ni un permiso
@@ -67,7 +66,7 @@ para una fase posterior, con enmascarado por fila.
 - El interruptor es `EntityMeta::$recordsHistory` (columna
   `records_history`, activo por defecto). Una entidad de código lo decide con
   `EntityDefinition::recordsHistory()` (Label lo apaga); una del Entity Manager,
-  con `SchemaSynchronizer::setRecordsHistory()`. Moneda y Parametro vienen
+  con `SchemaSynchronizer::setRecordsHistory()`. Moneda y Parameter vienen
   apagadas desde la siembra.
 - Al mostrar, de un cambio solo se ven los campos que el lector puede leer
   (la fila que devuelve `find()` ya llega sin los demás).
@@ -143,7 +142,7 @@ con tuteo (regla 14).
 `database/migraciones/94-historial-de-actividad.sql`:
 `CREATE TABLE IF NOT EXISTS xplaya_record_activity` (idempotente), columna del
 interruptor en `xplaya_entity_definition` (no idempotente: avisarlo en el
-comentario del archivo) y el apagado de `Label`, `Parametro` y `Moneda`.
+comentario del archivo) y el apagado de `Label`, `Parameter` y `Moneda`.
 `database/schema.sql` se actualiza con la forma final.
 
 ## Pruebas

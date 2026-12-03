@@ -32,4 +32,4 @@ CREATE TABLE IF NOT EXISTS xplaya_record_activity (
 ALTER TABLE xplaya_entity_definition
     ADD COLUMN records_history TINYINT(1) NOT NULL DEFAULT 1 AFTER edit_by_default;
 
-UPDATE xplaya_entity_definition SET records_history = 0 WHERE name IN ('Moneda', 'Parametro');
+UPDATE xplaya_entity_definition SET records_history = 0 WHERE name IN ('Moneda', 'Parameter');

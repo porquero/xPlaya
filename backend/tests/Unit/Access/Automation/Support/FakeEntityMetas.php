@@ -47,8 +47,8 @@ final class FakeEntityMetas implements EntityMetaProviderInterface
             new RelationDefinition('venta', RelationType::BelongsTo, 'Venta'),
         ]);
         $self->add('Cliente', ['name' => FieldType::String, 'ultimaCompra' => FieldType::String], []);
-        $self->add('Parametro', ['clave' => FieldType::String, 'valor' => FieldType::String], []);
-        $self->add('Task', ['name' => FieldType::String, 'action' => FieldType::String, 'status' => FieldType::String, 'parentType' => FieldType::String, 'parentId' => FieldType::Id, 'assignedUserId' => FieldType::Id, 'respuesta' => FieldType::String], [
+        $self->add('Parameter', ['code' => FieldType::String, 'value' => FieldType::String], []);
+        $self->add('Task', ['name' => FieldType::String, 'action' => FieldType::String, 'status' => FieldType::String, 'parentType' => FieldType::String, 'parentId' => FieldType::Id, 'assignedUserId' => FieldType::Id, 'response' => FieldType::String], [
             new RelationDefinition('parent', RelationType::LinkParent, '*'),
         ]);
 

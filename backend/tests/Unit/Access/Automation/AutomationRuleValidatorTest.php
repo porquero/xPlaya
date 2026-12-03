@@ -152,9 +152,9 @@ final class AutomationRuleValidatorTest extends AutomationTestCase
     {
         $set = [['field' => 'name', 'value' => 'x']];
 
-        self::assertCount(1, $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'uniqueWhileEmpty' => ['respuesta'], 'set' => $set]]));
+        self::assertCount(1, $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'uniqueWhileEmpty' => ['response'], 'set' => $set]]));
         self::assertCount(1, $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['name'], 'uniqueWhileEmpty' => ['noExiste'], 'set' => $set]]));
-        self::assertSame([], $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['name'], 'uniqueWhileEmpty' => ['respuesta'], 'set' => $set]]));
+        self::assertSame([], $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['name'], 'uniqueWhileEmpty' => ['response'], 'set' => $set]]));
     }
 
     public function test_unique_by_must_name_fields_the_action_fills(): void

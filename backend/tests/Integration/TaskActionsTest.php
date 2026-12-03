@@ -57,66 +57,66 @@ final class TaskActionsTest extends KernelTestCase
         $this->camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
     }
 
-    private function newTask(string $acciones = 'aprobar,rechazar'): string
+    private function newTask(string $actions = 'approve,reject'): string
     {
-        return $this->dataAccess->create('Task', ['name' => 'Revisar', 'caso' => 'aprobar_descuento', 'acciones' => $acciones, 'status' => 'not_started'], $this->camila);
+        return $this->dataAccess->create('Task', ['name' => 'Revisar', 'caseCode' => 'approve_discount', 'actions' => $actions, 'status' => 'not_started'], $this->camila);
     }
 
     public function test_task_carries_the_seeded_action_fields(): void
     {
         $meta = $this->entities->get('Task');
 
-        self::assertNotNull($meta->fieldByLogicalName('caso'));
-        self::assertSame('respuesta', $meta->fieldByLogicalName('acciones')?->actionsTarget);
-        self::assertCount(4, $meta->fieldByLogicalName('acciones')->enumOptions);
+        self::assertNotNull($meta->fieldByLogicalName('caseCode'));
+        self::assertSame('response', $meta->fieldByLogicalName('actions')?->actionsTarget);
+        self::assertCount(4, $meta->fieldByLogicalName('actions')->enumOptions);
     }
 
     public function test_the_offered_actions_are_stored_clean(): void
     {
-        $id = $this->newTask(' aprobar , rechazar,aprobar');
+        $id = $this->newTask(' approve , reject,approve');
 
-        self::assertSame('aprobar,rechazar', $this->dataAccess->find('Task', $id, $this->camila)['acciones']);
+        self::assertSame('approve,reject', $this->dataAccess->find('Task', $id, $this->camila)['actions']);
     }
 
     public function test_an_action_outside_the_catalog_cannot_be_offered(): void
     {
         $this->expectException(InvalidEnumValueException::class);
 
-        $this->newTask('aprobar,inventada');
+        $this->newTask('approve,invented');
     }
 
     public function test_the_response_must_be_one_of_the_offered_actions(): void
     {
-        $id = $this->newTask('aprobar,rechazar');
+        $id = $this->newTask('approve,reject');
 
         $this->expectException(InvalidActionResponseException::class);
 
-        $this->dataAccess->update('Task', $id, ['respuesta' => 'enterado'], $this->camila);
+        $this->dataAccess->update('Task', $id, ['response' => 'acknowledge'], $this->camila);
     }
 
     public function test_a_valid_response_is_saved(): void
     {
         $id = $this->newTask();
 
-        $this->dataAccess->update('Task', $id, ['respuesta' => 'aprobar'], $this->camila);
+        $this->dataAccess->update('Task', $id, ['response' => 'approve'], $this->camila);
 
-        self::assertSame('aprobar', $this->dataAccess->find('Task', $id, $this->camila)['respuesta']);
+        self::assertSame('approve', $this->dataAccess->find('Task', $id, $this->camila)['response']);
     }
 
     public function test_an_answered_task_cannot_be_answered_again_with_another_action(): void
     {
         $id = $this->newTask();
-        $this->dataAccess->update('Task', $id, ['respuesta' => 'aprobar'], $this->camila);
+        $this->dataAccess->update('Task', $id, ['response' => 'approve'], $this->camila);
 
         try {
-            $this->dataAccess->update('Task', $id, ['respuesta' => 'rechazar'], $this->camila);
+            $this->dataAccess->update('Task', $id, ['response' => 'reject'], $this->camila);
             self::fail('a second, different answer must be refused');
         } catch (InvalidActionResponseException $e) {
             self::assertSame(InvalidActionResponseException::ALREADY_ANSWERED, $e->reason);
         }
 
-        $this->dataAccess->update('Task', $id, ['respuesta' => 'aprobar'], $this->camila);
-        self::assertSame('aprobar', $this->dataAccess->find('Task', $id, $this->camila)['respuesta']);
+        $this->dataAccess->update('Task', $id, ['response' => 'approve'], $this->camila);
+        self::assertSame('approve', $this->dataAccess->find('Task', $id, $this->camila)['response']);
     }
 
     public function test_a_task_with_no_offered_actions_accepts_no_response(): void
@@ -125,14 +125,14 @@ final class TaskActionsTest extends KernelTestCase
 
         $this->expectException(InvalidActionResponseException::class);
 
-        $this->dataAccess->update('Task', $id, ['respuesta' => 'aprobar'], $this->camila);
+        $this->dataAccess->update('Task', $id, ['response' => 'approve'], $this->camila);
     }
 
     public function test_the_response_field_of_a_palette_is_validated_when_it_is_set(): void
     {
         $synchronizer = self::getContainer()->get('test.xplaya.schema_synchronizer');
 
-        foreach ([['acciones', 'noExiste'], ['acciones', 'acciones'], ['acciones', 'status']] as [$field, $target]) {
+        foreach ([['actions', 'noExiste'], ['actions', 'actions'], ['actions', 'status']] as [$field, $target]) {
             try {
                 $synchronizer->setFieldActionsTarget('Task', $field, $target);
                 self::fail("{$target} must be refused as the response field");
@@ -141,10 +141,10 @@ final class TaskActionsTest extends KernelTestCase
             }
         }
 
-        $synchronizer->setFieldActionsTarget('Task', 'acciones', null);
-        self::assertNull($this->entities->get('Task')->fieldByLogicalName('acciones')->actionsTarget);
+        $synchronizer->setFieldActionsTarget('Task', 'actions', null);
+        self::assertNull($this->entities->get('Task')->fieldByLogicalName('actions')->actionsTarget);
 
-        $synchronizer->setFieldActionsTarget('Task', 'acciones', 'respuesta');
-        self::assertSame('respuesta', $this->entities->get('Task')->fieldByLogicalName('acciones')->actionsTarget);
+        $synchronizer->setFieldActionsTarget('Task', 'actions', 'response');
+        self::assertSame('response', $this->entities->get('Task')->fieldByLogicalName('actions')->actionsTarget);
     }
 }

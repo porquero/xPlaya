@@ -51,15 +51,15 @@ VALUES (
     '[
         {"field": "cliente", "operator": "equals", "value": true},
         {"field": "cliente", "operator": "changed"},
-        {"operator": "formula", "expression": "lookup(''Task'', {caso: ''aprobar_cliente'', parentId: id, respuesta: ''aprobar''}, ''id'') == null"}
+        {"operator": "formula", "expression": "lookup(''Task'', {caseCode: ''approve_client'', parentId: id, response: ''approve''}, ''id'') == null"}
     ]',
     '[
         {"type": "createRecord", "entity": "Task",
-         "uniqueBy": ["caso", "parentId"], "uniqueWhileEmpty": ["respuesta"],
+         "uniqueBy": ["caseCode", "parentId"], "uniqueWhileEmpty": ["response"],
          "set": [
             {"field": "name", "value": "Aprobar cambio a cliente"},
-            {"field": "caso", "value": "aprobar_cliente"},
-            {"field": "acciones", "value": ["aprobar", "rechazar"]},
+            {"field": "caseCode", "value": "approve_client"},
+            {"field": "actions", "value": ["approve", "reject"]},
             {"field": "parentType", "value": "Contact"},
             {"field": "parentId", "formula": "id"},
             {"field": "assignedUserId", "formula": "modifiedById"}
@@ -82,9 +82,9 @@ VALUES (
     'atomic',
     1,
     '[
-        {"field": "respuesta", "operator": "changed"},
-        {"field": "respuesta", "operator": "equals", "value": "aprobar"},
-        {"field": "caso", "operator": "equals", "value": "aprobar_cliente"}
+        {"field": "response", "operator": "changed"},
+        {"field": "response", "operator": "equals", "value": "approve"},
+        {"field": "caseCode", "operator": "equals", "value": "approve_client"}
     ]',
     '[
         {"type": "updateRecord", "relation": "parent", "entity": "Contact", "set": [{"field": "cliente", "value": true}]}
