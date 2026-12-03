@@ -607,6 +607,7 @@ services:
     Xplaya\Core\Http\Controller\AutomationRetryController: ~
 
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
+    Xplaya\Core\Http\EventListener\SecurityHeadersListener: ~
 
     Xplaya\Core\Infrastructure\Persistence\SessionTimeZone:
         arguments:
