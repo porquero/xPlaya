@@ -21,10 +21,15 @@ namespace Xplaya\Core\Access\Exception;
  *
  * @api
  */
-final class InvalidFieldPatternException extends AccessException
+final class InvalidFieldPatternException extends FieldValueException
 {
     public function __construct(string $field)
     {
-        parent::__construct("El campo '{$field}' no tiene el formato esperado.");
+        parent::__construct($field, "El campo '{$field}' no tiene el formato esperado.");
+    }
+
+    public function messageFor(string $fieldLabel): string
+    {
+        return "El campo '{$fieldLabel}' no tiene el formato esperado.";
     }
 }

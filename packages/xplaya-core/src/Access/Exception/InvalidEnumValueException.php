@@ -17,18 +17,27 @@ use Xplaya\Core\Access\Meta\FieldEnumOption;
  *
  * @api
  */
-final class InvalidEnumValueException extends AccessException
+final class InvalidEnumValueException extends FieldValueException
 {
+    private readonly string $value;
+    private readonly string $allowedLabels;
+
     /** @param array<int, FieldEnumOption> $allowed */
     public function __construct(string $field, string $value, array $allowed)
     {
-        $labels = implode(', ', array_map(static fn (FieldEnumOption $o): string => $o->label, $allowed));
+        $this->value = $value;
+        $this->allowedLabels = implode(', ', array_map(static fn (FieldEnumOption $o): string => $o->label, $allowed));
 
-        parent::__construct(sprintf(
-            "El valor '%s' no es válido para el campo '%s'. Valores permitidos: %s.",
-            $value,
-            $field,
-            $labels,
-        ));
+        parent::__construct($field, $this->build($field));
+    }
+
+    public function messageFor(string $fieldLabel): string
+    {
+        return $this->build($fieldLabel);
+    }
+
+    private function build(string $name): string
+    {
+        return sprintf("El valor '%s' no es válido para el campo '%s'. Valores permitidos: %s.", $this->value, $name, $this->allowedLabels);
     }
 }

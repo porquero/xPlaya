@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access;
 
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\FieldValueException;
 use Xplaya\Core\Access\Exception\InvalidEnumValueException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
 use Xplaya\Core\Access\Exception\InvalidFieldPatternException;
@@ -136,26 +137,32 @@ final class RowMapper
             // todavía cargado en su catálogo se comporta como texto libre
             // (ver FieldDefinition::$enumOptions) - esto solo rechaza un
             // valor PRESENTE que no calza.
-            if ($field->format !== null && $value !== null && $value !== '') {
-                $this->assertFormat($field, $value);
-            }
-
-            // B035: independiente de $format - un campo puede tener los
-            // dos a la vez (Access\RowMapper::assertFormat() ya corrió
-            // arriba si correspondía) o el patrón solo, sin ningún
-            // $format. Mismo criterio de "vacío/null nunca se valida".
-            if ($field->validationPattern !== null && $value !== null && $value !== '') {
-                $this->assertPattern($field, $value);
-            }
-
-            if ($field->type === FieldType::Enum && $field->enumOptions !== [] && $value !== null && $value !== '') {
-                if ($field->actionsTarget !== null) {
-                    // Botones de acción: el valor es la lista de acciones que
-                    // ofrece el registro, cada una del catálogo.
-                    $value = $this->normalizedActions($field, $value);
-                } else {
-                    $this->assertEnumValue($field, $value);
+            try {
+                if ($field->format !== null && $value !== null && $value !== '') {
+                    $this->assertFormat($field, $value);
                 }
+
+                // B035: independiente de $format - un campo puede tener los
+                // dos a la vez (Access\RowMapper::assertFormat() ya corrió
+                // arriba si correspondía) o el patrón solo, sin ningún
+                // $format. Mismo criterio de "vacío/null nunca se valida".
+                if ($field->validationPattern !== null && $value !== null && $value !== '') {
+                    $this->assertPattern($field, $value);
+                }
+
+                if ($field->type === FieldType::Enum && $field->enumOptions !== [] && $value !== null && $value !== '') {
+                    if ($field->actionsTarget !== null) {
+                        // Botones de acción: el valor es la lista de acciones que
+                        // ofrece el registro, cada una del catálogo.
+                        $value = $this->normalizedActions($field, $value);
+                    } else {
+                        $this->assertEnumValue($field, $value);
+                    }
+                }
+            } catch (FieldValueException $e) {
+                $e->entityType = $meta->name;
+
+                throw $e;
             }
 
             // "Requerido": un valor PRESENTE pero vacío en un

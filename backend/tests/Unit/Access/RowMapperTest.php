@@ -53,6 +53,21 @@ final class RowMapperTest extends TestCase
         );
     }
 
+    public function test_a_rejected_value_names_the_entity_so_the_message_can_use_the_fields_label(): void
+    {
+        $meta = $this->metaWithField($this->linkField(LinkTemplate::Url));
+
+        try {
+            $this->mapper()->toColumns($meta, ['site' => 'example.com'], ['site']);
+            self::fail('the value must be rejected');
+        } catch (InvalidFieldFormatException $e) {
+            self::assertSame($meta->name, $e->entityType);
+            self::assertSame('site', $e->field);
+            self::assertStringContainsString("'Sitio web'", $e->messageFor('Sitio web'));
+            self::assertStringNotContainsString("'site'", $e->messageFor('Sitio web'));
+        }
+    }
+
     public function test_link_field_with_mailto_template_accepts_a_valid_email(): void
     {
         $columns = $this->mapper()->toColumns(

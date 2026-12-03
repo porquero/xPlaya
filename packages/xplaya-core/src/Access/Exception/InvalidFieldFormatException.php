@@ -24,8 +24,10 @@ use Xplaya\Core\Access\Meta\LinkTemplate;
  *
  * @api
  */
-final class InvalidFieldFormatException extends AccessException
+final class InvalidFieldFormatException extends FieldValueException
 {
+    private readonly string $expected;
+
     public function __construct(string $field, FieldFormat $format, ?LinkTemplate $linkTemplate = null)
     {
         $expected = match ($format) {
@@ -38,6 +40,12 @@ final class InvalidFieldFormatException extends AccessException
             },
         };
 
-        parent::__construct("El campo '{$field}' debe ser {$expected} válido.");
+        $this->expected = $expected;
+        parent::__construct($field, "El campo '{$field}' debe ser {$expected} válido.");
+    }
+
+    public function messageFor(string $fieldLabel): string
+    {
+        return "El campo '{$fieldLabel}' debe ser {$this->expected} válido.";
     }
 }

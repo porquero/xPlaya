@@ -27,6 +27,7 @@ use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
 use Xplaya\Core\Access\Exception\PasswordRequiredException;
 use Xplaya\Core\Access\Exception\RelationLockedException;
+use Xplaya\Core\Access\Exception\FieldValueException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
@@ -222,7 +223,7 @@ final class EntityCreatePageController
                     'fieldsByName' => array_column($fields, null, 'name'),
                     'layoutRows' => $formMeta->detailLayout->rows,
                     'dependencyRules' => FormDependencyRules::of($meta),
-                    'error' => $e instanceof RequiredFieldMissingException ? new TwigMarkup(RequiredFieldMissingException::htmlMessageFor($this->labels->field($e->entityType, $e->field)), 'UTF-8') : ($e instanceof ConditionalRequiredFieldException ? new TwigMarkup(ConditionalRequiredFieldException::htmlMessageFor($this->labels->field($e->entityType, $e->field), $this->labels->field($e->entityType, $e->controllerField), $e->operator, $this->dependencyValueLabels($meta, $e, $actor)), 'UTF-8') : $e->getMessage()),
+                    'error' => $e instanceof FieldValueException ? $e->messageFor($this->labels->field($e->entityType, $e->field)) : ($e instanceof RequiredFieldMissingException ? new TwigMarkup(RequiredFieldMissingException::htmlMessageFor($this->labels->field($e->entityType, $e->field)), 'UTF-8') : ($e instanceof ConditionalRequiredFieldException ? new TwigMarkup(ConditionalRequiredFieldException::htmlMessageFor($this->labels->field($e->entityType, $e->field), $this->labels->field($e->entityType, $e->controllerField), $e->operator, $this->dependencyValueLabels($meta, $e, $actor)), 'UTF-8') : $e->getMessage())),
                     'parentContext' => $parentContext,
                     'picker' => $picker,
                 ]));
