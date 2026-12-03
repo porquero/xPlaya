@@ -1,212 +1,325 @@
-# xPlaya — Motor CRM base
+# xPlaya
 
-Motor de CRM propio (cuentas, contactos, tareas) con permisos granulares por rol × entidad × acción × alcance, construido para reemplazar la dependencia de EspoCRM en el software de Playa SPA — tomando de EspoCRM lo que funciona como ingeniería (Entity Manager sin código, motor de permisos, esquema flexible sin FK), no como framework. Stack: Symfony 7.4 LTS, sin ORM (PDO/DBAL puro) — ver `docs/07` para por qué se dejó Slim, y `docs/13` para por qué la UI es Symfony+Twig (monolito) y no una SPA separada. Este README describe el repositorio a alto nivel; **`CLAUDE.md` tiene el estado actual real y las reglas no negociables**, y se mantiene al día con cada pieza nueva — este archivo, en las secciones de abajo que listan el filesystem, no siempre lo está.
+**Un CRM que se configura en vez de programarse: entidades, campos, permisos, reglas y flujos de aprobación definidos desde la interfaz, o por IA a partir de un requerimiento escrito en lenguaje natural.**
 
-## Estado actual
+![PHP](https://img.shields.io/badge/PHP-%E2%89%A5%208.2-777BB4?logo=php&logoColor=white)
+![Symfony](https://img.shields.io/badge/Symfony-7.4%20LTS-000000?logo=symfony&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-10.6%2B%20%7C%20MySQL%208-003545?logo=mariadb&logoColor=white)
+![Sin ORM](https://img.shields.io/badge/ORM-ninguno%20(DBAL)-lightgrey)
+![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
+![Asistido por IA](https://img.shields.io/badge/desarrollo-asistido%20por%20IA-8A2BE2)
 
-El motor corre completo: autenticación de personas (formulario) y de servicio (token), motor de permisos, API HTTP genérica, administración de esquema, menú, fórmulas y Setup IA (configuración asistida por IA). `CLAUDE.md` § Estado actual tiene el detalle pieza por pieza.
+xPlaya es un motor CRM sobre Symfony 7.4 LTS con un sistema de permisos granular
+(rol × entidad × acción × alcance × campo). Nace para ofrecer una herramienta de
+código abierto **preparada para empresas y realmente libre para la comunidad**
+(MIT), tomando de [EspoCRM](https://www.espocrm.com) lo que funciona como
+ingeniería —Entity Manager sin código, motor de permisos, esquema flexible sin
+llaves foráneas— sin heredar su framework ni su licencia (AGPL-3.0).
 
-## Puesta en marcha después de clonar desde GitHub
+Es una plataforma para construir aplicaciones de negocio donde **el modelo de
+datos, las reglas y las pantallas se administran como datos**, y donde una IA
+puede proponer esa configuración y una persona revisarla y ejecutarla.
 
-### Requisitos
+## Índice
 
-- Git y acceso a internet (Composer y el instalador de assets descargan paquetes).
-- PHP 8.2 o superior, con las extensiones `pdo_mysql`, `mbstring`, `xml`, `curl`, `zip`, `bcmath` y `dom`.
-- Composer 2.
-- MariaDB 10.6+ o MySQL 8.
+- [Por qué xPlaya](#por-qué-xplaya)
+- [Código abierto + IA](#código-abierto--ia)
+- [Características](#características)
+- [Desarrollo asistido por IA](#desarrollo-asistido-por-ia)
+- [Tecnologías y software libre en el que se apoya](#tecnologías-y-software-libre-en-el-que-se-apoya)
+- [Inicio rápido](#inicio-rápido)
+- [Arquitectura](#arquitectura)
+- [Estructura del repositorio](#estructura-del-repositorio)
+- [Documentación](#documentación)
+- [Pruebas y calidad](#pruebas-y-calidad)
+- [Estado del proyecto](#estado-del-proyecto)
+- [Contribuir](#contribuir)
+- [Licencia](#licencia)
 
-En Debian/Ubuntu/WSL, `docs/06` trae los comandos `apt` exactos.
+## Por qué xPlaya
 
-### 1. Clonar e instalar dependencias
+- **Configuración, no código.** Una entidad nueva ya trae listado con búsqueda,
+  detalle, formularios, borrado, exportación a CSV, permisos, menú e historial.
+- **Seguridad que no se puede olvidar.** Todo acceso a datos pasa por una sola
+  capa (`DataAccess`). Si un servicio intenta tomar la conexión por su cuenta,
+  **el contenedor ni compila**.
+- **Pensado para que una IA lo extienda sin romperlo.** Reglas explícitas,
+  límites de arquitectura verificados por herramienta, y un asistente de
+  configuración con un formato cerrado de operaciones que se valida antes de
+  ejecutarse.
+- **Una instancia por cliente.** El núcleo se versiona aparte
+  (`packages/xplaya-core`) y lo propio de cada cliente vive en
+  `backend/src/Custom/`, sin poder tocar al núcleo.
+- **Sin ORM, sin magia.** DBAL/PDO puro, SQL en un solo lugar, esquema sin
+  llaves foráneas y borrado lógico.
 
-```
+## Código abierto + IA
+
+La IA acelera el desarrollo, pero no reemplaza la solidez. Por eso xPlaya no
+inventa su base: se apoya en **décadas de experiencia acumulada en
+herramientas de código abierto probadas** —el framework Symfony, PHPUnit,
+Deptrac, Doctrine DBAL, Twig, PHPStan…— y usa la IA sobre ese cimiento, no en
+su lugar.
+
+- **La IA propone, las herramientas verifican.** Lo que una IA escribe pasa por
+  pruebas (PHPUnit), análisis estático (PHPStan), reglas de arquitectura
+  (Deptrac) y el compilador del contenedor de Symfony. Un error de diseño se
+  detecta en el build, no en producción.
+- **Componentes maduros en vez de código inventado.** Autenticación, seguridad,
+  colas, bloqueos, máquinas de estado y expresiones son los de Symfony, con
+  años de uso y revisión pública; no una reimplementación generada.
+- **Libre de verdad.** Licencia MIT, sin núcleo cerrado ni edición "enterprise"
+  aparte, y sin depender de un servicio de IA para funcionar: Setup IA es
+  opcional y también acepta planes escritos a mano.
+- **Preparado para empresas.** Permisos por campo, auditoría de cada registro,
+  privacidad de datos personales, una instancia por cliente y una ruta clara de
+  actualización de LTS.
+
+## Características
+
+### Modelo de datos administrable (Entity Manager)
+
+- Crear entidades, campos y relaciones desde `/admin/schema`: uno a muchos,
+  muchos a muchos, uno a uno y autorrelaciones.
+- Tipos de campo: texto, número, decimal, fecha, hora, fecha y hora, sí/no,
+  lista (con catálogo propio o alimentada por otra entidad, con colores),
+  link (correo, teléfono, URL, WhatsApp), moneda con conversión a la moneda
+  base, y campos calculados.
+- Validación por formato o por expresión regular, texto de ayuda, valores por
+  defecto (también calculados), campos requeridos, solo lectura y
+  dependencias dinámicas entre campos (mostrar, exigir o bloquear según el
+  valor de otro).
+- Cambio de tipo de un campo sin perder datos (*expand and contract*, con
+  Messenger, Lock y Workflow de Symfony).
+- Etiquetas administrables e idioma real, sin editar archivos.
+
+### Permisos granulares
+
+- Matriz por **rol × entidad × acción × alcance** (propio, equipo, todo), con
+  excepciones por campo y permisos globales (exportar, privacidad…).
+- Varios roles se combinan por **unión**, nunca por "el más alto".
+- Enmascarado de campos calculado solo sobre los roles que dan acceso a esa
+  fila concreta.
+- Autenticación de personas (sesión) y de servicio (token), y API HTTP
+  genérica sobre cualquier entidad.
+
+### Reglas, fórmulas y flujos
+
+- **Fórmulas** por entidad con un lenguaje de expresiones restringido (nada de
+  PHP libre).
+- **Reglas automáticas** al crear, modificar o borrar: crear y actualizar
+  registros, ajustar números de forma atómica, recorrer relaciones, rechazar
+  un guardado, comentar el historial. Corren en modo atómico (si falla, se
+  deshace todo) o eventual.
+- **Tareas con botones de acción**: flujos de aprobación (Aprobar / Rechazar /
+  Enterado / Ejecutar) donde la respuesta de otra persona dispara su propia
+  regla.
+- **Historial de actividad** de cada registro: creado, actualizado, borrado,
+  comentarios de personas y de reglas, con anonimización por privacidad
+  (Ley 21.719, Chile).
+
+### Interfaz
+
+- Pantallas de listado, detalle y edición generadas a partir de la
+  configuración, con layouts de detalle administrables en una grilla de 12
+  columnas (arrastrar y soltar), columnas de lista configurables, acciones
+  masivas y buscador por entidad.
+- Panel de registros relacionados con selección, creación desde un modal y
+  botones opcionales.
+- Menú de navegación administrable, modo claro y oscuro, interfaz en español
+  con tuteo.
+
+## Desarrollo asistido por IA
+
+xPlaya se construyó junto a asistentes de IA y está preparado para que
+quien lo extienda haga lo mismo.
+
+- **Setup IA** (`/admin/setup-ia`): escribes un requerimiento ("necesito
+  llevar proveedores y órdenes de compra, y que un descuento sobre 10%
+  requiera aprobación"), una IA propone un plan de operaciones, el sistema lo
+  **valida contra el esquema real** y tú lo revisas y ejecutas. Funciona con
+  Claude (Anthropic) o con OpenRouter, y sin clave también acepta planes
+  pegados a mano. Ejemplos de instrucciones en
+  [`docs/93`](docs/93-preparar-tareas-y-alertas-automaticas.md).
+- **`CLAUDE.md`**: las reglas que no se negocian (acceso a datos, permisos,
+  nombres, límites entre capas) escritas para que un agente las respete, con
+  el estado real del proyecto.
+- **Guardarraíles verificados por herramienta**: `deptrac` rompe el build si se
+  cruzan las capas, y una pasada del compilador de Symfony rechaza cualquier
+  servicio que se inyecte la conexión a la base fuera de la lista permitida.
+- **Skills y agente de revisión** en `.claude/`: recetas para crear una
+  entidad, agregar un campo, un endpoint o un permiso, comportamiento al
+  guardar, y un revisor de calidad y experiencia.
+- **Guías para proyectos extensores**: [`docs/EXTENDING.md`](docs/EXTENDING.md),
+  [`docs/CODEMAP.md`](docs/CODEMAP.md) y
+  [`docs/plantilla-CLAUDE-extensor.md`](docs/plantilla-CLAUDE-extensor.md)
+  permiten implementar requerimientos en un proyecto que usa xPlaya como
+  base sin tener su código fuente a mano.
+- **Decisiones documentadas**: [`docs/`](docs/) guarda, por cada pieza, qué se
+  decidió, qué alternativas se descartaron y por qué.
+
+## Tecnologías y software libre en el que se apoya
+
+Todo lo que usa xPlaya es de código abierto. Estas son las herramientas
+directas del proyecto (las dependencias transitivas están en
+`backend/composer.lock`).
+
+**Lenguaje, framework y datos**
+
+| Herramienta | Para qué se usa | Licencia |
+|---|---|---|
+| [PHP](https://www.php.net) ≥ 8.2 | Lenguaje | PHP License |
+| [Symfony](https://symfony.com) 7.4 LTS | Framework: FrameworkBundle, HttpKernel, HttpFoundation, Routing, DependencyInjection, Config, Console, Dotenv, Yaml, Finder, Filesystem | MIT |
+| Symfony Security (Core, Http, Csrf, Bundle) | Autenticación de personas y de servicio, CSRF | MIT |
+| Symfony Messenger | Backfill de datos al cambiar el tipo de un campo | MIT |
+| Symfony Lock | Concurrencia en cambios de esquema | MIT |
+| Symfony Workflow | Máquina de estados del cambio de tipo | MIT |
+| Symfony ExpressionLanguage | Lenguaje restringido de fórmulas y reglas | MIT |
+| Symfony PasswordHasher | Hash de contraseñas | MIT |
+| Symfony Cache | Caché del catálogo de esquema | MIT |
+| Symfony AssetMapper | Assets de la interfaz sin paso de build de Node | MIT |
+| Symfony Twig Bundle / [Twig](https://twig.symfony.com) | Vistas | MIT / BSD-3 |
+| [Doctrine DBAL](https://www.doctrine-project.org/projects/dbal.html) 4 y DoctrineBundle | Conexión y consultas (sin ORM) | MIT |
+| [MariaDB](https://mariadb.org) 10.6+ / [MySQL](https://www.mysql.com) 8 | Base de datos | GPL-2.0 |
+| [Composer](https://getcomposer.org) | Gestión de dependencias | MIT |
+
+**Interfaz**
+
+| Herramienta | Para qué se usa | Licencia |
+|---|---|---|
+| [Tabler](https://tabler.io) 1.4 (sobre [Bootstrap](https://getbootstrap.com) 5) | Plantilla y componentes | MIT |
+| [Tabler Icons](https://tabler.io/icons) | Iconos | MIT |
+| [GridStack](https://gridstackjs.com) | Editor de layouts por arrastrar y soltar | MIT |
+| [SortableJS](https://sortablejs.github.io/Sortable/) | Reordenar menús y columnas | MIT |
+
+**Calidad y arquitectura**
+
+| Herramienta | Para qué se usa | Licencia |
+|---|---|---|
+| [PHPUnit](https://phpunit.de) 11 | Pruebas unitarias y de integración | BSD-3 |
+| [Deptrac](https://github.com/deptrac/deptrac) | Verifica los límites entre capas en cada build | MIT |
+| [PHPStan](https://phpstan.org) y phpstan-symfony | Análisis estático | MIT |
+| Symfony PHPUnit Bridge | Avisos de deprecación en las pruebas | MIT |
+
+**Inteligencia artificial (opcional)**
+
+| Servicio | Para qué se usa |
+|---|---|
+| API de Claude (Anthropic) u [OpenRouter](https://openrouter.ai) | Generar planes de Setup IA. Las claves viven solo en el servidor; sin ellas, el sistema funciona igual |
+
+## Inicio rápido
+
+```bash
 git clone https://github.com/porquero/xPlaya.git
 cd xPlaya/backend
 composer install
 ```
 
-El motor vive en `packages/xplaya-core` y `backend/` lo toma como paquete local, así que un solo `composer install` en `backend/` deja todo listo.
+Después hay que crear la base de datos, cargar `database/schema.sql` y
+`database/seed_demo.sql`, configurar `.env.local`, descargar los assets y
+crear un usuario administrador. La guía completa, con la puesta en producción
+y los problemas frecuentes, está en **[INSTALL.md](INSTALL.md)**.
 
-### 2. Crear las bases de datos
-
-Una base para desarrollo (`xplaya`) y otra descartable para los tests (`xplaya_test`). Cambia la clave por una tuya:
-
-```
-mysql -u root -p -e "CREATE DATABASE xplaya CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -u root -p -e "CREATE DATABASE xplaya_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -u root -p -e "CREATE USER 'xplaya'@'localhost' IDENTIFIED BY 'CAMBIA_ESTA_CLAVE';"
-mysql -u root -p -e "GRANT ALL PRIVILEGES ON xplaya.* TO 'xplaya'@'localhost';"
-mysql -u root -p -e "GRANT ALL PRIVILEGES ON xplaya_test.* TO 'xplaya'@'localhost';"
-```
-
-Carga el esquema y los datos iniciales (desde `backend/`):
+## Arquitectura
 
 ```
-mysql -u xplaya -p xplaya -e "source ../database/schema.sql"
-mysql -u xplaya -p xplaya -e "source ../database/seed_demo.sql"
+┌─────────────────────────────────────────────────────────┐
+│  backend/        app Symfony de una instancia           │
+│    src/Custom/   lo propio de cada cliente              │
+├─────────────────────────────────────────────────────────┤
+│  packages/xplaya-core/   el motor (paquete Composer)    │
+│    Http / Security / Command / Infrastructure           │
+│            ▲  únicas capas que tocan Symfony            │
+│    Admin  ·  Schema                      PHP puro       │
+│    Access   permisos + DataAccess        PHP puro       │
+└─────────────────────────────────────────────────────────┘
 ```
 
-- `schema.sql` ya trae el esquema en su forma final. Los archivos de `database/migraciones/` sirven solo para actualizar una base que ya existía; en una instalación nueva no se ejecutan.
-- `seed_demo.sql` carga roles, usuarios de ejemplo, el menú lateral y datos de demostración (un CRM B2B de ejemplo). Sin él el menú queda vacío.
-- La forma `-e "source ..."` funciona igual en PowerShell, CMD, Linux y macOS.
+Reglas que sostienen el diseño (el detalle está en [`CLAUDE.md`](CLAUDE.md)):
 
-### 3. Configurar el entorno
+1. Todo acceso a datos pasa por `DataAccess`; el SQL vive solo en
+   `Infrastructure/Persistence/`.
+2. Varios roles se unen; "sin establecer" deniega, salvo un campo, que hereda
+   de su entidad.
+3. El núcleo nunca depende de `Custom/`; la dependencia es de una sola vía.
+4. Solo cuatro carpetas importan símbolos de Symfony, así que subir de LTS se
+   audita ahí y en ningún otro lugar.
+5. Sin llaves foráneas; la integridad la garantiza la capa de acceso. Borrado
+   lógico.
+6. Nombres: camelCase en el código y snake_case en la columna; el nombre
+   lógico y el tipo de un campo son inmutables.
 
-Crea `backend/.env.local`. Es un archivo personal que Git ignora, y ahí van tus datos reales:
+## Estructura del repositorio
 
-```
-APP_ENV=dev
-APP_DEBUG=1
-APP_SECRET=una-cadena-aleatoria-larga
-DATABASE_URL="mysql://xplaya:CAMBIA_ESTA_CLAVE@127.0.0.1:3306/xplaya?serverVersion=10.11.14-MariaDB&charset=utf8mb4"
-```
+| Ruta | Contenido |
+|---|---|
+| `packages/xplaya-core/` | El motor: `Access/` (permisos, `DataAccess`, reglas), `Schema/`, `Admin/` (Entity Manager, Setup IA), `Http/`, `Security/`, `Infrastructure/`, `Command/` |
+| `backend/` | La app Symfony de una instancia: configuración, assets, `src/Custom/` y los tests |
+| `database/` | `schema.sql` (instalación nueva), `seed_demo.sql` (datos de ejemplo) y `migraciones/` (para bases ya existentes) |
+| `docs/` | Decisiones de diseño y guías, una por pieza |
+| `.claude/` | Skills y agente de revisión para asistentes de IA |
+| `deptrac.yaml` | Reglas de dependencias entre capas |
+| `CLAUDE.md` | Reglas no negociables y estado real del proyecto |
 
-- `APP_DEBUG=1` es necesario en desarrollo para ver los estilos y scripts: en modo `dev`, AssetMapper solo sirve los assets si el debug está encendido. Sin él, la pantalla carga pero todos los `/assets/...` responden 404.
-- Una forma de generar `APP_SECRET`: `php -r "echo bin2hex(random_bytes(16));"`.
-- Ajusta `serverVersion` a tu servidor (por ejemplo `8.0.36` para MySQL 8).
-- `backend/.env` trae valores de ejemplo (`USUARIO`, `BASEDATOS`). `.env.local` los reemplaza, así que no necesitas editar `.env`.
-- Para los tests de integración, `backend/.env.test` apunta a la base `xplaya_test`. Ajusta ahí el usuario y la clave de tu entorno, sin subir tu clave real a Git.
+## Documentación
 
-### 4. Descargar los assets de la interfaz
+- [`INSTALL.md`](INSTALL.md): instalación, producción y solución de problemas.
+- [`CLAUDE.md`](CLAUDE.md): reglas y estado actual, pieza por pieza.
+- [`docs/EXTENDING.md`](docs/EXTENDING.md) y [`docs/CODEMAP.md`](docs/CODEMAP.md):
+  cómo extender xPlaya y dónde está cada cosa.
+- [`docs/manual-formulas.md`](docs/manual-formulas.md): el lenguaje de fórmulas.
 
-La interfaz usa Tabler, que se descarga con AssetMapper y no queda versionado en el repositorio:
+Para entender el porqué del diseño, en este orden:
 
-```
-php bin/console importmap:install
-```
+1. [`00`](docs/00-decisiones-y-contrapuntos.md): decisiones y contrapuntos, con fuentes.
+2. [`01`](docs/01-estructura-directorios.md): núcleo y extensión por cliente.
+3. [`02`](docs/02-esquema-base-datos.md): esquema sin llaves foráneas.
+4. [`03`](docs/03-capa-acceso-datos.md): la capa de acceso a datos.
+5. [`04`](docs/04-definicion-de-entidades.md): definición de entidades y nombres.
+6. [`05`](docs/05-motor-de-permisos-implementacion.md): el motor de permisos.
+7. [`07`](docs/07-propuesta-symfony.md): por qué Symfony 7.4 LTS.
+8. [`08`](docs/08-permisos-explicitos-y-datos-personales.md) y
+   [`09`](docs/09-permisos-globales-del-rol.md): permisos explícitos, datos
+   personales y permisos globales.
+9. [`83`](docs/83-diseno-motor-de-reglas-automaticas.md),
+   [`93`](docs/93-preparar-tareas-y-alertas-automaticas.md) y
+   [`94`](docs/94-historial-de-actividad.md): reglas automáticas, tareas con
+   botones e historial.
 
-### 5. Crear tu primer usuario administrador
-
-Los usuarios del seed nacen sin contraseña. Elige uno (por ejemplo `camila.soto@example.com`), asígnale una contraseña y otórgale el privilegio de administración:
-
-```
-php bin/console xplaya:user:set-password camila.soto@example.com
-php bin/console xplaya:user:set-admin camila.soto@example.com
-```
-
-El segundo comando habilita las pantallas de `/admin` (esquema, menú, Setup IA).
-
-### 6. Arrancar
+## Pruebas y calidad
 
 Desde `backend/`:
 
-```
-php -S 127.0.0.1:8000 -t public
-```
-
-Abre http://127.0.0.1:8000/login e ingresa con el email y la contraseña del paso anterior.
-
-### 7. Verificar la instalación
-
-Desde `backend/`:
-
-```
+```bash
 vendor/bin/phpunit --testsuite unit
-vendor/bin/phpunit --testsuite integration
+vendor/bin/phpunit --testsuite integration   # usa la base descartable xplaya_test
 ```
 
-Los tests de integración borran y recrean las tablas de `xplaya_test`, nunca las de `xplaya`. Para revisar las reglas de dependencias entre capas, desde la raíz del repositorio:
+Más de 900 pruebas, las de integración contra MariaDB real. Para las reglas de
+dependencias entre capas, desde la raíz:
 
-```
+```bash
 backend/vendor/bin/deptrac analyse --config-file=deptrac.yaml
 ```
 
-En Windows usa barras invertidas (`vendor\bin\phpunit`).
+## Estado del proyecto
 
-### Setup IA (opcional)
+El motor corre completo (autenticación, permisos, API, administración de esquema, reglas, Setup IA e historial). Pendiente: una API para
+el historial, un feed global de actividad, disparadores por fecha y más
+permisos globales. [`CLAUDE.md`](CLAUDE.md) tiene el estado pieza por pieza y
+se mantiene al día con cada cambio.
 
-La pantalla `/admin/setup-ia` permite escribir un requerimiento y recibir un plan de configuración propuesto por una IA, revisarlo y ejecutarlo. Sin clave de IA la pantalla funciona igual con planes pegados a mano. Para activar la generación, agrega al `backend/.env.local` las variables del proveedor que elijas:
+## Contribuir
 
-```
-AI_PROVIDER=claude                    # claude (por defecto) | openrouter
-ANTHROPIC_API_KEY=sk-ant-...          # con AI_PROVIDER=claude
-SETUP_IA_MODEL=claude-sonnet-5-5      # opcional
-SETUP_IA_EFFORT=medium                # opcional: low | medium | high | xhigh | max | off
-OPENROUTER_API_KEY=sk-or-...          # con AI_PROVIDER=openrouter
-OPENROUTER_MODEL=anthropic/claude-sonnet-4.6   # opcional
-```
+Antes de proponer un cambio, lee las reglas de [`CLAUDE.md`](CLAUDE.md): son las
+mismas para personas y para asistentes de IA. En particular, todo acceso a
+datos pasa por `DataAccess`, el código va en inglés y los textos de la interfaz
+en español, y un cambio de esquema se acompaña de su `.sql` en
+`database/migraciones/`. Los cambios de arquitectura se razonan primero en
+[`docs/00`](docs/00-decisiones-y-contrapuntos.md) y
+[`docs/07`](docs/07-propuesta-symfony.md).
 
-Las claves viven solo en el servidor. Los detalles están en `docs/79`.
+## Licencia
 
-### Pasar a producción
-
-En producción AssetMapper no sirve los assets en caliente: hay que compilarlos a archivos estáticos. Desde `backend/`, en este orden:
-
-1. En `backend/.env.local` del servidor, usa modo producción y una clave propia:
-
-   ```
-   APP_ENV=prod
-   APP_DEBUG=0
-   APP_SECRET=una-cadena-aleatoria-larga-distinta-a-la-de-desarrollo
-   DATABASE_URL="mysql://USUARIO:CLAVE@127.0.0.1:3306/BASEDATOS?serverVersion=10.11.14-MariaDB&charset=utf8mb4"
-   ```
-
-2. Instala solo las dependencias de ejecución:
-
-   ```
-   composer install --no-dev --optimize-autoloader
-   ```
-
-3. Descarga y compila los assets (genera `public/assets/`):
-
-   ```
-   php bin/console importmap:install
-   php bin/console asset-map:compile
-   ```
-
-4. Limpia y precalienta la caché:
-
-   ```
-   php bin/console cache:clear
-   ```
-
-5. Apunta el servidor web (Apache, nginx) a `backend/public` como raíz del sitio, con reescritura de las rutas que no son archivos hacia `index.php`. `php -S` es solo para desarrollo.
-
-Después de cada despliegue:
-- Ejecuta `php bin/console cache:clear`. En producción el catálogo de esquema se guarda en una caché de archivos que un cambio de código no vacía por sí solo.
-- Si cambió algo en `assets/`, vuelve a ejecutar `asset-map:compile`.
-
-Para volver a desarrollo en la misma carpeta, borra `public/assets/`: si queda, tapa lo que AssetMapper serviría en `dev`.
-
-### Problemas frecuentes
-
-| Síntoma | Qué revisar |
-|---|---|
-| La pantalla se ve sin estilos | Falta `php bin/console importmap:install` (paso 4). |
-| Sin estilos, y el log del servidor muestra `No route found for "GET /assets/..."` (404) | Falta `APP_DEBUG=1` en `.env.local` (paso 3). Corre `cache:clear` y comprueba que diga `debug true`. En `APP_ENV=prod` hay que compilar los assets: ver "Pasar a producción". |
-| Error 500 en `/login` con `The asset "./assets/app.js" cannot be found` | Faltan `assets/app.js` y `assets/styles/app.css`, que son del repositorio. Restáuralos con `git restore assets`. |
-| Un cambio en `.env.local` o en la configuración no surte efecto | Ejecuta `php bin/console cache:clear` (y `--env=test` para los tests). |
-| El login rechaza a un usuario del seed | Asígnale contraseña con `xplaya:user:set-password` (paso 5). |
-| `/admin/...` responde acceso denegado | Falta `xplaya:user:set-admin` para ese usuario (paso 5). |
-| Error de conexión a la base | Revisa `DATABASE_URL` en `.env.local`: usuario, clave, nombre de la base y `serverVersion`. |
-| El menú lateral aparece vacío | Falta cargar `seed_demo.sql` (paso 2). |
-
-## Orden de lectura sugerido
-
-1. `docs/00-decisiones-y-contrapuntos.md` — qué cambió en la segunda vuelta y por qué, con las fuentes verificadas, y el estado de cada pregunta abierta (todas resueltas a esta fecha).
-2. `docs/01-estructura-directorios.md` — la separación core/custom (backend y frontend) y por qué.
-3. `docs/02-esquema-base-datos.md` — el esquema de base de datos, sin FKs, y su verificación.
-4. `docs/03-capa-acceso-datos.md` — el diseño de la capa de acceso a datos centralizada (contratos y algoritmo).
-5. `docs/04-definicion-de-entidades.md` — la estructura Clase/Modelo/Layout/i18n por entidad, y el mapeo camelCase/snake_case.
-6. `docs/05-motor-de-permisos-implementacion.md` — la implementación real de `ScopeResolver`/`FieldSecurity`, y cómo se verificó.
-7. `docs/06-entorno-e-instalacion.md` — por qué no pude instalar Composer/Slim por ti, y los comandos exactos para tu WSL.
-8. `docs/07-propuesta-symfony.md` — la migración a Symfony 7.4 LTS: estructura de paquetes, mecanismos de extensión y qué sobrevivió intacto. Aprobada y ejecutada.
-9. `docs/08-permisos-explicitos-y-datos-personales.md` — cómo se combinan el permiso explícito del rol y la herencia de campos, y por qué "dato personal" es un eje distinto.
-10. `docs/09-permisos-globales-del-rol.md` — el tercer eje (asignación, exportación, privacidad de datos...) y la regla que unifica los tres.
-
-## Qué hay hoy en el filesystem
-
-- `database/schema.sql` — DDL completo para MySQL 8 / MariaDB 10.6+, 13 tablas, sin una sola llave foránea, ejecutado y verificado contra una instancia real.
-- `database/seed_demo.sql` — datos de ejemplo (CRM B2B con departamentos Sales / Account Management / Finance) que ilustran los 3 requisitos de validación: un campo sensible (`account.creditLimit`), un recurso multi-equipo (la cuenta "Constructora Andes Sur SpA") y un usuario multi-rol (Rocío Fernández: Sales Representative + Account Manager).
-- `packages/xplaya-core/src/Schema/Definition/` — la definición de las 6 entidades fijas (Clase+Modelo+Layout por entidad, ver docs/04), con el mapeo camelCase (lógico) / snake_case (columna física).
-- `packages/xplaya-core/src/Access/` — el motor de permisos (`ScopeResolver`, `FieldSecurity`), la fachada `DataAccess` y el `RowMapper` que traduce entre nombres lógicos y columnas.
-- `packages/xplaya-core/src/Infrastructure/Persistence/` — los dos únicos servicios con acceso a la base: `PdoPermissionGateway` (tablas del motor de permisos) y `DbalEntityGateway` (entidades de negocio).
-- `backend/tests/` — `Unit/` (sin base de datos) e `Integration/` (contra MariaDB real) — listos para correr apenas exista `vendor/`.
-- `backend/src/Custom/` — vacío a propósito; es donde va cualquier entidad, extensión o servicio específico de cliente, nunca en `core/`.
-- `backend/` — la app Symfony de una instancia; `packages/xplaya-core/` es el motor, empaquetado aparte.
-- `frontend/core/`, `frontend/custom/` — misma separación, sin código todavía.
-- `ejemplo_entidad.sql` — tu dump de referencia de EspoCRM; se mantiene en el repo como fuente de verdad para futuras decisiones de fidelidad al modelo de Espo.
-
-## Qué falta explícitamente (fuera de alcance en esta fase)
-
-Dashboards y pantallas de negocio (CRUD real sobre entidades — hoy solo existen login/logout y un dashboard vacío, ver docs/13), contactabilidad avanzada, campañas de email, Entity Manager dinámico, y cualquier lógica de dominio automotor. `DataAccess`, la autenticación (de servicio y humana) y la API HTTP genérica ya están implementadas — ver `CLAUDE.md` § Estado actual para el detalle real y qué falta de cada pieza.
+[MIT](LICENSE). Puedes usar, copiar, modificar y distribuir xPlaya, incluso en
+proyectos comerciales, conservando el aviso de copyright y la licencia.

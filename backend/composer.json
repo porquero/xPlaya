@@ -2,7 +2,7 @@
     "name": "playa/xplaya-app",
     "description": "xPlaya - one client instance. Requires the engine as a package and never edits it.",
     "type": "project",
-    "license": "proprietary",
+    "license": "MIT",
     "minimum-stability": "stable",
     "prefer-stable": true,
     "repositories": [

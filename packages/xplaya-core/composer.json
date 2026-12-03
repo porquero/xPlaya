@@ -2,7 +2,7 @@
     "name": "playa/xplaya-core",
     "description": "xPlaya base CRM engine: permission engine, entity definitions and centralized data access. Never edited per client - see docs/07.",
     "type": "symfony-bundle",
-    "license": "proprietary",
+    "license": "MIT",
     "require": {
         "php": ">=8.2",
         "ext-pdo": "*",
