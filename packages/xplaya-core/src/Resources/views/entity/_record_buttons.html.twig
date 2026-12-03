@@ -1,0 +1,30 @@
+{#- "Imprimir" y "Eliminar" de un registro, los mismos en el detalle y en la
+   edición de una entidad editable por defecto. Variables: type, id,
+   printTemplates (lista vacía = sin botón), canDelete. #}
+{% if printTemplates|default([])|length == 1 %}
+    <a href="{{ path('xplaya_entity_print', { type: type, id: id, templateId: printTemplates[0].id }) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+        <i class="ti ti-printer"></i>
+        Imprimir
+    </a>
+{% elseif printTemplates|default([])|length > 1 %}
+    <div class="dropdown d-inline-block">
+        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="ti ti-printer"></i>
+            Imprimir
+        </button>
+        <div class="dropdown-menu">
+            {% for template in printTemplates %}
+                <a class="dropdown-item" href="{{ path('xplaya_entity_print', { type: type, id: id, templateId: template.id }) }}" target="_blank" rel="noopener">{{ template.name }}</a>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+{% if canDelete|default(false) %}
+    <form method="post" action="{{ path('xplaya_entity_delete', { type: type, id: id }) }}" onsubmit="return confirm('¿Eliminar este registro?');" class="d-inline">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_delete') }}">
+        <button type="submit" class="btn btn-outline-danger">
+            <i class="ti ti-trash"></i>
+            Eliminar
+        </button>
+    </form>
+{% endif %}

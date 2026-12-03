@@ -30,6 +30,7 @@ use Xplaya\Core\Access\Exception\FieldValueException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
+use Xplaya\Core\Http\PrintMenu;
 use Xplaya\Core\Http\RelatedBlocks;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DetailLayout;
@@ -118,6 +119,7 @@ final class EntityEditPageController
         private readonly SystemSettingsAdministrator $systemSettings,
         private readonly RelatedBlocks $relatedBlocks,
         private readonly ActivityFeed $activityFeed,
+        private readonly PrintMenu $printMenu,
     ) {
     }
 
@@ -155,6 +157,31 @@ final class EntityEditPageController
         }
 
         return $this->activityFeed->build($meta, $type, $id, $currentRow, $actor, $request->query->getInt('activity', ActivityFeed::PAGE_SIZE));
+    }
+
+    /**
+     * "Eliminar" en la barra de una entidad editable por defecto: su listado
+     * manda directo a esta pantalla, así que sin él no habría dónde borrar un
+     * registro. Las demás entidades lo tienen en el detalle, y dentro del modal
+     * embebido de un padre no se ofrece.
+     *
+     * @param array<string, mixed>|null $parentContext
+     */
+    private function canDeleteFromHere(EntityMeta $meta, string $type, string $id, UserContext $actor, ?array $parentContext): bool
+    {
+        return $meta->editableByDefault && $parentContext === null && $this->dataAccess->isDeletable($type, $id, $actor);
+    }
+
+    /**
+     * "Imprimir" en la barra, con el mismo criterio que "Eliminar": solo en una
+     * entidad editable por defecto y fuera del modal embebido.
+     *
+     * @param array<string, mixed>|null $parentContext
+     * @return list<array{id: string, name: string}>
+     */
+    private function printTemplatesFromHere(EntityMeta $meta, string $type, UserContext $actor, ?array $parentContext): array
+    {
+        return $meta->editableByDefault && $parentContext === null ? $this->printMenu->templatesFor($type, $actor) : [];
     }
 
     #[Route(path: '/entities/{type}/{id}/edit', name: 'xplaya_entity_edit', methods: ['GET', 'POST'])]
@@ -263,6 +290,8 @@ final class EntityEditPageController
                     'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
                     'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
             'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
+            'canDelete' => $this->canDeleteFromHere($meta, $type, $id, $actor, $parentContext),
+            'printTemplates' => $this->printTemplatesFromHere($meta, $type, $actor, $parentContext),
                 ]));
             }
 
@@ -290,6 +319,8 @@ final class EntityEditPageController
                         'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
                         'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
             'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
+            'canDelete' => $this->canDeleteFromHere($meta, $type, $id, $actor, $parentContext),
+            'printTemplates' => $this->printTemplatesFromHere($meta, $type, $actor, $parentContext),
                     ]));
                 }
             }
@@ -337,6 +368,8 @@ final class EntityEditPageController
             'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
             'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
             'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
+            'canDelete' => $this->canDeleteFromHere($meta, $type, $id, $actor, $parentContext),
+            'printTemplates' => $this->printTemplatesFromHere($meta, $type, $actor, $parentContext),
         ]));
     }
 

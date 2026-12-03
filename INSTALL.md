@@ -34,6 +34,14 @@ composer install
 
 El motor vive en `packages/xplaya-core` y `backend/` lo toma como paquete local, así que un solo `composer install` en `backend/` deja todo listo.
 
+### Actualizar una instancia que ya existía
+
+Después de traer cambios (`git pull`), antes de probar nada:
+
+1. Ejecuta de nuevo `composer install` en `backend/`. Cada versión puede sumar dependencias; por ejemplo, la impresión de registros a PDF usa `dompdf/dompdf`, y sin instalarla la vista previa falla con `Attempted to load class "Options" from namespace "Dompdf"`. Para comprobarlo: `composer show dompdf/dompdf`.
+2. Aplica, en orden, los archivos nuevos de `database/migraciones/` que tu base aún no tenga (la impresión de registros trae `98-impresion-de-registros.sql`).
+3. Vacía la caché: `php bin/console cache:clear`. La impresión escribe en `var/cache/<entorno>/xplaya_print`, así que `var/` debe ser escribible por el usuario del servidor web.
+
 ## 2. Crear las bases de datos
 
 Una base para desarrollo (`xplaya`) y otra descartable para los tests (`xplaya_test`). Cambia la clave por una tuya:

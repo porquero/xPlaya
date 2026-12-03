@@ -497,6 +497,7 @@ services:
     Xplaya\Core\Http\Controller\EntityListPageController: ~
     Xplaya\Core\Http\RelatedBlocks: ~
     Xplaya\Core\Http\ActivityFeed: ~
+    Xplaya\Core\Http\PrintMenu: ~
     Xplaya\Core\Http\Controller\EntityDetailPageController: ~
     Xplaya\Core\Http\Controller\EntityCreatePageController: ~
     Xplaya\Core\Http\Controller\EntityEditPageController: ~

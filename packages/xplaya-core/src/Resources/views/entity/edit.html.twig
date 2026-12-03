@@ -39,6 +39,10 @@
 {% block page_actions %}
     {% if parentContext is defined and parentContext is not null %}
         <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-outline-secondary">Cancelar</a>
+    {% else %}
+        {#- Una entidad editable por defecto no pasa por el detalle: sus
+           botones de registro (Imprimir, Eliminar) viven acá. #}
+        {% include '@XplayaCore/entity/_record_buttons.html.twig' %}
     {% endif %}
     <button type="submit" form="entity-form" class="btn btn-primary">Guardar</button>
 {% endblock %}

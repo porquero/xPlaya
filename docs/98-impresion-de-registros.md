@@ -296,3 +296,7 @@ generados; códigos de barras/QR; plantillas por rol; firma electrónica.
 2. Permiso de impresión **global de rol** (`print`), en permisos de roles.
 3. Formato de números **independiente de la configuración global**: se decide en cada plantilla.
 4. Logo y diseño **por plantilla**; una plantilla tiene tres partes: cabecera, cuerpo y pie de página.
+
+## Botones de registro en la edición de una entidad editable por defecto
+
+Una entidad con `editableByDefault` nunca pasa por el detalle, así que "Imprimir" y "Eliminar" quedaban inalcanzables. Ahora la pantalla de edición los muestra (antes de "Guardar"), con las mismas reglas que el detalle: "Imprimir" exige el permiso global `print` y una plantilla activa (`Http/PrintMenu.php`), "Eliminar" exige poder borrar ese registro. No aparecen en el modal embebido de un registro relacionado ni en entidades no editables por defecto. Parcial compartido: `entity/_record_buttons.html.twig`.
