@@ -608,3 +608,14 @@ html[data-bs-theme="dark"] {
 /* Selector de color de los valores de Lista */
 .enum-color-chip { cursor: pointer; border: 2px solid transparent; }
 .enum-color-radio:checked + .enum-color-chip { border-color: var(--tblr-body-color, #1f2937); }
+
+/* Historial de un registro: la barra, las insignias de campos y la burbuja de
+   comentario toman el color del tipo de entrada (--xp-activity). Son colores
+   propios porque los de Tabler quedan redefinidos o neutralizados arriba. */
+.xp-activity-entry {
+    border-left: 4px solid var(--xp-activity);
+}
+.xp-activity-tint {
+    background-color: color-mix(in srgb, var(--xp-activity) 16%, transparent);
+    color: inherit;
+}

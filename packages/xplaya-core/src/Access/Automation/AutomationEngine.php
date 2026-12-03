@@ -56,6 +56,7 @@ final class AutomationEngine implements AutomationEngineInterface
         private readonly ActionRunner $actions,
         private readonly TransactionRunnerInterface $transactions,
         private readonly ?RecordLookup $lookup = null,
+        private readonly ?ActiveRule $activeRule = null,
     ) {
     }
 
@@ -160,7 +161,9 @@ final class AutomationEngine implements AutomationEngineInterface
             }
 
             $step = $index + 1;
-            $perform = fn () => $this->actions->run($action, $scope, $context);
+            $perform = fn () => $this->activeRule !== null
+                ? $this->activeRule->during($rule->id, fn () => $this->actions->run($action, $scope, $context))
+                : $this->actions->run($action, $scope, $context);
             if ($mode === AutomationMode::Eventual) {
                 $this->transactions->transactional($perform);
             } else {

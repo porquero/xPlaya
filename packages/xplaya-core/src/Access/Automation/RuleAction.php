@@ -11,6 +11,7 @@ namespace Xplaya\Core\Access\Automation;
  *   updateRecord   - relation (optional), entity (only with a linkParent relation), assignments, skipIfMissing
  *   adjustField    - relation (optional), entity (only with a linkParent relation), field, by, skipIfMissing
  *   forEachRelated - relation, entity (only with a linkParent relation), actions, skipIfMissing
+ *   addComment     - relation (optional), entity (only with a linkParent relation), comment, skipIfMissing
  *   reject         - message
  *
  * The parser guarantees that shape; the runner trusts it.
@@ -36,6 +37,8 @@ final class RuleAction
         public readonly array $uniqueBy = [],
         /** @var array<int, string> createRecord only: the existing record only counts as a duplicate while all of these fields are still empty. */
         public readonly array $uniqueWhileEmpty = [],
+        /** addComment only: the text, a literal or a formula (an Assignment whose field is unused). */
+        public readonly ?Assignment $comment = null,
     ) {
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access;
 
+use Xplaya\Core\Access\Automation\ActiveRule;
 use Xplaya\Core\Access\Automation\ValueComparator;
 use Xplaya\Core\Access\Contract\ActivityGatewayInterface;
 use Xplaya\Core\Access\Contract\ActivityRecorderInterface;
@@ -36,6 +37,7 @@ final class ActivityLog implements ActivityRecorderInterface
         private readonly ActivityGatewayInterface $reader,
         private readonly IdGeneratorInterface $ids,
         private readonly TableNaming $naming = new TableNaming(),
+        private readonly ?ActiveRule $activeRule = null,
     ) {
     }
 
@@ -82,6 +84,28 @@ final class ActivityLog implements ActivityRecorderInterface
      */
     public function recordComment(EntityMeta $meta, string $id, UserContext $actor, string $text): void
     {
+        $this->write($meta, $id, ActivityEntry::COMMENT, $actor, body: $this->checkedComment($meta, $text));
+    }
+
+    /**
+     * El comentario de una regla automática sobre un registro: lleva la regla
+     * que lo escribió. Un texto vacío no se escribe (una fórmula puede dar
+     * vacío a propósito) y una entidad sin historial lo ignora, porque el
+     * interruptor pudo apagarse después de definirse la regla.
+     *
+     * @throws \InvalidArgumentException texto demasiado largo
+     */
+    public function recordAutomationComment(EntityMeta $meta, string $id, UserContext $actor, string $text): void
+    {
+        if (!$meta->recordsHistory || trim($text) === '') {
+            return;
+        }
+
+        $this->write($meta, $id, ActivityEntry::AUTOMATION_COMMENT, $actor, body: $this->checkedComment($meta, $text));
+    }
+
+    private function checkedComment(EntityMeta $meta, string $text): string
+    {
         $text = trim($text);
         if ($text === '') {
             throw new \InvalidArgumentException('Escribe un comentario.');
@@ -93,7 +117,7 @@ final class ActivityLog implements ActivityRecorderInterface
             throw new \LogicException(sprintf('"%s" no lleva historial.', $meta->name));
         }
 
-        $this->write($meta, $id, ActivityEntry::COMMENT, $actor, body: $text);
+        return $text;
     }
 
     /** Borra, de forma lógica, un comentario propio. false si no era suyo o ya no existe. */
@@ -141,6 +165,7 @@ final class ActivityLog implements ActivityRecorderInterface
             'parent_id' => $id,
             'kind' => $kind,
             'actor_user_id' => $actor->userId,
+            'rule_id' => $this->activeRule?->id(),
             'body' => $body,
             'changed_fields' => $changedFields !== null ? json_encode($changedFields, JSON_UNESCAPED_UNICODE) : null,
         ]);

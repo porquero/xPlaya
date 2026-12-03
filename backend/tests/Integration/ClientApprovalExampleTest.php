@@ -83,6 +83,29 @@ final class ClientApprovalExampleTest extends KernelTestCase
         self::assertSame('user-camila', $tasks[0]['assignedUserId']);
     }
 
+    /** @return array<int, array<string, mixed>> */
+    private function automationCommentsOf(string $contactId): array
+    {
+        return $this->connection->fetchAllAssociative(
+            "SELECT body, actor_user_id, rule_id FROM xplaya_record_activity WHERE parent_type = 'Contact' AND parent_id = ? AND kind = 'automation_comment' AND deleted = 0 ORDER BY created_at, id",
+            [$contactId],
+        );
+    }
+
+    public function test_the_rules_leave_automation_comments_in_the_contacts_history(): void
+    {
+        $id = $this->newContact();
+
+        $this->dataAccess->update('Contact', $id, ['cliente' => true], $this->camila);
+        $taskId = (string) $this->tasksOf($id)[0]['id'];
+        $this->dataAccess->update('Task', $taskId, ['response' => 'approve'], $this->camila);
+
+        $comments = $this->automationCommentsOf($id);
+        self::assertSame(['Se pidió aprobar el cambio a cliente.', 'Se aprobó el cambio a cliente.'], array_column($comments, 'body'));
+        self::assertSame(['rule-prueba-cliente-1', 'rule-prueba-cliente-2'], array_column($comments, 'rule_id'));
+        self::assertSame(['user-system', 'user-system'], array_column($comments, 'actor_user_id'));
+    }
+
     public function test_asking_again_while_pending_does_not_duplicate_the_task(): void
     {
         $id = $this->newContact();

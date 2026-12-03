@@ -250,4 +250,34 @@ final class AutomationRuleValidatorTest extends AutomationTestCase
     {
         self::assertSame([], $this->issues([], [['type' => 'createRecord', 'entity' => 'Salida', 'set' => []]], 'Venta', 'afterDelete', 'eventual'));
     }
+
+    public function test_add_comment_is_valid_on_the_scope_and_on_a_related_entity(): void
+    {
+        self::assertSame([], $this->issues([], [
+            ['type' => 'addComment', 'text' => 'Venta revisada.'],
+            ['type' => 'addComment', 'relation' => 'cliente', 'formula' => "'Total: ' ~ total"],
+        ]));
+    }
+
+    public function test_add_comment_refuses_an_unknown_relation_a_bad_formula_and_an_entity_without_history(): void
+    {
+        self::assertNotSame([], $this->issues([], [['type' => 'addComment', 'relation' => 'nadie', 'text' => 'x']]));
+        self::assertNotSame([], $this->issues([], [['type' => 'addComment', 'formula' => 'campoQueNoExiste + 1']]));
+
+        $base = $this->metas->get('Cliente');
+        $this->metas->addMeta(new \Xplaya\Core\Access\Meta\EntityMeta(
+            name: 'Cliente',
+            table: 'cliente',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: $base->fields,
+            relations: $base->relations,
+            layout: $base->layout,
+            recordsHistory: false,
+        ));
+
+        $issues = $this->issues([], [['type' => 'addComment', 'relation' => 'cliente', 'text' => 'x']]);
+        self::assertNotSame([], $issues);
+        self::assertStringContainsString('no lleva historial', implode(' ', $issues));
+    }
 }

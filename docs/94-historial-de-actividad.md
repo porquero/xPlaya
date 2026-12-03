@@ -1,8 +1,8 @@
 # 94 — Historial de actividad de un registro
 
-Estado: **fases 1 y 2 implementadas** (tabla, registro de creado/actualizado/borrado,
-interruptor por entidad, columna a la derecha, comentarios de usuario y
-anonimización); fases 3 y 4 pendientes.
+Estado: **fases 1, 2 y 3 implementadas** (tabla, registro de creado/actualizado/borrado,
+interruptor por entidad, columna a la derecha, comentarios de usuario,
+anonimización y comentarios de reglas automáticas); fase 4 pendiente.
 
 Un registro muestra su historial: cuándo se creó, cuándo se modificó, qué
 comentó una persona y qué comentó una automatización. El vínculo con el
@@ -87,6 +87,30 @@ para una fase posterior, con enmascarado por fila.
   (una por carácter) con `PdoActivityGateway::blankComments()`.
 - Un administrador no puede borrar el comentario de otra persona: se deja para
   quien lo pida.
+
+### Cómo quedó la fase 3
+
+- Acción de reglas `addComment`: `{"type": "addComment", "text": "..."}` o con
+  `"formula"` (exactamente una de las dos), más `relation`/`entity` y
+  `ifMissing` como en `updateRecord`. Sin `relation` comenta el registro de
+  la regla; con ella, los de la relación (incluido el origen de un `linkParent`).
+- `ActivityLog::recordAutomationComment()` escribe una entrada
+  `automation_comment` con el actor Sistema. Un texto vacío (una fórmula puede
+  darlo a propósito) no escribe nada, y una entidad que apagó su historial
+  después de definirse la regla se omite sin error; más de 2000 caracteres
+  falla la regla.
+- El validador rechaza al guardar la regla un destino sin historial y una
+  fórmula inválida.
+- `ActiveRule` (uno por request) lo fija `AutomationEngine` mientras corren las
+  acciones de una regla y restaura el anterior al salir (las reglas se
+  anidan). `ActivityLog` lo lee: todo lo que una regla escribe en el historial
+  —comentarios y también los creado/actualizado/borrado que provoca— lleva su
+  `rule_id`. Lo que hizo la persona que disparó la regla no lo lleva.
+- La columna derecha muestra "por la regla «nombre»" bajo el actor (si la regla
+  ya no existe, no muestra nada). El texto de ayuda del formulario de reglas,
+  el contexto de Setup IA (`prompt-contexto.md` y su copia en `docs/`) y el
+  ejemplo `database/pruebas/aprobacion-cambio-de-cliente.sql` incluyen la
+  acción. No hay cambio de esquema.
 
 ### Dónde se registra
 

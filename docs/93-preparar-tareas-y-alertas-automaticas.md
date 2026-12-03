@@ -22,7 +22,7 @@ el segundo puede no ocurrir nunca. Cada respuesta dispara su propia regla.
    persona que guarda. En una regla un error de nombre falla; en un valor por
    defecto sigue siendo `null`, para no impedir guardar.
    `Access/Automation/RecordLookup.php`.
-2. **Entidad `Parametro`** (`clave`, `valor`, `name`, `detail`), sembrada como
+2. **Entidad `Parameter`** (`code`, `value`, `name`, `detail`), sembrada como
    `Moneda`, editable por defecto, sin alcance propio ni de equipo. Guarda lo
    que el administrador cambia sin tocar la regla. Migración
    `database/migraciones/93-preparar-tareas-y-alertas-automaticas.sql`.
@@ -70,6 +70,44 @@ el segundo puede no ocurrir nunca. Cada respuesta dispara su propia regla.
 2. La persona elige un botón: se guarda `response`.
 3. Una regla sobre `Task` (`afterUpdate`, `response` cambió y `caseCode` igual al
    caso) actualiza el registro de origen con `relation: "parent"`.
+
+## Ejemplos de instrucciones para Setup IA
+
+Texto para pegar en la pantalla de Setup IA. Todos usan la tarea con botones
+(patrón de dos reglas) y piden un aprobador distinto de quien hace el cambio,
+que el plan toma de `Parameter`. Antes de ejecutar el plan, crea en
+`/entities/Parameter` el registro que el plan indique en sus supuestos, con
+el id del usuario aprobador en `value`.
+
+1. **Aprobar un cambio de un campo Sí/No**
+
+   > La entidad Contact tiene un campo tipo check llamado 'cliente'. Crea una
+   > regla automática para que, cuando un usuario marque ese check como
+   > verdadero, se cree una tarea para que el cambio sea aceptado por otro
+   > usuario. Hasta que se apruebe, el campo debe quedar sin marcar.
+
+2. **Aprobar un descuento alto**
+
+   > En la entidad Pedido, si el campo 'descuento' queda sobre 10, crea una
+   > tarea con los botones Aprobar y Rechazar para otro usuario. Si el
+   > descuento se aprueba, el pedido debe pasar al estado 'aprobado'. Si se
+   > rechaza, el descuento vuelve a 0 y se deja un comentario en el historial
+   > del pedido.
+
+3. **Solo avisar (sin aprobar)**
+
+   > Cuando se cree un Pedido con total mayor a 1.000.000, crea una tarea con
+   > el botón Enterado para otro usuario, asociada al pedido. No necesita
+   > cambiar nada en el pedido al responderla.
+
+Qué debería devolver el plan: en el 1, dos reglas (una sobre Contact y otra
+sobre Task) y un supuesto que pide crear el registro de `Parameter` del
+aprobador; en el 2, lo mismo más una tercera regla sobre Task que, al
+responder `reject`, restaura el descuento y comenta (el rechazo no tiene regla
+propia por defecto, así que el requerimiento lo pide explícito); en el 3, una
+sola regla, porque no hay nada que aplicar al responder. Si el plan trae un
+campo de estado nuevo, una entidad de aprobaciones o `setFieldActions` sobre
+Task, la instrucción no quedó clara o el contexto de Setup IA falla: revísalo.
 
 ## Qué NO se tocó, y por qué
 

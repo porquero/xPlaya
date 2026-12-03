@@ -19,24 +19,31 @@
                quién y cuándo | qué hizo | detalle. #}
             <div class="d-flex flex-column gap-3">
                 {% for entry in activity.entries %}
-                    {% set tone = {created: 'green', updated: 'orange', deleted: 'red', comment: 'yellow', automation_comment: 'blue'}[entry.kind] ?? 'secondary' %}
-                    <div class="d-flex gap-2 border-start border-3 border-{{ tone }} ps-2">
+                    {# Colores fijos, no los de Tabler: la hoja de estilos del proyecto redefine
+                       azul y amarillo con los de la marca y neutraliza los fondos suaves. #}
+                    {% set tone = {created: '#2fb344', updated: '#f76707', deleted: '#d63939', comment: '#f5c211', automation_comment: '#206bc4'}[entry.kind] ?? '#667382' %}
+                    {# Un cambio que hizo una regla se distingue del que hizo una persona. #}
+                    {% if entry.ruleName and entry.kind in ['created', 'updated', 'deleted'] %}{% set tone = '#ae3ec9' %}{% endif %}
+                    <div class="xp-activity-entry d-flex gap-2 ps-2" style="--xp-activity: {{ tone }};">
                         <div class="flex-fill" style="min-width: 0;">
                             <div class="d-flex justify-content-between align-items-baseline gap-2">
                                 <b class="text-truncate">{{ entry.actor }}</b>
                                 <span class="text-secondary small text-nowrap">{{ entry.when }}</span>
                             </div>
+                            {% if entry.ruleName %}
+                                <div class="text-secondary small">por la regla «{{ entry.ruleName }}»</div>
+                            {% endif %}
                             {% if entry.kind == 'created' %}
                                 <div class="text-secondary">creó {{ label(type, type) }}: {{ recordLabel }}</div>
                             {% elseif entry.kind == 'updated' %}
                                 <div class="text-secondary">actualizó {{ label(type, type) }}</div>
                                 <div class="mt-1 d-flex flex-wrap gap-1">
-                                    {% for field in entry.fields %}<span class="badge bg-{{ tone }}-lt">{{ label(type ~ '.' ~ field) }}</span>{% endfor %}
+                                    {% for field in entry.fields %}<span class="xp-activity-tint badge">{{ label(type ~ '.' ~ field) }}</span>{% endfor %}
                                 </div>
                             {% elseif entry.kind == 'deleted' %}
                                 <div class="text-secondary">eliminó {{ label(type, type) }}: {{ recordLabel }}</div>
                             {% else %}
-                                <div class="mt-1 p-2 rounded bg-{{ tone }}-lt" style="overflow-wrap: anywhere;">{{ entry.body|nl2br }}</div>
+                                <div class="xp-activity-tint mt-1 p-2 rounded" style="overflow-wrap: anywhere;">{{ entry.body|nl2br }}</div>
                             {% endif %}
                             {% if entry.canDelete %}
                                 <form method="post" action="{{ path('xplaya_entity_comment_delete', {type: type, id: id, commentId: entry.id}) }}" class="m-0" onsubmit="return confirm('¿Eliminar este comentario?');">

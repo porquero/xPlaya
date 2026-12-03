@@ -104,6 +104,7 @@ final class AutomationRuleValidator
                 ActionType::UpdateRecord => $this->checkUpdate($action, $scope, $here, $issues),
                 ActionType::AdjustField => $this->checkAdjust($action, $scope, $here, $issues),
                 ActionType::ForEachRelated => $this->checkForEach($action, $scope, $here, $issues, $aliases),
+                ActionType::AddComment => $this->checkComment($action, $scope, $here, $issues),
                 ActionType::Reject => null,
             };
         }
@@ -157,6 +158,19 @@ final class AutomationRuleValidator
         $target = $this->target($action, $scope, $path, $issues);
         if ($target !== null) {
             $this->checkAssignments($action->assignments, $target, $scope, $path, $issues);
+        }
+    }
+
+    /** @param array<int, string> $issues */
+    private function checkComment(RuleAction $action, EntityMeta $scope, string $path, array &$issues): void
+    {
+        $target = $this->target($action, $scope, $path, $issues);
+        if ($target !== null && !$target->recordsHistory) {
+            $issues[] = sprintf('%s: %s no lleva historial, así que no admite comentarios. Enciende su historial o comenta en otra entidad.', $path, $target->name);
+        }
+
+        if ($action->comment !== null && $action->comment->isFormula) {
+            $this->checkExpression((string) $action->comment->value, $scope, "{$path}.formula", $issues);
         }
     }
 

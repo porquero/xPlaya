@@ -13,10 +13,12 @@
 --      crea una tarea "Aprobar cambio a cliente" con los botones Aprobar y
 --      Rechazar (la tarea se crea primero para que quede asignada a quien
 --      hizo el cambio; después se revierte el campo). Si ese contacto ya tiene una tarea sin responder, no crea
---      otra. No actúa si ya hay una aprobación para ese contacto (si no,
+--      otra, y deja un comentario de automatización en el historial del
+--      contacto. No actúa si ya hay una aprobación para ese contacto (si no,
 --      la propia aprobación la volvería a disparar).
 --   3. Regla 2, sobre Task: cuando la tarea se responde Aprobar, pone
---      "cliente" en Sí en el contacto de origen. Rechazar no cambia nada.
+--      "cliente" en Sí en el contacto de origen y lo anota en su historial.
+--      Rechazar no cambia nada.
 --
 -- Cómo probarlo: edita un contacto y marca "cliente". Al guardar, el campo
 -- vuelve a No y aparece una tarea (menú Tareas) asignada a quien hizo el
@@ -64,7 +66,8 @@ VALUES (
             {"field": "parentId", "formula": "id"},
             {"field": "assignedUserId", "formula": "modifiedById"}
          ]},
-        {"type": "updateRecord", "set": [{"field": "cliente", "value": false}]}
+        {"type": "updateRecord", "set": [{"field": "cliente", "value": false}]},
+        {"type": "addComment", "text": "Se pidió aprobar el cambio a cliente."}
     ]',
     'manual', 0, NOW(), NOW(), 0
 )
@@ -87,7 +90,8 @@ VALUES (
         {"field": "caseCode", "operator": "equals", "value": "approve_client"}
     ]',
     '[
-        {"type": "updateRecord", "relation": "parent", "entity": "Contact", "set": [{"field": "cliente", "value": true}]}
+        {"type": "updateRecord", "relation": "parent", "entity": "Contact", "set": [{"field": "cliente", "value": true}]},
+        {"type": "addComment", "relation": "parent", "entity": "Contact", "text": "Se aprobó el cambio a cliente."}
     ]',
     'manual', 0, NOW(), NOW(), 0
 )

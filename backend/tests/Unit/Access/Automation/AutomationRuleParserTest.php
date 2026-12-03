@@ -303,4 +303,24 @@ final class AutomationRuleParserTest extends TestCase
 
         $this->assertIssue('actions[0].actions[0].by', $issues);
     }
+
+    public function test_add_comment_takes_a_text_or_a_formula_but_not_both_or_neither(): void
+    {
+        $rule = $this->parser->parseRule($this->row(['actions' => [
+            ['type' => 'addComment', 'text' => 'Listo.'],
+            ['type' => 'addComment', 'relation' => 'cliente', 'formula' => "'Total: ' ~ total"],
+        ]]));
+        self::assertSame(ActionType::AddComment, $rule->actions[0]->type);
+        self::assertFalse($rule->actions[0]->comment->isFormula);
+        self::assertTrue($rule->actions[1]->comment->isFormula);
+
+        $this->assertIssue('exactamente uno de "text" o "formula"', $this->issuesOf($this->row(['actions' => [['type' => 'addComment']]])));
+        $this->assertIssue('exactamente uno de "text" o "formula"', $this->issuesOf($this->row(['actions' => [['type' => 'addComment', 'text' => 'a', 'formula' => 'b']]])));
+    }
+
+    public function test_an_add_comment_text_is_capped_and_unknown_keys_are_refused(): void
+    {
+        $this->assertIssue('máximo 2000 caracteres', $this->issuesOf($this->row(['actions' => [['type' => 'addComment', 'text' => str_repeat('x', 2001)]]])));
+        $this->assertIssue('la clave "set" no existe', $this->issuesOf($this->row(['actions' => [['type' => 'addComment', 'text' => 'a', 'set' => []]]])));
+    }
 }

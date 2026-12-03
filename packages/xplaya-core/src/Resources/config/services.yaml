@@ -397,6 +397,7 @@ services:
     Xplaya\Core\Access\Automation\ConditionEvaluator: ~
     Xplaya\Core\Access\Automation\ActionRunner: ~
     Xplaya\Core\Access\Automation\RecordLookup: ~
+    Xplaya\Core\Access\Automation\ActiveRule: ~
     Xplaya\Core\Access\Automation\AutomationEngine:
         lazy: 'Xplaya\Core\Access\Contract\AutomationEngineInterface'
     Xplaya\Core\Access\Contract\AutomationEngineInterface:

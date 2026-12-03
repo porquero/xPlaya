@@ -6,6 +6,7 @@ namespace Xplaya\Core\Http;
 
 use Xplaya\Core\Access\ActivityEntry;
 use Xplaya\Core\Access\ActivityLog;
+use Xplaya\Core\Access\Contract\AutomationRuleGatewayInterface;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -27,6 +28,7 @@ final class ActivityFeed
         private readonly ActivityLog $activityLog,
         private readonly DataAccessInterface $dataAccess,
         private readonly SystemSettingsAdministrator $systemSettings,
+        private readonly AutomationRuleGatewayInterface $rules,
     ) {
     }
 
@@ -52,6 +54,7 @@ final class ActivityFeed
         $timeFormat = $this->systemSettings->getTimeFormat();
 
         $actors = [];
+        $ruleNames = [];
         $entries = [];
         foreach (array_slice($found, 0, $limit) as $entry) {
             $fields = [];
@@ -78,6 +81,7 @@ final class ActivityFeed
                 'kind' => $entry->kind,
                 'canDelete' => $entry->kind === ActivityEntry::COMMENT && $entry->actorUserId === $actor->userId,
                 'actor' => $actors[$entry->actorUserId],
+                'ruleName' => $entry->ruleId === null ? null : ($ruleNames[$entry->ruleId] ??= $this->ruleName($entry->ruleId)),
                 'body' => $entry->body,
                 'fields' => $fields,
                 'when' => $when,
@@ -85,6 +89,14 @@ final class ActivityFeed
         }
 
         return ['entries' => $entries, 'limit' => $limit, 'hasMore' => $hasMore];
+    }
+
+    /** El nombre de la regla que escribió una entrada, o null si ya no existe. */
+    private function ruleName(string $ruleId): ?string
+    {
+        $rule = $this->rules->find($ruleId);
+
+        return $rule === null ? null : (string) $rule['name'];
     }
 
     private function actorLabel(string $userId, UserContext $actor): string

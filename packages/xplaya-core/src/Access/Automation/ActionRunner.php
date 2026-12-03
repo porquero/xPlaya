@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Automation;
 
+use Xplaya\Core\Access\ActivityLog;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
@@ -42,6 +43,7 @@ final class ActionRunner
         private readonly ExpressionEvaluatorInterface $expressions,
         private readonly int $maxActions = 500,
         private readonly int $maxRelatedRecords = 500,
+        private readonly ?ActivityLog $activityLog = null,
     ) {
     }
 
@@ -56,6 +58,7 @@ final class ActionRunner
             ActionType::UpdateRecord => $this->updateRecord($action, $scope, $context),
             ActionType::AdjustField => $this->adjustField($action, $scope, $context),
             ActionType::ForEachRelated => $this->forEachRelated($action, $scope, $context),
+            ActionType::AddComment => $this->addComment($action, $scope, $context),
             ActionType::Reject => throw new RuleRejectedException((string) $action->message),
         };
     }
@@ -148,6 +151,22 @@ final class ActionRunner
 
         if ($action->relation === null) {
             $this->refresh($scope, $context);
+        }
+    }
+
+    private function addComment(RuleAction $action, Scope $scope, ExecutionContext $context): void
+    {
+        if ($this->activityLog === null || $action->comment === null) {
+            return;
+        }
+
+        $text = $action->comment->isFormula
+            ? $this->expressions->evaluateExpression((string) $action->comment->value, $this->entities->get($scope->entityName), $scope->record, $context->expressionContext())
+            : $action->comment->value;
+        $text = is_scalar($text) ? (string) $text : '';
+
+        foreach ($this->targets($action, $scope, $context) as [$entity, $id]) {
+            $this->activityLog->recordAutomationComment($this->entities->get($entity), $id, $context->actor, $text);
         }
     }
 

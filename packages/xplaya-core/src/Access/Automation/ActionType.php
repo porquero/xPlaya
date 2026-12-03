@@ -29,6 +29,9 @@ enum ActionType: string
     /** Runs a list of actions once for each record of a relation. */
     case ForEachRelated = 'forEachRelated';
 
+    /** Adds a comment to the history of the scope record, or of the records one relation away. */
+    case AddComment = 'addComment';
+
     /**
      * Refuses the save that triggered the rule, with a message written for
      * the person who saved. Only meaningful in an atomic rule, where it rolls

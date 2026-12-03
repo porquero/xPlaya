@@ -40,6 +40,8 @@ namespace Xplaya\Core\Access\Automation;
  *     {"type": "updateRecord", "relation": "parent", "entity": "Venta", "set": [{"field": "estado", "value": "Aprobada"}]},
  *     {"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"},
  *     {"type": "forEachRelated", "relation": "lineas", "actions": [ ...nested actions... ]},
+ *     {"type": "addComment", "relation": "parent", "entity": "Venta", "text": "Aprobada por el área comercial."},
+ *     {"type": "addComment", "formula": "'Total: ' ~ total"},
  *     {"type": "reject", "message": "El pedido aún no tiene total."}
  *   ]
  *
@@ -58,6 +60,7 @@ final class AutomationRuleParser
         'updateRecord' => ['type', 'relation', 'entity', 'set', 'ifMissing'],
         'adjustField' => ['type', 'relation', 'entity', 'field', 'by', 'ifMissing'],
         'forEachRelated' => ['type', 'relation', 'entity', 'actions', 'ifMissing'],
+        'addComment' => ['type', 'relation', 'entity', 'text', 'formula', 'ifMissing'],
         'reject' => ['type', 'message'],
     ];
 
@@ -264,6 +267,13 @@ final class AutomationRuleParser
                 skipIfMissing: $skipIfMissing,
             ),
             ActionType::ForEachRelated => $this->parseForEachRelated($raw, $path, $depth, $skipIfMissing, $issues),
+            ActionType::AddComment => new RuleAction(
+                ActionType::AddComment,
+                entity: $this->optionalString($raw, 'entity', $path, $issues),
+                relation: $this->optionalString($raw, 'relation', $path, $issues),
+                skipIfMissing: $skipIfMissing,
+                comment: $this->parseComment($raw, $path, $issues),
+            ),
             ActionType::Reject => $this->parseReject($raw, $path, $issues),
         };
     }
@@ -317,6 +327,40 @@ final class AutomationRuleParser
         }
 
         return $fields;
+    }
+
+    /**
+     * The text of an addComment: exactly one of "text" (literal) or "formula".
+     *
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function parseComment(array $raw, string $path, array &$issues): ?Assignment
+    {
+        $hasText = array_key_exists('text', $raw);
+        $hasFormula = array_key_exists('formula', $raw);
+
+        if ($hasText === $hasFormula) {
+            $issues[] = "{$path}: debe llevar exactamente uno de \"text\" o \"formula\".";
+
+            return null;
+        }
+
+        if ($hasFormula) {
+            $formula = $this->requiredString($raw, 'formula', $path, $issues);
+
+            return $formula === null ? null : new Assignment('', true, $formula);
+        }
+
+        $text = $this->requiredString($raw, 'text', $path, $issues);
+        if ($text === null) {
+            return null;
+        }
+        if (mb_strlen($text) > 2000) {
+            $issues[] = "{$path}.text: máximo 2000 caracteres.";
+        }
+
+        return new Assignment('', false, $text);
     }
 
     /**
