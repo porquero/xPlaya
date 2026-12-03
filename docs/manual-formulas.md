@@ -116,8 +116,40 @@ esCorporativo: correo ends with '@playa.cl'
 | `round(numero, decimales)` | redondea (`decimales` es opcional, por default 0) |
 | `abs(numero)` | valor absoluto |
 | `coalesce(a, b, c, ...)` | el primer valor que no sea nulo ni vacío |
+| `left(texto, n)` | los primeros `n` caracteres: `left('Ñandú', 3)` da `Ñan` |
+| `substr(texto, inicio, largo)` | subcadena, con `inicio` desde 0: `substr('Engrase', 3, 3)` da `ras` |
+| `word(texto, n)` | la palabra número `n`, desde 1, separando por espacios: `word('Cambio de aceite', 2)` da `de` |
+| `len(texto)` | largo del texto: `len('Ñandú')` da `5` |
+| `replace(texto, buscar, reemplazo)` | reemplazo literal, nunca una expresión regular: `replace('a-b', '-', '')` da `ab` |
+| `alnum(texto)` | solo letras y dígitos, sin tildes, espacios ni símbolos: `alnum('Ñandú-Ú 1/2')` da `NanduU12` |
 | `now()` | fecha y hora actual, formato `2026-10-03 14:30:00` |
 | `related(nombre)` | trae un valor de un registro relacionado (ver abajo) |
+
+### Funciones de texto
+
+Las seis funciones de texto (`left`, `substr`, `word`, `len`, `replace`, `alnum`)
+no lanzan error: con un valor vacío, o un número negativo o que no es
+número, devuelven texto vacío (`len` devuelve 0). Un campo opcional sin valor
+es el estado normal de un registro nuevo. `substr` y `replace` devuelven
+como máximo 10 000 caracteres. `alnum` necesita la extensión `intl` o
+`iconv` de PHP en el servidor.
+
+Tres cosas a tener presentes al armar códigos (SKU, iniciales, referencias):
+
+- **La fórmula corre al crear y en cada guardado**, así que recalcula el código
+  cada vez. Para conservar un valor ya escrito, envuélvela en `coalesce(campo, …)`.
+- **Un campo Lista aporta su código guardado, no su etiqueta**: `left(marca, 3)`
+  toma las tres primeras letras del código (`mobil` da `mob`), no del texto que ve
+  la persona.
+- **No hay garantía de unicidad**: dos registros pueden obtener el mismo código.
+
+Un script es una línea por campo, así que la fórmula va entera en una línea.
+
+```
+sku: coalesce(sku, upper(alnum(left(word(name,1),3)) ~ '-' ~ alnum(left(marca,3)) ~ '-' ~ alnum(left(seVendePor,3))))
+```
+
+Con nombre `Filtro de aceite`, marca `stp` y se vende por `unidad`, da `FIL-STP-UNI`.
 
 No hay más funciones que estas — en particular, no hay PHP libre ni forma
 de ejecutar código arbitrario: es una decisión de seguridad a propósito,
