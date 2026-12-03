@@ -157,6 +157,10 @@ final class SetupPlanExecutor
                 $this->schema->setFieldEnumSource($op->string('entity'), $op->string('field'), $op->string('sourceEntity'));
                 break;
 
+            case 'setFieldActions':
+                $this->schema->setFieldActionsTarget($op->string('entity'), $op->string('field'), $this->text($a, 'responseField'));
+                break;
+
             case 'setFieldRequired':
                 $this->schema->setFieldRequired($op->string('entity'), $op->string('field'), $this->bool($a, 'required', false), $this->text($a, 'requiredDefault'));
                 break;
@@ -332,6 +336,9 @@ final class SetupPlanExecutor
             'addCurrencyField' => sprintf('Campo de moneda "%s" agregado a "%s" (con su moneda y su valor convertido).', $s('baseName'), $s('entity')),
             'addEnumValue' => sprintf('Valor "%s" agregado a "%s.%s".', $s('value'), $s('entity'), $s('field')),
             'setFieldEnumSource' => sprintf('"%s.%s" ahora toma sus valores de "%s".', $s('entity'), $s('field'), $s('sourceEntity')),
+            'setFieldActions' => isset($a['responseField']) && is_string($a['responseField'])
+                ? sprintf('"%s.%s" ahora es una botonera de acciones; la respuesta se guarda en "%s".', $s('entity'), $s('field'), $s('responseField'))
+                : sprintf('"%s.%s" vuelve a ser un campo Lista común.', $s('entity'), $s('field')),
             'setFieldRequired' => sprintf('Obligatoriedad de "%s.%s" actualizada.', $s('entity'), $s('field')),
             'setFieldReadOnly' => sprintf('Solo lectura de "%s.%s" actualizado.', $s('entity'), $s('field')),
             'setFieldDefaultExpression' => sprintf('Valor por defecto de "%s.%s" definido.', $s('entity'), $s('field')),

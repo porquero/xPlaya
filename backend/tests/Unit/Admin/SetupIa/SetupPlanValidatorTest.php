@@ -415,6 +415,55 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame(['op1:V8'], self::keys($issues));
     }
 
+    public function testSetFieldActionsTurnsAListFieldIntoAButtonPaletteAndClearsIt(): void
+    {
+        $issues = $this->validatePlan([...self::planWithStatusList(),
+            ['op6', 'setFieldActions', ['entity' => 'Account', 'field' => 'estado', 'responseField' => 'motivo']],
+        ]);
+        self::assertSame([], self::keys($issues), self::messages($issues));
+
+        $issues = $this->validatePlan([...self::planWithStatusList(),
+            ['op6', 'setFieldActions', ['entity' => 'Account', 'field' => 'estado', 'responseField' => 'motivo']],
+            ['op7', 'setFieldActions', ['entity' => 'Account', 'field' => 'estado']],
+        ]);
+        self::assertSame([], self::keys($issues), self::messages($issues));
+    }
+
+    public function testSetFieldActionsRejectsInvalidCombinations(): void
+    {
+        // El campo de botones no es una Lista.
+        $issues = $this->validatePlan([...self::planWithStatusList(),
+            ['op6', 'setFieldActions', ['entity' => 'Account', 'field' => 'motivo', 'responseField' => 'detail']],
+        ]);
+        self::assertSame(['op6:V11'], self::keys($issues));
+
+        // La respuesta no es de texto.
+        $issues = $this->validatePlan([...self::planWithStatusList(),
+            ['op6', 'setFieldActions', ['entity' => 'Account', 'field' => 'estado', 'responseField' => 'urgente']],
+        ]);
+        self::assertSame(['op6:V11'], self::keys($issues));
+
+        // La respuesta es el propio campo.
+        $issues = $this->validatePlan([...self::planWithStatusList(),
+            ['op6', 'setFieldActions', ['entity' => 'Account', 'field' => 'estado', 'responseField' => 'estado']],
+        ]);
+        self::assertSame(['op6:V11'], self::keys($issues));
+
+        // La respuesta no existe.
+        $issues = $this->validatePlan([...self::planWithStatusList(),
+            ['op6', 'setFieldActions', ['entity' => 'Account', 'field' => 'estado', 'responseField' => 'noExiste']],
+        ]);
+        self::assertSame(['op6:V8'], self::keys($issues));
+
+        // La respuesta ya pertenece a otra botonera.
+        $issues = $this->validatePlan([...self::planWithStatusList(),
+            ['op6', 'addField', ['entity' => 'Account', 'name' => 'otra', 'column' => 'otra', 'type' => 'enum']],
+            ['op7', 'setFieldActions', ['entity' => 'Account', 'field' => 'estado', 'responseField' => 'motivo']],
+            ['op8', 'setFieldActions', ['entity' => 'Account', 'field' => 'otra', 'responseField' => 'motivo']],
+        ]);
+        self::assertSame(['op8:V11'], self::keys($issues));
+    }
+
     public function testARelationCreatedByThePlanCanBeLockedWithTheReadOnlyEffectOnly(): void
     {
         $entity = ['op6', 'createEntity', ['name' => 'Pedido', 'table' => 'pedido']];

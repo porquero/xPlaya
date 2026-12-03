@@ -217,6 +217,11 @@ final class SimulatedSchema
         $this->entities[$entityName]['fields'][$fieldName]['enumSource'] = $sourceEntity;
     }
 
+    public function setActionsTarget(string $entityName, string $fieldName, ?string $responseField): void
+    {
+        $this->entities[$entityName]['fields'][$fieldName]['actionsTarget'] = $responseField;
+    }
+
     public function setFormula(string $entityName, string $script): void
     {
         $this->entities[$entityName]['formula'] = $script;
@@ -237,6 +242,7 @@ final class SimulatedSchema
             'readOnly' => $readOnly,
             'enumValues' => [],
             'enumSource' => null,
+            'actionsTarget' => null,
         ];
     }
 }

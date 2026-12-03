@@ -133,6 +133,7 @@ final class SetupPlanValidator
                 'setFieldRequired' => $this->setFieldRequired($op, $sim),
                 'setFieldDefaultExpression' => $this->setFieldDefaultExpression($op, $sim),
                 'setFieldReadOnly' => $this->setFieldReadOnly($op, $sim),
+                'setFieldActions' => $this->setFieldActions($op, $sim),
                 'setFieldDependencies' => $this->fieldDependencies($op, $sim),
                 'createRelation' => $this->createRelation($op, $sim, false),
                 'createOneToOneRelation' => $this->createRelation($op, $sim, true),
@@ -443,6 +444,60 @@ final class SetupPlanValidator
         $sim->setRequired($entity, $fieldName, $required);
     }
 
+    private function setFieldActions(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $fieldName = $op->string('field');
+
+        $field = $this->requireField($op, $sim, $entity, $fieldName);
+        if ($field === null) {
+            return;
+        }
+
+        if (($field['type'] ?? null) !== 'enum') {
+            $this->fail($op, 'V11', sprintf('"%s.%s" no es un campo "enum".', $entity, $fieldName));
+
+            return;
+        }
+        if (($field['enumSource'] ?? null) !== null) {
+            $this->fail($op, 'V11', sprintf('"%s.%s" toma sus valores de la entidad "%s"; una botonera de acciones necesita su propio catálogo de acciones.', $entity, $fieldName, $field['enumSource']));
+
+            return;
+        }
+
+        if (!$op->has('responseField')) {
+            $sim->setActionsTarget($entity, $fieldName, null);
+
+            return;
+        }
+
+        $target = $op->string('responseField');
+        $destination = $this->requireField($op, $sim, $entity, $target);
+        if ($destination === null) {
+            return;
+        }
+
+        if ($target === $fieldName) {
+            $this->fail($op, 'V11', 'El campo de respuesta no puede ser el propio campo de botones.');
+
+            return;
+        }
+        if (!in_array($destination['type'] ?? null, ['string', 'text'], true)) {
+            $this->fail($op, 'V11', sprintf('"%s.%s" tiene que ser un campo de texto para guardar la respuesta.', $entity, $target));
+
+            return;
+        }
+        foreach ($sim->fields($entity) as $other) {
+            if (($other['name'] ?? null) !== $fieldName && ($other['actionsTarget'] ?? null) === $target) {
+                $this->fail($op, 'V11', sprintf('"%s.%s" ya es el campo de respuesta de "%s".', $entity, $target, $other['name']));
+
+                return;
+            }
+        }
+
+        $sim->setActionsTarget($entity, $fieldName, $target);
+    }
+
     private function setFieldReadOnly(PlanOperation $op, SimulatedSchema $sim): void
     {
         if ($this->requireField($op, $sim, $op->string('entity'), $op->string('field')) === null) {
@@ -745,6 +800,7 @@ final class SetupPlanValidator
                 enumOptions: $options,
                 enumSourceEntity: $field['enumSource'] ?? null,
                 readOnly: (bool) ($field['readOnly'] ?? false),
+                actionsTarget: $field['actionsTarget'] ?? null,
             );
         }
 

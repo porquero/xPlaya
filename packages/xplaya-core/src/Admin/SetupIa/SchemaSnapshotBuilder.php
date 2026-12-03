@@ -130,6 +130,7 @@ final class SchemaSnapshotBuilder implements SchemaSnapshotSource
                 $field->enumOptions,
             ),
             'enumSource' => $field->enumSourceEntity,
+            'actionsTarget' => $field->actionsTarget,
         ];
     }
 

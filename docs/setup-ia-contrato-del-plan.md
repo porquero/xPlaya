@@ -71,6 +71,7 @@ La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son 
 | `addCurrencyField` | `entity`, `baseName`, `baseColumn`, `label?`, `required?`, `requiredDefault?`, `personalData?`, `helpText?` | Agrega un campo Moneda (monto, moneda y valor convertido) |
 | `addEnumValue` | `entity`, `field`, `value`, `label` | Agrega una opción fija a un campo Lista |
 | `setFieldEnumSource` | `entity`, `field`, `sourceEntity` | Hace que un campo Lista tome sus opciones de otra entidad |
+| `setFieldActions` | `entity`, `field`, `responseField?` | Convierte un campo Lista (con valores propios) en una botonera de acciones cuya respuesta se guarda en `responseField` (texto, de la misma entidad); sin `responseField` vuelve a ser un campo Lista común |
 | `setFieldRequired` | `entity`, `field`, `required`, `requiredDefault?` | Marca un campo como obligatorio |
 | `setFieldDefaultExpression` | `entity`, `field`, `expression` | Valor por defecto calculado de un campo para registros nuevos (`currentUser()`, `lookup()`) |
 | `setFieldReadOnly` | `entity`, `field`, `readOnly` | Marca un campo como solo lectura para personas e integraciones externas; las fórmulas y reglas automáticas siguen pudiendo escribirlo |

@@ -35,6 +35,8 @@ Reglas: el nombre lógico y el tipo de un campo no cambian después de creado, a
 
 **Lista (`enum`)**: dos modos. (a) Valores fijos: `addEnumValue(entity, field, value, label)` por cada opción. (b) Catálogo vivo: `setFieldEnumSource(entity, field, sourceEntity)` toma las opciones de los registros de otra entidad. Usa (b) cuando el cliente mantiene los valores o cada valor tiene datos propios (Categoría, Unidad, Moneda); usa (a) para estados cortos y estables.
 
+**Botonera de acciones**: un campo Lista con valores fijos puede mostrarse como botones que la persona pulsa para responder (aprobar, rechazar, enterado…). `setFieldActions(entity, field, responseField)` lo convierte en botonera; `responseField` es un campo de texto de la misma entidad donde queda la respuesta elegida (una sola vez, no se cambia). Las reglas automáticas eligen qué botones ofrecer en cada registro con una lista literal (`["aprobar","rechazar"]`) en el campo de la botonera. Task ya trae `caso`, `acciones` y `respuesta` listos: úsalos antes de crear otra botonera.
+
 ### 4. Relaciones
 
 Ambas entidades deben existir antes de relacionarlas. Una entidad puede relacionarse consigo misma (Categoría padre e hijas).
