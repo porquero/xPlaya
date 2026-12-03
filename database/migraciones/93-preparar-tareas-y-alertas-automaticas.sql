@@ -41,15 +41,15 @@ INSERT INTO xplaya_entity_definition
 VALUES
     ('ed-parameter', 'Parameter', 'parameter', 0, 0, 1, 1, 1, NOW(), NOW(), 0);
 
-INSERT INTO xplaya_field_definition
+INSERT IGNORE INTO xplaya_field_definition
     (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
 VALUES
-    ('fd-par-name',   'ed-parameter', 'name',   'name',   'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-par-detail', 'ed-parameter', 'detail', 'detail', 'text',   NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
-    ('fd-par-code',  'ed-parameter', 'code',  'code',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
-    ('fd-par-value',  'ed-parameter', 'value',  'value',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
+    ('fd-parameter-name',   'ed-parameter', 'name',   'name',   'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-parameter-detail', 'ed-parameter', 'detail', 'detail', 'text',   NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
+    ('fd-parameter-code',  'ed-parameter', 'code',  'code',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
+    ('fd-parameter-value',  'ed-parameter', 'value',  'value',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
 
-INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
+INSERT IGNORE INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
     ('Parameter', '["name","code","value"]', NOW(), NOW());
 
 -- Permisos para el rol con grants_full_entity_access=1 (ajusta 'role-admin'
@@ -76,14 +76,14 @@ INSERT INTO xplaya_entity_definition
 VALUES
     ('ed-task', 'Task', 'task', 1, 1, 1, 0, 1, NOW(), NOW(), 0);
 
-INSERT INTO xplaya_field_definition
+INSERT IGNORE INTO xplaya_field_definition
     (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, actions_target, created_at, modified_at, deleted)
 VALUES
     ('fd-task-case-code',      'ed-task', 'caseCode', 'case_code',      'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        NOW(), NOW(), 0),
     ('fd-task-actions',  'ed-task', 'actions',  'actions',  'enum',   NULL, 1, NULL, 0, NULL, 0, 1, 0, 'response', DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
     ('fd-task-response', 'ed-task', 'response', 'response', 'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0);
 
-INSERT INTO xplaya_field_enum_value
+INSERT IGNORE INTO xplaya_field_enum_value
     (id, field_definition_id, value, label, color, sort_order, created_at, modified_at, deleted)
 VALUES
     ('fev-task-approve',   'fd-task-actions', 'approve',   'Aprobar',   '#2fb344', 1, NOW(), NOW(), 0),

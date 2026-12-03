@@ -600,17 +600,17 @@ VALUES
 INSERT INTO xplaya_field_definition
     (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
 VALUES
-    ('fd-acct-name',         'ed-account', 'name',        'name',         'string',  NULL, 0, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-acct-industry',     'ed-account', 'industry',    'industry',     'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-acct-website',      'ed-account', 'website',     'website',      'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-acct-credit-limit', 'ed-account', 'creditLimit', 'credit_limit', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-acct-description',  'ed-account', 'description', 'description',  'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-cont-first-name',   'ed-contact', 'firstName',   'first_name',   'string',  NULL, 0, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
-    ('fd-cont-last-name',    'ed-contact', 'lastName',    'last_name',    'string',  NULL, 0, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
-    ('fd-cont-email',        'ed-contact', 'email',       'email',        'string',  NULL, 1, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
-    ('fd-cont-phone',        'ed-contact', 'phone',       'phone',        'string',  NULL, 1, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
-    ('fd-cont-title',        'ed-contact', 'title',       'title',        'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-cont-account-id',   'ed-contact', 'accountId',   'account_id',   'id',      NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0);
+    ('fd-account-name',         'ed-account', 'name',        'name',         'string',  NULL, 0, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-account-industry',     'ed-account', 'industry',    'industry',     'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-account-website',      'ed-account', 'website',     'website',      'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-account-credit-limit', 'ed-account', 'creditLimit', 'credit_limit', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-account-description',  'ed-account', 'description', 'description',  'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-contact-first-name',   'ed-contact', 'firstName',   'first_name',   'string',  NULL, 0, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
+    ('fd-contact-last-name',    'ed-contact', 'lastName',    'last_name',    'string',  NULL, 0, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
+    ('fd-contact-email',        'ed-contact', 'email',       'email',        'string',  NULL, 1, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
+    ('fd-contact-phone',        'ed-contact', 'phone',       'phone',        'string',  NULL, 1, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
+    ('fd-contact-title',        'ed-contact', 'title',       'title',        'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-contact-account-id',   'ed-contact', 'accountId',   'account_id',   'id',      NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0);
 
 INSERT INTO xplaya_relation_definition
     (id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column, created_at, modified_at, deleted)
@@ -714,10 +714,10 @@ VALUES
 INSERT INTO xplaya_field_definition
     (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
 VALUES
-    ('fd-mon-name',   'ed-moneda', 'name',           'name',            'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-mon-detail', 'ed-moneda', 'detail',         'detail',          'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
-    ('fd-mon-codigo', 'ed-moneda', 'codigo',         'codigo',          'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
-    ('fd-mon-tasa',   'ed-moneda', 'tasaConversion', 'tasa_conversion', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
+    ('fd-moneda-name',   'ed-moneda', 'name',           'name',            'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-moneda-detail', 'ed-moneda', 'detail',         'detail',          'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
+    ('fd-moneda-codigo', 'ed-moneda', 'codigo',         'codigo',          'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
+    ('fd-moneda-tasa',   'ed-moneda', 'tasaConversion', 'tasa_conversion', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
 
 -- ------------------------------------------------------------
 -- 5e. CONFIGURACION GENERAL DEL SISTEMA (B036)
@@ -1201,13 +1201,16 @@ VALUES
 
 -- created_at escalonado: name debe quedar primero para seguir siendo la
 -- etiqueta del registro (mismo motivo que en Moneda, seccion 5d).
+-- Los ids de campo llevan el nombre COMPLETO de la entidad (fd-parameter-*,
+-- no fd-par-*): un prefijo corto puede coincidir con el de otra entidad
+-- sembrada por SQL en la misma base, y un id repetido tumba el INSERT entero.
 INSERT INTO xplaya_field_definition
     (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
 VALUES
-    ('fd-par-name',   'ed-parameter', 'name',   'name',   'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-par-detail', 'ed-parameter', 'detail', 'detail', 'text',   NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
-    ('fd-par-code',  'ed-parameter', 'code',  'code',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
-    ('fd-par-value',  'ed-parameter', 'value',  'value',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
+    ('fd-parameter-name',   'ed-parameter', 'name',   'name',   'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-parameter-detail', 'ed-parameter', 'detail', 'detail', 'text',   NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
+    ('fd-parameter-code',  'ed-parameter', 'code',  'code',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
+    ('fd-parameter-value',  'ed-parameter', 'value',  'value',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
 
 INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
     ('Parameter', '["name","code","value"]', NOW(), NOW());

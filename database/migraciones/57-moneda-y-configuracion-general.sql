@@ -37,13 +37,13 @@ VALUES
 -- created_at escalonado a proposito: ver el comentario identico en
 -- database/schema.sql seccion 5d (name debe quedar primero para seguir
 -- siendo listFields[0], la convencion de etiqueta que usa todo el motor).
-INSERT INTO xplaya_field_definition
+INSERT IGNORE INTO xplaya_field_definition
     (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
 VALUES
-    ('fd-mon-name',   'ed-moneda', 'name',           'name',            'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-mon-detail', 'ed-moneda', 'detail',         'detail',          'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
-    ('fd-mon-codigo', 'ed-moneda', 'codigo',         'codigo',          'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
-    ('fd-mon-tasa',   'ed-moneda', 'tasaConversion', 'tasa_conversion', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
+    ('fd-moneda-name',   'ed-moneda', 'name',           'name',            'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-moneda-detail', 'ed-moneda', 'detail',         'detail',          'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
+    ('fd-moneda-codigo', 'ed-moneda', 'codigo',         'codigo',          'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
+    ('fd-moneda-tasa',   'ed-moneda', 'tasaConversion', 'tasa_conversion', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
 
 -- 3. Alta automatica de permisos que SchemaSynchronizer::createEntity()
 --    dispara para todo rol con grants_full_entity_access=1

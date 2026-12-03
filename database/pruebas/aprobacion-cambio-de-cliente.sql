@@ -33,7 +33,7 @@ ALTER TABLE xplaya_contact ADD COLUMN cliente TINYINT(1) NOT NULL DEFAULT 0;
 
 INSERT INTO xplaya_field_definition
     (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
-SELECT 'fd-cont-cliente', (SELECT id FROM xplaya_entity_definition WHERE name = 'Contact' AND deleted = 0), 'cliente', 'cliente', 'bool', NULL, 0, '0', 0, NULL, 0, 1, 0, NOW(), NOW(), 0
+SELECT 'fd-contact-cliente', (SELECT id FROM xplaya_entity_definition WHERE name = 'Contact' AND deleted = 0), 'cliente', 'cliente', 'bool', NULL, 0, '0', 0, NULL, 0, 1, 0, NOW(), NOW(), 0
 FROM DUAL
 WHERE NOT EXISTS (
     SELECT 1 FROM xplaya_field_definition
