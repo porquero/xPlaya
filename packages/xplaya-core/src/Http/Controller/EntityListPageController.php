@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http\Controller;
 
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
@@ -78,12 +79,17 @@ final class EntityListPageController
         // ausente o en blanco es "sin busqueda", nunca "buscar la cadena
         // vacia" - trim() para que un espacio suelto tampoco cuente como
         // termino real.
-        $search = trim((string) $request->query->get('q', ''));
+        // La búsqueda se recuerda por usuario y entidad en una cookie larga:
+        // al volver a la lista, incluso días después, sigue puesta. Solo la
+        // quita quien la limpia (q presente y vacío); un q ausente la repone.
+        $cookieName = 'xplaya_q_' . substr(sha1($actor->userId . '|' . $type), 0, 16);
+        $searchGiven = $request->query->has('q');
+        $search = trim((string) ($searchGiven ? $request->query->get('q', '') : $request->cookies->get($cookieName, '')));
         $search = $search === '' ? null : $search;
 
         $result = $this->dataAccess->list($type, new QueryCriteria(limit: $limit, offset: $offset, search: $search), $actor);
 
-        return new Response($this->twig->render('@XplayaCore/entity/list.html.twig', [
+        $response = new Response($this->twig->render('@XplayaCore/entity/list.html.twig', [
             'type' => $type,
             'columns' => $meta->layout->listFields,
             // Pedido de Cristian, con capturas: ancho explícito por
@@ -149,6 +155,16 @@ final class EntityListPageController
             // con 403 al hacer clic.
             'canExport' => $this->globalPermissions->grants($actor, GlobalPermission::Export),
         ]));
+
+        if ($searchGiven) {
+            $response->headers->setCookie(
+                $search === null
+                    ? Cookie::create($cookieName, null, 1, '/')
+                    : Cookie::create($cookieName, $search, new \DateTimeImmutable('+1 year'), '/', null, null, true, false, Cookie::SAMESITE_LAX),
+            );
+        }
+
+        return $response;
     }
 
     /**

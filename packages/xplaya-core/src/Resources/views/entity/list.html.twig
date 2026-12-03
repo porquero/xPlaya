@@ -82,13 +82,13 @@
             <form method="get" action="{{ path('xplaya_entity_list', { type: type }) }}">
                 <div class="input-group">
                     <input type="hidden" name="limit" value="{{ limit }}">
-                    <input type="search" name="q" value="{{ search }}" class="form-control" placeholder="Buscar…" aria-label="Buscar">
+                    <input type="search" name="q" value="{{ search }}" class="form-control{{ search ? ' border-primary' : '' }}" placeholder="Buscar…" aria-label="Buscar">
                     <button type="submit" class="btn btn-outline-secondary">
                         <i class="ti ti-search"></i>
                         Buscar
                     </button>
                     {% if search %}
-                        <a href="{{ path('xplaya_entity_list', { type: type, limit: limit }) }}" class="btn btn-outline-secondary">
+                        <a href="{{ path('xplaya_entity_list', { type: type, limit: limit, q: '' }) }}" class="btn btn-outline-secondary">
                             <i class="ti ti-x"></i>
                             Limpiar
                         </a>
