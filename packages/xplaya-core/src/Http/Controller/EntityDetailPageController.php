@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http\Controller;
 
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -75,7 +75,7 @@ final class EntityDetailPageController
 
     #[Route(path: '/entities/{type}/{id}', name: 'xplaya_entity_detail', methods: ['GET'])]
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
-    public function __invoke(Request $request, string $type, string $id): Response
+    public function __invoke(string $type, string $id, #[MapQueryParameter] int $activity = self::ACTIVITY_PAGE_SIZE): Response
     {
         if (!$this->entities->has($type)) {
             throw new NotFoundHttpException(sprintf('Unknown entity "%s".', $type));
@@ -116,7 +116,7 @@ final class EntityDetailPageController
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
             'hiddenFields' => array_merge($this->hiddenByDependency($meta, $row), $this->actionFieldNames($meta)),
             'actionPanels' => $this->actionPanels($meta, $row, $editableFields),
-            'activity' => $this->activityFeed($meta, $type, $id, $row, $actor, $request->query->getInt('activity', self::ACTIVITY_PAGE_SIZE)),
+            'activity' => $this->activityFeed($meta, $type, $id, $row, $actor, $activity),
         ]));
     }
 
@@ -162,7 +162,9 @@ final class EntityDetailPageController
 
             $actors[$entry->actorUserId] ??= $this->activityActorLabel($entry->actorUserId, $actor);
             $entries[] = [
+                'id' => $entry->id,
                 'kind' => $entry->kind,
+                'canDelete' => $entry->kind === ActivityEntry::COMMENT && $entry->actorUserId === $actor->userId,
                 'actor' => $actors[$entry->actorUserId],
                 'body' => $entry->body,
                 'fields' => $fields,

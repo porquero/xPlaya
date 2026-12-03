@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access;
 
+use Xplaya\Core\Access\Contract\ActivityGatewayInterface;
 use Xplaya\Core\Access\Contract\DataPrivacyInterface;
 use Xplaya\Core\Access\Contract\DataPrivacyLogGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
@@ -61,6 +62,7 @@ final class DataPrivacy implements DataPrivacyInterface
         private readonly GlobalPermissionResolver $globalPermissions,
         private readonly DataPrivacyLogGatewayInterface $log,
         private readonly IdGeneratorInterface $ids,
+        private readonly ?ActivityGatewayInterface $activity = null,
     ) {
     }
 
@@ -115,6 +117,10 @@ final class DataPrivacy implements DataPrivacyInterface
         if ($columns !== []) {
             $this->gateway->update($meta->table, $id, $columns);
         }
+
+        // Los comentarios del historial pueden nombrar a la persona: quedan
+        // como letras X, con su autor y su fecha.
+        $this->activity?->blankComments($entityType, $id);
 
         $this->log->record(
             $this->ids->generate(),

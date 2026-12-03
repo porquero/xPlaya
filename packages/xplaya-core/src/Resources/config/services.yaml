@@ -478,6 +478,8 @@ services:
     Xplaya\Core\Http\Controller\EntityBulkDeletePageController: ~
     Xplaya\Core\Http\Controller\EntityBulkRunFormulaPageController: ~
     Xplaya\Core\Http\Controller\EntityActionAnswerController: ~
+    Xplaya\Core\Http\Controller\EntityCommentController: ~
+    Xplaya\Core\Http\Controller\EntityCommentDeleteController: ~
     Xplaya\Core\Http\Controller\EntityExportController: ~
 
     # Franja fija de auditoría del detalle: reasignar "Usuario asignado" y

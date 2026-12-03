@@ -29,6 +29,8 @@ final class ActivityLog implements ActivityRecorderInterface
     /** Columnas de auditoría que cambian en cada guardado y no cuentan como cambio. */
     private const IGNORED_COLUMNS = ['id', 'modified_at', 'modified_by_id'];
 
+    public const MAX_COMMENT_LENGTH = 2000;
+
     public function __construct(
         private readonly EntityGatewayInterface $gateway,
         private readonly ActivityGatewayInterface $reader,
@@ -72,6 +74,35 @@ final class ActivityLog implements ActivityRecorderInterface
     }
 
     /**
+     * El comentario de una persona sobre un registro. Quien llama debe haber
+     * comprobado antes que el actor puede leer el registro.
+     *
+     * @throws \InvalidArgumentException texto vacío o demasiado largo
+     * @throws \LogicException la entidad tiene el historial apagado
+     */
+    public function recordComment(EntityMeta $meta, string $id, UserContext $actor, string $text): void
+    {
+        $text = trim($text);
+        if ($text === '') {
+            throw new \InvalidArgumentException('Escribe un comentario.');
+        }
+        if (mb_strlen($text) > self::MAX_COMMENT_LENGTH) {
+            throw new \InvalidArgumentException(sprintf('El comentario no puede superar los %d caracteres.', self::MAX_COMMENT_LENGTH));
+        }
+        if (!$meta->recordsHistory) {
+            throw new \LogicException(sprintf('"%s" no lleva historial.', $meta->name));
+        }
+
+        $this->write($meta, $id, ActivityEntry::COMMENT, $actor, body: $text);
+    }
+
+    /** Borra, de forma lógica, un comentario propio. false si no era suyo o ya no existe. */
+    public function deleteOwnComment(string $entityType, string $id, string $commentId, UserContext $actor): bool
+    {
+        return $this->reader->deleteComment($commentId, $entityType, $id, $actor->userId);
+    }
+
+    /**
      * Las entradas de un registro, de la más nueva a la más antigua. Quien
      * pagina pide una de más que las que va a mostrar: que llegue o no esa de
      * sobra es lo que dice si queda algo por ver.
@@ -98,7 +129,7 @@ final class ActivityLog implements ActivityRecorderInterface
     }
 
     /** @param array<int, string>|null $changedFields */
-    private function write(EntityMeta $meta, string $id, string $kind, UserContext $actor, ?array $changedFields = null): void
+    private function write(EntityMeta $meta, string $id, string $kind, UserContext $actor, ?array $changedFields = null, ?string $body = null): void
     {
         if (!$meta->recordsHistory) {
             return;
@@ -110,6 +141,7 @@ final class ActivityLog implements ActivityRecorderInterface
             'parent_id' => $id,
             'kind' => $kind,
             'actor_user_id' => $actor->userId,
+            'body' => $body,
             'changed_fields' => $changedFields !== null ? json_encode($changedFields, JSON_UNESCAPED_UNICODE) : null,
         ]);
     }

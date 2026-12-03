@@ -51,4 +51,30 @@ final class PdoActivityGateway implements ActivityGatewayInterface
 
         return $rows;
     }
+
+    public function deleteComment(string $commentId, string $parentType, string $parentId, string $actorUserId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('record_activity')}
+             SET deleted = 1
+             WHERE id = :id AND parent_type = :parentType AND parent_id = :parentId
+               AND actor_user_id = :actor AND kind = 'comment' AND deleted = 0"
+        );
+        $stmt->execute(['id' => $commentId, 'parentType' => $parentType, 'parentId' => $parentId, 'actor' => $actorUserId]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    public function blankComments(string $parentType, string $parentId): int
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('record_activity')}
+             SET body = REPEAT('X', CHAR_LENGTH(body))
+             WHERE parent_type = :parentType AND parent_id = :parentId
+               AND kind IN ('comment', 'automation_comment') AND body IS NOT NULL"
+        );
+        $stmt->execute(['parentType' => $parentType, 'parentId' => $parentId]);
+
+        return $stmt->rowCount();
+    }
 }

@@ -7,6 +7,11 @@
         <h3 class="card-title">Historial</h3>
     </div>
     <div class="card-body" style="max-height: 75vh; overflow-y: auto;">
+        <form method="post" action="{{ path('xplaya_entity_comment', {type: type, id: id}) }}" class="mb-3">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_comment') }}">
+            <textarea name="body" class="form-control mb-2" rows="2" maxlength="2000" required placeholder="Escribe un comentario..."></textarea>
+            <button type="submit" class="btn btn-sm btn-primary">Comentar</button>
+        </form>
         {% if activity.entries is empty %}
             <div class="text-secondary">Sin actividad todavía.</div>
         {% else %}
@@ -22,7 +27,8 @@
                             {% elseif entry.kind == 'deleted' %}
                                 ha eliminado {{ label(type, type) }}: {{ recordLabel }}
                             {% else %}
-                                ha comentado: {{ entry.body }}
+                                ha comentado:
+                                <div class="mt-1">{{ entry.body|nl2br }}</div>
                             {% endif %}
                         </div>
                         {% if entry.kind == 'updated' %}
@@ -32,6 +38,12 @@
                             </div>
                         {% endif %}
                         <div class="text-secondary small">{{ entry.when }}</div>
+                        {% if entry.canDelete %}
+                            <form method="post" action="{{ path('xplaya_entity_comment_delete', {type: type, id: id, commentId: entry.id}) }}" class="m-0" onsubmit="return confirm('¿Eliminar este comentario?');">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_comment_delete') }}">
+                                <button type="submit" class="btn btn-link btn-sm text-danger p-0">Eliminar</button>
+                            </form>
+                        {% endif %}
                     </div>
                 {% endfor %}
             </div>

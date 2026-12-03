@@ -1,7 +1,8 @@
 # 94 — Historial de actividad de un registro
 
-Estado: **fase 1 implementada** (tabla, registro de creado/actualizado/borrado,
-interruptor por entidad y columna de solo lectura); fases 2 a 4 pendientes.
+Estado: **fases 1 y 2 implementadas** (tabla, registro de creado/actualizado/borrado,
+interruptor por entidad, columna a la derecha, comentarios de usuario y
+anonimización); fases 3 y 4 pendientes.
 
 Un registro muestra su historial: cuándo se creó, cuándo se modificó, qué
 comentó una persona y qué comentó una automatización. El vínculo con el
@@ -72,6 +73,21 @@ para una fase posterior, con enmascarado por fila.
   (la fila que devuelve `find()` ya llega sin los demás).
 - Sin pantalla todavía para el interruptor ni operación de Setup IA.
 - El detalle muestra "Ver más" con `?activity=N` (20 por página, máximo 200).
+
+### Cómo quedó la fase 2
+
+- `ActivityLog::recordComment()` valida (texto no vacío, hasta 2000 caracteres,
+  entidad con historial activo) y escribe una entrada `comment` por el gateway
+  de `DataAccess`. `EntityCommentController` (POST
+  `/entities/{type}/{id}/comments`) exige poder leer el registro con
+  `DataAccess::find()`; un registro fuera de alcance responde 404.
+- Solo el autor borra su comentario (`EntityCommentDeleteController`, borrado
+  lógico). Un 'creado' o un comentario de automatización no se puede borrar así.
+- `DataPrivacy::anonymizePersonalData()` reemplaza el texto de todos los
+  comentarios del registro, de personas y de automatizaciones, por letras X
+  (una por carácter) con `PdoActivityGateway::blankComments()`.
+- Un administrador no puede borrar el comentario de otra persona: se deja para
+  quien lo pida.
 
 ### Dónde se registra
 

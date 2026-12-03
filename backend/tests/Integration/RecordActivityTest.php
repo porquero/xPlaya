@@ -6,7 +6,9 @@ namespace Xplaya\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Xplaya\Core\Access\ActivityLog;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Contract\DataPrivacyInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Permission\UserType;
 use Xplaya\Core\Access\UserContext;
@@ -24,6 +26,8 @@ final class RecordActivityTest extends KernelTestCase
     private DataAccessInterface $dataAccess;
     private EntityMetaProviderInterface $entities;
     private SchemaSynchronizer $synchronizer;
+    private ActivityLog $activityLog;
+    private DataPrivacyInterface $dataPrivacy;
     private UserContext $camila;
 
     protected function setUp(): void
@@ -35,6 +39,8 @@ final class RecordActivityTest extends KernelTestCase
         $this->synchronizer = $container->get('test.xplaya.schema_synchronizer');
         $this->dataAccess = $container->get(DataAccessInterface::class);
         $this->entities = $container->get(EntityMetaProviderInterface::class);
+        $this->activityLog = $container->get('test.xplaya.activity_log');
+        $this->dataPrivacy = $container->get(DataPrivacyInterface::class);
 
         $database = dirname(__DIR__, 3) . '/database';
         foreach (['schema.sql', 'seed_demo.sql'] as $file) {
@@ -150,5 +156,85 @@ final class RecordActivityTest extends KernelTestCase
         }
 
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM xplaya_record_activity'));
+    }
+
+    public function test_a_person_can_comment_and_the_comment_is_listed_newest_first(): void
+    {
+        $id = $this->newTask();
+        $meta = $this->entities->get('Task');
+
+        $this->activityLog->recordComment($meta, $id, $this->camila, '  Llamé al cliente.  ');
+
+        $entries = $this->activityLog->entriesFor('Task', $id, 20);
+
+        self::assertSame(['comment', 'created'], array_map(static fn ($e): string => $e->kind, $entries));
+        self::assertSame('Llamé al cliente.', $entries[0]->body);
+        self::assertSame('user-camila', $entries[0]->actorUserId);
+    }
+
+    public function test_an_empty_or_too_long_comment_is_refused(): void
+    {
+        $id = $this->newTask();
+        $meta = $this->entities->get('Task');
+
+        try {
+            $this->activityLog->recordComment($meta, $id, $this->camila, "   
+ ");
+            self::fail('Un comentario vacío debía rechazarse.');
+        } catch (\InvalidArgumentException) {
+        }
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->activityLog->recordComment($meta, $id, $this->camila, str_repeat('a', ActivityLog::MAX_COMMENT_LENGTH + 1));
+    }
+
+    public function test_a_comment_on_an_entity_with_history_off_is_refused(): void
+    {
+        $id = $this->dataAccess->create('Parametro', ['name' => 'Tope', 'clave' => 'tope', 'valor' => '10'], $this->camila);
+
+        $this->expectException(\LogicException::class);
+        $this->activityLog->recordComment($this->entities->get('Parametro'), $id, $this->camila, 'Hola');
+    }
+
+    public function test_only_the_author_can_delete_a_comment_and_it_is_a_soft_delete(): void
+    {
+        $id = $this->newTask();
+        $this->activityLog->recordComment($this->entities->get('Task'), $id, $this->camila, 'Mío');
+        $commentId = $this->activityLog->entriesFor('Task', $id, 20)[0]->id;
+
+        $other = new UserContext('user-otra', ['role-admin'], [], UserType::Regular);
+        self::assertFalse($this->activityLog->deleteOwnComment('Task', $id, $commentId, $other));
+        self::assertCount(2, $this->activityLog->entriesFor('Task', $id, 20));
+
+        self::assertTrue($this->activityLog->deleteOwnComment('Task', $id, $commentId, $this->camila));
+        self::assertSame(['created'], array_map(static fn ($e): string => $e->kind, $this->activityLog->entriesFor('Task', $id, 20)));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM xplaya_record_activity WHERE id = ? AND deleted = 1', [$commentId]));
+
+        // Un cambio automático o de creación no se puede borrar como comentario.
+        $createdId = $this->activityLog->entriesFor('Task', $id, 20)[0]->id;
+        self::assertFalse($this->activityLog->deleteOwnComment('Task', $id, $createdId, $this->camila));
+    }
+
+    public function test_a_comment_cannot_be_deleted_through_another_record(): void
+    {
+        $id = $this->newTask();
+        $otherId = $this->newTask();
+        $this->activityLog->recordComment($this->entities->get('Task'), $id, $this->camila, 'Mío');
+        $commentId = $this->activityLog->entriesFor('Task', $id, 20)[0]->id;
+
+        self::assertFalse($this->activityLog->deleteOwnComment('Task', $otherId, $commentId, $this->camila));
+    }
+
+    public function test_anonymizing_a_record_replaces_its_comments_with_x_letters(): void
+    {
+        $id = $this->newTask();
+        $this->activityLog->recordComment($this->entities->get('Task'), $id, $this->camila, 'Hablé con Javiera');
+
+        $this->dataPrivacy->anonymizePersonalData('Task', $id, $this->camila);
+
+        $entries = $this->activityLog->entriesFor('Task', $id, 20);
+        self::assertSame('comment', $entries[0]->kind);
+        self::assertSame(str_repeat('X', mb_strlen('Hablé con Javiera')), $entries[0]->body);
+        self::assertSame('user-camila', $entries[0]->actorUserId);
     }
 }

@@ -67,6 +67,10 @@ services:
         alias: Xplaya\Core\Schema\CompositeEntityMetaProvider
         public: true
 
+    test.xplaya.activity_log:
+        alias: Xplaya\Core\Access\ActivityLog
+        public: true
+
     test.xplaya.schema_synchronizer:
         alias: Xplaya\Core\Admin\SchemaSynchronizer
         public: true
