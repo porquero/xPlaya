@@ -326,6 +326,20 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Activa o apaga el historial de actividad de una entidad ya administrada.
+     * Invalida el catálogo: el interruptor viaja en EntityMeta y DataAccess lo
+     * lee en cada escritura.
+     */
+    public function setRecordsHistory(string $name, bool $recordsHistory): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($name)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $name));
+
+        $this->schema->setEntityRecordsHistory($entity['id'], $recordsHistory);
+        $this->entities->invalidate();
+    }
+
+    /**
      * (B039) Toggles edit_by_default sobre una entidad YA administrada -
      * a diferencia de setCustomizable(), esto SÍ invalida el catálogo de
      * EntityMeta: edit_by_default forma parte de EntityMeta::$editableByDefault

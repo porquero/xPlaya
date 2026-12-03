@@ -182,6 +182,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
      *     id: string, name: string, tableName: string,
      *     supportsOwnScope: bool, supportsTeamScope: bool,
      *     editableByDefault?: bool,
+     *     recordsHistory?: bool,
      * } $entity
      */
     private function toMeta(array $entity): EntityMeta
@@ -265,6 +266,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
             // mismo criterio defensivo que el resto de las claves
             // opcionales de este archivo (required/requiredDefault, etc.).
             editableByDefault: $entity['editableByDefault'] ?? false,
+            recordsHistory: $entity['recordsHistory'] ?? true,
         );
     }
 }

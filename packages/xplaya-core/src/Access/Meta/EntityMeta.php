@@ -95,6 +95,12 @@ final class EntityMeta
      *        xplaya_field_dependency, igual que fórmulas y layouts; las aplica
      *        DataAccess al guardar. Va al final del constructor por el mismo
      *        motivo posicional que los demás parámetros nuevos.
+     * @param bool $recordsHistory Si true (el valor por defecto), crear,
+     *        modificar y borrar un registro de esta entidad deja una entrada
+     *        en su historial de actividad. Una entidad de catálogo sin
+     *        interés para quien audita (traducciones, monedas, parámetros)
+     *        lo apaga. Va al final del constructor por el mismo motivo
+     *        posicional que los demás parámetros nuevos.
      */
     public readonly DetailLayout $detailLayout;
 
@@ -152,6 +158,7 @@ final class EntityMeta
         ?DetailLayout $smallDetailLayout = null,
         public readonly bool $editableByDefault = false,
         public readonly array $fieldDependencies = [],
+        public readonly bool $recordsHistory = true,
     ) {
         $this->detailLayout = $detailLayout ?? DetailLayout::fallbackFrom($layout);
         $this->searchFields = $searchFields ?? self::DEFAULT_SEARCH_FIELDS;

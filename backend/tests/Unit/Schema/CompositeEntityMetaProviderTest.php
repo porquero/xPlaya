@@ -482,6 +482,7 @@ final class CompositeEntityMetaProviderTest extends TestCase
         );
 
         self::assertTrue($composite->get('Label')->editableByDefault, 'editableByDefault no debe perderse al pasar por ninguna de las siete transformaciones with*()');
+        self::assertFalse($composite->get('Label')->recordsHistory, 'recordsHistory no debe perderse al pasar por ninguna de las transformaciones with*()');
     }
 
     /**

@@ -321,6 +321,11 @@ CREATE TABLE xplaya_entity_definition (
     -- CompositeEntityMetaProvider descarta este valor y usa
     -- EntityDefinition::editableByDefault() de la clase en su lugar.
     edit_by_default       TINYINT(1)   NOT NULL DEFAULT 0,
+    -- Si true, crear/modificar/borrar un registro de esta entidad deja una
+    -- entrada en su historial de actividad (xplaya_record_activity). Como
+    -- edit_by_default, solo rige para una entidad del Entity Manager: una
+    -- entidad de codigo decide con EntityDefinition::recordsHistory().
+    records_history       TINYINT(1)   NOT NULL DEFAULT 1,
     is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
     created_at            DATETIME     NOT NULL,
     modified_at           DATETIME     NOT NULL,
@@ -827,6 +832,34 @@ CREATE TABLE xplaya_data_privacy_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- 7b. HISTORIAL DE ACTIVIDAD
+-- Que le paso a un registro: se creo, se modifico, se borro, o alguien (una
+-- persona o una automatizacion) lo comento. Solo se agrega, nunca se
+-- reescribe; el borrado es logico. El vinculo con el registro es
+-- polimorfico (parent_type/parent_id), igual que Task.parent. Sin llaves
+-- foraneas, a proposito. No es una entidad: se escribe desde DataAccess y
+-- se lee desde el detalle de un registro, solo si el actor puede leerlo.
+--   kind: created | updated | deleted | comment | automation_comment
+--   changed_fields: JSON con los nombres (nunca los valores) de los campos
+--     que cambio un 'updated'.
+--   rule_id: la regla automatica que origino la entrada, si fue una.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_record_activity (
+    id             VARCHAR(24)  NOT NULL,
+    parent_type    VARCHAR(100) NOT NULL,
+    parent_id      VARCHAR(24)  NOT NULL,
+    kind           VARCHAR(20)  NOT NULL,
+    actor_user_id  VARCHAR(24)  NOT NULL,
+    rule_id        VARCHAR(24)  NULL,
+    body           TEXT         NULL,
+    changed_fields TEXT         NULL,
+    created_at     DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    deleted        TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_record_activity_parent (parent_type, parent_id, deleted, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- 8. LABELS / i18n
 -- Etiquetas administrables desde el CRUD generico (Schema\Definition\
 -- LabelDefinition, igual patron que xplaya_role): que texto mostrar para
@@ -1277,3 +1310,9 @@ FROM xplaya_entity_type et
 JOIN (SELECT 'create' AS action UNION SELECT 'read' UNION SELECT 'edit' UNION SELECT 'delete') a ON 1=1;
 
 INSERT INTO xplaya_role_permission_global (role_id, permission, value) VALUES ('role-system', 'assignment', 'all');
+
+-- ------------------------------------------------------------
+-- Historial de actividad: las entidades de catalogo sembradas arriba no lo
+-- llevan (ver records_history en xplaya_entity_definition).
+-- ------------------------------------------------------------
+UPDATE xplaya_entity_definition SET records_history = 0 WHERE name IN ('Moneda', 'Parametro');

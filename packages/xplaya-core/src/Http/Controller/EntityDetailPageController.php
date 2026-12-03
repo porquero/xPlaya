@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http\Controller;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -11,6 +12,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
+use Xplaya\Core\Access\ActivityEntry;
+use Xplaya\Core\Access\ActivityLog;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
@@ -27,6 +30,7 @@ use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\SystemRecords;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Access\FieldDependencyEvaluator;
@@ -65,12 +69,13 @@ final class EntityDetailPageController
         private readonly SystemSettingsAdministrator $systemSettings,
         private readonly FieldDependencyEvaluator $dependencyEvaluator,
         private readonly RelatedBlocks $relatedBlocks,
+        private readonly ActivityLog $activityLog,
     ) {
     }
 
     #[Route(path: '/entities/{type}/{id}', name: 'xplaya_entity_detail', methods: ['GET'])]
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
-    public function __invoke(string $type, string $id): Response
+    public function __invoke(Request $request, string $type, string $id): Response
     {
         if (!$this->entities->has($type)) {
             throw new NotFoundHttpException(sprintf('Unknown entity "%s".', $type));
@@ -111,7 +116,76 @@ final class EntityDetailPageController
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
             'hiddenFields' => array_merge($this->hiddenByDependency($meta, $row), $this->actionFieldNames($meta)),
             'actionPanels' => $this->actionPanels($meta, $row, $editableFields),
+            'activity' => $this->activityFeed($meta, $type, $id, $row, $actor, $request->query->getInt('activity', self::ACTIVITY_PAGE_SIZE)),
         ]));
+    }
+
+    private const ACTIVITY_PAGE_SIZE = 20;
+    private const ACTIVITY_MAX = 200;
+
+    /**
+     * El historial del registro para la columna de la derecha, o null si la
+     * entidad lo tiene apagado. Llegar acá ya significa que el actor puede
+     * leer el registro (find() de arriba). De un cambio solo se muestran los
+     * campos que ESTE actor puede leer - $row ya llega sin los que no -, y un
+     * cambio que no deja ninguno visible no se muestra.
+     *
+     * @param array<string, mixed> $row
+     * @return ?array{entries: array<int, array<string, mixed>>, limit: int, hasMore: bool}
+     */
+    private function activityFeed(EntityMeta $meta, string $type, string $id, array $row, UserContext $actor, int $limit): ?array
+    {
+        if (!$meta->recordsHistory) {
+            return null;
+        }
+
+        $limit = max(self::ACTIVITY_PAGE_SIZE, min($limit, self::ACTIVITY_MAX));
+        $found = $this->activityLog->entriesFor($type, $id, $limit + 1);
+        $hasMore = count($found) > $limit;
+
+        $dateFormat = $this->systemSettings->getDateFormat();
+        $timeFormat = $this->systemSettings->getTimeFormat();
+
+        $actors = [];
+        $entries = [];
+        foreach (array_slice($found, 0, $limit) as $entry) {
+            $fields = [];
+            if ($entry->kind === ActivityEntry::UPDATED) {
+                $fields = array_values(array_filter(
+                    $entry->changedFields,
+                    static fn (string $name): bool => array_key_exists($name, $row),
+                ));
+                if ($fields === []) {
+                    continue;
+                }
+            }
+
+            $actors[$entry->actorUserId] ??= $this->activityActorLabel($entry->actorUserId, $actor);
+            $entries[] = [
+                'kind' => $entry->kind,
+                'actor' => $actors[$entry->actorUserId],
+                'body' => $entry->body,
+                'fields' => $fields,
+                'when' => $this->formatDateTimeValue(substr($entry->createdAt, 0, 19), $dateFormat, $timeFormat),
+            ];
+        }
+
+        return ['entries' => $entries, 'limit' => $limit, 'hasMore' => $hasMore];
+    }
+
+    private function activityActorLabel(string $userId, UserContext $actor): string
+    {
+        if ($userId === SystemRecords::USER_ID) {
+            return 'Sistema';
+        }
+
+        try {
+            $user = $this->dataAccess->find('User', $userId, $actor);
+        } catch (AccessException) {
+            $user = null;
+        }
+
+        return (string) ($user['name'] ?? $userId);
     }
 
     /**

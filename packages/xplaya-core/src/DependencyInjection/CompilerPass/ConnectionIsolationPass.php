@@ -169,6 +169,12 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoSearchLayoutGateway'
             => 'search field catalog reads/writes',
 
+        // Lee xplaya_record_activity, el historial de un registro. La
+        // escritura no pasa por acá: va por el gateway de DataAccess, para
+        // compartir transacción con el guardado.
+        'Xplaya\Core\Infrastructure\Persistence\PdoActivityGateway'
+            => 'record activity history reads',
+
         // Reads/writes xplaya_entity_small_list_layout - qué columnas
         // muestra la tabla compacta de un hijo dentro de la vista de su
         // padre (B041). Misma tabla de bootstrapping que PdoListLayoutGateway

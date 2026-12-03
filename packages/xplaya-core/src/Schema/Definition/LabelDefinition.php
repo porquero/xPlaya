@@ -99,4 +99,12 @@ final class LabelDefinition extends EntityDefinition
     {
         return true;
     }
+
+    /**
+     * Una fila de Label es una traducción: no tiene historia que contar.
+     */
+    public function recordsHistory(): bool
+    {
+        return false;
+    }
 }

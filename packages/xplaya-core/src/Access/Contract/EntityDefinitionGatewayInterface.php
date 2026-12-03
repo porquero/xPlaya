@@ -27,6 +27,7 @@ interface EntityDefinitionGatewayInterface
      *     supportsOwnScope: bool,
      *     supportsTeamScope: bool,
      *     editableByDefault: bool,
+     *     recordsHistory: bool,
      * }>
      */
     public function findReadyEntities(): array;

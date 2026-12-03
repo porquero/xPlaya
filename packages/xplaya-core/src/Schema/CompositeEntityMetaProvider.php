@@ -404,6 +404,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $dependencies,
         );
     }
@@ -434,6 +435,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             ),
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -497,6 +499,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->formula,
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -558,6 +561,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $meta->formula,
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -575,6 +579,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             $formula,
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -594,6 +599,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             DetailLayout::fromStoredArray($tree),
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -614,6 +620,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $fields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -643,6 +650,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -672,6 +680,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -700,6 +709,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }
@@ -720,6 +730,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             searchFields: $meta->searchFields,
             smallDetailLayout: DetailLayout::fromStoredArray($tree),
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }

@@ -685,6 +685,7 @@ final class EntityEditPageController
             searchFields: $meta->searchFields,
             smallDetailLayout: $meta->smallDetailLayout,
             editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
             fieldDependencies: $meta->fieldDependencies,
         );
     }

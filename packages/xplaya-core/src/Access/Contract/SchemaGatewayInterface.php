@@ -24,7 +24,7 @@ use Xplaya\Core\Access\SchemaJob;
  */
 interface SchemaGatewayInterface
 {
-    /** @return array{id: string, tableName: string, supportsOwnScope: bool, supportsTeamScope: bool, isCustomizable: bool, editableByDefault: bool}|null */
+    /** @return array{id: string, tableName: string, supportsOwnScope: bool, supportsTeamScope: bool, isCustomizable: bool, editableByDefault: bool, recordsHistory: bool}|null */
     public function findEntityDefinitionByName(string $name): ?array;
 
     /** @return array{id: string, name: string, tableName: string}|null */
@@ -65,6 +65,13 @@ interface SchemaGatewayInterface
      * Manager.
      */
     public function setEntityEditableByDefault(string $entityDefinitionId, bool $editableByDefault): void;
+
+    /**
+     * Activa o apaga el historial de actividad de una entidad del Entity
+     * Manager (columna records_history). Como edit_by_default, no rige para
+     * una entidad de código: ahí decide EntityDefinition::recordsHistory().
+     */
+    public function setEntityRecordsHistory(string $entityDefinitionId, bool $recordsHistory): void;
 
     /**
      * Soft-deletes an entity definition (CLAUDE.md regla 9: `deleted = 1`,

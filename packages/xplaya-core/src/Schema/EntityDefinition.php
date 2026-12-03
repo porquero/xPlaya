@@ -96,6 +96,15 @@ abstract class EntityDefinition
     }
 
     /**
+     * Si true, los registros de esta entidad dejan historial de actividad
+     * (ver EntityMeta::$recordsHistory). Una entidad de catálogo lo apaga.
+     */
+    public function recordsHistory(): bool
+    {
+        return true;
+    }
+
+    /**
      * The one and only bridge into the engine. Everything downstream sees
      * the result of this call and never this object.
      */
@@ -119,6 +128,7 @@ abstract class EntityDefinition
             layout: $this->layout(),
             searchFields: $this->searchFields(),
             editableByDefault: $this->editableByDefault(),
+            recordsHistory: $this->recordsHistory(),
         );
     }
 }

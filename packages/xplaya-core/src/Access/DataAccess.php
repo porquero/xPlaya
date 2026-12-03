@@ -9,6 +9,7 @@ use Xplaya\Core\Access\Automation\ChangeKind;
 use Xplaya\Core\Access\Automation\RecordChange;
 use Xplaya\Core\Access\Automation\ValueComparator;
 use Xplaya\Core\Access\Meta\DependencyEffect;
+use Xplaya\Core\Access\Contract\ActivityRecorderInterface;
 use Xplaya\Core\Access\Contract\AutomationEngineInterface;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\NumericAdjusterInterface;
@@ -89,6 +90,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         private readonly ?AutomationEngineInterface $automation = null,
         private readonly ?ExpressionEvaluatorInterface $expressions = null,
         private readonly FieldDependencyEvaluator $dependencyEvaluator = new FieldDependencyEvaluator(),
+        private readonly ?ActivityRecorderInterface $activity = null,
     ) {
     }
 
@@ -257,12 +259,14 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // nada).
         $columns = $this->applyComputedFields($meta, $columns, $columns);
 
-        $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id): void {
+        $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id, $actor): void {
             $this->gateway->insert($meta->table, $columns);
 
             if ($teams !== null) {
                 $this->gateway->replaceTeams($entityType, $id, $teams);
             }
+
+            $this->activity?->recordCreated($meta, $id, $actor);
 
             // Atomic rules run inside this transaction: if one fails, the
             // record that triggered it is not created either.
@@ -389,12 +393,14 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // mas lo que la formula agregue) llega a gateway->update().
         $columns = $this->applyComputedFields($meta, $columns, [...$row, ...$columns]);
 
-        $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType, $row): void {
+        $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType, $row, $actor): void {
             $this->gateway->update($meta->table, $id, $columns);
 
             if ($teams !== null) {
                 $this->gateway->replaceTeams($entityType, $id, $teams);
             }
+
+            $this->activity?->recordUpdated($meta, $id, $row, $columns, $actor);
 
             if ($this->automation?->handles($entityType, ChangeKind::Updated, AutomationMode::Atomic)) {
                 $this->automation->run(
@@ -655,15 +661,19 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         if ($this->automation?->handles($entityType, ChangeKind::Deleted, AutomationMode::Atomic)) {
             // The rules run BEFORE the soft delete, while the record's
             // relations can still be read; one failing undoes the delete.
-            $this->gateway->transactional(function () use ($meta, $entityType, $id, $row): void {
+            $this->gateway->transactional(function () use ($meta, $entityType, $id, $row, $actor): void {
                 $this->automation->run(
                     new RecordChange($entityType, $id, ChangeKind::Deleted, $this->logicalRecordFrom($meta, $row) + ['id' => $id], null, $this->ids->generate()),
                     AutomationMode::Atomic,
                 );
                 $this->gateway->softDelete($meta->table, $id);
+                $this->activity?->recordDeleted($meta, $id, $actor);
             });
         } else {
-            $this->gateway->softDelete($meta->table, $id);
+            $this->gateway->transactional(function () use ($meta, $id, $actor): void {
+                $this->gateway->softDelete($meta->table, $id);
+                $this->activity?->recordDeleted($meta, $id, $actor);
+            });
         }
 
         $this->runEventualRules($meta, ChangeKind::Deleted, $id, $this->logicalRecordFrom($meta, $row) + ['id' => $id]);

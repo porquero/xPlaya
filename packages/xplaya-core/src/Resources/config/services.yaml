@@ -132,6 +132,17 @@ services:
 
     Xplaya\Core\Access\RowMapper: ~
 
+    # Historial de actividad de un registro: DataAccess lo escribe en su
+    # propia transaccion; la lectura va por PDO.
+    Xplaya\Core\Infrastructure\Persistence\PdoActivityGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ActivityGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoActivityGateway
+    Xplaya\Core\Access\ActivityLog: ~
+    Xplaya\Core\Access\Contract\ActivityRecorderInterface:
+        alias: Xplaya\Core\Access\ActivityLog
+
     Xplaya\Core\Access\DataAccess: ~
     Xplaya\Core\Access\Contract\DataAccessInterface:
         alias: Xplaya\Core\Access\DataAccess
