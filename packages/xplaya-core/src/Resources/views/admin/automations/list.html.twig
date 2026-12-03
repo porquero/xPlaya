@@ -15,6 +15,10 @@
     </a>
 {% endblock %}
 
+{% block toolbar_search %}
+    {% include '@XplayaCore/_table_filter.html.twig' with { target: '#automations-table', placeholder: 'Filtrar reglas…' } only %}
+{% endblock %}
+
 {% block content %}
     <div class="alert alert-info" role="alert">
         Una regla hace algo en otros registros cuando se crea, modifica o borra un registro: rebajar un stock,
@@ -26,7 +30,7 @@
 
     <div class="card">
         <div class="table-responsive">
-            <table class="table table-vcenter card-table">
+            <table class="table table-vcenter card-table" id="automations-table">
                 <thead>
                     <tr>
                         <th>Regla</th>

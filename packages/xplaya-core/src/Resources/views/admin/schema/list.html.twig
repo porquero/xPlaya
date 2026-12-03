@@ -72,6 +72,10 @@
     </div>
 {% endmacro %}
 
+{% block toolbar_search %}
+    {% include '@XplayaCore/_table_filter.html.twig' with { target: '#schema-tab-user table, #schema-tab-system table', placeholder: 'Filtrar entidades…' } only %}
+{% endblock %}
+
 {% block content %}
     {#- Separadas por pestaña a pedido de Cristian: "Usuario" (creadas por
        un administrador via createEntity()) es la vista por defecto - es la

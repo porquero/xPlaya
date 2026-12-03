@@ -1383,3 +1383,58 @@ document.addEventListener('DOMContentLoaded', function () {
 
     apply();
 });
+
+// Filtro rápido de tablas: un <input data-table-filter="selector"> oculta las
+// filas del cuerpo de esas tablas cuyo texto no contiene lo escrito (sin
+// distinguir mayúsculas ni tildes). Una tabla sin ninguna coincidencia muestra
+// una fila "Sin coincidencias". Las filas de "tabla vacía" (.empty) no se tocan.
+document.addEventListener('DOMContentLoaded', function () {
+    function normalize(text) {
+        return (text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    }
+
+    document.querySelectorAll('input[data-table-filter]').forEach(function (input) {
+        var tables = document.querySelectorAll(input.getAttribute('data-table-filter'));
+        var noMatch = new Map();
+
+        function apply() {
+            var term = normalize(input.value).trim();
+
+            tables.forEach(function (table) {
+                var body = table.tBodies[0];
+                if (!body) {
+                    return;
+                }
+                var shown = 0;
+                var total = 0;
+                Array.prototype.forEach.call(body.rows, function (row) {
+                    if (row === noMatch.get(table) || row.querySelector('.empty')) {
+                        return;
+                    }
+                    total++;
+                    var visible = term === '' || normalize(row.textContent).indexOf(term) !== -1;
+                    row.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        shown++;
+                    }
+                });
+
+                var message = noMatch.get(table);
+                if (!message) {
+                    message = document.createElement('tr');
+                    var cell = document.createElement('td');
+                    cell.colSpan = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0].cells.length : 1;
+                    cell.className = 'text-secondary text-center py-4';
+                    cell.textContent = 'Sin coincidencias.';
+                    message.appendChild(cell);
+                    message.classList.add('d-none');
+                    body.appendChild(message);
+                    noMatch.set(table, message);
+                }
+                message.classList.toggle('d-none', !(term !== '' && total > 0 && shown === 0));
+            });
+        }
+
+        input.addEventListener('input', apply);
+    });
+});

@@ -448,6 +448,12 @@ body .page-body a:not(.btn):not(.nav-link):not(.dropdown-item):not(.card-link):n
 .navbar-vertical .navbar-toggler {
     border-color: var(--xp-control-border);
 }
+.navbar-vertical .navbar-toggler {
+    /* El <aside> lleva el tema oscuro, así que Tabler pinta el ícono de blanco
+       aunque en móvil el fondo sea claro: sigue el color del sitio. */
+    color: var(--xp-site-fg);
+    --tblr-navbar-color: var(--xp-site-fg);
+}
 .navbar-vertical .navbar-toggler-icon {
     filter: none;
 }

@@ -225,8 +225,9 @@
     {% endif %}
 
     <div class="card">
+        {% include '@XplayaCore/_table_filter.html.twig' with { target: '#schema-fields-table', placeholder: 'Filtrar campos…', inline: true } only %}
         <div class="table-responsive">
-            <table class="table table-vcenter card-table">
+            <table class="table table-vcenter card-table" id="schema-fields-table">
                 <thead>
                     <tr>
                         <th>Campo</th>

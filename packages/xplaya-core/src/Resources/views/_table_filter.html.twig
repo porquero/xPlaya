@@ -1,0 +1,18 @@
+{#- Filtro rápido de una tabla: escribe y las filas que no coinciden se ocultan,
+   sin recargar la página. Recibe `target` (selector CSS de la tabla o tablas a
+   filtrar) y, opcional, `placeholder`. Va en el bloque toolbar_search; con
+   `inline: true` se pinta sin tarjeta, para ponerlo dentro de la tarjeta de la
+   propia tabla. #}
+{% set field %}
+    <div class="input-group">
+        <span class="input-group-text"><i class="ti ti-filter"></i></span>
+        <input type="search" class="form-control" data-table-filter="{{ target }}" placeholder="{{ placeholder|default('Filtrar…') }}" aria-label="{{ placeholder|default('Filtrar') }}" autocomplete="off">
+    </div>
+{% endset %}
+{% if inline|default(false) %}
+    <div class="card-body border-bottom py-2">{{ field }}</div>
+{% else %}
+    <div class="card">
+        <div class="card-body py-2">{{ field }}</div>
+    </div>
+{% endif %}
