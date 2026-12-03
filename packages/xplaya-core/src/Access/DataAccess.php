@@ -21,6 +21,7 @@ use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\ScopeResolverInterface;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
+use Xplaya\Core\Access\Exception\InvalidActionResponseException;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
@@ -223,6 +224,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // update() más abajo.
         $columns = $this->mapper->toColumns($meta, $data, $editableForCreate, enforceMissingRequired: true, hiddenFields: $dependencyState->hiddenNames());
         $this->assertConditionalRequired($meta, $dependencyState, $editableForCreate, $columns, null, null);
+        $this->assertActionResponse($meta, $columns, null);
 
         $id = $this->ids->generate();
         $columns['id'] = $id;
@@ -296,16 +298,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             return [];
         }
 
-        $lookup = function (string $entity, array $filters) use ($actor): ?string {
-            try {
-                $newestFirst = $this->entities->get($entity)->fieldByLogicalName('createdAt') !== null ? ['createdAt' => 'desc'] : [];
-                $rows = $this->list($entity, new QueryCriteria(filters: $filters, orderBy: $newestFirst, limit: 1), $actor)->rows;
-            } catch (\Throwable) {
-                return null;
-            }
-
-            return isset($rows[0]['id']) ? (string) $rows[0]['id'] : null;
-        };
+        $lookup = (new Automation\RecordLookup($this, $this->entities))->forActor($actor, silent: true);
 
         $values = [];
         foreach ($meta->fields as $field) {
@@ -380,6 +373,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
         $columns = $this->mapper->toColumns($meta, $changes, $editableForUpdate, hiddenFields: $hiddenNow);
         $this->assertConditionalRequired($meta, $dependencyAfter, $editableForUpdate, $columns, $row, [$dependencyBefore, $changes]);
+        $this->assertActionResponse($meta, $columns, $row);
         if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
         }
@@ -1531,6 +1525,45 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             $value = array_key_exists($field->column, $columns) ? $columns[$field->column] : ($row[$field->column] ?? null);
             if (ValueComparator::isEmpty($value)) {
                 throw new ConditionalRequiredFieldException($meta->name, $rule->targetField, $rule->controllerField, $rule->operator, $rule->values);
+            }
+        }
+    }
+
+    /**
+     * Un registro con botones de acción (FieldDefinition::$actionsTarget)
+     * solo acepta como respuesta una de las acciones que ofrece, y una vez
+     * respondido la respuesta no cambia. Regla de negocio, igual para la
+     * pantalla, la API y las reglas automáticas.
+     *
+     * @param array<string, mixed> $columns Columnas que se van a escribir
+     * @param ?array<string, mixed> $row Fila actual (null en un alta)
+     */
+    private function assertActionResponse(EntityMeta $meta, array $columns, ?array $row): void
+    {
+        foreach ($meta->fields as $palette) {
+            if ($palette->actionsTarget === null) {
+                continue;
+            }
+
+            $target = $meta->fieldByLogicalName($palette->actionsTarget);
+            if ($target === null || !array_key_exists($target->column, $columns)) {
+                continue;
+            }
+
+            $answer = $columns[$target->column];
+            if ($answer === null || $answer === '') {
+                continue;
+            }
+
+            $previous = $row[$target->column] ?? null;
+            if ($previous !== null && $previous !== '' && $previous !== $answer) {
+                throw new InvalidActionResponseException($target->logicalName, InvalidActionResponseException::ALREADY_ANSWERED);
+            }
+
+            $offeredRaw = array_key_exists($palette->column, $columns) ? $columns[$palette->column] : ($row[$palette->column] ?? null);
+            $offered = is_string($offeredRaw) && $offeredRaw !== '' ? explode(',', $offeredRaw) : [];
+            if (!in_array($answer, $offered, true)) {
+                throw new InvalidActionResponseException($target->logicalName, InvalidActionResponseException::NOT_OFFERED);
             }
         }
     }

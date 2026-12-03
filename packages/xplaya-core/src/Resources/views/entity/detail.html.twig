@@ -173,6 +173,32 @@
         </div>
     {% endif %}
 
+    {% for panel in actionPanels ?? [] %}
+        <div class="card mb-3">
+            <div class="card-body d-flex flex-wrap align-items-center gap-2">
+                {% if panel.answer %}
+                    <b>Respuesta:</b>
+                    <span class="badge" style="background-color: {{ panel.answer.bg }}; color: {{ panel.answer.fg }};">{{ panel.answer.label }}</span>
+                {% elseif panel.canAnswer %}
+                    <b>Elige una acción:</b>
+                    <form method="post" action="{{ path('xplaya_entity_answer', {type: type, id: id}) }}" class="d-flex flex-wrap gap-2 m-0">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_answer') }}">
+                        <input type="hidden" name="field" value="{{ panel.field }}">
+                        {% for button in panel.buttons %}
+                            <button type="submit" name="value" value="{{ button.value }}" class="btn" style="background-color: {{ button.bg }}; color: {{ button.fg }};">{{ button.label }}</button>
+                        {% endfor %}
+                    </form>
+                {% else %}
+                    <b>Acciones:</b>
+                    {% for button in panel.buttons %}
+                        <span class="badge" style="background-color: {{ button.bg }}; color: {{ button.fg }};">{{ button.label }}</span>
+                    {% endfor %}
+                    <span class="text-muted">Sin responder</span>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+
     <div class="card">
         <div class="card-body">
             {# Recorre el árbol de filas/celdas (Access\Meta\DetailLayout) en

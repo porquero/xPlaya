@@ -64,7 +64,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, help_text, date_precision, default_expression, read_only
+            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, help_text, date_precision, default_expression, read_only, actions_target
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -90,6 +90,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'datePrecision' => $row['date_precision'] !== null ? DatePrecision::from($row['date_precision']) : null,
                 'defaultExpression' => $row['default_expression'],
                 'readOnly' => (bool) $row['read_only'],
+                'actionsTarget' => $row['actions_target'],
             ];
         }
 
@@ -616,6 +617,16 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'id' => $id,
             'sourceEntity' => $sourceEntity,
         ]);
+    }
+
+    public function updateFieldActionsTarget(string $id, ?string $target): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET actions_target = :target, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id, 'target' => $target]);
     }
 
     public function modifyColumn(

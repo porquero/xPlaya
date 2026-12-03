@@ -13,6 +13,9 @@ namespace Xplaya\Core\Access\Meta;
 final class EnumColor
 {
     /** @var array<string, string> hex => nombre visible */
+    /** Color de un valor que ya no está en el catálogo. */
+    public const GRAY = '#667382';
+
     public const PRESETS = [
         '#4299e1' => 'Azul',
         '#2fb344' => 'Verde',

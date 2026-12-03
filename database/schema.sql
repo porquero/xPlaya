@@ -276,6 +276,10 @@ CREATE TABLE xplaya_task (
     -- is no dedicated account_task / contact_task table, on purpose.
     parent_type      VARCHAR(100) NULL,
     parent_id        VARCHAR(24)  NULL,
+    -- Campos de tareas automaticas (ver la siembra de Task mas abajo).
+    caso             VARCHAR(100) NULL,
+    acciones         VARCHAR(255) NULL,
+    respuesta        VARCHAR(100) NULL,
     created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_by_id    VARCHAR(24) NULL,
@@ -376,6 +380,11 @@ CREATE TABLE xplaya_field_definition (
     -- formulario no lo deja editar y un guardado externo que lo escriba se
     -- rechaza. El sistema (formulas y reglas automaticas) si lo escribe.
     read_only             TINYINT(1)   NOT NULL DEFAULT 0,
+    -- Un campo Lista con este valor es una paleta de botones de accion: su
+    -- valor es la lista de acciones que ofrece cada registro y este es el
+    -- nombre logico del campo donde se guarda la que se elige. NULL en
+    -- cualquier otro campo.
+    actions_target        VARCHAR(60)  NULL,
     -- B045: granularidad de un campo field_type = 'date' (Access\Meta\
     -- DatePrecision: 'full'/'month'), NULL en cualquier otro tipo y
     -- tambien en un Date sembrado antes de B045 - cada consumidor lo trata
@@ -602,6 +611,40 @@ INSERT INTO xplaya_relation_definition
     (id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column, created_at, modified_at, deleted)
 VALUES
     ('rd-contact-account', 'Contact', 'Account', 'account', 'contacts', 'account_id', NOW(), NOW(), 0);
+
+-- ------------------------------------------------------------
+-- TASK: campos de tareas automaticas (caso / acciones / respuesta)
+-- Task es una entidad de codigo; aca se le abre la personalizacion (la misma
+-- fila de extension que SchemaSynchronizer::enableCustomization() deja) y se
+-- le siembran tres campos, con la forma exacta que addField() habria dejado:
+--   - caso:      texto corto que identifica de que se trata la tarea
+--                ('aprobar_descuento'); lo fija la regla que la crea y es lo
+--                que su uniqueBy compara para no duplicarla.
+--   - acciones:  paleta de botones - las acciones que ESTA tarea ofrece,
+--                tomadas del catalogo de abajo (actions_target = 'respuesta').
+--   - respuesta: la accion que eligio la persona; solo acepta una de las
+--                ofrecidas y, una vez escrita, ya no cambia.
+-- Las acciones del catalogo son editables desde "Valores" del campo.
+-- ------------------------------------------------------------
+INSERT INTO xplaya_entity_definition
+    (id, name, table_name, supports_own_scope, supports_team_scope, is_customizable, edit_by_default, is_ready, created_at, modified_at, deleted)
+VALUES
+    ('ed-task', 'Task', 'task', 1, 1, 1, 0, 1, NOW(), NOW(), 0);
+
+INSERT INTO xplaya_field_definition
+    (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, actions_target, created_at, modified_at, deleted)
+VALUES
+    ('fd-task-caso',      'ed-task', 'caso',      'caso',      'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        NOW(), NOW(), 0),
+    ('fd-task-acciones',  'ed-task', 'acciones',  'acciones',  'enum',   NULL, 1, NULL, 0, NULL, 0, 1, 0, 'respuesta', DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
+    ('fd-task-respuesta', 'ed-task', 'respuesta', 'respuesta', 'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0);
+
+INSERT INTO xplaya_field_enum_value
+    (id, field_definition_id, value, label, color, sort_order, created_at, modified_at, deleted)
+VALUES
+    ('fev-task-aprobar',   'fd-task-acciones', 'aprobar',   'Aprobar',   '#2fb344', 1, NOW(), NOW(), 0),
+    ('fev-task-rechazar',  'fd-task-acciones', 'rechazar',  'Rechazar',  '#d63939', 2, NOW(), NOW(), 0),
+    ('fev-task-enterado',  'fd-task-acciones', 'enterado',  'Enterado',  '#4299e1', 3, NOW(), NOW(), 0),
+    ('fev-task-ejecutar',  'fd-task-acciones', 'ejecutar',  'Ejecutar',  '#f59f00', 4, NOW(), NOW(), 0);
 
 -- ------------------------------------------------------------
 -- 5d. MONEDA - catalogo de monedas (B036)
@@ -1081,6 +1124,60 @@ CREATE TABLE xplaya_entity_small_detail_layout (
 -- suya.
 INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
     ('Moneda', '["codigo","name","tasaConversion"]', NOW(), NOW());
+
+
+-- ------------------------------------------------------------
+-- 5f. PARAMETRO - valores que el administrador fija y las reglas leen
+-- Entidad de negocio sembrada igual que Moneda (seccion 5d): la forma exacta
+-- que Admin\SchemaSynchronizer::createEntity() habria dejado. Guarda cifras
+-- y textos que una regla compara en vez de llevarlas escritas dentro de su
+-- condicion ("descuento maximo sin aprobacion", "stock minimo"): se cambian
+-- desde /entities/Parametro sin tocar la regla. Una regla lee un valor con
+-- lookup('Parametro', {clave: 'descuentoMaximo'}, 'valor').
+--
+--   - name:  nombre legible del parametro.
+--   - clave: identificador estable que usan las reglas; no lo cambies una
+--            vez que una regla lo nombra.
+--   - valor: texto; una comparacion numerica lo trata como numero cuando
+--            parece uno.
+--   - detail: para que sirve.
+--
+-- Sin alcance propio ni de equipo (catalogo compartido, como Label y
+-- Moneda) y editable por defecto: el listado manda directo a Editar.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_parametro (
+    id               VARCHAR(24)   NOT NULL,
+    name             VARCHAR(255)  NULL,
+    detail           TEXT          NULL,
+    clave            VARCHAR(255)  NULL,
+    valor            VARCHAR(255)  NULL,
+    created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by_id    VARCHAR(24)   NULL,
+    modified_by_id   VARCHAR(24)   NULL,
+    deleted          TINYINT(1)    NOT NULL DEFAULT 0,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO xplaya_entity_type (name, is_custom) VALUES ('Parametro', 1);
+
+INSERT INTO xplaya_entity_definition
+    (id, name, table_name, supports_own_scope, supports_team_scope, is_customizable, edit_by_default, is_ready, created_at, modified_at, deleted)
+VALUES
+    ('ed-parametro', 'Parametro', 'parametro', 0, 0, 1, 1, 1, NOW(), NOW(), 0);
+
+-- created_at escalonado: name debe quedar primero para seguir siendo la
+-- etiqueta del registro (mismo motivo que en Moneda, seccion 5d).
+INSERT INTO xplaya_field_definition
+    (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
+VALUES
+    ('fd-par-name',   'ed-parametro', 'name',   'name',   'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
+    ('fd-par-detail', 'ed-parametro', 'detail', 'detail', 'text',   NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
+    ('fd-par-clave',  'ed-parametro', 'clave',  'clave',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
+    ('fd-par-valor',  'ed-parametro', 'valor',  'valor',  'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
+
+INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES
+    ('Parametro', '["name","clave","valor"]', NOW(), NOW());
 
 
 -- ------------------------------------------------------------

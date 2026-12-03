@@ -2040,6 +2040,49 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Convierte un campo Lista en una paleta de botones de acción cuya
+     * respuesta se guarda en $target (FieldDefinition::$actionsTarget), o lo
+     * vuelve un campo Lista común con null. Metadata pura: no toca ninguna
+     * columna ni los valores del catálogo, que siguen siendo las acciones
+     * posibles.
+     *
+     * El campo de respuesta tiene que existir en la misma entidad, ser de
+     * texto y no ser el propio campo de botones ni el destino de otro.
+     */
+    public function setFieldActionsTarget(string $entityName, string $logicalName, ?string $target): void
+    {
+        $field = $this->resolveEnumField($entityName, $logicalName);
+        $this->assertEnumFieldEditable($field, $logicalName);
+
+        $meta = $this->entities->get($entityName);
+        $current = $meta->fieldByLogicalName($logicalName);
+        if ($current !== null && $current->enumSourceEntity !== null) {
+            throw new \LogicException(sprintf('"%s" toma sus valores de la entidad "%s": un campo de botones de acción necesita su propio catálogo de acciones.', $logicalName, $current->enumSourceEntity));
+        }
+
+        if ($target !== null) {
+            $destination = $meta->fieldByLogicalName($target);
+            if ($destination === null) {
+                throw new \LogicException(sprintf('"%s" no es un campo de %s.', $target, $entityName));
+            }
+            if ($target === $logicalName) {
+                throw new \LogicException('El campo de respuesta no puede ser el propio campo de botones.');
+            }
+            if ($destination->type !== FieldType::String && $destination->type !== FieldType::Text) {
+                throw new \LogicException(sprintf('"%s" tiene que ser un campo de texto para guardar la respuesta.', $target));
+            }
+            foreach ($meta->fields as $other) {
+                if ($other->logicalName !== $logicalName && $other->actionsTarget === $target) {
+                    throw new \LogicException(sprintf('"%s" ya es el campo de respuesta de "%s".', $target, $other->logicalName));
+                }
+            }
+        }
+
+        $this->schema->updateFieldActionsTarget($field['id'], $target);
+        $this->entities->invalidate();
+    }
+
+    /**
      * @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string}
      */
     private function resolveEnumField(string $entityName, string $logicalName): array

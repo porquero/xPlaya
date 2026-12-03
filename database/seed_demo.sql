@@ -371,6 +371,14 @@ VALUES
     ('role-admin', 'Moneda', 'edit',   'all', NOW(), NOW(), 0),
     ('role-admin', 'Moneda', 'delete', 'all', NOW(), NOW(), 0);
 
+-- Mismo alta manual para Parametro (database/schema.sql, seccion 5f).
+INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted)
+VALUES
+    ('role-admin', 'Parametro', 'create', 'all', NOW(), NOW(), 0),
+    ('role-admin', 'Parametro', 'read',   'all', NOW(), NOW(), 0),
+    ('role-admin', 'Parametro', 'edit',   'all', NOW(), NOW(), 0),
+    ('role-admin', 'Parametro', 'delete', 'all', NOW(), NOW(), 0);
+
 INSERT INTO xplaya_menu_item
     (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
 VALUES

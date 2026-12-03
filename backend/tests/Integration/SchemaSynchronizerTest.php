@@ -292,13 +292,13 @@ final class SchemaSynchronizerTest extends KernelTestCase
     /**
      * isEditableByDefault() es null para una entidad sin fila en
      * entity_definition - de código, nunca personalizada - mismo criterio
-     * que isCustomizable() ya usa. 'Task' sigue siendo EntityRegistry de
-     * punta a punta (ver test_deleting_a_code_defined_entity_is_rejected
-     * más arriba), así que nunca tuvo fila propia.
+     * que isCustomizable() ya usa. 'Role' sigue siendo EntityRegistry de
+     * punta a punta, así que nunca tuvo fila propia (Task ya la tiene: se
+     * siembra abierta a personalización).
      */
     public function test_is_editable_by_default_is_null_for_a_pure_code_defined_entity(): void
     {
-        self::assertNull($this->synchronizer->isEditableByDefault('Task'));
+        self::assertNull($this->synchronizer->isEditableByDefault('Role'));
     }
 
     public function test_creating_the_same_entity_name_twice_is_rejected(): void

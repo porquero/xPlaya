@@ -11,6 +11,7 @@ use Xplaya\Core\Access\Automation\AutomationRuleParser;
 use Xplaya\Core\Access\Automation\ChangeKind;
 use Xplaya\Core\Access\Automation\ConditionEvaluator;
 use Xplaya\Core\Access\Automation\RecordChange;
+use Xplaya\Core\Access\Automation\RecordLookup;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\SystemActorProviderInterface;
@@ -76,6 +77,7 @@ abstract class AutomationTestCase extends TestCase
             new ConditionEvaluator($this->expressions),
             new ActionRunner($this->data, $this->data, $this->metas, $this->expressions, $maxActions, $maxRelatedRecords),
             $this->transactions,
+            new RecordLookup($this->data, $this->metas),
         );
     }
 

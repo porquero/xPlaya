@@ -23,20 +23,28 @@ final class ExecutionContext
     public function __construct(
         public readonly UserContext $actor,
         public readonly RecordChange $change,
+        /** @var (\Closure(string, array<string, mixed>, ?string): mixed)|null The lookup() function, bound to the actor. */
+        public readonly ?\Closure $lookup = null,
     ) {
     }
 
     /**
      * What expressions can see besides the scope record's own fields.
      *
-     * @return array{previous: array<string, mixed>, target: array<string, mixed>, created: array<string, string>}
+     * @return array{previous: array<string, mixed>, target: array<string, mixed>, created: array<string, string>, lookup?: \Closure}
      */
     public function expressionContext(): array
     {
-        return [
+        $context = [
             'previous' => $this->change->previous(),
             'target' => $this->change->current(),
             'created' => $this->created,
         ];
+
+        if ($this->lookup !== null) {
+            $context['lookup'] = $this->lookup;
+        }
+
+        return $context;
     }
 }

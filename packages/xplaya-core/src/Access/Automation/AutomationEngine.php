@@ -55,6 +55,7 @@ final class AutomationEngine implements AutomationEngineInterface
         private readonly ConditionEvaluator $conditions,
         private readonly ActionRunner $actions,
         private readonly TransactionRunnerInterface $transactions,
+        private readonly ?RecordLookup $lookup = null,
     ) {
     }
 
@@ -115,7 +116,7 @@ final class AutomationEngine implements AutomationEngineInterface
 
             $rule = $this->parser->parseRule($row);
 
-            if (!$this->conditions->matches($rule->conditions, $meta, $change)) {
+            if (!$this->conditions->matches($rule->conditions, $meta, $change, $this->lookup?->forActor($actor))) {
                 return RuleResult::skipped($ruleId, $ruleName, RuleResult::REASON_CONDITIONS);
             }
 
@@ -150,7 +151,7 @@ final class AutomationEngine implements AutomationEngineInterface
      */
     private function execute(AutomationRule $rule, string $runId, RecordChange $change, AutomationMode $mode, UserContext $actor, int $from, int &$step): RuleResult
     {
-        $context = new ExecutionContext($actor, $change);
+        $context = new ExecutionContext($actor, $change, $this->lookup?->forActor($actor));
         $scope = new Scope($change->entityName, $change->recordId, $change->current());
 
         foreach ($rule->actions as $index => $action) {

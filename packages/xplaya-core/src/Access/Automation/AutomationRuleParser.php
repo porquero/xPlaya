@@ -33,9 +33,11 @@ namespace Xplaya\Core\Access\Automation;
  *   ]
  *
  *   actions: [
+ *     {"type": "createRecord", "entity": "Task", "uniqueBy": ["caso", "assignedUserId", "parentId"], "uniqueWhileEmpty": ["respuesta"], ...},
  *     {"type": "createRecord", "entity": "Salida", "as": "salida",
  *      "set": [{"field": "ventaId", "formula": "id"}, {"field": "estado", "value": "Activa"}]},
  *     {"type": "updateRecord", "relation": "cliente", "set": [{"field": "ultimaCompra", "formula": "fecha"}]},
+ *     {"type": "updateRecord", "relation": "parent", "entity": "Venta", "set": [{"field": "estado", "value": "Aprobada"}]},
  *     {"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"},
  *     {"type": "forEachRelated", "relation": "lineas", "actions": [ ...nested actions... ]},
  *     {"type": "reject", "message": "El pedido aún no tiene total."}
@@ -52,10 +54,10 @@ final class AutomationRuleParser
     private const CONDITION_KEYS = ['operator', 'field', 'value', 'expression'];
 
     private const ACTION_KEYS = [
-        'createRecord' => ['type', 'entity', 'set', 'as'],
-        'updateRecord' => ['type', 'relation', 'set', 'ifMissing'],
-        'adjustField' => ['type', 'relation', 'field', 'by', 'ifMissing'],
-        'forEachRelated' => ['type', 'relation', 'actions', 'ifMissing'],
+        'createRecord' => ['type', 'entity', 'set', 'as', 'uniqueBy', 'uniqueWhileEmpty'],
+        'updateRecord' => ['type', 'relation', 'entity', 'set', 'ifMissing'],
+        'adjustField' => ['type', 'relation', 'entity', 'field', 'by', 'ifMissing'],
+        'forEachRelated' => ['type', 'relation', 'entity', 'actions', 'ifMissing'],
         'reject' => ['type', 'message'],
     ];
 
@@ -248,12 +250,14 @@ final class AutomationRuleParser
             ActionType::CreateRecord => $this->parseCreateRecord($raw, $path, $issues),
             ActionType::UpdateRecord => new RuleAction(
                 ActionType::UpdateRecord,
+                entity: $this->optionalString($raw, 'entity', $path, $issues),
                 relation: $this->optionalString($raw, 'relation', $path, $issues),
                 assignments: $this->parseAssignments($raw['set'] ?? null, "{$path}.set", true, $issues),
                 skipIfMissing: $skipIfMissing,
             ),
             ActionType::AdjustField => new RuleAction(
                 ActionType::AdjustField,
+                entity: $this->optionalString($raw, 'entity', $path, $issues),
                 relation: $this->optionalString($raw, 'relation', $path, $issues),
                 field: $this->requiredString($raw, 'field', $path, $issues),
                 by: $this->parseBy($raw, $path, $issues),
@@ -280,7 +284,39 @@ final class AutomationRuleParser
             entity: $this->requiredString($raw, 'entity', $path, $issues),
             assignments: $this->parseAssignments($raw['set'] ?? null, "{$path}.set", false, $issues),
             alias: $alias,
+            uniqueBy: $this->parseUniqueBy($raw['uniqueBy'] ?? null, "{$path}.uniqueBy", $issues),
+            uniqueWhileEmpty: $this->parseUniqueBy($raw['uniqueWhileEmpty'] ?? null, "{$path}.uniqueWhileEmpty", $issues),
         );
+    }
+
+    /**
+     * @param array<int, string> $issues
+     * @return array<int, string>
+     */
+    private function parseUniqueBy(mixed $raw, string $path, array &$issues): array
+    {
+        if ($raw === null) {
+            return [];
+        }
+
+        if (!is_array($raw) || !array_is_list($raw) || $raw === []) {
+            $issues[] = "{$path}: debe ser una lista con al menos un nombre de campo.";
+
+            return [];
+        }
+
+        $fields = [];
+        foreach ($raw as $i => $name) {
+            if (!is_string($name) || $name === '') {
+                $issues[] = "{$path}[{$i}]: debe ser el nombre de un campo.";
+            } elseif (in_array($name, $fields, true)) {
+                $issues[] = "{$path}[{$i}]: el campo \"{$name}\" está repetido.";
+            } else {
+                $fields[] = $name;
+            }
+        }
+
+        return $fields;
     }
 
     /**
@@ -304,11 +340,12 @@ final class AutomationRuleParser
     private function parseForEachRelated(array $raw, string $path, int $depth, bool $skipIfMissing, array &$issues): RuleAction
     {
         $relation = $this->requiredString($raw, 'relation', $path, $issues);
+        $entity = $this->optionalString($raw, 'entity', $path, $issues);
 
         if ($depth > self::MAX_DEPTH) {
             $issues[] = sprintf('%s: forEachRelated no puede anidarse más de %d niveles.', $path, self::MAX_DEPTH);
 
-            return new RuleAction(ActionType::ForEachRelated, relation: $relation, skipIfMissing: $skipIfMissing);
+            return new RuleAction(ActionType::ForEachRelated, entity: $entity, relation: $relation, skipIfMissing: $skipIfMissing);
         }
 
         $nested = [];
@@ -318,7 +355,7 @@ final class AutomationRuleParser
             $nested = $this->parseActions($raw['actions'], "{$path}.actions", $depth + 1, $issues);
         }
 
-        return new RuleAction(ActionType::ForEachRelated, relation: $relation, skipIfMissing: $skipIfMissing, actions: $nested);
+        return new RuleAction(ActionType::ForEachRelated, entity: $entity, relation: $relation, skipIfMissing: $skipIfMissing, actions: $nested);
     }
 
     /**
@@ -370,13 +407,32 @@ final class AutomationRuleParser
                     $assignments[] = new Assignment($field, true, $formula);
                 }
             } elseif (is_array($item['value'])) {
-                $issues[] = "{$itemPath}.value: debe ser un texto, un número, un sí/no o nulo.";
+                if (!$this->isListOfNames($item['value'])) {
+                    $issues[] = "{$itemPath}.value: debe ser un texto, un número, un sí/no, nulo o una lista de textos (solo para un campo de botones de acción).";
+                } else {
+                    $assignments[] = new Assignment($field, false, $item['value']);
+                }
             } else {
                 $assignments[] = new Assignment($field, false, $item['value']);
             }
         }
 
         return $assignments;
+    }
+
+    private function isListOfNames(array $value): bool
+    {
+        if ($value === [] || !array_is_list($value)) {
+            return false;
+        }
+
+        foreach ($value as $name) {
+            if (!is_string($name) || $name === '' || str_contains($name, ',')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

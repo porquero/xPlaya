@@ -34,14 +34,20 @@ use Xplaya\Core\Access\Meta\EntityMeta;
  *                                    entity matching every filter, or null;
  *                                    read with the permissions of the person
  *                                    saving, never more
+ *   lookup('Entity', {field: v}, 'other')
+ *                                  - the same, but the value of the field
+ *                                    "other" of that record instead of its id
  *
- * Anywhere else those two are errors.
+ * lookup() is also available in the conditions and expressions of an
+ * automation rule, where it reads as the system actor (so a parameter table
+ * is readable whoever triggered the rule). currentUser() is not.
+ * Anywhere else those are errors.
  */
 interface ExpressionEvaluatorInterface
 {
     /**
      * @param array<string, mixed> $record The scope record, logical field name => value.
-     * @param array{previous?: array<string, mixed>, target?: array<string, mixed>, created?: array<string, string>, currentUserId?: string, lookup?: \Closure(string, array<string, mixed>): ?string} $context
+     * @param array{previous?: array<string, mixed>, target?: array<string, mixed>, created?: array<string, string>, currentUserId?: string, lookup?: \Closure(string, array<string, mixed>, ?string): mixed} $context
      * @throws \Xplaya\Core\Access\Exception\FormulaException On any failure; never returns a partial or silently null result for a broken expression.
      */
     public function evaluateExpression(string $expression, EntityMeta $meta, array $record, array $context = []): mixed;

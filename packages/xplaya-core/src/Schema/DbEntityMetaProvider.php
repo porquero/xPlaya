@@ -170,6 +170,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $row['datePrecision'] ?? null,
                 $row['defaultExpression'] ?? null,
                 $row['readOnly'] ?? false,
+                $row['actionsTarget'] ?? null,
             );
         }
 

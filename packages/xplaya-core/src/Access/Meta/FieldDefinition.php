@@ -200,6 +200,18 @@ final class FieldDefinition
          * parámetros de arriba.
          */
         public readonly bool $readOnly = false,
+        /**
+         * Convierte un campo Lista en una paleta de botones de acción: su
+         * valor es la lista (separada por comas) de las acciones que ESTE
+         * registro ofrece, tomadas del catálogo del campo, y este es el
+         * nombre del campo donde se guarda la que la persona elige. Quien
+         * elige una acción escribe solo ese campo de respuesta, que solo
+         * acepta una de las acciones ofrecidas y, una vez escrito, ya no
+         * cambia. Es el único campo de botones de una entidad que apunta a
+         * un destino dado. Va al final del constructor por el mismo motivo
+         * que los parámetros de arriba.
+         */
+        public readonly ?string $actionsTarget = null,
     ) {
     }
 }

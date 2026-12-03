@@ -112,12 +112,60 @@ final class AutomationRuleValidatorTest extends AutomationTestCase
         self::assertSame(['actions[0].relation: "noExiste" no es una relación de Venta.'], $issues);
     }
 
-    public function test_a_link_parent_relation_is_refused_because_the_engine_does_not_support_it(): void
+    public function test_a_link_parent_relation_needs_the_entity_it_is_expected_to_point_at(): void
     {
         $issues = $this->issues([], [['type' => 'updateRecord', 'relation' => 'padre', 'set' => [['field' => 'nota', 'value' => 'x']]]]);
 
         self::assertCount(1, $issues);
         self::assertStringContainsString('linkParent', $issues[0]);
+        self::assertStringContainsString('entity', $issues[0]);
+    }
+
+    public function test_a_link_parent_action_is_checked_against_the_entity_it_names(): void
+    {
+        self::assertSame([], $this->issues([], [['type' => 'updateRecord', 'relation' => 'padre', 'entity' => 'Cliente', 'set' => [['field' => 'ultimaCompra', 'value' => 'x']]]]));
+
+        $issues = $this->issues([], [['type' => 'updateRecord', 'relation' => 'padre', 'entity' => 'Cliente', 'set' => [['field' => 'noExiste', 'value' => 'x']]]]);
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('"noExiste" no es un campo de Cliente', $issues[0]);
+    }
+
+    public function test_an_entity_is_only_accepted_next_to_a_link_parent_relation(): void
+    {
+        $issues = $this->issues([], [['type' => 'updateRecord', 'relation' => 'cliente', 'entity' => 'Cliente', 'set' => [['field' => 'ultimaCompra', 'value' => 'x']]]]);
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('linkParent', $issues[0]);
+
+        $issues = $this->issues([], [['type' => 'updateRecord', 'entity' => 'Cliente', 'set' => [['field' => 'nota', 'value' => 'x']]]]);
+        self::assertCount(1, $issues);
+    }
+
+    public function test_a_list_value_is_refused_for_a_field_that_is_not_a_palette(): void
+    {
+        $issues = $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'set' => [['field' => 'name', 'value' => ['a', 'b']]]]]);
+
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('botones de acción', $issues[0]);
+    }
+
+    public function test_unique_while_empty_needs_unique_by_and_a_real_field(): void
+    {
+        $set = [['field' => 'name', 'value' => 'x']];
+
+        self::assertCount(1, $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'uniqueWhileEmpty' => ['respuesta'], 'set' => $set]]));
+        self::assertCount(1, $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['name'], 'uniqueWhileEmpty' => ['noExiste'], 'set' => $set]]));
+        self::assertSame([], $this->issues([], [['type' => 'createRecord', 'entity' => 'Task', 'uniqueBy' => ['name'], 'uniqueWhileEmpty' => ['respuesta'], 'set' => $set]]));
+    }
+
+    public function test_unique_by_must_name_fields_the_action_fills(): void
+    {
+        $set = [['field' => 'estado', 'value' => 'a'], ['field' => 'nota', 'value' => 'b']];
+
+        self::assertSame([], $this->issues([], [['type' => 'createRecord', 'entity' => 'Salida', 'uniqueBy' => ['estado', 'nota'], 'set' => $set]]));
+
+        $issues = $this->issues([], [['type' => 'createRecord', 'entity' => 'Salida', 'uniqueBy' => ['ventaId'], 'set' => $set]]);
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('uniqueBy[0]', $issues[0]);
     }
 
     public function test_fields_are_looked_up_in_the_entity_the_action_reaches_not_in_the_triggering_one(): void

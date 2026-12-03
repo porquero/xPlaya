@@ -122,6 +122,27 @@ final class AutomationRuleValidator
             $this->checkAssignments($action->assignments, $this->entities->get($entity), $scope, $path, $issues);
         }
 
+        $assigned = array_map(static fn (Assignment $a): string => $a->field, $action->assignments);
+        foreach ($action->uniqueBy as $i => $name) {
+            if (!in_array($name, $assigned, true)) {
+                $issues[] = sprintf('%s.uniqueBy[%d]: "%s" tiene que ser uno de los campos que la acción llena en "set".', $path, $i, $name);
+            }
+        }
+
+        if ($action->uniqueWhileEmpty !== [] && $action->uniqueBy === []) {
+            $issues[] = sprintf('%s.uniqueWhileEmpty: solo tiene sentido junto con "uniqueBy".', $path);
+        }
+        if ($this->entities->has($entity)) {
+            $created = $this->entities->get($entity);
+            foreach ($action->uniqueWhileEmpty as $i => $name) {
+                if ($created->fieldByLogicalName($name) === null) {
+                    $issues[] = sprintf('%s.uniqueWhileEmpty[%d]: "%s" no es un campo de %s.', $path, $i, $name, $entity);
+                } elseif (in_array($name, $action->uniqueBy, true)) {
+                    $issues[] = sprintf('%s.uniqueWhileEmpty[%d]: "%s" ya está en "uniqueBy".', $path, $i, $name);
+                }
+            }
+        }
+
         if ($action->alias !== null) {
             if (isset($aliases[$action->alias])) {
                 $issues[] = sprintf('%s.as: el nombre "%s" ya lo usa otra acción.', $path, $action->alias);
@@ -180,6 +201,10 @@ final class AutomationRuleValidator
     private function target(RuleAction $action, EntityMeta $scope, string $path, array &$issues): ?EntityMeta
     {
         if ($action->relation === null) {
+            if ($action->entity !== null) {
+                $issues[] = sprintf('%s.entity: solo se indica junto a una relación de tipo linkParent.', $path);
+            }
+
             return $scope;
         }
 
@@ -191,7 +216,26 @@ final class AutomationRuleValidator
         }
 
         if ($relation->type === RelationType::LinkParent) {
-            $issues[] = sprintf('%s.relation: "%s" es de tipo linkParent, que las reglas todavía no soportan.', $path, $action->relation);
+            // The other end can be any entity, so the rule has to say which one
+            // it means: that is what its fields are checked against, and the
+            // runner skips the action when the record is of another kind.
+            if ($action->entity === null) {
+                $issues[] = sprintf('%s.entity: "%s" es de tipo linkParent y puede apuntar a cualquier entidad; indica cuál con "entity".', $path, $action->relation);
+
+                return null;
+            }
+
+            if (!$this->entities->has($action->entity)) {
+                $issues[] = sprintf('%s.entity: la entidad "%s" no existe.', $path, $action->entity);
+
+                return null;
+            }
+
+            return $this->entities->get($action->entity);
+        }
+
+        if ($action->entity !== null) {
+            $issues[] = sprintf('%s.entity: solo se indica con una relación de tipo linkParent.', $path);
 
             return null;
         }
@@ -217,6 +261,8 @@ final class AutomationRuleValidator
                 $issues[] = sprintf('%s.set[%d].field: "%s" no es un campo de %s.', $path, $i, $assignment->field, $target->name);
             } elseif (!$this->isWritable($field)) {
                 $issues[] = sprintf('%s.set[%d].field: "%s" de %s no se puede modificar desde una regla.', $path, $i, $assignment->field, $target->name);
+            } elseif (is_array($assignment->value) && $field->actionsTarget === null) {
+                $issues[] = sprintf('%s.set[%d].value: una lista solo se puede asignar a un campo de botones de acción, y "%s" de %s no lo es.', $path, $i, $assignment->field, $target->name);
             }
 
             if ($assignment->isFormula) {

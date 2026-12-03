@@ -109,8 +109,83 @@ final class EntityDetailPageController
             'relationTargets' => $this->relationTargets($meta),
             'relationBlocks' => $this->relatedBlocks->build($meta, $type, $id, $actor, $row),
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
-            'hiddenFields' => $this->hiddenByDependency($meta, $row),
+            'hiddenFields' => array_merge($this->hiddenByDependency($meta, $row), $this->actionFieldNames($meta)),
+            'actionPanels' => $this->actionPanels($meta, $row, $editableFields),
         ]));
+    }
+
+    /**
+     * Los campos que el panel de acciones reemplaza: cada campo de botones
+     * y su campo de respuesta. No se pintan como filas del detalle.
+     *
+     * @return array<int, string>
+     */
+    private function actionFieldNames(EntityMeta $meta): array
+    {
+        $names = [];
+        foreach ($meta->fields as $field) {
+            if ($field->actionsTarget !== null) {
+                $names[] = $field->logicalName;
+                $names[] = $field->actionsTarget;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Un panel por campo de botones de acción con acciones ofrecidas en este
+     * registro: los botones mientras no se haya respondido y la persona
+     * pueda escribir el campo de respuesta, o la respuesta dada.
+     *
+     * @param array<string, mixed> $row
+     * @param array<int, string> $editableFields
+     * @return array<int, array{field: string, buttons: array<int, array{value: string, label: string, bg: string, fg: string}>, answer: ?array{label: string, bg: string, fg: string}, canAnswer: bool}>
+     */
+    private function actionPanels(EntityMeta $meta, array $row, array $editableFields): array
+    {
+        $panels = [];
+        foreach ($meta->fields as $palette) {
+            if ($palette->actionsTarget === null) {
+                continue;
+            }
+
+            $offeredRaw = $row[$palette->logicalName] ?? null;
+            if (!is_string($offeredRaw) || $offeredRaw === '') {
+                continue;
+            }
+
+            $offered = explode(',', $offeredRaw);
+            $answerValue = $row[$palette->actionsTarget] ?? null;
+            $answerValue = is_string($answerValue) && $answerValue !== '' ? $answerValue : null;
+
+            $buttons = [];
+            $answer = null;
+            foreach ($palette->enumOptions as $option) {
+                $color = $option->color ?? EnumColor::GRAY;
+                $style = ['bg' => $color, 'fg' => EnumColor::textColorFor($color)];
+
+                if ($answerValue !== null && $option->value === $answerValue) {
+                    $answer = ['label' => $option->label] + $style;
+                }
+                if (in_array($option->value, $offered, true)) {
+                    $buttons[] = ['value' => $option->value, 'label' => $option->label] + $style;
+                }
+            }
+
+            if ($answerValue !== null && $answer === null) {
+                $answer = ['label' => $answerValue, 'bg' => EnumColor::GRAY, 'fg' => EnumColor::textColorFor(EnumColor::GRAY)];
+            }
+
+            $panels[] = [
+                'field' => $palette->logicalName,
+                'buttons' => $buttons,
+                'answer' => $answer,
+                'canAnswer' => $answerValue === null && in_array($palette->actionsTarget, $editableFields, true),
+            ];
+        }
+
+        return $panels;
     }
 
     /**

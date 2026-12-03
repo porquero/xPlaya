@@ -23,10 +23,10 @@ final class ConditionEvaluator
     }
 
     /** @param array<int, RuleCondition> $conditions */
-    public function matches(array $conditions, EntityMeta $meta, RecordChange $change): bool
+    public function matches(array $conditions, EntityMeta $meta, RecordChange $change, ?\Closure $lookup = null): bool
     {
         foreach ($conditions as $condition) {
-            if (!$this->holds($condition, $meta, $change)) {
+            if (!$this->holds($condition, $meta, $change, $lookup)) {
                 return false;
             }
         }
@@ -34,7 +34,7 @@ final class ConditionEvaluator
         return true;
     }
 
-    private function holds(RuleCondition $condition, EntityMeta $meta, RecordChange $change): bool
+    private function holds(RuleCondition $condition, EntityMeta $meta, RecordChange $change, ?\Closure $lookup): bool
     {
         $current = $change->current();
         $previous = $change->previous();
@@ -44,7 +44,7 @@ final class ConditionEvaluator
                 (string) $condition->expression,
                 $meta,
                 $current,
-                ['previous' => $previous, 'target' => $current, 'created' => []],
+                ['previous' => $previous, 'target' => $current, 'created' => []] + ($lookup !== null ? ['lookup' => $lookup] : []),
             );
         }
 

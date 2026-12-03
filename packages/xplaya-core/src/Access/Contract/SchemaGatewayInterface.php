@@ -241,6 +241,13 @@ interface SchemaGatewayInterface
     public function updateFieldEnumSourceEntity(string $id, ?string $sourceEntity): void;
 
     /**
+     * Escribe el campo de respuesta de un campo de botones de acción
+     * (FieldDefinition::$actionsTarget) - metadata pura, nunca toca la
+     * columna física. null lo vuelve un campo Lista común.
+     */
+    public function updateFieldActionsTarget(string $id, ?string $target): void;
+
+    /**
      * ALTER TABLE ... MODIFY COLUMN - restates the column's full
      * definition to change its DEFAULT and/or relax it to NULL. $type is
      * always the field's own existing, immutable type (regla 11) - this

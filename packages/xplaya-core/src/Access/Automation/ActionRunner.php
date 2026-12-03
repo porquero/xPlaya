@@ -68,11 +68,74 @@ final class ActionRunner
         }
 
         $payload = $this->evaluate($action->assignments, $scope, $context);
+
+        $existing = $this->existingMatch($entity, $action->uniqueBy, $action->uniqueWhileEmpty, $payload, $context);
+        if ($existing !== null) {
+            // Silent on purpose: a rule that fires again for the same case is
+            // normal, not an error. Later actions that refer to this one by its
+            // alias keep working, pointing at the record that was already there.
+            if ($action->alias !== null) {
+                $context->created[$action->alias] = $existing;
+            }
+
+            return;
+        }
+
         $id = $this->dataAccess->create($entity, $payload, $context->actor);
 
         if ($action->alias !== null) {
             $context->created[$action->alias] = $id;
         }
+    }
+
+    /**
+     * The id of a record of $entity that counts as the same case as the one
+     * about to be created, or null when there is none.
+     *
+     * It must equal the uniqueBy fields of the payload and, when
+     * $whileEmpty names any, have all of those fields empty: a task that was
+     * already answered stops blocking a new one. A uniqueBy value that is empty
+     * in the payload matches nothing a filter can express, and a guard that
+     * cannot compare must not block the creation, so it returns null.
+     *
+     * @param array<int, string> $uniqueBy
+     * @param array<int, string> $whileEmpty
+     * @param array<string, mixed> $payload
+     */
+    private function existingMatch(string $entity, array $uniqueBy, array $whileEmpty, array $payload, ExecutionContext $context): ?string
+    {
+        if ($uniqueBy === []) {
+            return null;
+        }
+
+        $filters = [];
+        foreach ($uniqueBy as $field) {
+            $value = $payload[$field] ?? null;
+            if ($value === null || $value === '') {
+                return null;
+            }
+
+            $filters[$field] = $value;
+        }
+
+        $offset = 0;
+        do {
+            $page = $this->dataAccess->list($entity, new QueryCriteria(filters: $filters, limit: self::PAGE_SIZE, offset: $offset), $context->actor);
+
+            foreach ($page->rows as $row) {
+                foreach ($whileEmpty as $field) {
+                    if (($row[$field] ?? null) !== null && $row[$field] !== '') {
+                        continue 2;
+                    }
+                }
+
+                return isset($row['id']) ? (string) $row['id'] : null;
+            }
+
+            $offset += self::PAGE_SIZE;
+        } while ($whileEmpty !== [] && $page->rows !== [] && $offset < min($page->total, $this->maxRelatedRecords));
+
+        return null;
     }
 
     private function updateRecord(RuleAction $action, Scope $scope, ExecutionContext $context): void
@@ -107,7 +170,7 @@ final class ActionRunner
 
     private function forEachRelated(RuleAction $action, Scope $scope, ExecutionContext $context): void
     {
-        $related = $this->related($scope, (string) $action->relation, $action->skipIfMissing, $context);
+        $related = $this->related($scope, (string) $action->relation, $action->skipIfMissing, $context, $action->entity);
 
         foreach ($related['rows'] as $row) {
             $record = $row;
@@ -135,7 +198,7 @@ final class ActionRunner
             return [[$scope->entityName, $scope->recordId]];
         }
 
-        $related = $this->related($scope, $action->relation, $action->skipIfMissing, $context);
+        $related = $this->related($scope, $action->relation, $action->skipIfMissing, $context, $action->entity);
 
         return array_map(
             static fn (array $row): array => [$related['entity'], (string) $row['id']],
@@ -148,17 +211,21 @@ final class ActionRunner
      *
      * A BelongsTo relation is read from the scope record's own foreign key
      * (DataAccess::relate() does not handle that direction): the result holds
-     * just the id. Every other kind goes through relate(), page by page.
+     * just the id. A LinkParent relation is read the same way, from the scope
+     * record's parentType and parentId: the action names the entity it expects
+     * ($expectedEntity), and a record that points at any other kind of parent
+     * counts as having none. Every other kind goes through relate(), page by
+     * page.
      *
      * @return array{entity: string, rows: array<int, array<string, mixed>>, idsOnly: bool}
      */
-    private function related(Scope $scope, string $relationName, bool $skipIfMissing, ExecutionContext $context): array
+    private function related(Scope $scope, string $relationName, bool $skipIfMissing, ExecutionContext $context, ?string $expectedEntity = null): array
     {
         $meta = $this->entities->get($scope->entityName);
         $relation = $meta->relation($relationName)
             ?? throw new \LogicException(sprintf('La relación "%s" no existe en "%s".', $relationName, $scope->entityName));
 
-        $toOne = $relation->type === RelationType::BelongsTo || $relation->type === RelationType::HasOne;
+        $toOne = in_array($relation->type, [RelationType::BelongsTo, RelationType::HasOne, RelationType::LinkParent], true);
         $rows = [];
 
         if ($relation->type === RelationType::BelongsTo) {
@@ -167,7 +234,11 @@ final class ActionRunner
                 $rows[] = ['id' => (string) $foreignKey];
             }
         } elseif ($relation->type === RelationType::LinkParent) {
-            throw new \LogicException(sprintf('La relación "%s" es de tipo linkParent, que las reglas todavía no soportan.', $relationName));
+            $parentType = $scope->record['parentType'] ?? null;
+            $parentId = $scope->record['parentId'] ?? null;
+            if ($parentId !== null && $parentId !== '' && $parentType === $expectedEntity) {
+                $rows[] = ['id' => (string) $parentId];
+            }
         } else {
             $offset = 0;
             do {
@@ -203,10 +274,12 @@ final class ActionRunner
             ));
         }
 
+        $isLinkParent = $relation->type === RelationType::LinkParent;
+
         return [
-            'entity' => $relation->targetEntity,
+            'entity' => $isLinkParent ? (string) $expectedEntity : $relation->targetEntity,
             'rows' => $rows,
-            'idsOnly' => $relation->type === RelationType::BelongsTo,
+            'idsOnly' => $relation->type === RelationType::BelongsTo || $isLinkParent,
         ];
     }
 
@@ -222,7 +295,7 @@ final class ActionRunner
         foreach ($assignments as $assignment) {
             $values[$assignment->field] = $assignment->isFormula
                 ? $this->expressions->evaluateExpression((string) $assignment->value, $meta, $scope->record, $context->expressionContext())
-                : $assignment->value;
+                : (is_array($assignment->value) ? implode(',', $assignment->value) : $assignment->value);
         }
 
         return $values;

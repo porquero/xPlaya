@@ -73,10 +73,25 @@ final class EntityFormFields
         $fields = [];
         $belongsToTargetsByFkField = $this->belongsToTargetsByFkField($meta);
 
+        // Un campo de botones de acción y su campo de respuesta no se
+        // editan en el formulario: lo primero lo fija quien crea el registro
+        // (una regla) y lo segundo se escribe con los botones del detalle.
+        $actionFields = [];
+        foreach ($meta->fields as $candidate) {
+            if ($candidate->actionsTarget !== null) {
+                $actionFields[] = $candidate->logicalName;
+                $actionFields[] = $candidate->actionsTarget;
+            }
+        }
+
         foreach ($this->fieldNamesInLayoutOrder($meta) as $logicalName) {
             $field = $meta->fieldByLogicalName($logicalName);
 
             if ($field === null || $field->visibility !== FieldVisibility::Standard) {
+                continue;
+            }
+
+            if (in_array($logicalName, $actionFields, true)) {
                 continue;
             }
 

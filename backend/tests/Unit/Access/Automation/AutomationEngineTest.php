@@ -332,16 +332,6 @@ final class AutomationEngineTest extends AutomationTestCase
         $this->engine->run($this->updated('Venta', 'v1', ['estado' => 'a'], ['estado' => 'b']), AutomationMode::Atomic);
     }
 
-    public function test_a_link_parent_relation_is_not_supported_yet(): void
-    {
-        $this->rules->add(['actions' => [['type' => 'updateRecord', 'relation' => 'padre', 'set' => [['field' => 'a', 'value' => 1]]]]]);
-
-        $this->expectException(AutomationRuleException::class);
-        $this->expectExceptionMessage('linkParent');
-
-        $this->engine->run($this->updated('Venta', 'v1', ['estado' => 'a'], ['estado' => 'b']), AutomationMode::Atomic);
-    }
-
     public function test_a_to_many_relation_is_read_page_by_page_until_every_record_is_processed(): void
     {
         $ids = [];

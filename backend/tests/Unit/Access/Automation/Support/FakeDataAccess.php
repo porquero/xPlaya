@@ -121,7 +121,20 @@ final class FakeDataAccess implements DataAccessInterface, NumericAdjusterInterf
 
     public function list(string $entityType, QueryCriteria $criteria, UserContext $actor): ResultCollection
     {
-        throw new \LogicException('not used by the engine');
+        $matches = [];
+        foreach ($this->rows[$entityType] ?? [] as $row) {
+            foreach ($criteria->filters as $field => $value) {
+                if (($row[$field] ?? null) !== $value) {
+                    continue 2;
+                }
+            }
+            $matches[] = $row;
+        }
+
+        // Newest first, like the real list() does when the entity has createdAt.
+        $matches = array_reverse($matches);
+
+        return new ResultCollection(array_slice($matches, $criteria->offset, $criteria->limit), count($matches));
     }
 
     public function editableFieldNames(string $entityType, string $id, UserContext $actor): array

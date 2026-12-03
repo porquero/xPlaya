@@ -7,10 +7,10 @@ namespace Xplaya\Core\Access\Automation;
 /**
  * One parsed action of a rule. Which properties apply depends on the type:
  *
- *   createRecord   - entity, assignments, alias
- *   updateRecord   - relation (optional), assignments, skipIfMissing
- *   adjustField    - relation (optional), field, by, skipIfMissing
- *   forEachRelated - relation, actions, skipIfMissing
+ *   createRecord   - entity, assignments, alias, uniqueBy and uniqueWhileEmpty (optional)
+ *   updateRecord   - relation (optional), entity (only with a linkParent relation), assignments, skipIfMissing
+ *   adjustField    - relation (optional), entity (only with a linkParent relation), field, by, skipIfMissing
+ *   forEachRelated - relation, entity (only with a linkParent relation), actions, skipIfMissing
  *   reject         - message
  *
  * The parser guarantees that shape; the runner trusts it.
@@ -32,6 +32,10 @@ final class RuleAction
         public readonly bool $skipIfMissing = false,
         public readonly array $actions = [],
         public readonly ?string $message = null,
+        /** @var array<int, string> createRecord only: fields that, equal to an existing record's, make the creation a silent no-op. */
+        public readonly array $uniqueBy = [],
+        /** @var array<int, string> createRecord only: the existing record only counts as a duplicate while all of these fields are still empty. */
+        public readonly array $uniqueWhileEmpty = [],
     ) {
     }
 }
