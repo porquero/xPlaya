@@ -410,11 +410,17 @@ body .page-body a:not(.btn):not(.nav-link):not(.dropdown-item):not(.card-link):n
     --xp-site-bg: var(--tblr-body-bg);
     --xp-site-fg: var(--tblr-body-color);
     --xp-site-muted: var(--tblr-secondary);
+    --xp-site-divider: color-mix(in srgb, var(--tblr-body-color) 10%, transparent);
 }
 .navbar-vertical {
     background: var(--xp-site-bg);
     color: var(--xp-site-fg);
-    border-right: 1px solid var(--tblr-border-color);
+    /* Divisor menú/contenido: Tabler lo dibuja con una sombra interior del
+       color del tema oscuro del <aside>; aquí queda de 1px y pálido, sin
+       borde adicional que lo engrose. */
+    border-right: 0;
+    --tblr-navbar-border-width: 1px;
+    --tblr-navbar-border-color: var(--xp-site-divider);
     --tblr-navbar-color: var(--xp-site-fg);
     --tblr-navbar-hover-color: var(--xp-site-fg);
     --tblr-navbar-active-color: var(--xp-site-fg);
