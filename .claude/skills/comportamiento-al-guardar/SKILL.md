@@ -21,7 +21,7 @@ El núcleo **no despacha eventos de dominio** al crear, editar o borrar. No hay 
 
 Un solo script por entidad. Corre al **crear y al guardar**, antes de escribir, y si falla el guardado completo se aborta (no queda nada a medias).
 
-- Una línea por campo: `campoLógico: expresión`. Se evalúan de arriba abajo y cada una ve el resultado de las anteriores. Las líneas vacías y las que empiezan con `#` se ignoran.
+- Una entrada por campo: `campoLógico: expresión`; la expresión puede seguir en las líneas siguientes mientras haya paréntesis abiertos o la línea no abra un campo nuevo. Se evalúan de arriba abajo y cada una ve el resultado de las anteriores. Las líneas vacías y las que empiezan con `#` se ignoran.
 - Sintaxis: `ExpressionLanguage` de Symfony con un catálogo fijo de funciones: `upper`, `lower`, `trim`, `abs`, `round`, `coalesce`, `now`, `related`, y de texto `left`, `substr`, `word`, `len`, `replace`, `alnum`. Nada de PHP libre, bucles ni E/S.
 - `related("nombreRelación")` lee el registro de una relación `belongsTo` con acceso elevado; el resultado no depende de quién guarda.
 - Se configura en la web: `/admin/schema/entities/{Entidad}/formula` (`ROLE_ADMIN`). No hay comando de consola.

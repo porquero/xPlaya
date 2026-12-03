@@ -113,14 +113,39 @@ final class ComputedFieldTextFunctionsTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('skuCases')]
     public function test_the_customer_sku_formula_builds_the_expected_code(array $record, string $expected): void
     {
-        // A script is one line per field, so the whole formula goes on one line.
-        $script = "sku: coalesce(sku, upper(esServicio"
-            . " ? 'SER-' ~ alnum(left(word(name,1),3)) ~ '-' ~ alnum(word(name,2) != '' ? left(word(name,2),3) : substr(word(name,1),3,3))"
-            . " : alnum(left(word(name,1),3)) ~ '-' ~ alnum(left(marca,3)) ~ '-' ~ alnum(left(seVendePor,3))))";
+        $script = "sku: coalesce(sku, upper(
+"
+            . "  esServicio
+"
+            . "    ? 'SER-' ~ alnum(left(word(name,1),3)) ~ '-' ~ alnum(word(name,2) != '' ? left(word(name,2),3) : substr(word(name,1),3,3))
+"
+            . "    : alnum(left(word(name,1),3)) ~ '-' ~ alnum(left(marca,3)) ~ '-' ~ alnum(left(seVendePor,3))
+"
+            . '))';
         $record += ['marca' => null, 'seVendePor' => null, 'sku' => null];
 
         $this->evaluator->validate($script, $this->metas->get('Item'));
 
         self::assertSame(['sku' => $expected], $this->evaluator->evaluate($script, $this->metas->get('Item'), $record));
+    }
+
+    public function test_an_expression_can_span_lines_and_a_new_field_starts_a_new_entry(): void
+    {
+        $script = "# comment\nsku: coalesce(\n  name,\n  'x'\n)\nseVendePor: marca\n  ~ '-'\n  ~ 'y'\n";
+
+        $this->evaluator->validate($script, $this->metas->get('Item'));
+
+        self::assertSame(
+            ['sku' => 'Ana', 'seVendePor' => 'M-y'],
+            $this->evaluator->evaluate($script, $this->metas->get('Item'), ['name' => 'Ana', 'marca' => 'M']),
+        );
+    }
+
+    public function test_a_text_without_any_field_still_reports_the_missing_colon(): void
+    {
+        $this->expectException(\Xplaya\Core\Access\Exception\FormulaException::class);
+        $this->expectExceptionMessage('falta ":"');
+
+        $this->evaluator->validate('name ~ marca', $this->metas->get('Item'));
     }
 }

@@ -143,7 +143,7 @@ Tres cosas a tener presentes al armar códigos (SKU, iniciales, referencias):
   la persona.
 - **No hay garantía de unicidad**: dos registros pueden obtener el mismo código.
 
-Un script es una línea por campo, así que la fórmula va entera en una línea.
+Una fórmula puede ocupar varias líneas: cada entrada empieza con `campo:` y la expresión continúa en las líneas siguientes mientras haya paréntesis abiertos o la línea no abra un campo nuevo.
 
 ```
 sku: coalesce(sku, upper(alnum(left(word(name,1),3)) ~ '-' ~ alnum(left(marca,3)) ~ '-' ~ alnum(left(seVendePor,3))))

@@ -242,18 +242,20 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
     }
 
     /**
-     * Un script es una línea por campo: "campoLógico: expresión". Líneas
-     * vacías y las que empiezan con "#" se ignoran; todo lo demás tiene
-     * que tener esa forma exacta, y un mismo campo no puede aparecer dos
-     * veces en el mismo script - las dos cosas son errores de guardado
+     * Un script es una lista de entradas "campoLógico: expresión". Cada entrada
+     * empieza en una línea con ese formato; las líneas siguientes continúan la
+     * expresión mientras queden paréntesis sin cerrar o la línea no abra una
+     * entrada nueva, así una expresión larga puede escribirse en varias líneas.
+     * Líneas vacías y las que empiezan con "#" se ignoran; un mismo campo no
+     * puede aparecer dos veces - las dos cosas son errores de guardado
      * (validate()), no silenciosos.
      *
      * @return array<int, array{0: int, 1: string, 2: string}> [línea, campo, expresión]
      */
     private function parseLines(string $script): array
     {
-        $result = [];
-        $seen = [];
+        /** @var list<array{0: int, 1: string, 2: string}> $entries */
+        $entries = [];
 
         foreach (preg_split('/\r\n|\r|\n/', $script) as $index => $rawLine) {
             $lineNumber = $index + 1;
@@ -263,7 +265,15 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
                 continue;
             }
 
-            if (!str_contains($line, ':')) {
+            $last = count($entries) - 1;
+            $startsEntry = preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s*:/', $line) === 1;
+
+            if ($last >= 0 && (!$startsEntry || self::openParentheses($entries[$last][2]) > 0)) {
+                $entries[$last][2] .= "\n" . $line;
+                continue;
+            }
+
+            if (!$startsEntry) {
                 throw new FormulaException(sprintf(
                     'Línea %d: falta ":" - el formato es "campo: expresión".',
                     $lineNumber,
@@ -271,10 +281,13 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
             }
 
             [$fieldName, $expression] = explode(':', $line, 2);
-            $fieldName = trim($fieldName);
-            $expression = trim($expression);
+            $entries[] = [$lineNumber, trim($fieldName), trim($expression)];
+        }
 
-            if ($fieldName === '' || $expression === '') {
+        $result = [];
+        $seen = [];
+        foreach ($entries as [$lineNumber, $fieldName, $expression]) {
+            if ($expression === '') {
                 throw new FormulaException(sprintf('Línea %d: "campo: expresión" incompleta.', $lineNumber));
             }
 
@@ -287,6 +300,32 @@ final class SymfonyFormulaEvaluator implements FormulaEvaluatorInterface, Expres
         }
 
         return $result;
+    }
+
+    /** Parentheses opened and not yet closed, ignoring any inside quoted text. */
+    private static function openParentheses(string $expression): int
+    {
+        $depth = 0;
+        $quote = null;
+        $length = strlen($expression);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $expression[$i];
+            if ($quote !== null) {
+                if ($char === '\\') {
+                    $i++;
+                } elseif ($char === $quote) {
+                    $quote = null;
+                }
+            } elseif ($char === "'" || $char === '"') {
+                $quote = $char;
+            } elseif ($char === '(') {
+                $depth++;
+            } elseif ($char === ')') {
+                $depth--;
+            }
+        }
+
+        return $depth;
     }
 
     /**

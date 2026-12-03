@@ -307,4 +307,4 @@ cualquiera de los dos eventos.
 
 ## Funciones de texto
 
-El catálogo suma `left`, `substr`, `word`, `len`, `replace` y `alnum`, todas de solo lectura y sin acceso a datos; con un valor vacío o un número inválido devuelven texto vacío. Detalle, límites y ejemplos en `docs/manual-formulas.md`. Un script sigue siendo una línea por campo, y una fórmula que arma códigos no garantiza unicidad.
+El catálogo suma `left`, `substr`, `word`, `len`, `replace` y `alnum`, todas de solo lectura y sin acceso a datos; con un valor vacío o un número inválido devuelven texto vacío. Detalle, límites y ejemplos en `docs/manual-formulas.md`. Una expresión puede escribirse en varias líneas (cada entrada empieza con `campo:`), y una fórmula que arma códigos no garantiza unicidad.
