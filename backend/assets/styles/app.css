@@ -631,3 +631,12 @@ html[data-bs-theme="dark"] {
     background-color: color-mix(in srgb, var(--xp-activity) 16%, transparent);
     color: inherit;
 }
+
+/* Asterisco de campo obligatorio: pegado al texto de la etiqueta (la etiqueta
+   ya separa sus elementos con un hueco), un poco más grande para verse. */
+.required-mark {
+    font-weight: 700;
+    font-size: 1.05em;
+    line-height: 1;
+    margin-left: -.15rem;
+}

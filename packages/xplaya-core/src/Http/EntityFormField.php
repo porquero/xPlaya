@@ -36,6 +36,9 @@ final class EntityFormField
      *        field genuinely IS one this actor may set (editable stays true) - locked only hides the
      *        picker UI for this one request, it is not a permission decision. Always false outside
      *        that one flow.
+     * @param bool $required FieldDefinition::$required - the label gets a visible "*" so the user
+     *        knows the field must be filled in. Static rule only; a conditional requirement
+     *        (field dependency) is marked by the browser script instead.
      * @param ?string $helpText (B044) FieldDefinition::$helpText, verbatim - null/empty means no
      *        icon is rendered. Applies to every widget, not just text-like ones.
      */
@@ -50,6 +53,7 @@ final class EntityFormField
         public readonly bool $editable = true,
         public readonly bool $locked = false,
         public readonly ?string $helpText = null,
+        public readonly bool $required = false,
     ) {
     }
 }

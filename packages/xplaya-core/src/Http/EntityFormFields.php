@@ -125,7 +125,7 @@ final class EntityFormFields
                     static fn (array $user): array => ['value' => $user['id'], 'label' => $user['name']],
                     $assignableUsers,
                 );
-                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable, helpText: $field->helpText);
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable, helpText: $field->helpText, required: $field->required);
                 continue;
             }
 
@@ -146,7 +146,7 @@ final class EntityFormFields
                     relationLabel: $relationLabels[$logicalName] ?? null,
                     editable: $editable,
                     locked: in_array($logicalName, $lockedFields, true),
-                    helpText: $field->helpText,
+                    helpText: $field->helpText, required: $field->required,
                 );
                 continue;
             }
@@ -169,7 +169,7 @@ final class EntityFormFields
                         LinkTemplate::Url => 'url',
                     },
                 };
-                $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable, helpText: $field->helpText);
+                $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable, helpText: $field->helpText, required: $field->required);
                 continue;
             }
 
@@ -186,7 +186,7 @@ final class EntityFormFields
             // `match` de abajo que cualquier otro Enum sin catálogo -
             // degradación idéntica a assignedUserId sin candidatos.
             if ($field->type === FieldType::Enum && $field->enumSourceEntity !== null && ($enumSourceOptions[$logicalName] ?? []) !== []) {
-                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $enumSourceOptions[$logicalName], editable: $editable, helpText: $field->helpText);
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $enumSourceOptions[$logicalName], editable: $editable, helpText: $field->helpText, required: $field->required);
                 continue;
             }
 
@@ -205,7 +205,7 @@ final class EntityFormFields
                     static fn (FieldEnumOption $o): array => ['value' => $o->value, 'label' => $o->label],
                     $field->enumOptions,
                 );
-                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable, helpText: $field->helpText);
+                $fields[] = new EntityFormField($logicalName, $label, 'select', $value, $options, editable: $editable, helpText: $field->helpText, required: $field->required);
                 continue;
             }
 
@@ -242,7 +242,7 @@ final class EntityFormFields
                 $value = substr($value, 0, 7);
             }
 
-            $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable, helpText: $field->helpText);
+            $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable, helpText: $field->helpText, required: $field->required);
         }
 
         return $fields;
