@@ -83,13 +83,11 @@
             <div class="card-header"><h3 class="card-title">Condiciones</h3></div>
             <div class="card-body"><div class="row g-3"><div class="col-lg-7">
                 <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="conditions" class="form-control" rows="8" wrap="off" spellcheck="false" autocomplete="off" aria-label="Condiciones en JSON" data-flow="conditions" data-flow-target="flow-conditions" data-flow-delete="del-conditions">{{ form.conditions }}</textarea></div></div>
+                <div class="d-flex flex-wrap align-items-center gap-1 mt-2" data-templates="conditions"><span class="small text-secondary me-1">Insertar plantilla al final:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="equals" title="El campo es igual al valor">equals</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notEquals" title="El campo es distinto del valor">notEquals</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="empty" title="El campo está vacío">empty</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notEmpty" title="El campo no está vacío">notEmpty</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="changed" title="El campo cambió en este guardado">changed</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notChanged" title="El campo no cambió en este guardado">notChanged</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="was" title="El valor anterior del campo era este">was</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="wasNot" title="El valor anterior del campo no era este">wasNot</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="formula" title="Se cumple una expresión">formula</button></div>
                 <small class="form-hint d-block mt-2">
-                    Lista JSON; todas deben cumplirse (puede ir vacía: <code>[]</code>).
-                    Ejemplo: <code>{"field": "estado", "operator": "equals", "value": "Aprobado"}</code>.
-                    Operadores: equals, notEquals, empty, notEmpty, changed, notChanged, was, wasNot, y
-                    <code>{"operator": "formula", "expression": "total &gt; 1000"}</code>.
+                    Todas las condiciones deben cumplirse; la lista puede ir vacía (<code>[]</code>).
                     Para que algo ocurra una sola vez al pasar a un estado, combina <code>equals</code> con <code>changed</code>.
-                    En el editor, <kbd>Tab</kbd> indenta y <kbd>Shift</kbd>+<kbd>Tab</kbd> quita indentación; para salir del campo con el teclado pulsa <kbd>Esc</kbd> y luego <kbd>Tab</kbd>.
+                    Atajos del editor: <kbd>Tab</kbd> indenta, <kbd>Shift</kbd>+<kbd>Tab</kbd> quita indentación y <kbd>Esc</kbd> y luego <kbd>Tab</kbd> sale del campo.
                 </small>
                 </div><div class="col-lg-5"><div class="d-flex align-items-center justify-content-between mb-2"><div class="flow-title mb-0">Vista del flujo</div><button type="button" id="del-conditions" class="btn btn-sm btn-outline-danger" disabled>Eliminar elemento</button></div><div class="form-hint small mb-2">Haz clic en un elemento para seleccionarlo.</div><div id="flow-conditions" class="flow" aria-live="polite"></div></div></div>
             </div>
@@ -99,15 +97,14 @@
             <div class="card-header"><h3 class="card-title">Acciones</h3></div>
             <div class="card-body"><div class="row g-3"><div class="col-lg-7">
                 <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="actions" class="form-control" rows="16" wrap="off" spellcheck="false" autocomplete="off" aria-label="Acciones en JSON" data-flow="actions" data-flow-target="flow-actions" data-flow-delete="del-actions">{{ form.actions }}</textarea></div></div>
+                <div class="mt-2"><div class="small text-secondary mb-1">Insertar plantilla al final:</div>
+                  <div class="d-flex flex-wrap align-items-center gap-1" data-templates="actions"><span class="small text-secondary me-1" style="min-width: 11rem;">Este registro u otra entidad:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="createRecord" title="Inserta al final: crea un registro de otra entidad">createRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="updateRecord" title="Asigna campos de este registro o de una relación">updateRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="adjustField" title="Suma o resta a un campo numérico">adjustField</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="addComment" title="Agrega un comentario al historial">addComment</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="reject" title="Rechaza el guardado con un mensaje">reject</button></div>
+                  <div class="d-flex flex-wrap align-items-center gap-1 mt-1" data-templates="actions"><span class="small text-secondary me-1" style="min-width: 11rem;">Registros relacionados:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="forEachRelated" title="Repite acciones por cada registro de una relación">forEachRelated</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="updateRecord (relacionado)" title="Asigna campos de los registros de una relación">updateRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="adjustField (relacionado)" title="Suma o resta a un campo numérico de un registro relacionado">adjustField</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="addComment (relacionado)" title="Agrega un comentario al historial de un registro relacionado">addComment</button></div>
+                </div>
                 <small class="form-hint d-block mt-2">
-                    Lista JSON, en orden, al menos una. Tipos: <code>createRecord</code> (crea un registro),
-                    <code>updateRecord</code> (asigna campos, en este registro o en los de una relación),
-                    <code>adjustField</code> (suma o resta a un campo numérico, <code>"by": "-cantidad"</code>) y
-                    <code>forEachRelated</code> (repite acciones por cada registro de una relación) 
-                    <code>addComment</code> (agrega un comentario al historial: <code>{"type": "addComment", "text": "..."}</code> o con <code>"formula"</code>; admite <code>relation</code>) y
-                    <code>reject</code> (rechaza el guardado con un mensaje: <code>{"type": "reject", "message": "..."}</code>; en una regla atómica, ponla antes de las acciones que escriben).
-                    Cada asignación lleva <code>"value"</code> (literal) o <code>"formula"</code> (expresión), nunca las dos.
+                    Se ejecutan en orden; debe haber al menos una. Cada asignación lleva <code>"value"</code> (literal) o <code>"formula"</code> (expresión), nunca las dos.
                     En las fórmulas, <code>previous('campo')</code> es el valor antes de este guardado.
+                    En una regla atómica, pon <code>reject</code> antes de las acciones que escriben.
                 </small>
                 </div><div class="col-lg-5"><div class="d-flex align-items-center justify-content-between mb-2"><div class="flow-title mb-0">Vista del flujo</div><button type="button" id="del-actions" class="btn btn-sm btn-outline-danger" disabled>Eliminar elemento</button></div><div class="form-hint small mb-2">Haz clic en un elemento para seleccionarlo.</div><div id="flow-actions" class="flow" aria-live="polite"></div></div></div>
             </div>
@@ -398,6 +395,76 @@
                 refresh();
             }
             document.querySelectorAll('textarea[data-flow]').forEach(setup);
+            var TEMPLATES = {
+                equals: '{\n  "field": "campo",\n  "operator": "equals",\n  "value": "valor"\n}',
+                notEquals: '{\n  "field": "campo",\n  "operator": "notEquals",\n  "value": "valor"\n}',
+                empty: '{\n  "field": "campo",\n  "operator": "empty"\n}',
+                notEmpty: '{\n  "field": "campo",\n  "operator": "notEmpty"\n}',
+                changed: '{\n  "field": "campo",\n  "operator": "changed"\n}',
+                notChanged: '{\n  "field": "campo",\n  "operator": "notChanged"\n}',
+                was: '{\n  "field": "campo",\n  "operator": "was",\n  "value": "valor"\n}',
+                wasNot: '{\n  "field": "campo",\n  "operator": "wasNot",\n  "value": "valor"\n}',
+                formula: '{\n  "operator": "formula",\n  "expression": "campo > 0"\n}',
+                'updateRecord (relacionado)': '{\n  "type": "updateRecord",\n  "relation": "relacion",\n  "set": [\n    { "field": "campo", "value": "valor" }\n  ]\n}',
+                'adjustField (relacionado)': '{\n  "type": "adjustField",\n  "relation": "relacion",\n  "field": "campo",\n  "by": "cantidad"\n}',
+                'addComment (relacionado)': '{\n  "type": "addComment",\n  "relation": "relacion",\n  "text": "Texto del comentario"\n}',
+                createRecord: '{\n  "type": "createRecord",\n  "entity": "Entidad",\n  "set": [\n    { "field": "campo", "value": "valor" }\n  ]\n}',
+                updateRecord: '{\n  "type": "updateRecord",\n  "set": [\n    { "field": "campo", "value": "valor" }\n  ]\n}',
+                adjustField: '{\n  "type": "adjustField",\n  "field": "campo",\n  "by": "cantidad"\n}',
+                forEachRelated: '{\n  "type": "forEachRelated",\n  "relation": "relacion",\n  "actions": [\n    {\n      "type": "updateRecord",\n      "set": [\n        { "field": "campo", "value": "valor" }\n      ]\n    }\n  ]\n}',
+                addComment: '{\n  "type": "addComment",\n  "text": "Texto del comentario"\n}',
+                reject: '{\n  "type": "reject",\n  "message": "Mensaje para el usuario"\n}'
+            };
+            function copyText(text) {
+                if (navigator.clipboard && window.isSecureContext) { return navigator.clipboard.writeText(text); }
+                return new Promise(function (resolve, reject) {
+                    var area = document.createElement('textarea');
+                    area.value = text; area.style.position = 'fixed'; area.style.opacity = '0';
+                    document.body.appendChild(area); area.select();
+                    var ok = false;
+                    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+                    document.body.removeChild(area);
+                    return ok ? resolve() : reject();
+                });
+            }
+            // Inserta la plantilla como último elemento de la lista del editor; si el texto no es una lista, la copia.
+            function insertTemplate(area, template) {
+                var text = area.value, close = text.lastIndexOf(']');
+                var indented = template.split('\n').map(function (l) { return '  ' + l; }).join('\n');
+                var from, to, piece;
+                if (text.trim() === '') {
+                    from = 0; to = text.length; piece = '[\n' + indented + '\n]';
+                } else if (close < 0) {
+                    return false;
+                } else {
+                    var head = text.slice(0, close).replace(/\s+$/, '');
+                    from = head.length; to = close + 1;
+                    var comma = head.charAt(head.length - 1) === '[' ? '' : ',';
+                    piece = comma + '\n' + indented + '\n]';
+                }
+                area.focus();
+                area.setSelectionRange(from, to);
+                var done = false;
+                try { done = document.execCommand('insertText', false, piece); } catch (e) { done = false; }
+                if (!done) { area.value = text.slice(0, from) + piece + text.slice(to); area.dispatchEvent(new Event('input')); }
+                var start = from + piece.indexOf(indented);
+                area.setSelectionRange(start, start + indented.length);
+                area.scrollTop = area.scrollHeight;
+                return true;
+            }
+            document.querySelectorAll('button[data-template]').forEach(function (button) {
+                var name = button.dataset.template;
+                var label = button.textContent;
+                var area = document.querySelector('textarea[data-flow="' + button.parentNode.dataset.templates + '"]');
+                button.addEventListener('click', function () {
+                    if (area && insertTemplate(area, TEMPLATES[name])) {
+                        button.textContent = 'Insertado';
+                    } else {
+                        copyText(TEMPLATES[name]).then(function () { button.textContent = 'Copiado'; }, function () { button.textContent = 'No se pudo copiar'; });
+                    }
+                    setTimeout(function () { button.textContent = label; }, 1500);
+                });
+            });
         })();
     </script>
 {% endblock %}

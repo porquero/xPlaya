@@ -24,7 +24,7 @@
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">1. Instrucción</h3></div>
             <div class="card-body">
-                <textarea class="form-control" id="instruction-text" rows="4" maxlength="4000"
+                <textarea class="form-control" id="instruction-text" rows="9" maxlength="4000"
                           placeholder="Ej.: sistema de inventario con productos, proveedores y movimientos de stock"></textarea>
                 <div class="d-flex align-items-center gap-3 mt-2">
                     <button type="button" id="btn-generate" class="btn btn-primary">Generar plan con IA</button>
@@ -32,6 +32,7 @@
                         <span class="spinner-border spinner-border-sm text-primary d-none" id="generate-spinner" aria-hidden="true"></span>
                         <span id="generate-status-text"></span>
                     </span>
+                    <span class="ms-auto text-muted small" id="instruction-count" aria-live="polite"></span>
                 </div>
                 <small class="text-muted d-block mt-1" id="ai-provider">IA: {{ aiProvider }}</small>
                 <div id="generate-alert" class="mt-2"></div>
@@ -53,7 +54,7 @@
                 </div>
                 <div class="row g-3">
                     <div class="col-lg-7">
-                        <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea id="plan-text" class="form-control" rows="22" wrap="off" spellcheck="false" autocomplete="off" aria-label="Plan en JSON"
+                        <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea id="plan-text" class="form-control" rows="32" wrap="off" spellcheck="false" autocomplete="off" aria-label="Plan en JSON"
                                   placeholder='{ "version": 1, "resumen": "…", "operaciones": [ … ], "supuestos": [], "noSoportado": [] }'></textarea></div></div>
                         <small class="form-hint d-block mt-1">Tab indenta, Mayús+Tab quita la indentación. Para salir del cuadro con el teclado, pulsa Esc y luego Tab.</small>
                     </div>
@@ -163,7 +164,7 @@
         .flow-k-rule     { border-left-color: #f76707; }
         .flow-k-layout   { border-left-color: #667382; }
         .flow-k-module   { border-left-color: #74b816; }
-        #plan-flow { max-height: 34rem; overflow: auto; padding-right: .25rem; }
+        #plan-flow { max-height: 42rem; overflow: auto; padding-right: .25rem; }
         #plan-flow .flow-node { cursor: pointer; }
         #plan-flow .flow-node:hover { background: rgba(128,128,128,.08); }
         #plan-flow .flow-node.flow-selected { box-shadow: 0 0 0 2px var(--xp-action, #c9440b); }
@@ -208,6 +209,16 @@
             var btnNew = document.getElementById('btn-new');
             var instruction = document.getElementById('instruction-text');
             var btnGenerate = document.getElementById('btn-generate');
+            var instructionCount = document.getElementById('instruction-count');
+            var instructionMax = parseInt(instruction.getAttribute('maxlength'), 10) || 4000;
+            function updateInstructionCount() {
+                var length = instruction.value.length;
+                instructionCount.textContent = length + ' / ' + instructionMax + ' caracteres';
+                instructionCount.classList.toggle('text-danger', length >= instructionMax);
+                instructionCount.classList.toggle('text-muted', length < instructionMax);
+            }
+            instruction.addEventListener('input', updateInstructionCount);
+            updateInstructionCount();
             var generateSpinner = document.getElementById('generate-spinner');
             var generateStatus = document.getElementById('generate-status-text');
             var generateAlert = document.getElementById('generate-alert');
@@ -354,7 +365,19 @@
                 box.appendChild(list);
             }
 
+            // Terminado un plan no queda nada pendiente: la siguiente instrucción o edición del plan empieza uno nuevo.
+            function leaveDone() {
+                post(urls.reset, {});
+                stepRun.classList.add('d-none');
+                clear(runAlert);
+                lastState = null;
+                setMode('edit');
+            }
+
             function scheduleValidate() {
+                if (mode === 'done') {
+                    leaveDone();
+                }
                 if (mode !== 'edit') {
                     return;
                 }
@@ -411,14 +434,14 @@
                 planFlow.parentNode.parentNode.classList.toggle('flow-locked', next !== 'edit');
                 if (next !== 'edit' && typeof selectOp === 'function') { selectOp(null); }
                 var editing = next === 'edit' || next === 'stopped';
-                planText.readOnly = !editing;
+                planText.readOnly = !(editing || next === 'done');
                 btnValidate.disabled = next !== 'edit';
-                btnGenerate.disabled = next !== 'edit';
-                instruction.readOnly = next !== 'edit';
+                btnGenerate.disabled = next !== 'edit' && next !== 'done';
+                instruction.readOnly = next !== 'edit' && next !== 'done';
                 btnAccept.classList.toggle('d-none', next !== 'edit');
                 btnResume.classList.toggle('d-none', next !== 'stopped');
                 btnRetry.classList.toggle('d-none', next !== 'stopped');
-                btnNew.classList.toggle('d-none', next === 'edit' || next === 'running');
+                btnNew.classList.toggle('d-none', next !== 'stopped');
                 acceptHint.classList.toggle('d-none', next !== 'edit');
                 btnResume.disabled = false;
                 btnRetry.disabled = false;
@@ -437,7 +460,7 @@
 
             function finished(state) {
                 setMode('done');
-                showAlert(runAlert, 'success', 'Plan ejecutado: ' + state.done + ' operación(es) aplicadas. Recarga la página para ver las entidades nuevas en el menú.');
+                showAlert(runAlert, 'success', 'Plan ejecutado: ' + state.done + ' operación(es) aplicadas. Recarga la página para ver las entidades nuevas en el menú. Si necesitas algo más, escribe otra instrucción arriba.');
             }
 
             function runLoop() {
@@ -483,7 +506,11 @@
                     showAlert(generateAlert, 'warning', 'Escribe qué necesitas que configure el sistema.');
                     return;
                 }
-                if (planText.value.trim() !== '' && !window.confirm('Esto reemplaza el plan que tienes en el paso 2. ¿Continuar?')) {
+                var wasDone = mode === 'done';
+                if (wasDone) {
+                    leaveDone();
+                }
+                if (!wasDone && planText.value.trim() !== '' && !window.confirm('Esto reemplaza el plan que tienes en el paso 2. ¿Continuar?')) {
                     return;
                 }
 
