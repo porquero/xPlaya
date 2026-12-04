@@ -4,6 +4,9 @@
 
 {% block page_title %}{{ label(type ~ '.plural', type) }}{% endblock %}
 
+{#- Botones y acciones masivas quedan fijos arriba al desplazar una lista larga. #}
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
 {% block page_actions %}
     {#- B003: antes este link se mostraba siempre, aun sin permiso de
        Crear - recien se enteraba al enviar el formulario. #}
