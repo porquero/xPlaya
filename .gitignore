@@ -18,6 +18,7 @@
 /backend/.phpunit.cache/
 /backend/.php-cs-fixer.cache
 /backend/.deptrac.cache
+/.deptrac.cache
 
 # SO / editores
 .DS_Store
