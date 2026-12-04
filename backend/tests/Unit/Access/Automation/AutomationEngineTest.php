@@ -6,6 +6,7 @@ namespace Xplaya\Tests\Unit\Access\Automation;
 
 use Xplaya\Core\Access\Automation\AutomationMode;
 use Xplaya\Core\Access\Automation\RecordChange;
+use Xplaya\Core\Access\Automation\RuleRejectedException;
 use Xplaya\Core\Access\Automation\RuleResult;
 use Xplaya\Core\Access\Exception\AutomationRuleException;
 use Xplaya\Tests\Unit\Access\Automation\Support\AutomationTestCase;
@@ -420,6 +421,48 @@ final class AutomationEngineTest extends AutomationTestCase
             self::assertSame('La regla automática "Rebaja stock" falló en el paso 2: boom', $e->getMessage());
             self::assertInstanceOf(\RuntimeException::class, $e->getPrevious());
         }
+    }
+
+    /** A rule started by another rule's write refuses the save: the refusal is not blamed on the first rule. */
+    public function test_a_nested_rules_refusal_keeps_its_own_rule_and_message(): void
+    {
+        $this->seedSale();
+        $this->data->onWrite = static function (): void {
+            throw new AutomationRuleException('rule-b', 'Venta creada sin turno', 1, 'No hay turno abierto.', new RuleRejectedException('No hay turno abierto.'));
+        };
+        $this->rules->add([
+            'name' => 'Asigna correlativo',
+            'actions' => [
+                ['type' => 'updateRecord', 'relation' => 'cliente', 'set' => [['field' => 'ultimaCompra', 'value' => 'x']]],
+                ['type' => 'createRecord', 'entity' => 'Salida', 'set' => []],
+            ],
+        ]);
+
+        try {
+            $this->engine->run($this->payTheSale(), AutomationMode::Atomic);
+            self::fail('the nested refusal must escape');
+        } catch (AutomationRuleException $e) {
+            self::assertSame('rule-b', $e->ruleId);
+            self::assertSame('Venta creada sin turno', $e->ruleName);
+            self::assertSame('No hay turno abierto.', $e->getMessage());
+        }
+    }
+
+    public function test_an_eventual_log_names_the_nested_rule_that_refused(): void
+    {
+        $this->seedSale();
+        $this->data->onWrite = static function (): void {
+            throw new AutomationRuleException('rule-b', 'Venta creada sin turno', 1, 'No hay turno abierto.', new RuleRejectedException('No hay turno abierto.'));
+        };
+        $this->rules->add([
+            'name' => 'Asigna correlativo', 'executionMode' => 'eventual',
+            'actions' => [['type' => 'createRecord', 'entity' => 'Salida', 'set' => []]],
+        ]);
+
+        $results = $this->engine->run($this->payTheSale(), AutomationMode::Eventual);
+
+        self::assertSame('La regla "Venta creada sin turno" rechazó el guardado: No hay turno abierto.', $results[0]->error);
+        self::assertSame($results[0]->error, $this->runs->runs['run-1']['errorMessage']);
     }
 
     public function test_an_eventual_failure_is_logged_and_the_next_rule_still_runs(): void

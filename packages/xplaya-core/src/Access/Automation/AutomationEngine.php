@@ -131,12 +131,20 @@ final class AutomationEngine implements AutomationEngineInterface
             return $this->execute($rule, $runId, $change, $mode, $actor, 0, $step);
         } catch (\Throwable $e) {
             if ($mode === AutomationMode::Atomic) {
+                // A failure that already names its own rule came from a rule
+                // started by one of this rule's writes: it keeps its own rule
+                // and message, instead of being blamed on this one.
+                if ($e instanceof AutomationRuleException) {
+                    throw $e;
+                }
+
                 throw new AutomationRuleException($ruleId, $ruleName, $step, $e->getMessage(), $e);
             }
 
-            $this->logFailure($runId, $row, $change, $mode, $step, $e);
+            $message = $this->describe($e);
+            $this->logFailure($runId, $row, $change, $mode, $step, $message);
 
-            return RuleResult::failed($ruleId, $ruleName, $step, $e->getMessage());
+            return RuleResult::failed($ruleId, $ruleName, $step, $message);
         } finally {
             unset($this->active[$activeKey]);
         }
@@ -208,12 +216,28 @@ final class AutomationEngine implements AutomationEngineInterface
 
             return $this->execute($rule, $runId, $change, AutomationMode::Eventual, $this->systemActor->actor(), $from, $step);
         } catch (\Throwable $e) {
-            $this->runs->markFailed($runId, $step, $e->getMessage());
+            $message = $this->describe($e);
+            $this->runs->markFailed($runId, $step, $message);
 
-            return RuleResult::failed((string) $row['id'], (string) $row['name'], $step, $e->getMessage());
+            return RuleResult::failed((string) $row['id'], (string) $row['name'], $step, $message);
         } finally {
             unset($this->active[$activeKey]);
         }
+    }
+
+    /**
+     * What the run log says about a failure. A refusal on purpose by ANOTHER
+     * rule (one this rule's writes started) carries only its message, so the
+     * log names the rule that refused; otherwise the message would read as if
+     * this rule had said it.
+     */
+    private function describe(\Throwable $error): string
+    {
+        if ($error instanceof AutomationRuleException && $error->getPrevious() instanceof RuleRejectedException) {
+            return sprintf('La regla "%s" rechazó el guardado: %s', $error->ruleName, $error->getMessage());
+        }
+
+        return $error->getMessage();
     }
 
     /**
@@ -224,7 +248,7 @@ final class AutomationEngine implements AutomationEngineInterface
      *
      * @param array<string, mixed> $row
      */
-    private function logFailure(?string $runId, array $row, RecordChange $change, AutomationMode $mode, int $step, \Throwable $error): void
+    private function logFailure(?string $runId, array $row, RecordChange $change, AutomationMode $mode, int $step, string $message): void
     {
         try {
             if ($runId === null) {
@@ -234,7 +258,7 @@ final class AutomationEngine implements AutomationEngineInterface
                 }
             }
 
-            $this->runs->markFailed($runId, $step, $error->getMessage());
+            $this->runs->markFailed($runId, $step, $message);
         } catch (\Throwable) {
             // See above.
         }
