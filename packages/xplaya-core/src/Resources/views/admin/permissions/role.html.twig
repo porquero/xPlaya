@@ -26,10 +26,19 @@
        (meta.supportsOwnScope/supportsTeamScope) - lo contrario sería dejar
        elegir una configuración que ScopeResolver ya ignora en silencio. #}
     <div class="card mb-3">
-        <div class="card-header"><h3 class="card-title">Matriz de permisos por entidad</h3></div>
+        <div class="card-header d-flex flex-wrap gap-3 align-items-center">
+            <h3 class="card-title me-auto">Matriz de permisos por entidad</h3>
+            <div class="perm-legend small text-secondary d-flex flex-wrap gap-3" aria-label="Leyenda de colores">
+                <span><i class="perm-dot" data-level="all"></i> Todos</span>
+                <span><i class="perm-dot" data-level="team"></i> Equipo</span>
+                <span><i class="perm-dot" data-level="own"></i> Propios</span>
+                <span><i class="perm-dot" data-level="no"></i> No</span>
+                <span><i class="perm-dot perm-dot-changed"></i> Cambio sin guardar</span>
+            </div>
+        </div>
         <form method="post" action="{{ path('xplaya_admin_permissions_role_matrix_save', { role: role.id }) }}">
             <div class="table-responsive">
-                <table class="table table-vcenter card-table">
+                <table class="table table-vcenter card-table perm-matrix">
                     <thead>
                         <tr>
                             <th>Entidad</th>
@@ -45,7 +54,7 @@
                                 <td><strong>{{ entityName }}</strong></td>
                                 {% for action in actions %}
                                     <td>
-                                        <select name="access[{{ entityName }}][{{ action.value }}]" class="form-select form-select-sm">
+                                        <select name="access[{{ entityName }}][{{ action.value }}]" class="form-select form-select-sm perm-select" data-level="{{ entry.levels[action.value].value }}" data-initial="{{ entry.levels[action.value].value }}">
                                             {% for level in accessLevels %}
                                                 {% if level.value == 'no' or level.value == 'all' or (level.value == 'own' and entry.meta.supportsOwnScope) or (level.value == 'team' and entry.meta.supportsTeamScope) %}
                                                     <option value="{{ level.value }}" {% if entry.levels[action.value].value == level.value %}selected{% endif %}>{{ accessLevelLabels[level.value] }}</option>
@@ -65,6 +74,7 @@
             <div class="card-footer d-flex">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_permissions_role_matrix') }}">
                 <button type="submit" class="btn btn-primary">Guardar matriz</button>
+                <span class="text-secondary ms-3 align-self-center small" id="perm-changes" hidden></span>
             </div>
         </form>
     </div>
@@ -114,4 +124,39 @@
             </div>
         </form>
     </div>
+    <style>
+        .perm-matrix tbody tr:hover > td { background: var(--tblr-bg-surface-secondary, rgba(128,128,128,.08)); }
+        .perm-select { font-weight: 500; border-left-width: 4px; }
+        .perm-select[data-level="no"]   { color: var(--tblr-secondary-color, #6c7a91); border-left-color: rgba(128,128,128,.35); font-weight: 400; }
+        .perm-select[data-level="all"]  { background-color: rgba(47,179,68,.16);  border-left-color: #2fb344; }
+        .perm-select[data-level="team"] { background-color: rgba(66,153,225,.16); border-left-color: #4299e1; }
+        .perm-select[data-level="own"]  { background-color: rgba(247,103,7,.16);  border-left-color: #f76707; }
+        .perm-select.perm-changed { box-shadow: 0 0 0 2px var(--xp-action, #c9440b); }
+        .perm-dot { display: inline-block; width: .75rem; height: .75rem; border-radius: 50%; vertical-align: -.1rem; margin-right: .25rem; background: rgba(128,128,128,.35); }
+        .perm-dot[data-level="all"]  { background: #2fb344; }
+        .perm-dot[data-level="team"] { background: #4299e1; }
+        .perm-dot[data-level="own"]  { background: #f76707; }
+        .perm-dot-changed { background: transparent; box-shadow: 0 0 0 2px var(--xp-action, #c9440b); }
+    </style>
+    <script>
+        (function () {
+            var selects = document.querySelectorAll('.perm-select');
+            var counter = document.getElementById('perm-changes');
+            function refresh() {
+                var changed = 0;
+                selects.forEach(function (select) {
+                    select.dataset.level = select.value;
+                    var differs = select.value !== select.dataset.initial;
+                    select.classList.toggle('perm-changed', differs);
+                    if (differs) { changed++; }
+                });
+                if (counter) {
+                    counter.hidden = changed === 0;
+                    counter.textContent = changed === 1 ? '1 cambio sin guardar' : changed + ' cambios sin guardar';
+                }
+            }
+            selects.forEach(function (select) { select.addEventListener('change', refresh); });
+            refresh();
+        })();
+    </script>
 {% endblock %}
