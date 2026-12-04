@@ -81,22 +81,24 @@
 
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Condiciones</h3></div>
-            <div class="card-body">
-                <textarea name="conditions" class="form-control font-monospace" rows="8" spellcheck="false" aria-label="Condiciones en JSON">{{ form.conditions }}</textarea>
+            <div class="card-body"><div class="row g-3"><div class="col-lg-7">
+                <div class="json-editor"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="conditions" class="form-control" rows="8" wrap="off" spellcheck="false" autocomplete="off" aria-label="Condiciones en JSON" data-flow="conditions" data-flow-target="flow-conditions">{{ form.conditions }}</textarea></div>
                 <small class="form-hint d-block mt-2">
                     Lista JSON; todas deben cumplirse (puede ir vacía: <code>[]</code>).
                     Ejemplo: <code>{"field": "estado", "operator": "equals", "value": "Aprobado"}</code>.
                     Operadores: equals, notEquals, empty, notEmpty, changed, notChanged, was, wasNot, y
                     <code>{"operator": "formula", "expression": "total &gt; 1000"}</code>.
                     Para que algo ocurra una sola vez al pasar a un estado, combina <code>equals</code> con <code>changed</code>.
+                    En el editor, <kbd>Tab</kbd> indenta y <kbd>Shift</kbd>+<kbd>Tab</kbd> quita indentación; para salir del campo con el teclado pulsa <kbd>Esc</kbd> y luego <kbd>Tab</kbd>.
                 </small>
+                </div><div class="col-lg-5"><div class="flow-title">Vista del flujo</div><div id="flow-conditions" class="flow" aria-live="polite"></div></div></div>
             </div>
         </div>
 
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Acciones</h3></div>
-            <div class="card-body">
-                <textarea name="actions" class="form-control font-monospace" rows="16" spellcheck="false" aria-label="Acciones en JSON">{{ form.actions }}</textarea>
+            <div class="card-body"><div class="row g-3"><div class="col-lg-7">
+                <div class="json-editor"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="actions" class="form-control" rows="16" wrap="off" spellcheck="false" autocomplete="off" aria-label="Acciones en JSON" data-flow="actions" data-flow-target="flow-actions">{{ form.actions }}</textarea></div>
                 <small class="form-hint d-block mt-2">
                     Lista JSON, en orden, al menos una. Tipos: <code>createRecord</code> (crea un registro),
                     <code>updateRecord</code> (asigna campos, en este registro o en los de una relación),
@@ -107,8 +109,215 @@
                     Cada asignación lleva <code>"value"</code> (literal) o <code>"formula"</code> (expresión), nunca las dos.
                     En las fórmulas, <code>previous('campo')</code> es el valor antes de este guardado.
                 </small>
+                </div><div class="col-lg-5"><div class="flow-title">Vista del flujo</div><div id="flow-actions" class="flow" aria-live="polite"></div></div></div>
             </div>
         </div>
 
     </form>
+    <style>
+        .json-editor { position: relative; display: block; background: var(--tblr-bg-forms, var(--bs-body-bg)); border-radius: var(--tblr-border-radius, .375rem); }
+        .json-editor pre, .json-editor textarea {
+            font-family: var(--tblr-font-monospace, monospace); font-size: .8125rem; line-height: 1.5; tab-size: 2;
+            white-space: pre; overflow-wrap: normal; word-break: normal; margin: 0;
+        }
+        .json-editor pre { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-color: transparent; background: transparent; resize: none; }
+        .json-editor textarea { position: relative; display: block; width: 100%; background: transparent; color: transparent; caret-color: var(--tblr-body-color, currentColor); overflow: auto; resize: vertical; }
+        .json-editor .j-key { color: #206bc4; font-weight: 600; }
+        .json-editor .j-str { color: #2fb344; }
+        .json-editor .j-num { color: #d6336c; }
+        .json-editor .j-kw { color: #f76707; }
+        .json-editor .j-pun { color: #667382; }
+
+        .flow-title { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tblr-secondary-color, #667382); margin-bottom: .5rem; }
+        .flow { display: flex; flex-direction: column; align-items: stretch; }
+        .flow-node { border: 1px solid var(--tblr-border-color); border-left-width: 4px; border-radius: .5rem; padding: .5rem .75rem; background: var(--tblr-bg-surface, transparent); font-size: .8125rem; }
+        .flow-head { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+        .flow-num { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; background: rgba(128,128,128,.2); }
+        .flow-body { margin-top: .25rem; color: var(--tblr-secondary-color, #667382); }
+        .flow-body code { color: inherit; background: rgba(128,128,128,.14); padding: 0 .25rem; border-radius: .25rem; }
+        .flow-badge { font-size: .6875rem; font-weight: 400; padding: 0 .4rem; border-radius: 1rem; background: rgba(128,128,128,.2); }
+        .flow-arrow { align-self: center; display: flex; flex-direction: column; align-items: center; color: var(--tblr-secondary-color, #667382); font-size: .75rem; line-height: 1; }
+        .flow-arrow::before { content: ""; width: 2px; height: .6rem; background: currentColor; opacity: .5; }
+        .flow-arrow::after { content: ""; border: .35rem solid transparent; border-top-color: currentColor; border-bottom: 0; opacity: .7; }
+        .flow-arrow span { padding: 0 .4rem; border-radius: 1rem; background: rgba(128,128,128,.2); margin: .1rem 0; }
+        .flow-inner { margin: .5rem 0 .1rem; padding-left: .75rem; border-left: 2px dashed var(--tblr-border-color); }
+        .flow-empty { padding: .5rem .75rem; border: 1px dashed var(--tblr-border-color); border-radius: .5rem; color: var(--tblr-secondary-color, #667382); font-size: .8125rem; }
+        .flow-error { padding: .5rem .75rem; border-radius: .5rem; background: rgba(214,57,57,.12); color: #d63939; font-size: .8125rem; }
+        .flow-k-cond   { border-left-color: #4299e1; }
+        .flow-k-create { border-left-color: #2fb344; }
+        .flow-k-update { border-left-color: #f76707; }
+        .flow-k-adjust { border-left-color: #ae3ec9; }
+        .flow-k-each   { border-left-color: #667382; }
+        .flow-k-comment{ border-left-color: #74b816; }
+        .flow-k-reject { border-left-color: #d63939; }
+    </style>
+    <script>
+        (function () {
+            var OPS = { equals: 'es igual a', notEquals: 'es distinto de', empty: 'está vacío', notEmpty: 'no está vacío', changed: 'cambió', notChanged: 'no cambió', was: 'antes era', wasNot: 'antes no era', formula: 'cumple la fórmula' };
+
+            function el(tag, cls, text) {
+                var node = document.createElement(tag);
+                if (cls) { node.className = cls; }
+                if (text !== undefined) { node.textContent = text; }
+                return node;
+            }
+            function code(text) { return el('code', null, text); }
+            function show(v) { return typeof v === 'string' ? '"' + v + '"' : JSON.stringify(v); }
+            function line(parts) {
+                var div = el('div');
+                parts.forEach(function (p) { div.appendChild(typeof p === 'string' ? document.createTextNode(p) : p); });
+                return div;
+            }
+            function arrow(label) {
+                var a = el('div', 'flow-arrow');
+                if (label) { a.appendChild(el('span', null, label)); }
+                return a;
+            }
+            function node(kind, title, num, badge) {
+                var box = el('div', 'flow-node flow-k-' + kind);
+                var head = el('div', 'flow-head');
+                if (num !== null) { head.appendChild(el('span', 'flow-num', String(num))); }
+                head.appendChild(el('span', null, title));
+                if (badge) { head.appendChild(el('span', 'flow-badge', badge)); }
+                box.appendChild(head);
+                return box;
+            }
+            function body(box) { var b = el('div', 'flow-body'); box.appendChild(b); return b; }
+            function sets(b, list) {
+                (Array.isArray(list) ? list : []).forEach(function (a) {
+                    if (!a || typeof a !== 'object') { return; }
+                    b.appendChild(line([code(String(a.field)), ' = ', 'formula' in a ? line(['ƒ ', code(String(a.formula))]) : code(show(a.value))]));
+                });
+            }
+            function target(a) { return a.relation ? 'de la relación ' + a.relation : 'de este registro'; }
+
+            function condition(c, i) {
+                var op = OPS[c.operator] || String(c.operator);
+                var box = node('cond', c.operator === 'formula' ? 'Fórmula' : String(c.field || ''), null);
+                var b = body(box);
+                if (c.operator === 'formula') { b.appendChild(line(['Se cumple ', code(String(c.expression))])); }
+                else {
+                    var parts = [op];
+                    if ('value' in c && ['empty', 'notEmpty', 'changed', 'notChanged'].indexOf(c.operator) < 0) { parts.push(' ', code(show(c.value))); }
+                    b.appendChild(line(parts));
+                }
+                return box;
+            }
+
+            function action(a, n) {
+                var type = a && a.type, box, b, badge = a && a.ifMissing === 'skip' ? 'omitir si falta' : null;
+                if (type === 'createRecord') {
+                    box = node('create', 'Crear ' + a.entity, n, badge); b = body(box); sets(b, a.set);
+                    if (a.as) { b.appendChild(line(['Guardar como ', code(a.as)])); }
+                    if (a.uniqueBy) { b.appendChild(line(['Evita duplicados por ', code([].concat(a.uniqueBy).join(', '))])); }
+                    if (a.uniqueWhileEmpty) { b.appendChild(line(['Evita duplicados mientras esté vacío ', code([].concat(a.uniqueWhileEmpty).join(', '))])); }
+                } else if (type === 'updateRecord') {
+                    box = node('update', 'Actualizar ' + target(a), n, badge); b = body(box); sets(b, a.set);
+                } else if (type === 'adjustField') {
+                    var by = String(a.by), neg = by.charAt(0) === '-';
+                    box = node('adjust', (neg ? 'Restar de ' : 'Sumar a ') + a.field, n, badge); b = body(box);
+                    b.appendChild(line([code(String(a.field)), neg ? ' − ' : ' + ', code(neg ? by.slice(1) : by), ' ', target(a)]));
+                } else if (type === 'forEachRelated') {
+                    box = node('each', 'Por cada registro de ' + a.relation, n, badge);
+                    var inner = el('div', 'flow-inner');
+                    inner.appendChild(sequence(a.actions, action, null));
+                    box.appendChild(inner);
+                } else if (type === 'addComment') {
+                    box = node('comment', 'Comentar en el historial ' + target(a), n, badge); b = body(box);
+                    b.appendChild('formula' in a ? line(['ƒ ', code(String(a.formula))]) : line([code(show(a.text))]));
+                } else if (type === 'reject') {
+                    box = node('reject', 'Rechazar el guardado', n); b = body(box); b.appendChild(line([code(show(a.message))]));
+                } else {
+                    box = node('each', 'Acción desconocida: ' + String(type), n);
+                }
+                return box;
+            }
+
+            function sequence(list, build, joiner) {
+                var wrap = el('div', 'flow');
+                list.forEach(function (item, i) {
+                    if (i > 0) { wrap.appendChild(arrow(joiner)); }
+                    wrap.appendChild(build(item || {}, i + 1));
+                });
+                return wrap;
+            }
+
+            function renderFlow(area, kind, out) {
+                out.textContent = '';
+                var data;
+                try { data = JSON.parse(area.value.trim() === '' ? '[]' : area.value); }
+                catch (e) { out.appendChild(el('div', 'flow-error', 'El JSON no es válido todavía: ' + e.message)); return; }
+                if (!Array.isArray(data)) { out.appendChild(el('div', 'flow-error', 'Debe ser una lista (entre corchetes).')); return; }
+                if (data.length === 0) {
+                    out.appendChild(el('div', 'flow-empty', kind === 'conditions' ? 'Sin condiciones: la regla corre siempre.' : 'Sin acciones.'));
+                    return;
+                }
+                out.appendChild(kind === 'conditions' ? sequence(data, function (c) { return condition(c); }, 'y') : sequence(data, action, null));
+            }
+
+            var token = /("(?:[^"\\\n]|\\.)*")(\s*:)?|(-?\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b)|\b(true|false|null)\b|([{}\[\],:])/g;
+            function escapeHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+            function highlight(text) {
+                var html = '', last = 0, m;
+                token.lastIndex = 0;
+                while ((m = token.exec(text)) !== null) {
+                    html += escapeHtml(text.slice(last, m.index));
+                    var cls = m[1] !== undefined ? (m[2] ? 'j-key' : 'j-str') : m[3] !== undefined ? 'j-num' : m[4] !== undefined ? 'j-kw' : 'j-pun';
+                    html += '<span class="' + cls + '">' + escapeHtml(m[1] !== undefined ? m[1] : m[0]) + '</span>' + (m[2] ? escapeHtml(m[2]) : '');
+                    last = m.index + m[0].length;
+                }
+                return html + escapeHtml(text.slice(last)) + '\n';
+            }
+
+            var INDENT = '  ';
+            function setup(area) {
+                var pre = area.parentNode.querySelector('.json-hl');
+                var out = document.getElementById(area.dataset.flowTarget);
+                var escaped = false;
+                function sync() { pre.scrollTop = area.scrollTop; pre.scrollLeft = area.scrollLeft; }
+                function refresh() { pre.innerHTML = highlight(area.value); sync(); renderFlow(area, area.dataset.flow, out); }
+                function edit(text, selStart, selEnd) {
+                    area.value = text; area.setSelectionRange(selStart, selEnd); refresh();
+                }
+
+                area.addEventListener('input', refresh);
+                area.addEventListener('scroll', sync);
+                area.addEventListener('blur', function () { escaped = false; });
+                area.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') { escaped = true; return; }
+                    var v = area.value, a = area.selectionStart, b = area.selectionEnd;
+                    if (e.key === 'Tab') {
+                        if (escaped) { escaped = false; return; }
+                        e.preventDefault();
+                        var multi = v.slice(a, b).indexOf('\n') >= 0;
+                        if (!e.shiftKey && !multi) { edit(v.slice(0, a) + INDENT + v.slice(b), a + INDENT.length, a + INDENT.length); return; }
+                        var start = v.lastIndexOf('\n', a - 1) + 1;
+                        var lines = v.slice(start, b).split('\n'), delta0 = 0, total = 0;
+                        lines = lines.map(function (l, i) {
+                            var nl;
+                            if (e.shiftKey) { var rm = l.indexOf(INDENT) === 0 ? INDENT.length : (l.charAt(0) === ' ' ? 1 : 0); nl = l.slice(rm); total -= rm; if (i === 0) { delta0 = -rm; } }
+                            else { nl = INDENT + l; total += INDENT.length; if (i === 0) { delta0 = INDENT.length; } }
+                            return nl;
+                        });
+                        edit(v.slice(0, start) + lines.join('\n') + v.slice(b), Math.max(start, a + delta0), b + total);
+                    } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                        e.preventDefault();
+                        var ls = v.lastIndexOf('\n', a - 1) + 1;
+                        var indent = /^[ \t]*/.exec(v.slice(ls, a))[0];
+                        var before = v.slice(0, a).replace(/[ \t]+$/, ''), prev = before.charAt(before.length - 1), next = v.charAt(b);
+                        var extra = (prev === '{' || prev === '[') ? INDENT : '';
+                        var ins = '\n' + indent + extra;
+                        if (extra && (next === '}' || next === ']')) {
+                            var pos = a + ins.length;
+                            edit(v.slice(0, a) + ins + '\n' + indent + v.slice(b), pos, pos);
+                        } else {
+                            edit(v.slice(0, a) + ins + v.slice(b), a + ins.length, a + ins.length);
+                        }
+                    }
+                });
+                refresh();
+            }
+            document.querySelectorAll('textarea[data-flow]').forEach(setup);
+        })();
+    </script>
 {% endblock %}
