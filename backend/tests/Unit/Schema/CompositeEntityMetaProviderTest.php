@@ -344,6 +344,45 @@ final class CompositeEntityMetaProviderTest extends TestCase
     }
 
     /**
+     * Un campo extra con el nombre de un campo que el código ya declara lo
+     * REEMPLAZA en su misma posición (así un Enum nativo de código pasa a
+     * ser administrable): no queda duplicado ni se mueve en los layouts.
+     */
+    public function test_an_extra_field_with_a_code_field_name_replaces_it_in_place(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            $this->dbProvider($this->fakeGateway(
+                [['id' => 'ent-1', 'name' => 'Task', 'tableName' => 'task', 'supportsOwnScope' => true, 'supportsTeamScope' => true]],
+                ['ent-1' => [
+                    ['logicalName' => 'status', 'column' => 'status', 'type' => 'enum', 'nullable' => false, 'isPersonalData' => false],
+                ]],
+            )),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $this->fakeListLayouts(),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
+            $this->fakeCache(),
+        );
+
+        $before = (new EntityRegistry([new TaskDefinition()]))->get('Task');
+        $task = $composite->get('Task');
+
+        $names = array_map(static fn ($f) => $f->logicalName, $task->fields);
+        self::assertSame(1, count(array_keys($names, 'status', true)), 'status no queda duplicado');
+        self::assertSame(
+            array_search('status', array_map(static fn ($f) => $f->logicalName, $before->fields), true),
+            array_search('status', $names, true),
+            'status conserva su posición',
+        );
+        self::assertSame($before->layout->listFields, $task->layout->listFields, 'los layouts no cambian');
+        self::assertSame($before->layout->detailFields, $task->layout->detailFields);
+    }
+
+    /**
      * Mismo escenario que arriba (una entidad de código con extraFields
      * fusionados vía enableCustomization()), pero con un ancho de columna
      * ya configurado en layout/list - withExtraFields() es uno de los

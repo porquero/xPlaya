@@ -267,7 +267,7 @@ CREATE TABLE xplaya_task (
     id               VARCHAR(24)  NOT NULL,
     name             VARCHAR(200) NOT NULL,
     description      TEXT NULL,
-    status           ENUM('not_started','in_progress','completed','deferred') NOT NULL DEFAULT 'not_started',
+    status           VARCHAR(100) NOT NULL DEFAULT 'not_started',
     date_end         DATETIME NULL,
     -- Generic polymorphic attachment - matches EspoCRM's Task.parent field
     -- exactly (type=linkParent, columns parentType/parentId, confirmed
@@ -641,7 +641,10 @@ INSERT INTO xplaya_field_definition
 VALUES
     ('fd-task-case-code',      'ed-task', 'caseCode', 'case_code',      'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        NOW(), NOW(), 0),
     ('fd-task-actions',  'ed-task', 'actions',  'actions',  'enum',   NULL, 1, NULL, 0, NULL, 0, 1, 0, 'response', DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
-    ('fd-task-response', 'ed-task', 'response', 'response', 'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0);
+    ('fd-task-response', 'ed-task', 'response', 'response', 'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
+    -- status: el campo del codigo (TaskDefinition) se reemplaza por esta fila,
+    -- asi que su lista de valores se administra desde "Valores".
+    ('fd-task-status',   'ed-task', 'status',   'status',   'enum',   NULL, 0, 'not_started', 0, NULL, 0, 1, 0, NULL, NOW(), NOW(), 0);
 
 INSERT INTO xplaya_field_enum_value
     (id, field_definition_id, value, label, color, sort_order, created_at, modified_at, deleted)
@@ -649,7 +652,11 @@ VALUES
     ('fev-task-approve',   'fd-task-actions', 'approve',   'Aprobar',   '#2fb344', 1, NOW(), NOW(), 0),
     ('fev-task-reject',  'fd-task-actions', 'reject',  'Rechazar',  '#d63939', 2, NOW(), NOW(), 0),
     ('fev-task-acknowledge',  'fd-task-actions', 'acknowledge',  'Enterado',  '#4299e1', 3, NOW(), NOW(), 0),
-    ('fev-task-execute',  'fd-task-actions', 'execute',  'Ejecutar',  '#f59f00', 4, NOW(), NOW(), 0);
+    ('fev-task-execute',  'fd-task-actions', 'execute',  'Ejecutar',  '#f59f00', 4, NOW(), NOW(), 0),
+    ('fev-task-st-not-started', 'fd-task-status', 'not_started', 'Sin iniciar', '#667382', 1, NOW(), NOW(), 0),
+    ('fev-task-st-in-progress', 'fd-task-status', 'in_progress', 'En curso',    '#4299e1', 2, NOW(), NOW(), 0),
+    ('fev-task-st-completed',   'fd-task-status', 'completed',   'Completada',  '#2fb344', 3, NOW(), NOW(), 0),
+    ('fev-task-st-deferred',    'fd-task-status', 'deferred',    'Pospuesta',   '#f59f00', 4, NOW(), NOW(), 0);
 
 -- ------------------------------------------------------------
 -- 5d. MONEDA - catalogo de monedas (B036)

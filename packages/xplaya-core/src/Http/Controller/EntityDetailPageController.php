@@ -96,6 +96,7 @@ final class EntityDetailPageController
         // auditInfo() (que ya lo necesitaba para canEditAssignment) en vez
         // de que ese metodo repita la misma llamada a DataAccess.
         $editableFields = $this->dataAccess->editableFieldNames($type, $id, $actor);
+        $parentLinks = $this->parentLinks($meta, $row, $actor);
 
         return new Response($this->twig->render('@XplayaCore/entity/detail.html.twig', [
             'type' => $type,
@@ -114,9 +115,14 @@ final class EntityDetailPageController
             'numberFields' => NumberFields::of($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
             'relationTargets' => $this->relationTargets($meta),
+            'parentLinks' => $parentLinks,
             'relationBlocks' => $this->relatedBlocks->build($meta, $type, $id, $actor, $row),
             'dateDisplayValues' => $this->dateDisplayValues($meta, [$row]),
-            'hiddenFields' => array_merge($this->hiddenByDependency($meta, $row), $this->actionFieldNames($meta)),
+            'hiddenFields' => array_merge(
+                $this->hiddenByDependency($meta, $row),
+                $this->actionFieldNames($meta),
+                array_column($parentLinks, 'typeField'),
+            ),
             'actionPanels' => $this->actionPanels($meta, $row, $editableFields),
             'activity' => $this->activityFeed->build($meta, $type, $id, $row, $actor, $activity),
         ]));
@@ -414,6 +420,53 @@ final class EntityDetailPageController
         }
 
         return $labels;
+    }
+
+    /**
+     * The polymorphic parent of the record (a "link parent" relation, stored
+     * as a type column plus an id column) as ONE linkable field: id column
+     * => the parent's type, id and label, so the page shows "Padre" with a
+     * link instead of two raw columns. Only when the person can read that
+     * parent; otherwise the raw columns stay as they are.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, array{typeField: string, type: string, id: string, label: string}>
+     */
+    private function parentLinks(EntityMeta $meta, array $row, UserContext $actor): array
+    {
+        $links = [];
+
+        foreach ($meta->relations as $relation) {
+            if ($relation->type !== RelationType::LinkParent) {
+                continue;
+            }
+
+            $typeField = $relation->name . 'Type';
+            $idField = $relation->name . 'Id';
+            $parentType = (string) ($row[$typeField] ?? '');
+            $parentId = (string) ($row[$idField] ?? '');
+            if ($parentType === '' || $parentId === '' || !$this->entities->has($parentType)) {
+                continue;
+            }
+
+            try {
+                $parentRow = $this->dataAccess->find($parentType, $parentId, $actor);
+            } catch (AccessException) {
+                continue;
+            }
+            if ($parentRow === null) {
+                continue;
+            }
+
+            $links[$idField] = [
+                'typeField' => $typeField,
+                'type' => $parentType,
+                'id' => $parentId,
+                'label' => RecordLabel::of($this->entities->get($parentType), $parentRow, $parentId),
+            ];
+        }
+
+        return $links;
     }
 
     /**

@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Tests\Integration;
+
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
+use Xplaya\Core\Http\Controller\EntityDetailPageController;
+use Xplaya\Core\Security\Human\XplayaUser;
+
+final class TaskParentLinkTest extends KernelTestCase
+{
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+        $this->connection = $container->get('test.xplaya.connection');
+
+        $database = dirname(__DIR__, 3) . '/database';
+        foreach (['schema.sql', 'seed_demo.sql'] as $file) {
+            $sql = file_get_contents($database . '/' . $file);
+            self::assertIsString($sql);
+            if ($file === 'schema.sql') {
+                foreach ($this->connection->fetchFirstColumn('SHOW TABLES') as $table) {
+                    $this->connection->executeStatement("DROP TABLE IF EXISTS `{$table}`");
+                }
+            }
+            $sql = preg_replace('/--.*$/m', '', $sql) ?? '';
+            foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+                $this->connection->executeStatement($statement);
+            }
+        }
+
+        $user = new XplayaUser('user-camila', 'Camila', 'camila@example.com', null, ['role-admin'], [], true);
+        $container->get(TokenStorageInterface::class)->setToken(new UsernamePasswordToken($user, 'main', $user->getRoles()));
+    }
+
+    private function detail(string $id): string
+    {
+        $request = Request::create('/entities/Task/' . $id, 'GET');
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        self::getContainer()->get('request_stack')->push($request);
+
+        return (string) self::getContainer()->get(EntityDetailPageController::class)('Task', $id)->getContent();
+    }
+
+    public function test_the_detail_shows_the_parent_as_one_link_instead_of_two_raw_columns(): void
+    {
+        $this->connection->executeStatement("INSERT INTO xplaya_account (id, name, created_at, modified_at, deleted) VALUES ('acc-link', 'Cuenta enlazada', NOW(), NOW(), 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_task (id, name, status, parent_type, parent_id, created_at, modified_at, deleted) VALUES ('t-link', 'Llamar', 'not_started', 'Account', 'acc-link', NOW(), NOW(), 0)");
+
+        $html = $this->detail('t-link');
+
+        self::assertStringContainsString('datagrid-title">Padre', $html);
+        self::assertStringContainsString('/entities/Account/acc-link', $html);
+        self::assertStringContainsString('Cuenta enlazada', $html);
+        self::assertStringNotContainsString('Parent type', $html);
+        self::assertStringNotContainsString('acc-link</div>', $html, 'el id crudo no se muestra');
+    }
+
+    public function test_a_task_without_parent_keeps_showing_no_parent_field(): void
+    {
+        $this->connection->executeStatement("INSERT INTO xplaya_task (id, name, status, created_at, modified_at, deleted) VALUES ('t-free', 'Suelta', 'not_started', NOW(), NOW(), 0)");
+
+        self::assertStringNotContainsString('link-parent-never', $this->detail('t-free'));
+        self::assertStringNotContainsString('/entities/Account/', $this->detail('t-free'));
+    }
+}

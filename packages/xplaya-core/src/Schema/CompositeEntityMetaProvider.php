@@ -416,14 +416,29 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             return $meta;
         }
 
-        $extraNames = array_map(static fn (FieldDefinition $f): string => $f->logicalName, $extraFields);
+        // An extra field that has the name of a field the code already
+        // declares REPLACES it, in the same position: that is how a code
+        // field (a native ENUM column, say) becomes administrable without
+        // moving in the layouts or appearing twice. Only the really new
+        // ones are appended.
+        $extraByName = [];
+        foreach ($extraFields as $extra) {
+            $extraByName[$extra->logicalName] = $extra;
+        }
+        $fields = [];
+        foreach ($meta->fields as $field) {
+            $fields[] = $extraByName[$field->logicalName] ?? $field;
+            unset($extraByName[$field->logicalName]);
+        }
+        $fields = [...$fields, ...array_values($extraByName)];
+        $extraNames = array_keys($extraByName);
 
         return new EntityMeta(
             $meta->name,
             $meta->table,
             $meta->supportsOwnScope,
             $meta->supportsTeamScope,
-            [...$meta->fields, ...$extraFields],
+            $fields,
             $meta->relations,
             new Layout(
                 listFields: [...$meta->layout->listFields, ...$extraNames],
