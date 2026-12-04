@@ -95,33 +95,16 @@
             <i class="ti ti-plus"></i>
             Agregar campo
         </a>
-        <form method="post" action="{{ path('xplaya_admin_schema_toggle_customizable', { entity: meta.name }) }}" class="d-inline">
-            {% if not isCustomizable %}<input type="hidden" name="enable" value="1">{% endif %}
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_toggle_customizable') }}">
-            <button type="submit" class="btn {{ isCustomizable ? 'btn-outline-danger' : 'btn-outline-success' }}">
-                {{ isCustomizable ? 'Deshabilitar personalización' : 'Rehabilitar personalización' }}
-            </button>
-        </form>
-        {#- (B039) Gateado a "not isCodeDefined": para una entidad de código
-           (incluso personalizada), esta fila de entity_definition no
-           tiene ningún efecto sobre el EntityMeta real - ver el docblock
-           de SchemaSynchronizer::setEditableByDefault(). Mostrar el
-           toggle ahí sería un botón que no hace nada visible. #}
-        {% if not isCodeDefined %}
-            <form method="post" action="{{ path('xplaya_admin_schema_toggle_editable_by_default', { entity: meta.name }) }}" class="d-inline">
-                {% if not editableByDefault %}<input type="hidden" name="enable" value="1">{% endif %}
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_toggle_editable_by_default') }}">
-                <button type="submit" class="btn {{ editableByDefault ? 'btn-outline-warning' : 'btn-outline-secondary' }}">
-                    {{ editableByDefault ? 'Quitar edición por defecto' : 'Hacer editable por defecto' }}
-                </button>
-            </form>
-        {% endif %}
     {% else %}
         <button type="button" class="btn btn-primary" disabled title="Habilita la personalización primero">
             <i class="ti ti-plus"></i>
             Agregar campo
         </button>
     {% endif %}
+    <a href="{{ path('xplaya_admin_schema_entity_options', { entity: meta.name }) }}" class="btn btn-outline-secondary">
+        <i class="ti ti-adjustments"></i>
+        Opciones
+    </a>
     {% if deletable|default(false) %}
         {# Solo para una entidad creada de una con createEntity() -
            el controlador ya rechaza esto para una de EntityRegistry, esto

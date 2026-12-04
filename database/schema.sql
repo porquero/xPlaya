@@ -326,6 +326,12 @@ CREATE TABLE xplaya_entity_definition (
     -- edit_by_default, solo rige para una entidad del Entity Manager: una
     -- entidad de codigo decide con EntityDefinition::recordsHistory().
     records_history       TINYINT(1)   NOT NULL DEFAULT 1,
+    -- Solo para una entidad de codigo (Account, Task, Role...): lo que el
+    -- administrador eligio en "Opciones" para pisar lo que dice la clase.
+    -- NULL = seguir a la clase. Una entidad del Entity Manager no los usa:
+    -- ahi mandan edit_by_default y records_history de arriba.
+    edit_by_default_override   TINYINT(1) NULL,
+    records_history_override   TINYINT(1) NULL,
     is_ready              TINYINT(1)   NOT NULL DEFAULT 0,
     created_at            DATETIME     NOT NULL,
     modified_at           DATETIME     NOT NULL,

@@ -125,6 +125,26 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
         return [];
     }
 
+    /**
+     * What the administrator chose in "Opciones" for an entity DEFINED IN
+     * CODE; null in each key means "follow the class".
+     *
+     * @return array{editableByDefault: ?bool, recordsHistory: ?bool}
+     */
+    public function findOverridesFor(string $name): array
+    {
+        foreach ($this->gateway->findReadyEntities() as $entity) {
+            if ($entity['name'] === $name) {
+                return [
+                    'editableByDefault' => $entity['editableByDefaultOverride'] ?? null,
+                    'recordsHistory' => $entity['recordsHistoryOverride'] ?? null,
+                ];
+            }
+        }
+
+        return ['editableByDefault' => null, 'recordsHistory' => null];
+    }
+
     /** @return array<int, FieldDefinition> */
     private function businessFields(string $entityDefinitionId): array
     {

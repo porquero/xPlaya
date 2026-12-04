@@ -21,6 +21,8 @@ use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\FieldDependency;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\Layout;
 use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
@@ -132,7 +134,10 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 // EntityMeta) is discarded here on purpose - only the extra
                 // fields the customization row actually added matter; the
                 // code entity already has its own system fields.
-                $metaByName[$name] = $this->withExtraFields($metaByName[$name], $name);
+                $metaByName[$name] = $this->withOptionOverrides(
+                    $this->withExtraFields($this->withScope($metaByName[$name], $meta->supportsOwnScope, $meta->supportsTeamScope), $name),
+                    $name,
+                );
 
                 continue;
             }
@@ -406,6 +411,77 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             editableByDefault: $meta->editableByDefault,
             recordsHistory: $meta->recordsHistory,
             fieldDependencies: $dependencies,
+        );
+    }
+
+    /**
+     * The scope the administrator chose in "Opciones" for an entity defined
+     * in code ($own/$team come from its row). When it turns a scope ON that
+     * the class does not declare, the pieces that scope needs are added: the
+     * assigned user field, and the teams relation. Turning one off only flips
+     * the flag - the class's own fields and relations stay.
+     */
+    private function withScope(EntityMeta $meta, bool $own, bool $team): EntityMeta
+    {
+        if ($own === $meta->supportsOwnScope && $team === $meta->supportsTeamScope) {
+            return $meta;
+        }
+
+        $fields = $meta->fields;
+        if ($own && $meta->fieldByLogicalName('assignedUserId') === null) {
+            $fields[] = new FieldDefinition('assignedUserId', 'assigned_user_id', FieldType::Id, FieldVisibility::Standard);
+        }
+
+        $relations = $meta->relations;
+        if ($team && $meta->relation('teams') === null) {
+            $relations[] = new RelationDefinition('teams', RelationType::ManyToMany, 'Team', viaTable: $this->naming->physical('entity_team'));
+        }
+
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $own,
+            $team,
+            $fields,
+            $relations,
+            $meta->layout,
+            $meta->formula,
+            $meta->detailLayout,
+            searchFields: $meta->searchFields,
+            smallDetailLayout: $meta->smallDetailLayout,
+            editableByDefault: $meta->editableByDefault,
+            recordsHistory: $meta->recordsHistory,
+            fieldDependencies: $meta->fieldDependencies,
+        );
+    }
+
+    /**
+     * What the administrator chose in "Opciones" for an entity defined in
+     * code wins over what its class says; an option left alone keeps
+     * following the class.
+     */
+    private function withOptionOverrides(EntityMeta $meta, string $name): EntityMeta
+    {
+        $overrides = $this->dbDefinitions->findOverridesFor($name);
+        if ($overrides['editableByDefault'] === null && $overrides['recordsHistory'] === null) {
+            return $meta;
+        }
+
+        return new EntityMeta(
+            $meta->name,
+            $meta->table,
+            $meta->supportsOwnScope,
+            $meta->supportsTeamScope,
+            $meta->fields,
+            $meta->relations,
+            $meta->layout,
+            $meta->formula,
+            $meta->detailLayout,
+            searchFields: $meta->searchFields,
+            smallDetailLayout: $meta->smallDetailLayout,
+            editableByDefault: $overrides['editableByDefault'] ?? $meta->editableByDefault,
+            recordsHistory: $overrides['recordsHistory'] ?? $meta->recordsHistory,
+            fieldDependencies: $meta->fieldDependencies,
         );
     }
 

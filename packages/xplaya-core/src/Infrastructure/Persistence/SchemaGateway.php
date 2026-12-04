@@ -41,7 +41,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyEntities(): array
     {
         $stmt = $this->pdo->query(
-            "SELECT id, name, table_name, supports_own_scope, supports_team_scope, edit_by_default, records_history
+            "SELECT id, name, table_name, supports_own_scope, supports_team_scope, edit_by_default, records_history, edit_by_default_override, records_history_override
              FROM {$this->naming->physical('entity_definition')}
              WHERE is_ready = 1 AND deleted = 0"
         );
@@ -56,6 +56,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'supportsTeamScope' => (bool) $row['supports_team_scope'],
                 'editableByDefault' => (bool) $row['edit_by_default'],
                 'recordsHistory' => (bool) $row['records_history'],
+                'editableByDefaultOverride' => $row['edit_by_default_override'] === null ? null : (bool) $row['edit_by_default_override'],
+                'recordsHistoryOverride' => $row['records_history_override'] === null ? null : (bool) $row['records_history_override'],
             ];
         }
 
@@ -216,6 +218,30 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
              WHERE id = :id"
         );
         $stmt->execute(['id' => $entityDefinitionId, 'recordsHistory' => $recordsHistory ? 1 : 0]);
+    }
+
+    public function setEntityCodeOverrides(string $entityDefinitionId, ?bool $editableByDefault, ?bool $recordsHistory): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('entity_definition')}
+             SET edit_by_default_override = :editable, records_history_override = :history, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute([
+            'id' => $entityDefinitionId,
+            'editable' => $editableByDefault === null ? null : ($editableByDefault ? 1 : 0),
+            'history' => $recordsHistory === null ? null : ($recordsHistory ? 1 : 0),
+        ]);
+    }
+
+    public function setEntityScope(string $entityDefinitionId, bool $supportsOwnScope, bool $supportsTeamScope): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('entity_definition')}
+             SET supports_own_scope = :own, supports_team_scope = :team, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $entityDefinitionId, 'own' => $supportsOwnScope ? 1 : 0, 'team' => $supportsTeamScope ? 1 : 0]);
     }
 
     public function deleteEntityDefinition(string $id): void

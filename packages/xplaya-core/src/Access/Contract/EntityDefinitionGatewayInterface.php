@@ -28,6 +28,8 @@ interface EntityDefinitionGatewayInterface
      *     supportsTeamScope: bool,
      *     editableByDefault: bool,
      *     recordsHistory: bool,
+     *     editableByDefaultOverride?: ?bool,
+     *     recordsHistoryOverride?: ?bool,
      * }>
      */
     public function findReadyEntities(): array;

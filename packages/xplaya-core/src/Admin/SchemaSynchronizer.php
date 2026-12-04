@@ -340,6 +340,67 @@ final class SchemaSynchronizer
     }
 
     /**
+     * The options of an entity DEFINED IN CODE (Task, Role, Label...): whether
+     * fields can be added, whether the list goes straight to editing and
+     * whether the activity history is kept. What the class says is the
+     * default; a choice that matches it is not stored, so the entity keeps
+     * following the class, and a different one is stored as an exception.
+     * An entity that has never been opened gets its row now (the exceptions
+     * need somewhere to live).
+     */
+    public function setSystemEntityOptions(string $name, bool $customizable, bool $editableByDefault, bool $recordsHistory): void
+    {
+        if (!$this->isCodeDefined($name)) {
+            throw new \LogicException(sprintf('"%s" no está definida en código.', $name));
+        }
+
+        if ($this->schema->findEntityDefinitionByName($name) === null) {
+            $this->enableCustomization($name);
+        }
+
+        $entity = $this->schema->findEntityDefinitionByName($name)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $name));
+        $code = $this->codeEntities->get($name);
+
+        $this->schema->setEntityCustomizable($entity['id'], $customizable);
+        $this->schema->setEntityCodeOverrides(
+            $entity['id'],
+            $editableByDefault === $code->editableByDefault ? null : $editableByDefault,
+            $recordsHistory === $code->recordsHistory ? null : $recordsHistory,
+        );
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Changes who a record can belong to: its assigned user ("own") and its
+     * teams ("team"). Works on any entity with a row, and opens an entity
+     * defined in code first. Turning "own" on adds the assigned_user_id
+     * column when the table does not have it yet (an entity created, or
+     * defined, without it); turning anything off keeps the column and
+     * its data, and the permissions already set at that level simply stop
+     * applying, since the engine reads the flags from the catalog.
+     */
+    public function setScope(string $name, bool $supportsOwnScope, bool $supportsTeamScope): void
+    {
+        // An entity defined in code is opened first (its row is where the
+        // choice lives); the catalog then adds the assigned user field and
+        // the teams relation the class did not declare.
+        if ($this->isCodeDefined($name) && $this->schema->findEntityDefinitionByName($name) === null) {
+            $this->enableCustomization($name);
+        }
+
+        $entity = $this->schema->findEntityDefinitionByName($name)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $name));
+
+        if ($supportsOwnScope && !isset($this->schema->describeColumns($entity['tableName'])['assigned_user_id'])) {
+            $this->schema->addColumn($entity['tableName'], 'assigned_user_id', FieldType::Id, true, null);
+        }
+
+        $this->schema->setEntityScope($entity['id'], $supportsOwnScope, $supportsTeamScope);
+        $this->entities->invalidate();
+    }
+
+    /**
      * (B039) Toggles edit_by_default sobre una entidad YA administrada -
      * a diferencia de setCustomizable(), esto SÍ invalida el catálogo de
      * EntityMeta: edit_by_default forma parte de EntityMeta::$editableByDefault

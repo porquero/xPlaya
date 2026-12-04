@@ -74,6 +74,21 @@ interface SchemaGatewayInterface
     public function setEntityRecordsHistory(string $entityDefinitionId, bool $recordsHistory): void;
 
     /**
+     * Cambia los dos alcances de una entidad del Entity Manager (columnas
+     * supports_own_scope y supports_team_scope). Solo toca la fila: agregar la
+     * columna assigned_user_id que el alcance "own" necesita es aparte
+     * (addColumn()).
+     */
+    /**
+     * Guarda lo que el administrador eligio para una entidad DE CODIGO
+     * (null = seguir a la clase) en las columnas edit_by_default_override y
+     * records_history_override.
+     */
+    public function setEntityCodeOverrides(string $entityDefinitionId, ?bool $editableByDefault, ?bool $recordsHistory): void;
+
+    public function setEntityScope(string $entityDefinitionId, bool $supportsOwnScope, bool $supportsTeamScope): void;
+
+    /**
      * Soft-deletes an entity definition (CLAUDE.md regla 9: `deleted = 1`,
      * nunca DELETE) - the physical table and every row in it are left
      * untouched, only entity_definition stops reporting it as alive (every

@@ -289,6 +289,94 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertFalse($this->synchronizer->isEditableByDefault('Vendor'));
     }
 
+    private function vendorHasAssignedUserColumn(): bool
+    {
+        return in_array('assigned_user_id', $this->connection->fetchFirstColumn(
+            "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_vendor'",
+        ), true);
+    }
+
+    /** El alcance se cambia después de creada la entidad, y se refleja de inmediato. */
+    public function test_scope_can_be_turned_off_and_on_again_keeping_the_column(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $this->synchronizer->setScope('Vendor', false, false);
+        self::assertFalse($this->entities->get('Vendor')->supportsOwnScope);
+        self::assertFalse($this->entities->get('Vendor')->supportsTeamScope);
+        self::assertTrue($this->vendorHasAssignedUserColumn(), 'apagar el alcance conserva la columna y sus datos');
+
+        $this->synchronizer->setScope('Vendor', true, true);
+        self::assertTrue($this->entities->get('Vendor')->supportsOwnScope);
+        self::assertTrue($this->entities->get('Vendor')->supportsTeamScope);
+    }
+
+    public function test_turning_own_scope_on_adds_the_assigned_user_column_when_the_table_lacks_it(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor', false, false);
+        self::assertFalse($this->vendorHasAssignedUserColumn());
+
+        $this->synchronizer->setScope('Vendor', true, false);
+
+        self::assertTrue($this->vendorHasAssignedUserColumn());
+        self::assertTrue($this->entities->get('Vendor')->supportsOwnScope);
+        self::assertFalse($this->entities->get('Vendor')->supportsTeamScope);
+    }
+
+    /** Una entidad de sistema acepta excepciones a lo que dice su clase, y volver al valor de la clase las borra. */
+    public function test_a_system_entity_keeps_exceptions_to_what_its_class_says(): void
+    {
+        $code = $this->entities->get('Role');
+        self::assertFalse($code->editableByDefault);
+        self::assertTrue($code->recordsHistory);
+
+        $this->synchronizer->setSystemEntityOptions('Role', true, true, false);
+        self::assertTrue($this->entities->get('Role')->editableByDefault);
+        self::assertFalse($this->entities->get('Role')->recordsHistory);
+
+        $this->synchronizer->setSystemEntityOptions('Role', true, false, true);
+        self::assertFalse($this->entities->get('Role')->editableByDefault);
+        self::assertTrue($this->entities->get('Role')->recordsHistory);
+        self::assertSame(
+            [null, null],
+            array_values($this->connection->fetchNumeric("SELECT edit_by_default_override, records_history_override FROM xplaya_entity_definition WHERE name = 'Role'")),
+            'igualar a la clase no deja excepciones guardadas',
+        );
+    }
+
+    public function test_system_entity_options_reject_an_entity_that_is_not_defined_in_code(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->expectException(\LogicException::class);
+
+        $this->synchronizer->setSystemEntityOptions('Vendor', true, false, true);
+    }
+
+    /** Una entidad de sistema sin alcance puede recibirlo: se agregan la columna, el campo y la relación. */
+    public function test_a_system_entity_can_get_assigned_user_and_teams_added(): void
+    {
+        $before = $this->entities->get('Label');
+        self::assertFalse($before->supportsOwnScope);
+        self::assertFalse($before->supportsTeamScope);
+        self::assertNull($before->fieldByLogicalName('assignedUserId'));
+        self::assertNull($before->relation('teams'));
+
+        $this->synchronizer->setScope('Label', true, true);
+
+        $after = $this->entities->get('Label');
+        self::assertTrue($after->supportsOwnScope);
+        self::assertTrue($after->supportsTeamScope);
+        self::assertNotNull($after->fieldByLogicalName('assignedUserId'));
+        self::assertNotNull($after->relation('teams'));
+        self::assertTrue(in_array('assigned_user_id', $this->connection->fetchFirstColumn(
+            "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'xplaya_label'",
+        ), true));
+
+        $this->synchronizer->setScope('Label', false, false);
+        self::assertFalse($this->entities->get('Label')->supportsOwnScope);
+        self::assertFalse($this->entities->get('Label')->supportsTeamScope);
+    }
+
     /**
      * isEditableByDefault() es null para una entidad sin fila en
      * entity_definition - de código, nunca personalizada - mismo criterio

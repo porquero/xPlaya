@@ -527,6 +527,7 @@ services:
     # registros: llama a Admin/SchemaSynchronizer, gateado por ROLE_ADMIN.
     Xplaya\Core\Http\Controller\SchemaOverviewPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityDetailPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntityOptionsPageController: ~
     Xplaya\Core\Http\Controller\SchemaCreateEntityPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutDetailSaveController: ~
