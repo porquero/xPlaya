@@ -51,8 +51,21 @@
                     </div>
                     <div class="col text-muted small" id="validate-status"></div>
                 </div>
-                <textarea id="plan-text" class="form-control font-monospace" rows="18" spellcheck="false"
-                          placeholder='{ "version": 1, "resumen": "…", "operaciones": [ … ], "supuestos": [], "noSoportado": [] }'></textarea>
+                <div class="row g-3">
+                    <div class="col-lg-7">
+                        <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea id="plan-text" class="form-control" rows="22" wrap="off" spellcheck="false" autocomplete="off" aria-label="Plan en JSON"
+                                  placeholder='{ "version": 1, "resumen": "…", "operaciones": [ … ], "supuestos": [], "noSoportado": [] }'></textarea></div></div>
+                        <small class="form-hint d-block mt-1">Tab indenta, Mayús+Tab quita la indentación. Para salir del cuadro con el teclado, pulsa Esc y luego Tab.</small>
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="flow-title mb-0">Vista del plan</div>
+                            <button type="button" id="btn-delete-op" class="btn btn-sm btn-outline-danger" disabled>Eliminar operación</button>
+                        </div>
+                        <div class="form-hint small mb-2" id="flow-hint">Haz clic en una operación para seleccionarla.</div>
+                        <div id="plan-flow" class="flow" aria-live="polite"></div>
+                    </div>
+                </div>
                 <div id="validation-result" class="mt-3"></div>
                 <div class="mt-3 d-flex gap-2">
                     <button type="button" id="btn-accept" class="btn btn-primary" disabled>Aceptar y ejecutar</button>
@@ -113,6 +126,49 @@
         {% endif %}
     </div>
 
+    <style>
+        .json-editor { position: relative; display: block; background: var(--tblr-bg-forms, var(--bs-body-bg)); border-radius: var(--tblr-border-radius, .375rem); }
+        .json-editor pre, .json-editor textarea {
+            font-family: var(--tblr-font-monospace, monospace); font-size: .8125rem; line-height: 1.5; tab-size: 2;
+            white-space: pre; overflow-wrap: normal; word-break: normal; margin: 0;
+        }
+        .json-editor .json-code pre { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-color: transparent; background: transparent; resize: none; }
+        .json-editor textarea { position: relative; display: block; width: 100%; background: transparent; color: transparent; caret-color: var(--tblr-body-color, currentColor); overflow: auto; resize: vertical; }
+        .json-editor .j-key { color: #206bc4; font-weight: 600; }
+        .json-editor .j-str { color: #2fb344; }
+        .json-editor .j-num { color: #d6336c; }
+        .json-editor .j-kw { color: #f76707; }
+        .json-editor .j-pun { color: #667382; }
+        .json-editor .json-code { position: relative; margin-left: 3.25rem; }
+        .json-editor pre.json-gutter { position: absolute; left: 0; top: 0; bottom: 0; width: 3.25rem; overflow: hidden; text-align: right; user-select: none; pointer-events: none; background: rgba(128,128,128,.08); color: var(--tblr-secondary-color, #667382); border-color: transparent; border-right-color: var(--tblr-border-color); border-radius: var(--tblr-border-radius, .375rem) 0 0 var(--tblr-border-radius, .375rem); padding-left: .25rem; padding-right: .5rem; resize: none; }
+        .json-editor mark.j-sel { background: rgba(201,68,11,.22); color: inherit; border-radius: 2px; }
+
+        .flow-title { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tblr-secondary-color, #667382); margin-bottom: .5rem; }
+        .flow { display: flex; flex-direction: column; align-items: stretch; }
+        .flow-node { border: 1px solid var(--tblr-border-color); border-left-width: 4px; border-radius: .5rem; padding: .5rem .75rem; background: var(--tblr-bg-surface, transparent); font-size: .8125rem; }
+        .flow-head { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+        .flow-body { margin-top: .25rem; color: var(--tblr-secondary-color, #667382); }
+        .flow-body code { color: inherit; background: rgba(128,128,128,.14); padding: 0 .25rem; border-radius: .25rem; }
+        .flow-badge { font-size: .6875rem; font-weight: 400; padding: 0 .4rem; border-radius: 1rem; background: rgba(128,128,128,.2); }
+        .flow-arrow { align-self: center; display: flex; flex-direction: column; align-items: center; color: var(--tblr-secondary-color, #667382); font-size: .75rem; line-height: 1; }
+        .flow-arrow::before { content: ""; width: 2px; height: .6rem; background: currentColor; opacity: .5; }
+        .flow-arrow::after { content: ""; border: .35rem solid transparent; border-top-color: currentColor; border-bottom: 0; opacity: .7; }
+        .flow-arrow span { padding: 0 .4rem; border-radius: 1rem; background: rgba(128,128,128,.2); margin: .1rem 0; }
+        .flow-inner { margin: .5rem 0 .1rem; padding-left: .75rem; border-left: 2px dashed var(--tblr-border-color); }
+        .flow-empty { padding: .5rem .75rem; border: 1px dashed var(--tblr-border-color); border-radius: .5rem; color: var(--tblr-secondary-color, #667382); font-size: .8125rem; }
+        .flow-error { padding: .5rem .75rem; border-radius: .5rem; background: rgba(214,57,57,.12); color: #d63939; font-size: .8125rem; }
+        .flow-k-entity   { border-left-color: #2fb344; }
+        .flow-k-field    { border-left-color: #4299e1; }
+        .flow-k-relation { border-left-color: #ae3ec9; }
+        .flow-k-rule     { border-left-color: #f76707; }
+        .flow-k-layout   { border-left-color: #667382; }
+        .flow-k-module   { border-left-color: #74b816; }
+        #plan-flow { max-height: 34rem; overflow: auto; padding-right: .25rem; }
+        #plan-flow .flow-node { cursor: pointer; }
+        #plan-flow .flow-node:hover { background: rgba(128,128,128,.08); }
+        #plan-flow .flow-node.flow-selected { box-shadow: 0 0 0 2px var(--xp-action, #c9440b); }
+        .flow-locked #plan-flow .flow-node { cursor: default; }
+    </style>
     {% verbatim %}
     <script>
         (function () {
@@ -352,6 +408,8 @@
 
             function setMode(next) {
                 mode = next;
+                planFlow.parentNode.parentNode.classList.toggle('flow-locked', next !== 'edit');
+                if (next !== 'edit' && typeof selectOp === 'function') { selectOp(null); }
                 var editing = next === 'edit' || next === 'stopped';
                 planText.readOnly = !editing;
                 btnValidate.disabled = next !== 'edit';
@@ -445,6 +503,7 @@
                     }
 
                     planText.value = result.data.plan;
+                    planText.dispatchEvent(new Event('plan:set'));
                     validateNow();
                     if (result.data.valid) {
                         showAlert(generateAlert, 'success', 'Plan generado' + (typeof result.data.provider === 'string' ? ' con ' + result.data.provider : '') + (result.data.attempts > 1 ? ' (la IA corrigió su primer intento)' : '') + '. Revísalo en el paso 2 antes de ejecutarlo.');
@@ -527,10 +586,229 @@
                 });
             });
 
+
+            // ----------------------------------------- editor con colores y vista
+            var planFlow = document.getElementById('plan-flow');
+            var planPre = planText.parentNode.querySelector('.json-hl');
+            var planGutter = planText.parentNode.parentNode.querySelector('.json-gutter');
+            function numbering(text) {
+                var count = text.split('\n').length, out = '';
+                for (var n = 1; n <= count; n++) { out += n + '\n'; }
+                return out + '\n';
+            }
+            var btnDeleteOp = document.getElementById('btn-delete-op');
+            var flowHint = document.getElementById('flow-hint');
+            var selectedOp = null;
+
+            // Posición (inicio y fin) de cada objeto de la lista "operaciones" dentro del texto.
+            function opRanges(text) {
+                var ranges = [], depth = 0, i = 0, n = text.length, pending = false, inArr = false, start = -1;
+                while (i < n) {
+                    var c = text.charAt(i);
+                    if (c === '"') {
+                        var j = i + 1;
+                        while (j < n && text.charAt(j) !== '"') { j += text.charAt(j) === '\\' ? 2 : 1; }
+                        var str = text.slice(i + 1, j);
+                        if (depth === 1 && str === 'operaciones' && /^\s*:/.test(text.slice(j + 1))) { pending = true; }
+                        i = j + 1; continue;
+                    }
+                    if (c === '{' || c === '[') {
+                        if (depth === 1 && c === '[' && pending) { inArr = true; pending = false; }
+                        else if (inArr && depth === 2) { start = i; }
+                        depth++;
+                    } else if (c === '}' || c === ']') {
+                        depth--;
+                        if (inArr && depth === 2 && start >= 0) { ranges.push({ start: start, end: i + 1 }); start = -1; }
+                        else if (inArr && depth === 1) { inArr = false; }
+                    }
+                    i++;
+                }
+                return ranges;
+            }
+
+            function selectOp(index) {
+                selectedOp = index;
+                Array.prototype.forEach.call(planFlow.querySelectorAll('.flow-node'), function (box) {
+                    box.classList.toggle('flow-selected', index !== null && Number(box.dataset.index) === index);
+                });
+                btnDeleteOp.disabled = index === null || mode !== 'edit';
+                flowHint.textContent = index === null ? 'Haz clic en una operación para seleccionarla.' : 'Operación ' + (index + 1) + ' seleccionada.';
+                if (index !== null) {
+                    var r = opRanges(planText.value)[index];
+                    if (r) {
+                        planText.focus({ preventScroll: true });
+                        planText.setSelectionRange(r.start, r.end);
+                        var lineHeight = parseFloat(getComputedStyle(planText).lineHeight) || 20;
+                        var line = planText.value.slice(0, r.start).split('\n').length - 1;
+                        planText.scrollTop = Math.max(0, line * lineHeight - planText.clientHeight / 4);
+                    }
+                }
+                refreshEditor();
+            }
+
+            function deleteSelectedOp() {
+                if (selectedOp === null || mode !== 'edit') { return; }
+                var text = planText.value, r = opRanges(text)[selectedOp];
+                if (!r) { return; }
+                var a = r.start, b = r.end, after = /^\s*,\s*/.exec(text.slice(b));
+                if (after) { b += after[0].length; }
+                else { var before = /,\s*$/.exec(text.slice(0, a)); if (before) { a -= before[0].length; } }
+                planText.focus();
+                planText.setSelectionRange(a, b);
+                var done = false;
+                try { done = document.execCommand('insertText', false, ''); } catch (e) { done = false; }
+                if (!done) { planText.value = text.slice(0, a) + text.slice(b); }
+                selectedOp = null;
+                refreshEditor();
+                scheduleValidate();
+            }
+            btnDeleteOp.addEventListener('click', deleteSelectedOp);
+            planFlow.addEventListener('click', function (e) {
+                if (mode !== 'edit') { return; }
+                var box = e.target.closest ? e.target.closest('.flow-node') : null;
+                if (!box || box.dataset.index === undefined) { return; }
+                var idx = Number(box.dataset.index);
+                selectOp(selectedOp === idx ? null : idx);
+            });
+
+            var KINDS = {
+                createEntity: ['entity', 'Crear entidad'], enableCustomization: ['entity', 'Permitir campos propios en'],
+                addField: ['field', 'Agregar campo'], addCurrencyField: ['field', 'Agregar campo de moneda'],
+                addEnumValue: ['field', 'Agregar valor de lista'], setFieldEnumSource: ['field', 'Origen de la lista'],
+                setFieldActions: ['field', 'Botones de respuesta'], setFieldRequired: ['field', 'Requerido'],
+                setFieldReadOnly: ['field', 'Solo lectura'], setFieldDefaultExpression: ['field', 'Valor por defecto'],
+                setFieldDependencies: ['field', 'Dependencias de campos'],
+                createRelation: ['relation', 'Relación uno a muchos'], createOneToOneRelation: ['relation', 'Relación uno a uno'],
+                createManyToManyRelation: ['relation', 'Relación muchos a muchos'],
+                addAutomationRule: ['rule', 'Regla automática'], setEntityFormula: ['rule', 'Fórmula de la entidad'],
+                definePrintTemplate: ['rule', 'Plantilla de impresión'],
+                setListColumns: ['layout', 'Columnas del listado'], setSmallListColumns: ['layout', 'Columnas de la lista compacta'],
+                setDetailLayout: ['layout', 'Diseño del detalle'], setSmallDetailLayout: ['layout', 'Diseño del formulario compacto'],
+                addEntityToModule: ['module', 'Poner en el módulo']
+            };
+            var MAIN = ['entity', 'name', 'manyEntity', 'entityA', 'baseName'];
+
+            function brief(op) {
+                var a = op.args || {}, out = [];
+                function add(k) { if (a[k] !== undefined && a[k] !== null && a[k] !== '') { out.push(k); } }
+                if (op.op === 'addField') { ['entity', 'name', 'type'].forEach(add); }
+                else if (op.op === 'addCurrencyField') { ['entity', 'baseName'].forEach(add); }
+                else if (op.op === 'createEntity') { ['name', 'label'].forEach(add); }
+                else if (op.op === 'createRelation' || op.op === 'createOneToOneRelation') { ['manyEntity', 'oneEntity'].forEach(add); }
+                else if (op.op === 'createManyToManyRelation') { ['entityA', 'entityB'].forEach(add); }
+                else if (op.op === 'addAutomationRule') { ['entity', 'event', 'name'].forEach(add); }
+                else if (op.op === 'addEnumValue') { ['entity', 'field', 'label'].forEach(add); }
+                else { ['entity', 'field', 'name', 'sourceEntity'].forEach(add); }
+                return out.map(function (k) { return [k, String(a[k])]; });
+            }
+
+            function renderPlanFlow() {
+                planFlow.textContent = '';
+                var data;
+                if (planText.value.trim() === '') { planFlow.appendChild(el('div', 'flow-empty', 'Aquí verás las operaciones del plan en orden.')); return; }
+                try { data = JSON.parse(planText.value); }
+                catch (e) { planFlow.appendChild(el('div', 'flow-error', 'El JSON no es válido todavía: ' + e.message)); return; }
+                var ops = data && Array.isArray(data.operaciones) ? data.operaciones : null;
+                if (!ops) { planFlow.appendChild(el('div', 'flow-error', 'Falta la lista "operaciones".')); return; }
+                if (data.resumen) { planFlow.appendChild(el('div', 'flow-empty mb-2', String(data.resumen))); }
+                ops.forEach(function (op, i) {
+                    op = op || {};
+                    var kind = KINDS[op.op] || ['layout', 'Operación ' + String(op.op)];
+                    if (i > 0) { var arrow = el('div', 'flow-arrow'); planFlow.appendChild(arrow); }
+                    var box = el('div', 'flow-node flow-k-' + kind[0]);
+                    box.dataset.index = String(i);
+                    var head = el('div', 'flow-head');
+                    head.appendChild(el('span', null, kind[1]));
+                    if (op.id) { head.appendChild(el('span', 'flow-badge', String(op.id))); }
+                    box.appendChild(head);
+                    var body = el('div', 'flow-body');
+                    brief(op).forEach(function (pair) {
+                        var row = el('div');
+                        row.appendChild(document.createTextNode(pair[0] + ' '));
+                        row.appendChild(el('code', null, pair[1]));
+                        body.appendChild(row);
+                    });
+                    if (op.motivo) { body.appendChild(el('div', 'mt-1', String(op.motivo))); }
+                    box.appendChild(body);
+                    planFlow.appendChild(box);
+                });
+                if (!ops.length) { planFlow.appendChild(el('div', 'flow-empty', 'El plan no tiene operaciones.')); }
+                if (selectedOp !== null && selectedOp >= ops.length) { selectedOp = null; }
+                if (selectedOp !== null) { var keep = planFlow.querySelector('.flow-node[data-index="' + selectedOp + '"]'); if (keep) { keep.classList.add('flow-selected'); } }
+                btnDeleteOp.disabled = selectedOp === null || mode !== 'edit';
+            }
+
+            var token = /("(?:[^"\\\n]|\\.)*")(\s*:)?|(-?\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b)|\b(true|false|null)\b|([{}\[\],:])/g;
+            function escapeHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+            function highlight(text, noNewline) {
+                var html = '', last = 0, m;
+                token.lastIndex = 0;
+                while ((m = token.exec(text)) !== null) {
+                    html += escapeHtml(text.slice(last, m.index));
+                    var cls = m[1] !== undefined ? (m[2] ? 'j-key' : 'j-str') : m[3] !== undefined ? 'j-num' : m[4] !== undefined ? 'j-kw' : 'j-pun';
+                    html += '<span class="' + cls + '">' + escapeHtml(m[1] !== undefined ? m[1] : m[0]) + '</span>' + (m[2] ? escapeHtml(m[2]) : '');
+                    last = m.index + m[0].length;
+                }
+                return html + escapeHtml(text.slice(last)) + (noNewline ? '' : '\n');
+            }
+
+            var INDENT = '  ';
+            var escaped = false;
+            function sync() { planPre.scrollTop = planText.scrollTop; planPre.scrollLeft = planText.scrollLeft; planGutter.scrollTop = planText.scrollTop; }
+            function refreshEditor() {
+                var text = planText.value, r = selectedOp === null ? null : opRanges(text)[selectedOp];
+                planPre.innerHTML = r
+                    ? highlight(text.slice(0, r.start), true) + '<mark class="j-sel">' + highlight(text.slice(r.start, r.end), true) + '</mark>' + highlight(text.slice(r.end))
+                    : highlight(text);
+                planGutter.textContent = numbering(text);
+                sync();
+                renderPlanFlow();
+            }
+            function edit(text, a, b) { planText.value = text; planText.setSelectionRange(a, b); refreshEditor(); scheduleValidate(); }
+
+            planText.addEventListener('input', function () { selectedOp = null; selectOp(null); refreshEditor(); });
+            planText.addEventListener('plan:set', refreshEditor);
+            planText.addEventListener('scroll', sync);
+            planText.addEventListener('blur', function () { escaped = false; });
+            planText.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { escaped = true; return; }
+                if (planText.readOnly) { return; }
+                var v = planText.value, a = planText.selectionStart, b = planText.selectionEnd;
+                if (e.key === 'Tab') {
+                    if (escaped) { escaped = false; return; }
+                    e.preventDefault();
+                    var multi = v.slice(a, b).indexOf('\n') >= 0;
+                    if (!e.shiftKey && !multi) { edit(v.slice(0, a) + INDENT + v.slice(b), a + INDENT.length, a + INDENT.length); return; }
+                    var start = v.lastIndexOf('\n', a - 1) + 1;
+                    var lines = v.slice(start, b).split('\n'), delta0 = 0, total = 0;
+                    lines = lines.map(function (l, i) {
+                        var nl;
+                        if (e.shiftKey) { var rm = l.indexOf(INDENT) === 0 ? INDENT.length : (l.charAt(0) === ' ' ? 1 : 0); nl = l.slice(rm); total -= rm; if (i === 0) { delta0 = -rm; } }
+                        else { nl = INDENT + l; total += INDENT.length; if (i === 0) { delta0 = INDENT.length; } }
+                        return nl;
+                    });
+                    edit(v.slice(0, start) + lines.join('\n') + v.slice(b), Math.max(start, a + delta0), b + total);
+                } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault();
+                    var ls = v.lastIndexOf('\n', a - 1) + 1;
+                    var indent = /^[ \t]*/.exec(v.slice(ls, a))[0];
+                    var before = v.slice(0, a).replace(/[ \t]+$/, ''), prev = before.charAt(before.length - 1), next = v.charAt(b);
+                    var extra = (prev === '{' || prev === '[') ? INDENT : '';
+                    var ins = '\n' + indent + extra;
+                    if (extra && (next === '}' || next === ']')) {
+                        var pos = a + ins.length;
+                        edit(v.slice(0, a) + ins + '\n' + indent + v.slice(b), pos, pos);
+                    } else {
+                        edit(v.slice(0, a) + ins + v.slice(b), a + ins.length, a + ins.length);
+                    }
+                }
+            });
+
             // ---------------------------------------------------------- arranque
 
             if (initialState) {
                 planText.value = typeof initialPlan === 'string' ? initialPlan : '';
+                planText.dispatchEvent(new Event('plan:set'));
                 lastState = initialState;
                 renderState(initialState, null);
                 if (initialState.finished) {
@@ -540,6 +818,7 @@
                 }
             } else {
                 setMode('edit');
+                refreshEditor();
             }
         })();
     </script>

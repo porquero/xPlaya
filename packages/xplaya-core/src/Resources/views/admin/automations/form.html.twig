@@ -82,7 +82,7 @@
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Condiciones</h3></div>
             <div class="card-body"><div class="row g-3"><div class="col-lg-7">
-                <div class="json-editor"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="conditions" class="form-control" rows="8" wrap="off" spellcheck="false" autocomplete="off" aria-label="Condiciones en JSON" data-flow="conditions" data-flow-target="flow-conditions">{{ form.conditions }}</textarea></div>
+                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="conditions" class="form-control" rows="8" wrap="off" spellcheck="false" autocomplete="off" aria-label="Condiciones en JSON" data-flow="conditions" data-flow-target="flow-conditions" data-flow-delete="del-conditions">{{ form.conditions }}</textarea></div></div>
                 <small class="form-hint d-block mt-2">
                     Lista JSON; todas deben cumplirse (puede ir vacía: <code>[]</code>).
                     Ejemplo: <code>{"field": "estado", "operator": "equals", "value": "Aprobado"}</code>.
@@ -91,14 +91,14 @@
                     Para que algo ocurra una sola vez al pasar a un estado, combina <code>equals</code> con <code>changed</code>.
                     En el editor, <kbd>Tab</kbd> indenta y <kbd>Shift</kbd>+<kbd>Tab</kbd> quita indentación; para salir del campo con el teclado pulsa <kbd>Esc</kbd> y luego <kbd>Tab</kbd>.
                 </small>
-                </div><div class="col-lg-5"><div class="flow-title">Vista del flujo</div><div id="flow-conditions" class="flow" aria-live="polite"></div></div></div>
+                </div><div class="col-lg-5"><div class="d-flex align-items-center justify-content-between mb-2"><div class="flow-title mb-0">Vista del flujo</div><button type="button" id="del-conditions" class="btn btn-sm btn-outline-danger" disabled>Eliminar elemento</button></div><div class="form-hint small mb-2">Haz clic en un elemento para seleccionarlo.</div><div id="flow-conditions" class="flow" aria-live="polite"></div></div></div>
             </div>
         </div>
 
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Acciones</h3></div>
             <div class="card-body"><div class="row g-3"><div class="col-lg-7">
-                <div class="json-editor"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="actions" class="form-control" rows="16" wrap="off" spellcheck="false" autocomplete="off" aria-label="Acciones en JSON" data-flow="actions" data-flow-target="flow-actions">{{ form.actions }}</textarea></div>
+                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="actions" class="form-control" rows="16" wrap="off" spellcheck="false" autocomplete="off" aria-label="Acciones en JSON" data-flow="actions" data-flow-target="flow-actions" data-flow-delete="del-actions">{{ form.actions }}</textarea></div></div>
                 <small class="form-hint d-block mt-2">
                     Lista JSON, en orden, al menos una. Tipos: <code>createRecord</code> (crea un registro),
                     <code>updateRecord</code> (asigna campos, en este registro o en los de una relación),
@@ -109,7 +109,7 @@
                     Cada asignación lleva <code>"value"</code> (literal) o <code>"formula"</code> (expresión), nunca las dos.
                     En las fórmulas, <code>previous('campo')</code> es el valor antes de este guardado.
                 </small>
-                </div><div class="col-lg-5"><div class="flow-title">Vista del flujo</div><div id="flow-actions" class="flow" aria-live="polite"></div></div></div>
+                </div><div class="col-lg-5"><div class="d-flex align-items-center justify-content-between mb-2"><div class="flow-title mb-0">Vista del flujo</div><button type="button" id="del-actions" class="btn btn-sm btn-outline-danger" disabled>Eliminar elemento</button></div><div class="form-hint small mb-2">Haz clic en un elemento para seleccionarlo.</div><div id="flow-actions" class="flow" aria-live="polite"></div></div></div>
             </div>
         </div>
 
@@ -120,19 +120,21 @@
             font-family: var(--tblr-font-monospace, monospace); font-size: .8125rem; line-height: 1.5; tab-size: 2;
             white-space: pre; overflow-wrap: normal; word-break: normal; margin: 0;
         }
-        .json-editor pre { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-color: transparent; background: transparent; resize: none; }
+        .json-editor .json-code pre { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-color: transparent; background: transparent; resize: none; }
         .json-editor textarea { position: relative; display: block; width: 100%; background: transparent; color: transparent; caret-color: var(--tblr-body-color, currentColor); overflow: auto; resize: vertical; }
         .json-editor .j-key { color: #206bc4; font-weight: 600; }
         .json-editor .j-str { color: #2fb344; }
         .json-editor .j-num { color: #d6336c; }
         .json-editor .j-kw { color: #f76707; }
         .json-editor .j-pun { color: #667382; }
+        .json-editor .json-code { position: relative; margin-left: 3.25rem; }
+        .json-editor pre.json-gutter { position: absolute; left: 0; top: 0; bottom: 0; width: 3.25rem; overflow: hidden; text-align: right; user-select: none; pointer-events: none; background: rgba(128,128,128,.08); color: var(--tblr-secondary-color, #667382); border-color: transparent; border-right-color: var(--tblr-border-color); border-radius: var(--tblr-border-radius, .375rem) 0 0 var(--tblr-border-radius, .375rem); padding-left: .25rem; padding-right: .5rem; resize: none; }
+        .json-editor mark.j-sel { background: rgba(201,68,11,.22); color: inherit; border-radius: 2px; }
 
         .flow-title { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tblr-secondary-color, #667382); margin-bottom: .5rem; }
         .flow { display: flex; flex-direction: column; align-items: stretch; }
         .flow-node { border: 1px solid var(--tblr-border-color); border-left-width: 4px; border-radius: .5rem; padding: .5rem .75rem; background: var(--tblr-bg-surface, transparent); font-size: .8125rem; }
         .flow-head { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
-        .flow-num { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; background: rgba(128,128,128,.2); }
         .flow-body { margin-top: .25rem; color: var(--tblr-secondary-color, #667382); }
         .flow-body code { color: inherit; background: rgba(128,128,128,.14); padding: 0 .25rem; border-radius: .25rem; }
         .flow-badge { font-size: .6875rem; font-weight: 400; padding: 0 .4rem; border-radius: 1rem; background: rgba(128,128,128,.2); }
@@ -143,6 +145,9 @@
         .flow-inner { margin: .5rem 0 .1rem; padding-left: .75rem; border-left: 2px dashed var(--tblr-border-color); }
         .flow-empty { padding: .5rem .75rem; border: 1px dashed var(--tblr-border-color); border-radius: .5rem; color: var(--tblr-secondary-color, #667382); font-size: .8125rem; }
         .flow-error { padding: .5rem .75rem; border-radius: .5rem; background: rgba(214,57,57,.12); color: #d63939; font-size: .8125rem; }
+        .flow .flow-node[data-index] { cursor: pointer; }
+        .flow .flow-node[data-index]:hover { background: rgba(128,128,128,.08); }
+        .flow .flow-node.flow-selected { box-shadow: 0 0 0 2px var(--xp-action, #c9440b); }
         .flow-k-cond   { border-left-color: #4299e1; }
         .flow-k-create { border-left-color: #2fb344; }
         .flow-k-update { border-left-color: #f76707; }
@@ -176,7 +181,6 @@
             function node(kind, title, num, badge) {
                 var box = el('div', 'flow-node flow-k-' + kind);
                 var head = el('div', 'flow-head');
-                if (num !== null) { head.appendChild(el('span', 'flow-num', String(num))); }
                 head.appendChild(el('span', null, title));
                 if (badge) { head.appendChild(el('span', 'flow-badge', badge)); }
                 box.appendChild(head);
@@ -242,7 +246,7 @@
                 return wrap;
             }
 
-            function renderFlow(area, kind, out) {
+            function renderFlow(area, kind, out, selected) {
                 out.textContent = '';
                 var data;
                 try { data = JSON.parse(area.value.trim() === '' ? '[]' : area.value); }
@@ -253,11 +257,19 @@
                     return;
                 }
                 out.appendChild(kind === 'conditions' ? sequence(data, function (c) { return condition(c); }, 'y') : sequence(data, action, null));
+                var top = out.lastChild, i = 0;
+                Array.prototype.forEach.call(top.children, function (child) {
+                    if (child.classList.contains('flow-node')) {
+                        child.dataset.index = String(i);
+                        if (i === selected) { child.classList.add('flow-selected'); }
+                        i++;
+                    }
+                });
             }
 
             var token = /("(?:[^"\\\n]|\\.)*")(\s*:)?|(-?\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b)|\b(true|false|null)\b|([{}\[\],:])/g;
             function escapeHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-            function highlight(text) {
+            function highlight(text, noNewline) {
                 var html = '', last = 0, m;
                 token.lastIndex = 0;
                 while ((m = token.exec(text)) !== null) {
@@ -266,21 +278,89 @@
                     html += '<span class="' + cls + '">' + escapeHtml(m[1] !== undefined ? m[1] : m[0]) + '</span>' + (m[2] ? escapeHtml(m[2]) : '');
                     last = m.index + m[0].length;
                 }
-                return html + escapeHtml(text.slice(last)) + '\n';
+                return html + escapeHtml(text.slice(last)) + (noNewline ? '' : '\n');
+            }
+
+            // Posición de cada elemento de primer nivel de la lista, dentro del texto.
+            function itemRanges(text) {
+                var ranges = [], depth = 0, i = 0, n = text.length, start = -1;
+                while (i < n) {
+                    var c = text.charAt(i);
+                    if (c === '"') {
+                        var j = i + 1;
+                        while (j < n && text.charAt(j) !== '"') { j += text.charAt(j) === '\\' ? 2 : 1; }
+                        i = j + 1; continue;
+                    }
+                    if (c === '{' || c === '[') { if (depth === 1) { start = i; } depth++; }
+                    else if (c === '}' || c === ']') { depth--; if (depth === 1 && start >= 0) { ranges.push({ start: start, end: i + 1 }); start = -1; } }
+                    i++;
+                }
+                return ranges;
+            }
+            function numbering(text) {
+                var count = text.split('\n').length, out = '';
+                for (var n = 1; n <= count; n++) { out += n + '\n'; }
+                return out + '\n';
             }
 
             var INDENT = '  ';
             function setup(area) {
                 var pre = area.parentNode.querySelector('.json-hl');
+                var gutter = area.parentNode.parentNode.querySelector('.json-gutter');
+                var del = document.getElementById(area.dataset.flowDelete);
+                var selected = null;
                 var out = document.getElementById(area.dataset.flowTarget);
                 var escaped = false;
-                function sync() { pre.scrollTop = area.scrollTop; pre.scrollLeft = area.scrollLeft; }
-                function refresh() { pre.innerHTML = highlight(area.value); sync(); renderFlow(area, area.dataset.flow, out); }
+                function sync() { pre.scrollTop = area.scrollTop; pre.scrollLeft = area.scrollLeft; gutter.scrollTop = area.scrollTop; }
+                function refresh() {
+                    var text = area.value, r = selected === null ? null : itemRanges(text)[selected];
+                    if (selected !== null && !r) { selected = null; }
+                    pre.innerHTML = r
+                        ? highlight(text.slice(0, r.start), true) + '<mark class="j-sel">' + highlight(text.slice(r.start, r.end), true) + '</mark>' + highlight(text.slice(r.end))
+                        : highlight(text);
+                    gutter.textContent = numbering(text);
+                    sync();
+                    renderFlow(area, area.dataset.flow, out, selected);
+                    del.disabled = selected === null;
+                }
+                function select(index) {
+                    selected = index;
+                    var r = index === null ? null : itemRanges(area.value)[index];
+                    if (r) {
+                        area.focus({ preventScroll: true });
+                        area.setSelectionRange(r.start, r.end);
+                        var lineHeight = parseFloat(getComputedStyle(area).lineHeight) || 20;
+                        var line = area.value.slice(0, r.start).split('\n').length - 1;
+                        area.scrollTop = Math.max(0, line * lineHeight - area.clientHeight / 4);
+                    }
+                    refresh();
+                }
+                out.addEventListener('click', function (e) {
+                    var box = e.target.closest ? e.target.closest('.flow-node') : null;
+                    while (box && box.dataset.index === undefined) { box = box.parentNode && box.parentNode.closest ? box.parentNode.closest('.flow-node') : null; }
+                    if (!box) { return; }
+                    var idx = Number(box.dataset.index);
+                    select(selected === idx ? null : idx);
+                });
+                del.addEventListener('click', function () {
+                    var text = area.value, r = selected === null ? null : itemRanges(text)[selected];
+                    if (!r) { return; }
+                    var a = r.start, b = r.end, after = /^\s*,\s*/.exec(text.slice(b));
+                    if (after) { b += after[0].length; }
+                    else { var before = /,\s*$/.exec(text.slice(0, a)); if (before) { a -= before[0].length; } }
+                    area.focus();
+                    area.setSelectionRange(a, b);
+                    var done = false;
+                    try { done = document.execCommand('insertText', false, ''); } catch (err) { done = false; }
+                    if (!done) { area.value = text.slice(0, a) + text.slice(b); }
+                    selected = null;
+                    refresh();
+                });
                 function edit(text, selStart, selEnd) {
-                    area.value = text; area.setSelectionRange(selStart, selEnd); refresh();
+                    selected = null; area.value = text; area.setSelectionRange(selStart, selEnd); refresh();
                 }
 
-                area.addEventListener('input', refresh);
+                area.addEventListener('input', function () { selected = null; refresh(); });
                 area.addEventListener('scroll', sync);
                 area.addEventListener('blur', function () { escaped = false; });
                 area.addEventListener('keydown', function (e) {
