@@ -22,12 +22,8 @@
            defecto - updateBulkToolbar() del script de más abajo la muestra
            apenas hay 1+ casilla tildada. Los botones de envío apuntan al
            formulario de la tabla con form="bulk-actions-form". #}
-        {#- Con permiso de exportar, el menú se ve siempre (exportar no
-           depende de la selección); sin él, aparece solo al tildar filas.
-           Exportar trae las mismas filas que la búsqueda activa ('q'), no
-           solo las tildadas, y conserva la búsqueda. #}
-        <div class="{{ canExport ? 'd-flex' : 'd-none' }} align-items-center gap-2" id="bulk-actions-bar" data-always="{{ canExport ? '1' : '0' }}">
-            <span class="text-muted d-none" id="bulk-selected-count"></span>
+        <div class="d-none align-items-center gap-2" id="bulk-actions-bar">
+            <span class="text-muted" id="bulk-selected-count"></span>
             <div class="dropdown">
                 <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                     Acciones
@@ -35,15 +31,18 @@
                 <ul class="dropdown-menu">
                     {% if canExport %}
                         <li>
-                            <a class="dropdown-item" href="{{ path('xplaya_entity_export', { type: type, q: search }) }}">
+                            {#- GET con las casillas tildadas (ids[]) y la búsqueda
+                               activa (campo oculto q del formulario); exporta
+                               solo lo seleccionado. #}
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_export', { type: type }) }}" formmethod="get">
                                 <i class="ti ti-download"></i>
-                                Exportar resultados
-                            </a>
+                                Exportar seleccionados
+                            </button>
                         </li>
                     {% endif %}
                     {% if canRunFormula %}
                         <li>
-                            <button type="submit" form="bulk-actions-form" class="dropdown-item bulk-needs-selection" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
                                 <i class="ti ti-calculator"></i>
                                 Ejecutar fórmula
                             </button>
@@ -51,7 +50,7 @@
                     {% endif %}
                     {% if canDeleteAny %}
                         <li>
-                            <button type="submit" form="bulk-actions-form" class="dropdown-item text-danger bulk-needs-selection" formaction="{{ path('xplaya_entity_bulk_delete', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_delete') }}" onclick="return confirm('¿Eliminar los registros seleccionados? Esta acción no se puede deshacer.');">
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item text-danger" formaction="{{ path('xplaya_entity_bulk_delete', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_delete') }}" onclick="return confirm('¿Eliminar los registros seleccionados? Esta acción no se puede deshacer.');">
                                 <i class="ti ti-trash"></i>
                                 Eliminar seleccionados
                             </button>
@@ -152,7 +151,7 @@
                     <table class="table table-vcenter card-table">
                         <thead>
                             <tr>
-                                {% if canDeleteAny or canRunFormula %}
+                                {% if canDeleteAny or canRunFormula or canExport %}
                                     <th class="w-1">
                                         <input type="checkbox" class="form-check-input" id="bulk-select-all" aria-label="Seleccionar todos">
                                     </th>
@@ -171,7 +170,7 @@
                         <tbody>
                             {% for row in rows %}
                                 <tr>
-                                    {% if canDeleteAny or canRunFormula %}
+                                    {% if canDeleteAny or canRunFormula or canExport %}
                                         <td class="w-1">
                                             <input type="checkbox" class="form-check-input bulk-row-check" name="ids[]" value="{{ row.id }}" aria-label="Seleccionar registro">
                                         </td>
@@ -281,7 +280,7 @@
             </div>
         </form>
 
-        {% if canDeleteAny or canRunFormula %}
+        {% if canDeleteAny or canRunFormula or canExport %}
             {#- Seleccionar todo/destildar + mostrar/ocultar la barra de
                accion masiva segun cuantas casillas de ESTA pagina (ya
                filtrada por 'q' si venis de buscar) esten tildadas. A
@@ -302,19 +301,14 @@
                     function updateBulkToolbar() {
                         var checked = checks.filter(function (c) { return c.checked; });
 
-                        var always = bar.getAttribute('data-always') === '1';
-                        if (checked.length > 0 || always) {
+                        if (checked.length > 0) {
                             bar.classList.remove('d-none');
                             bar.classList.add('d-flex');
                         } else {
                             bar.classList.add('d-none');
                             bar.classList.remove('d-flex');
                         }
-                        countLabel.classList.toggle('d-none', checked.length === 0);
                         countLabel.textContent = checked.length + ' seleccionado' + (checked.length === 1 ? '' : 's');
-                        Array.prototype.forEach.call(bar.querySelectorAll('.bulk-needs-selection'), function (item) {
-                            item.disabled = checked.length === 0;
-                        });
 
                         if (selectAll) {
                             selectAll.checked = checked.length > 0 && checked.length === checks.length;

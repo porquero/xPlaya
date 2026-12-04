@@ -100,10 +100,19 @@ final class EntityExportController
         $search = trim((string) $request->query->get('q', ''));
         $search = $search === '' ? null : $search;
 
+        // Filas tildadas en el listado ('ids[]'): si llegan, solo se exportan
+        // esas (siempre dentro del resultado que el actor ya puede ver);
+        // sin ellas se exporta toda la busqueda.
+        $selectedIds = null;
+        $rawIds = $request->query->all('ids');
+        if ($rawIds !== []) {
+            $selectedIds = array_fill_keys(array_map('strval', $rawIds), true);
+        }
+
         $columns = $meta->layout->listFields;
         $enumLabels = $this->enumLabels($meta);
 
-        $response = new StreamedResponse(function () use ($type, $meta, $columns, $enumLabels, $search, $actor): void {
+        $response = new StreamedResponse(function () use ($type, $meta, $columns, $enumLabels, $search, $actor, $selectedIds): void {
             $out = fopen('php://output', 'wb');
 
             // BOM UTF-8: sin esto, Excel en Windows abre el CSV
@@ -144,11 +153,18 @@ final class EntityExportController
                 // lote es lo que mantiene acotado el costo cuando el
                 // resultado completo tiene miles de filas (mismo motivo
                 // por el que este controlador pagina en primer lugar).
-                $enumSourceLabels = $this->enumSourceLabels($meta, $result->rows, $actor);
-                $relationLabels = $this->relationLabels($meta, $result->rows, $actor);
-                $dateDisplayValues = $this->dateDisplayValues($meta, $result->rows);
+                $rows = $selectedIds === null
+                    ? $result->rows
+                    : array_values(array_filter(
+                        $result->rows,
+                        static fn (array $row): bool => isset($selectedIds[(string) ($row['id'] ?? '')]),
+                    ));
 
-                foreach ($result->rows as $row) {
+                $enumSourceLabels = $this->enumSourceLabels($meta, $rows, $actor);
+                $relationLabels = $this->relationLabels($meta, $rows, $actor);
+                $dateDisplayValues = $this->dateDisplayValues($meta, $rows);
+
+                foreach ($rows as $row) {
                     $line = [];
                     foreach ($columns as $column) {
                         $line[] = $this->displayValue(
