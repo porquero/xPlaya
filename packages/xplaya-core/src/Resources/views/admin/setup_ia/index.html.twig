@@ -59,11 +59,8 @@
                         <small class="form-hint d-block mt-1">Tab indenta, Mayús+Tab quita la indentación. Para salir del cuadro con el teclado, pulsa Esc y luego Tab.</small>
                     </div>
                     <div class="col-lg-5">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <div class="flow-title mb-0">Vista del plan</div>
-                            <button type="button" id="btn-delete-op" class="btn btn-sm btn-outline-danger" disabled>Eliminar operación</button>
-                        </div>
-                        <div class="form-hint small mb-2" id="flow-hint">Haz clic en una operación para seleccionarla.</div>
+                        <div class="flow-title">Vista del plan</div>
+                        <div class="form-hint small mb-2">Haz clic en una operación para seleccionarla y poder eliminarla.</div>
                         <div id="plan-flow" class="flow" aria-live="polite"></div>
                     </div>
                 </div>
@@ -150,6 +147,8 @@
         .flow-head { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
         .flow-body { margin-top: .25rem; color: var(--tblr-secondary-color, #667382); }
         .flow-body code { color: inherit; background: rgba(128,128,128,.14); padding: 0 .25rem; border-radius: .25rem; }
+        .flow-delete { margin-left: auto; display: inline-flex; align-items: center; gap: .25rem; padding: 0 .5rem; font-size: .75rem; font-weight: 400; line-height: 1.5; color: #d63939; background: transparent; border: 1px solid #d63939; border-radius: .25rem; cursor: pointer; }
+        .flow-delete:hover { background: #d63939; color: #fff; }
         .flow-badge { font-size: .6875rem; font-weight: 400; padding: 0 .4rem; border-radius: 1rem; background: rgba(128,128,128,.2); }
         .flow-arrow { align-self: center; display: flex; flex-direction: column; align-items: center; color: var(--tblr-secondary-color, #667382); font-size: .75rem; line-height: 1; }
         .flow-arrow::before { content: ""; width: 2px; height: .6rem; background: currentColor; opacity: .5; }
@@ -623,8 +622,6 @@
                 for (var n = 1; n <= count; n++) { out += n + '\n'; }
                 return out + '\n';
             }
-            var btnDeleteOp = document.getElementById('btn-delete-op');
-            var flowHint = document.getElementById('flow-hint');
             var selectedOp = null;
 
             // Posición (inicio y fin) de cada objeto de la lista "operaciones" dentro del texto.
@@ -658,8 +655,6 @@
                 Array.prototype.forEach.call(planFlow.querySelectorAll('.flow-node'), function (box) {
                     box.classList.toggle('flow-selected', index !== null && Number(box.dataset.index) === index);
                 });
-                btnDeleteOp.disabled = index === null || mode !== 'edit';
-                flowHint.textContent = index === null ? 'Haz clic en una operación para seleccionarla.' : 'Operación ' + (index + 1) + ' seleccionada.';
                 if (index !== null) {
                     var r = opRanges(planText.value)[index];
                     if (r) {
@@ -689,9 +684,22 @@
                 refreshEditor();
                 scheduleValidate();
             }
-            btnDeleteOp.addEventListener('click', deleteSelectedOp);
+            function placeDelete(container) {
+                var old = container.querySelector('.flow-delete');
+                if (old) { old.parentNode.removeChild(old); }
+                if (selectedOp === null || mode !== 'edit') { return; }
+                var head = container.querySelector('.flow-node.flow-selected > .flow-head');
+                if (!head) { return; }
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'flow-delete';
+                button.title = 'Eliminar operación';
+                button.innerHTML = '<i class="ti ti-trash"></i> Eliminar';
+                head.appendChild(button);
+            }
             planFlow.addEventListener('click', function (e) {
                 if (mode !== 'edit') { return; }
+                if (e.target.closest && e.target.closest('.flow-delete')) { deleteSelectedOp(); return; }
                 var box = e.target.closest ? e.target.closest('.flow-node') : null;
                 if (!box || box.dataset.index === undefined) { return; }
                 var idx = Number(box.dataset.index);
@@ -762,7 +770,7 @@
                 if (!ops.length) { planFlow.appendChild(el('div', 'flow-empty', 'El plan no tiene operaciones.')); }
                 if (selectedOp !== null && selectedOp >= ops.length) { selectedOp = null; }
                 if (selectedOp !== null) { var keep = planFlow.querySelector('.flow-node[data-index="' + selectedOp + '"]'); if (keep) { keep.classList.add('flow-selected'); } }
-                btnDeleteOp.disabled = selectedOp === null || mode !== 'edit';
+                placeDelete(planFlow);
             }
 
             var token = /("(?:[^"\\\n]|\\.)*")(\s*:)?|(-?\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b)|\b(true|false|null)\b|([{}\[\],:])/g;

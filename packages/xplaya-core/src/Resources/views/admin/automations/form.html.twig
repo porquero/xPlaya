@@ -82,21 +82,21 @@
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Condiciones</h3></div>
             <div class="card-body"><div class="row g-3"><div class="col-lg-7">
-                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="conditions" class="form-control" rows="8" wrap="off" spellcheck="false" autocomplete="off" aria-label="Condiciones en JSON" data-flow="conditions" data-flow-target="flow-conditions" data-flow-delete="del-conditions">{{ form.conditions }}</textarea></div></div>
+                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="conditions" class="form-control" rows="8" wrap="off" spellcheck="false" autocomplete="off" aria-label="Condiciones en JSON" data-flow="conditions" data-flow-target="flow-conditions">{{ form.conditions }}</textarea></div></div>
                 <div class="d-flex flex-wrap align-items-center gap-1 mt-2" data-templates="conditions"><span class="small text-secondary me-1">Insertar plantilla al final:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="equals" title="El campo es igual al valor">equals</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notEquals" title="El campo es distinto del valor">notEquals</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="empty" title="El campo está vacío">empty</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notEmpty" title="El campo no está vacío">notEmpty</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="changed" title="El campo cambió en este guardado">changed</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notChanged" title="El campo no cambió en este guardado">notChanged</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="was" title="El valor anterior del campo era este">was</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="wasNot" title="El valor anterior del campo no era este">wasNot</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="formula" title="Se cumple una expresión">formula</button></div>
                 <small class="form-hint d-block mt-2">
                     Todas las condiciones deben cumplirse; la lista puede ir vacía (<code>[]</code>).
                     Para que algo ocurra una sola vez al pasar a un estado, combina <code>equals</code> con <code>changed</code>.
                     Atajos del editor: <kbd>Tab</kbd> indenta, <kbd>Shift</kbd>+<kbd>Tab</kbd> quita indentación y <kbd>Esc</kbd> y luego <kbd>Tab</kbd> sale del campo.
                 </small>
-                </div><div class="col-lg-5"><div class="d-flex align-items-center justify-content-between mb-2"><div class="flow-title mb-0">Vista del flujo</div><button type="button" id="del-conditions" class="btn btn-sm btn-outline-danger" disabled>Eliminar elemento</button></div><div class="form-hint small mb-2">Haz clic en un elemento para seleccionarlo.</div><div id="flow-conditions" class="flow" aria-live="polite"></div></div></div>
+                </div><div class="col-lg-5"><div class="flow-title">Vista del flujo</div><div class="form-hint small mb-2">Haz clic en un elemento para seleccionarlo y poder eliminarlo.</div><div id="flow-conditions" class="flow" aria-live="polite"></div></div></div>
             </div>
         </div>
 
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Acciones</h3></div>
             <div class="card-body"><div class="row g-3"><div class="col-lg-7">
-                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="actions" class="form-control" rows="16" wrap="off" spellcheck="false" autocomplete="off" aria-label="Acciones en JSON" data-flow="actions" data-flow-target="flow-actions" data-flow-delete="del-actions">{{ form.actions }}</textarea></div></div>
+                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="actions" class="form-control" rows="16" wrap="off" spellcheck="false" autocomplete="off" aria-label="Acciones en JSON" data-flow="actions" data-flow-target="flow-actions">{{ form.actions }}</textarea></div></div>
                 <div class="mt-2"><div class="small text-secondary mb-1">Insertar plantilla al final:</div>
                   <div class="d-flex flex-wrap align-items-center gap-1" data-templates="actions"><span class="small text-secondary me-1" style="min-width: 11rem;">Este registro u otra entidad:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="createRecord" title="Inserta al final: crea un registro de otra entidad">createRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="updateRecord" title="Asigna campos de este registro o de una relación">updateRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="adjustField" title="Suma o resta a un campo numérico">adjustField</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="addComment" title="Agrega un comentario al historial">addComment</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="reject" title="Rechaza el guardado con un mensaje">reject</button></div>
                   <div class="d-flex flex-wrap align-items-center gap-1 mt-1" data-templates="actions"><span class="small text-secondary me-1" style="min-width: 11rem;">Registros relacionados:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="forEachRelated" title="Repite acciones por cada registro de una relación">forEachRelated</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="updateRecord (relacionado)" title="Asigna campos de los registros de una relación">updateRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="adjustField (relacionado)" title="Suma o resta a un campo numérico de un registro relacionado">adjustField</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="addComment (relacionado)" title="Agrega un comentario al historial de un registro relacionado">addComment</button></div>
@@ -106,7 +106,7 @@
                     En las fórmulas, <code>previous('campo')</code> es el valor antes de este guardado.
                     En una regla atómica, pon <code>reject</code> antes de las acciones que escriben.
                 </small>
-                </div><div class="col-lg-5"><div class="d-flex align-items-center justify-content-between mb-2"><div class="flow-title mb-0">Vista del flujo</div><button type="button" id="del-actions" class="btn btn-sm btn-outline-danger" disabled>Eliminar elemento</button></div><div class="form-hint small mb-2">Haz clic en un elemento para seleccionarlo.</div><div id="flow-actions" class="flow" aria-live="polite"></div></div></div>
+                </div><div class="col-lg-5"><div class="flow-title">Vista del flujo</div><div class="form-hint small mb-2">Haz clic en un elemento para seleccionarlo y poder eliminarlo.</div><div id="flow-actions" class="flow" aria-live="polite"></div></div></div>
             </div>
         </div>
 
@@ -128,6 +128,8 @@
         .json-editor pre.json-gutter { position: absolute; left: 0; top: 0; bottom: 0; width: 3.25rem; overflow: hidden; text-align: right; user-select: none; pointer-events: none; background: rgba(128,128,128,.08); color: var(--tblr-secondary-color, #667382); border-color: transparent; border-right-color: var(--tblr-border-color); border-radius: var(--tblr-border-radius, .375rem) 0 0 var(--tblr-border-radius, .375rem); padding-left: .25rem; padding-right: .5rem; resize: none; }
         .json-editor mark.j-sel { background: rgba(201,68,11,.22); color: inherit; border-radius: 2px; }
 
+        .flow-delete { margin-left: auto; display: inline-flex; align-items: center; gap: .25rem; padding: 0 .5rem; font-size: .75rem; font-weight: 400; line-height: 1.5; color: #d63939; background: transparent; border: 1px solid #d63939; border-radius: .25rem; cursor: pointer; }
+        .flow-delete:hover { background: #d63939; color: #fff; }
         .flow-title { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tblr-secondary-color, #667382); margin-bottom: .5rem; }
         .flow { display: flex; flex-direction: column; align-items: stretch; }
         .flow-node { border: 1px solid var(--tblr-border-color); border-left-width: 4px; border-radius: .5rem; padding: .5rem .75rem; background: var(--tblr-bg-surface, transparent); font-size: .8125rem; }
@@ -300,11 +302,24 @@
                 return out + '\n';
             }
 
+            function placeDelete(container, active) {
+                var old = container.querySelector('.flow-delete');
+                if (old) { old.parentNode.removeChild(old); }
+                if (active === null) { return; }
+                var head = container.querySelector('.flow-node.flow-selected > .flow-head');
+                if (!head) { return; }
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'flow-delete';
+                button.title = 'Eliminar elemento';
+                button.innerHTML = '<i class="ti ti-trash"></i> Eliminar';
+                head.appendChild(button);
+            }
+
             var INDENT = '  ';
             function setup(area) {
                 var pre = area.parentNode.querySelector('.json-hl');
                 var gutter = area.parentNode.parentNode.querySelector('.json-gutter');
-                var del = document.getElementById(area.dataset.flowDelete);
                 var selected = null;
                 var out = document.getElementById(area.dataset.flowTarget);
                 var escaped = false;
@@ -318,7 +333,7 @@
                     gutter.textContent = numbering(text);
                     sync();
                     renderFlow(area, area.dataset.flow, out, selected);
-                    del.disabled = selected === null;
+                    placeDelete(out, selected);
                 }
                 function select(index) {
                     selected = index;
@@ -333,13 +348,14 @@
                     refresh();
                 }
                 out.addEventListener('click', function (e) {
+                    if (e.target.closest && e.target.closest('.flow-delete')) { deleteSelected(); return; }
                     var box = e.target.closest ? e.target.closest('.flow-node') : null;
                     while (box && box.dataset.index === undefined) { box = box.parentNode && box.parentNode.closest ? box.parentNode.closest('.flow-node') : null; }
                     if (!box) { return; }
                     var idx = Number(box.dataset.index);
                     select(selected === idx ? null : idx);
                 });
-                del.addEventListener('click', function () {
+                function deleteSelected() {
                     var text = area.value, r = selected === null ? null : itemRanges(text)[selected];
                     if (!r) { return; }
                     var a = r.start, b = r.end, after = /^\s*,\s*/.exec(text.slice(b));
@@ -352,7 +368,7 @@
                     if (!done) { area.value = text.slice(0, a) + text.slice(b); }
                     selected = null;
                     refresh();
-                });
+                }
                 function edit(text, selStart, selEnd) {
                     selected = null; area.value = text; area.setSelectionRange(selStart, selEnd); refresh();
                 }
