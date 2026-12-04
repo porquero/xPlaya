@@ -37,7 +37,7 @@
                                     </a>
                                     <div class="dropdown-menu {% if item.active %}show{% endif %}">
                                         {% for child in item.children %}
-                                            <a class="dropdown-item {% if child.active %}active{% endif %}" href="{{ child.href }}" {% if child.kind == 'link' and child.href starts with 'http' %}target="_blank" rel="noopener"{% endif %}>{{ child.label }}</a>
+                                            <a class="dropdown-item {% if child.active %}active{% endif %}" href="{{ child.href }}" {% if child.kind == 'link' and child.href starts with 'http' %}target="_blank" rel="noopener"{% endif %}>{% if child.icon %}<i class="ti ti-{{ child.icon }} nav-child-icon" aria-hidden="true"></i>{% endif %}{{ child.label }}</a>
                                         {% endfor %}
                                     </div>
                                 </li>

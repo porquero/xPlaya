@@ -640,3 +640,17 @@ html[data-bs-theme="dark"] {
     line-height: 1;
     margin-left: -.15rem;
 }
+
+/* Ícono de un ítem dentro de un grupo del menú: mismo tamaño y alineación que
+   el de un ítem de primer nivel. */
+.navbar-vertical .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+.nav-child-icon {
+    font-size: 1.25rem;
+    width: 1.25rem;
+    text-align: center;
+    flex: none;
+}
