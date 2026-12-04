@@ -34,8 +34,11 @@
                 <div class="mb-3">
                     <label for="formula" class="form-label">Fórmula (al crear o guardar)</label>
                     <div class="formula-editor">
-                        <pre id="formula-highlight" class="form-control" aria-hidden="true"></pre>
-                        <textarea id="formula" name="formula" class="form-control" rows="8" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="nombreCompleto: firstName ~ ' ' ~ lastName&#10;montoConImpuesto: monto * 1.19">{{ values.formula }}</textarea>
+                        <pre id="formula-gutter" class="formula-gutter" aria-hidden="true"></pre>
+                        <div class="formula-code">
+                            <pre id="formula-highlight" class="form-control" aria-hidden="true"></pre>
+                            <textarea id="formula" name="formula" class="form-control" rows="20" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="nombreCompleto: firstName ~ ' ' ~ lastName&#10;montoConImpuesto: monto * 1.19">{{ values.formula }}</textarea>
+                        </div>
                     </div>
                 </div>
 
@@ -49,15 +52,23 @@
        la caja de texto (que tiene el texto transparente) y se mantiene
        sincronizado al escribir y al desplazar. #}
     <style>
-        .formula-editor { position: relative; background: var(--tblr-bg-forms, var(--bs-body-bg)); border-radius: var(--tblr-border-radius, .375rem); }
+        .formula-editor { display: flex; background: var(--tblr-bg-forms, var(--bs-body-bg)); border-radius: var(--tblr-border-radius, .375rem); }
+        .formula-code { position: relative; flex: 1 1 auto; min-width: 0; }
+        .formula-editor pre.formula-gutter {
+            position: static; inset: auto; pointer-events: none; flex: none; width: 3.25rem; margin: 0; padding: .5625rem .5rem; overflow: hidden;
+            text-align: right; user-select: none; color: var(--tblr-secondary-color, #9aa0ac);
+            border: 1px solid var(--xp-field-border, var(--tblr-border-color));
+            border-right: 0; border-radius: var(--tblr-border-radius, .375rem) 0 0 var(--tblr-border-radius, .375rem);
+            background: var(--tblr-bg-surface-secondary, rgba(128,128,128,.08));
+        }
         .formula-editor pre,
         .formula-editor textarea {
             font-family: var(--tblr-font-monospace, monospace);
             font-size: .875rem;
             line-height: 1.5;
             tab-size: 4;
-            white-space: pre-wrap;
-            overflow-wrap: break-word;
+            white-space: pre;
+            overflow-wrap: normal;
             word-break: normal;
             margin: 0;
         }
@@ -66,7 +77,8 @@
             border-color: transparent; background: transparent; resize: none;
         }
         .formula-editor textarea {
-            position: relative; display: block; width: 100%; background: transparent;
+            position: relative; display: block; width: 100%; min-height: 24rem; resize: vertical; overflow: auto;
+            border-top-left-radius: 0; border-bottom-left-radius: 0; background: transparent;
             color: transparent; caret-color: var(--tblr-body-color, currentColor);
         }
         .formula-editor textarea::placeholder { color: var(--tblr-secondary-color, #9aa0ac); }
@@ -82,7 +94,8 @@
         (function () {
             var area = document.getElementById('formula');
             var pre = document.getElementById('formula-highlight');
-            if (!area || !pre) { return; }
+            var gutter = document.getElementById('formula-gutter');
+            if (!area || !pre || !gutter) { return; }
 
             var token = /(^[ \t]*#[^\n]*)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|(\b\d+(?:\.\d+)?\b)|(^[ \t]*[A-Za-z_]\w*(?=[ \t]*:))|(\b(?:null|true|false|and|or|not|in|matches)\b)|(\b[A-Za-z_]\w*(?=\())|(\?\?|[-+*\/%~<>=!?:&|]+)/gm;
             var classes = [null, 'f-cmt', 'f-str', 'f-num', 'f-field', 'f-kw', 'f-fn', 'f-op'];
@@ -109,11 +122,21 @@
                 }
                 html += escapeHtml(text.slice(last));
                 pre.innerHTML = html + '\n';
+                var count = text.split('\n').length;
+                var numbers = '';
+                for (var n = 1; n <= count; n++) { numbers += n + '\n'; }
+                gutter.textContent = numbers;
+                sync();
+            }
+
+            function sync() {
                 pre.scrollTop = area.scrollTop;
+                pre.scrollLeft = area.scrollLeft;
+                gutter.scrollTop = area.scrollTop;
             }
 
             area.addEventListener('input', render);
-            area.addEventListener('scroll', function () { pre.scrollTop = area.scrollTop; });
+            area.addEventListener('scroll', sync);
             render();
         })();
     </script>
