@@ -74,33 +74,37 @@
                                que tu app funcione como las que ya conocen") pide
                                justamente que esta franja no se mueva ni cambie de
                                una pantalla a la otra. #}
-                            <div class="btn-list">
-                                <button type="button" class="btn btn-outline-secondary" id="theme-toggle" title="Cambiar tema" aria-label="Cambiar entre tema claro y oscuro">
-                                    <i class="ti ti-moon theme-icon-to-dark"></i>
-                                    <i class="ti ti-sun theme-icon-to-light"></i>
-                                </button>
-                                {# Selector de idioma: un locale por link, sin JS -
-                                   LocaleSwitchController guarda la eleccion en sesion y vuelve
-                                   a la pagina de origen, igual de simple que el toggle de tema
-                                   de arriba pero resuelto en el servidor porque las etiquetas
-                                   se arman al renderizar Twig. #}
-                                {% if available_locales()|length > 1 %}
-                                    <div class="dropdown d-inline-block">
-                                        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Cambiar idioma">
-                                            <i class="ti ti-language"></i>
-                                            {{ current_locale() }}
+                            <div class="btn-list align-items-center">
+                                {% if app.user is not null and app.user.xplayaUserId is defined %}
+                                    <a href="{{ path('xplaya_entity_detail', { type: 'User', id: app.user.xplayaUserId }) }}" class="btn btn-ghost-secondary" title="Mi usuario">
+                                        <i class="ti ti-user"></i>
+                                        {{ app.user.name }}
+                                    </a>
+                                {% endif %}
+                                <div class="dropdown d-inline-block">
+                                    <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Menú de sesión">
+                                        <i class="ti ti-settings"></i>
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-end">
+                                        <button type="button" class="dropdown-item" id="theme-toggle" aria-label="Cambiar entre tema claro y oscuro">
+                                            <i class="ti ti-moon theme-icon-to-dark me-2"></i>
+                                            <i class="ti ti-sun theme-icon-to-light me-2"></i>
+                                            Cambiar tema
                                         </button>
-                                        <div class="dropdown-menu dropdown-menu-end">
+                                        {% if available_locales()|length > 1 %}
+                                            <div class="dropdown-divider"></div>
+                                            <h6 class="dropdown-header"><i class="ti ti-language me-1"></i>Idioma</h6>
                                             {% for locale in available_locales() %}
                                                 <a class="dropdown-item {% if locale == current_locale() %}active{% endif %}" href="{{ path('xplaya_locale_switch', { locale: locale }) }}">{{ locale }}</a>
                                             {% endfor %}
-                                        </div>
+                                        {% endif %}
+                                        <div class="dropdown-divider"></div>
+                                        <a class="dropdown-item" href="{{ path('xplaya_logout') }}">
+                                            <i class="ti ti-logout me-2"></i>
+                                            Cerrar sesión
+                                        </a>
                                     </div>
-                                {% endif %}
-                                <a href="{{ path('xplaya_logout') }}" class="btn btn-outline-secondary">
-                                    <i class="ti ti-logout"></i>
-                                    Cerrar sesión
-                                </a>
+                                </div>
                             </div>
                         </div>
                     </div>

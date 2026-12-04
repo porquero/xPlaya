@@ -654,3 +654,10 @@ html[data-bs-theme="dark"] {
     text-align: center;
     flex: none;
 }
+
+/* El submenú de sesión (en .page-header) debe quedar por encima de las barras
+   pegajosas de acciones (.sticky-form-actions, z-index 1020). */
+.page-header {
+    position: relative;
+    z-index: 1030;
+}
