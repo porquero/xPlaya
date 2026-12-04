@@ -5,18 +5,6 @@
 {% block page_title %}{{ label(type ~ '.plural', type) }}{% endblock %}
 
 {% block page_actions %}
-    {#- B015: mismo criterio que canCreate de aca abajo - sin el permiso
-       global `export` este link ni se muestra, en vez de dejar que el
-       actor lo descubra recien al hacer clic y recibir un 403. Conserva
-       la busqueda activa ('q') para que exportar traiga las mismas filas
-       que el actor esta viendo en pantalla, nunca la tabla entera sin
-       filtrar. #}
-    {% if canExport %}
-        <a href="{{ path('xplaya_entity_export', { type: type, q: search }) }}" class="btn btn-outline-secondary">
-            <i class="ti ti-download"></i>
-            Exportar
-        </a>
-    {% endif %}
     {#- B003: antes este link se mostraba siempre, aun sin permiso de
        Crear - recien se enteraba al enviar el formulario. #}
     {% if canCreate %}
@@ -28,22 +16,34 @@
 {% endblock %}
 
 {% block page_actions_left %}
-    {% if canDeleteAny or canRunFormula %}
+    {% if canDeleteAny or canRunFormula or canExport %}
         {#- La selección está asociada a las acciones, así que vive en la
            misma fila que los botones de acción, a la izquierda. Oculta por
            defecto - updateBulkToolbar() del script de más abajo la muestra
            apenas hay 1+ casilla tildada. Los botones de envío apuntan al
            formulario de la tabla con form="bulk-actions-form". #}
-        <div class="d-none align-items-center gap-2" id="bulk-actions-bar">
-            <span class="text-muted" id="bulk-selected-count"></span>
+        {#- Con permiso de exportar, el menú se ve siempre (exportar no
+           depende de la selección); sin él, aparece solo al tildar filas.
+           Exportar trae las mismas filas que la búsqueda activa ('q'), no
+           solo las tildadas, y conserva la búsqueda. #}
+        <div class="{{ canExport ? 'd-flex' : 'd-none' }} align-items-center gap-2" id="bulk-actions-bar" data-always="{{ canExport ? '1' : '0' }}">
+            <span class="text-muted d-none" id="bulk-selected-count"></span>
             <div class="dropdown">
                 <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                    Acción masiva
+                    Acciones
                 </button>
                 <ul class="dropdown-menu">
+                    {% if canExport %}
+                        <li>
+                            <a class="dropdown-item" href="{{ path('xplaya_entity_export', { type: type, q: search }) }}">
+                                <i class="ti ti-download"></i>
+                                Exportar resultados
+                            </a>
+                        </li>
+                    {% endif %}
                     {% if canRunFormula %}
                         <li>
-                            <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item bulk-needs-selection" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
                                 <i class="ti ti-calculator"></i>
                                 Ejecutar fórmula
                             </button>
@@ -51,7 +51,7 @@
                     {% endif %}
                     {% if canDeleteAny %}
                         <li>
-                            <button type="submit" form="bulk-actions-form" class="dropdown-item text-danger" formaction="{{ path('xplaya_entity_bulk_delete', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_delete') }}" onclick="return confirm('¿Eliminar los registros seleccionados? Esta acción no se puede deshacer.');">
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item text-danger bulk-needs-selection" formaction="{{ path('xplaya_entity_bulk_delete', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_delete') }}" onclick="return confirm('¿Eliminar los registros seleccionados? Esta acción no se puede deshacer.');">
                                 <i class="ti ti-trash"></i>
                                 Eliminar seleccionados
                             </button>
@@ -302,14 +302,19 @@
                     function updateBulkToolbar() {
                         var checked = checks.filter(function (c) { return c.checked; });
 
-                        if (checked.length > 0) {
+                        var always = bar.getAttribute('data-always') === '1';
+                        if (checked.length > 0 || always) {
                             bar.classList.remove('d-none');
                             bar.classList.add('d-flex');
                         } else {
                             bar.classList.add('d-none');
                             bar.classList.remove('d-flex');
                         }
+                        countLabel.classList.toggle('d-none', checked.length === 0);
                         countLabel.textContent = checked.length + ' seleccionado' + (checked.length === 1 ? '' : 's');
+                        Array.prototype.forEach.call(bar.querySelectorAll('.bulk-needs-selection'), function (item) {
+                            item.disabled = checked.length === 0;
+                        });
 
                         if (selectAll) {
                             selectAll.checked = checked.length > 0 && checked.length === checks.length;
@@ -327,6 +332,8 @@
                             updateBulkToolbar();
                         });
                     }
+
+                    updateBulkToolbar();
                 })();
             </script>
         {% endif %}
