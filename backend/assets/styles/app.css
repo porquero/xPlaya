@@ -662,18 +662,22 @@ html[data-bs-theme="dark"] {
     z-index: 1030;
 }
 
-/* Panel lateral de ayuda: en escritorio es una columna mas del .page (flex) y
-   empuja el contenido; en pantallas angostas ocupa todo el ancho encima. */
+/* Panel lateral de ayuda: fijo a la derecha. Al abrirse, el contenido deja su
+   lugar (margen derecho en .page-wrapper) en vez de quedar tapado; en
+   pantallas angostas ocupa todo el ancho encima. */
 .xplaya-help-panel {
-    flex: 0 0 22rem;
-    width: 22rem;
-    position: sticky;
+    position: fixed;
     top: 0;
-    align-self: flex-start;
-    height: 100vh;
+    right: 0;
+    bottom: 0;
+    width: 22rem;
+    z-index: 1040;
     overflow-y: auto;
     background: var(--tblr-bg-surface, #fff);
     border-left: 1px solid var(--tblr-border-color, #e6e7e9);
+}
+@media (min-width: 768px) {
+    body.xplaya-help-open .page-wrapper { margin-right: 22rem; }
 }
 .xplaya-help-panel[hidden] { display: none; }
 .xplaya-help-header {
@@ -698,5 +702,5 @@ html[data-bs-theme="dark"] {
 .xplaya-help-steps li.is-current { background: var(--tblr-primary-lt, #e9f0fb); border-radius: 4px; padding: .25rem .4rem; margin-left: -.4rem; font-weight: 500; }
 .xplaya-help-here { font-size: .8rem; color: var(--tblr-primary, #206bc4); margin-bottom: .5rem; }
 @media (max-width: 767.98px) {
-    .xplaya-help-panel { position: fixed; inset: 0; width: 100%; z-index: 1050; }
+    .xplaya-help-panel { width: 100%; z-index: 1050; }
 }

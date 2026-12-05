@@ -1558,6 +1558,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function setOpen(open, focusToggle) {
         panel.hidden = !open;
+        document.body.classList.toggle('xplaya-help-open', open);
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         try {
             sessionStorage.setItem(STORAGE_KEY, open ? '1' : '0');

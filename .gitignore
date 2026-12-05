@@ -1,6 +1,8 @@
 # Dependencias
 /backend/vendor/
 /packages/*/vendor/
+# El lock de una libreria no lo usa quien la instala; el que manda es el de backend/.
+/packages/*/composer.lock
 /frontend/**/node_modules/
 
 # Symfony
