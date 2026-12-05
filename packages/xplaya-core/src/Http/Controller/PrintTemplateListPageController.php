@@ -22,7 +22,7 @@ final class PrintTemplateListPageController
     }
 
     #[Route(path: '/admin/print-templates', name: 'xplaya_admin_print_templates', methods: ['GET'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.printTemplateManage')]
     public function __invoke(): Response
     {
         return new Response($this->twig->render('@XplayaCore/admin/print_templates/list.html.twig', [

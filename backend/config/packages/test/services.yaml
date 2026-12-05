@@ -209,3 +209,8 @@ services:
     test.xplaya.record_lock_access:
         alias: Xplaya\Core\Http\RecordLockAccess
         public: true
+
+    # Administrador de plataforma: el test pide la asignacion del privilegio directo.
+    test.xplaya.user_admin_assignment:
+        alias: Xplaya\Core\Http\UserAdminAssignment
+        public: true

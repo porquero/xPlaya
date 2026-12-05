@@ -75,6 +75,13 @@ final class FieldSecurity implements FieldSecurityInterface
 
         $meta = $this->entities->get($entityType);
 
+        // The platform administrator is not bound by per-role field exceptions.
+        // Fixed business rules (read-only fields, internal fields) are applied
+        // elsewhere and stay in force.
+        if (in_array(UserContext::PLATFORM_ADMIN_ROLE, $roleIds, true)) {
+            return array_map(static fn ($f) => $f->logicalName, $meta->securableFields());
+        }
+
         // field => [role id => granted?]. Only the roles that declared an
         // exception for the field appear here; the rest inherit.
         $declared = [];

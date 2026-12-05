@@ -117,6 +117,7 @@ final class EntityDetailPageController
             'canDelete' => !$locked && $this->dataAccess->isDeletable($type, $id, $actor),
             'printTemplates' => $this->printMenu->templatesFor($type, $actor),
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
+            'userMemberships' => $type === 'User' ? $this->userMemberships($id, $actor) : null,
             'fieldFormats' => $this->fieldFormats($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'enumColors' => $this->enumColors($meta),
@@ -743,5 +744,31 @@ final class EntityDetailPageController
         $timePart = $timeFormat->render($parts[1]) ?? $parts[1];
 
         return $datePart . ' ' . $timePart;
+    }
+
+    /**
+     * Roles and teams a user belongs to, as plain names. They live in their own
+     * tables, outside the generic related-records panel, so the detail would
+     * otherwise not show them at all.
+     *
+     * @return array{roles: array<int, string>, teams: array<int, string>}
+     */
+    private function userMemberships(string $userId, UserContext $actor): array
+    {
+        $names = function (string $relation, string $entity) use ($userId, $actor): array {
+            if (!$this->entities->has($entity)) {
+                return [];
+            }
+
+            try {
+                $result = $this->dataAccess->relate('User', $userId, $relation, new QueryCriteria(limit: 50), $actor);
+            } catch (AccessException | \InvalidArgumentException) {
+                return [];
+            }
+
+            return array_map(static fn (array $row): string => (string) ($row['name'] ?? $row['id']), $result->rows);
+        };
+
+        return ['roles' => $names('roles', 'Role'), 'teams' => $names('teams', 'Team')];
     }
 }

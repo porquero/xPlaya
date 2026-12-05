@@ -29,7 +29,7 @@ final class AutomationRunsPageController
     }
 
     #[Route(path: '/admin/automations/runs', name: 'xplaya_admin_automation_runs', methods: ['GET'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.automationManage')]
     public function __invoke(Request $request): Response
     {
         $status = (string) $request->query->get('status', '');

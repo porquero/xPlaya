@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http;
 
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
-use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Xplaya\Core\Access\GlobalPermissionResolver;
 use Xplaya\Core\Access\Permission\GlobalPermission;
@@ -22,7 +21,6 @@ final class HelpAccess
     public function __construct(
         private readonly UserContextFactory $userContexts,
         private readonly TokenStorageInterface $tokenStorage,
-        private readonly AuthorizationCheckerInterface $authorization,
         private readonly GlobalPermissionResolver $globalPermissions,
     ) {
     }
@@ -43,8 +41,7 @@ final class HelpAccess
             return false;
         }
 
-        return $this->authorization->isGranted('ROLE_ADMIN')
-            || $this->globalPermissions->grants($actor, GlobalPermission::HelpManage);
+        return $this->globalPermissions->grants($actor, GlobalPermission::HelpManage);
     }
 
     public function assertCanManage(): void

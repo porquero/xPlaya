@@ -47,10 +47,33 @@ final class MenuBuilder
     ) {
     }
 
+    /**
+     * Administration screens a role can be given access to through a global
+     * permission, by route name. Any other "administrators only" item stays
+     * visible to administrators alone.
+     */
+    private const ROUTE_PERMISSIONS = [
+        'xplaya_admin_automations' => 'automationManage',
+        'xplaya_admin_print_templates' => 'printTemplateManage',
+        'xplaya_admin_menu_list' => 'menuManage',
+    ];
+
     /** @return list<MenuNode> */
     public function build(): array
     {
         return $this->toNodes($this->gateway->findTree(includeHidden: false));
+    }
+
+    /** @param array<string, mixed> $row */
+    private function mayOpenAdminItem(array $row): bool
+    {
+        if ($this->authChecker->isGranted('ROLE_ADMIN')) {
+            return true;
+        }
+
+        $permission = self::ROUTE_PERMISSIONS[(string) ($row['routeName'] ?? '')] ?? null;
+
+        return $permission !== null && $this->authChecker->isGranted('xplaya.' . $permission);
     }
 
     /**
@@ -61,7 +84,7 @@ final class MenuBuilder
     {
         $nodes = [];
         foreach ($rows as $row) {
-            if ($row['requiresAdmin'] && !$this->authChecker->isGranted('ROLE_ADMIN')) {
+            if ($row['requiresAdmin'] && !$this->mayOpenAdminItem($row)) {
                 continue;
             }
 

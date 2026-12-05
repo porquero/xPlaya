@@ -40,6 +40,12 @@ interface HumanUserGatewayInterface
      */
     public function setAdmin(string $userId, bool $isAdmin): void;
 
+    /** Whether this active regular user is an administrator today. */
+    public function isAdmin(string $userId): bool;
+
+    /** How many active regular users are administrators. */
+    public function countAdmins(): int;
+
     /**
      * Sets this user's team membership (`xplaya_user_team`) to exactly
      * $teamIds - the human-user-membership counterpart to

@@ -34,7 +34,7 @@ final class AutomationToggleController
     }
 
     #[Route(path: '/admin/automations/{id}/toggle', name: 'xplaya_admin_automation_toggle', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.automationManage')]
     public function __invoke(string $id, Request $request): Response
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_automation_toggle', (string) $request->request->get('_csrf_token')))) {

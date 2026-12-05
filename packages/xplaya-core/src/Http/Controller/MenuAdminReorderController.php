@@ -37,7 +37,7 @@ final class MenuAdminReorderController
     }
 
     #[Route(path: '/admin/menu/reorder', name: 'xplaya_admin_menu_reorder', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.menuManage')]
     public function __invoke(Request $request): JsonResponse
     {
         $payload = json_decode($request->getContent(), true);

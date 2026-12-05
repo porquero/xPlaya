@@ -75,6 +75,24 @@ enum GlobalPermission: string
      */
     case LockRecord = 'lockRecord';
 
+    /**
+     * Create, edit and delete the print templates. yes/no. ENFORCED - see
+     * the PrintTemplate* controllers. Printing itself is `print`.
+     */
+    case PrintTemplateManage = 'printTemplateManage';
+
+    /**
+     * Create, edit, enable and delete automation rules and read their runs.
+     * yes/no. ENFORCED - see the Automation* controllers.
+     */
+    case AutomationManage = 'automationManage';
+
+    /**
+     * Reorder, show/hide and edit the navigation menu. yes/no. ENFORCED -
+     * see the MenuAdmin* controllers.
+     */
+    case MenuManage = 'menuManage';
+
     /** Mass-update records. yes/no. Not enforced yet: there is no mass update. */
     case MassUpdate = 'massUpdate';
 
@@ -113,7 +131,8 @@ enum GlobalPermission: string
     public function isEnforced(): bool
     {
         return match ($this) {
-            self::Assignment, self::DataPrivacy, self::Export, self::Print, self::HelpManage, self::LockRecord => true,
+            self::Assignment, self::DataPrivacy, self::Export, self::Print, self::HelpManage, self::LockRecord,
+            self::PrintTemplateManage, self::AutomationManage, self::MenuManage => true,
             default => false,
         };
     }

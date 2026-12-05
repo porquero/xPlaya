@@ -38,7 +38,7 @@ final class MenuAdminMoveController
     }
 
     #[Route(path: '/admin/menu/{id}/move', name: 'xplaya_admin_menu_move', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.menuManage')]
     public function __invoke(string $id, Request $request): Response
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_menu_move', (string) $request->request->get('_csrf_token')))) {

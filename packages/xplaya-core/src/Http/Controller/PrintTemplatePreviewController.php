@@ -39,7 +39,7 @@ final class PrintTemplatePreviewController
     }
 
     #[Route(path: '/admin/print-templates/{id}/preview', name: 'xplaya_admin_print_template_preview', methods: ['GET'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.printTemplateManage')]
     public function __invoke(string $id, Request $request): Response
     {
         try {

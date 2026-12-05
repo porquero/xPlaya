@@ -30,6 +30,7 @@ use Xplaya\Core\Access\Exception\FieldValueException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
+use Xplaya\Core\Http\UserAdminAssignment;
 use Xplaya\Core\Http\PrintMenu;
 use Xplaya\Core\Http\RelatedBlocks;
 use Xplaya\Core\Access\Meta\DatePrecision;
@@ -120,6 +121,7 @@ final class EntityEditPageController
         private readonly RelatedBlocks $relatedBlocks,
         private readonly ActivityFeed $activityFeed,
         private readonly PrintMenu $printMenu,
+        private readonly UserAdminAssignment $adminAssignment,
     ) {
     }
 
@@ -288,6 +290,7 @@ final class EntityEditPageController
                     'dependencyRules' => FormDependencyRules::of($meta),
                     'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
                     'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
+                    'userIsAdmin' => $type === 'User' && $this->humanUsers->isAdmin($id),
                     'error' => null,
                     'notice' => 'No realizaste ninguna modificación.',
                     'parentContext' => $parentContext,
@@ -317,6 +320,7 @@ final class EntityEditPageController
                         'dependencyRules' => FormDependencyRules::of($meta),
                         'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
                         'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
+                        'userIsAdmin' => $type === 'User' && $this->humanUsers->isAdmin($id),
                         'error' => $e instanceof FieldValueException ? $e->messageFor($this->labels->field($e->entityType, $e->field)) : ($e instanceof RequiredFieldMissingException ? new TwigMarkup(RequiredFieldMissingException::htmlMessageFor($this->labels->field($e->entityType, $e->field)), 'UTF-8') : ($e instanceof ConditionalRequiredFieldException ? new TwigMarkup(ConditionalRequiredFieldException::htmlMessageFor($this->labels->field($e->entityType, $e->field), $this->labels->field($e->entityType, $e->controllerField), $e->operator, $this->dependencyValueLabels($meta, $e, $actor)), 'UTF-8') : $e->getMessage())),
                         'notice' => null,
                         'parentContext' => $parentContext,
@@ -366,6 +370,7 @@ final class EntityEditPageController
             'dependencyRules' => FormDependencyRules::of($meta),
             'userTeams' => $type === 'User' ? $this->userTeams($id, $actor) : [],
             'userRoles' => $type === 'User' ? $this->userRoles($id, $actor) : [],
+            'userIsAdmin' => $type === 'User' && $this->humanUsers->isAdmin($id),
             'error' => null,
             'notice' => null,
             'parentContext' => $parentContext,
@@ -434,6 +439,15 @@ final class EntityEditPageController
 
         $roleIds = array_values(array_unique(array_map('strval', $request->request->all('_roleIds'))));
         $this->humanUsers->replaceUserRoles($userId, $roleIds);
+
+        // The administrator flag travels as a hidden 0 plus a checkbox 1.
+        if ($request->request->has('_isAdmin')) {
+            $actorId = $this->userContexts->fromToken($this->tokenStorage->getToken())->userId;
+            $adminNotice = $this->adminAssignment->apply($userId, $userType, (string) $request->request->get('_isAdmin') === '1', $actorId);
+            if ($adminNotice !== null) {
+                $notices[] = $adminNotice;
+            }
+        }
 
         return $notices;
     }

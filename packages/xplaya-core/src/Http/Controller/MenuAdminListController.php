@@ -35,7 +35,7 @@ final class MenuAdminListController
     }
 
     #[Route(path: '/admin/menu', name: 'xplaya_admin_menu_list', methods: ['GET'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.menuManage')]
     public function __invoke(): Response
     {
         return new Response($this->twig->render('@XplayaCore/admin/menu/list.html.twig', [

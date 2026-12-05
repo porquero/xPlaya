@@ -48,7 +48,7 @@ final class AutomationFormPageController
 
     #[Route(path: '/admin/automations/new', name: 'xplaya_admin_automation_new', methods: ['GET', 'POST'], defaults: ['id' => null])]
     #[Route(path: '/admin/automations/{id}/edit', name: 'xplaya_admin_automation_edit', methods: ['GET', 'POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.automationManage')]
     public function __invoke(Request $request, ?string $id): Response
     {
         $existing = null;

@@ -66,6 +66,11 @@ final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterf
         return UserType::Regular;
     }
 
+    public function isXplayaPlatformAdmin(): bool
+    {
+        return $this->isAdmin;
+    }
+
     public function getName(): string
     {
         return $this->name;

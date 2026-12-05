@@ -56,6 +56,9 @@ final class PermissionRolePageController
         'print' => 'Imprimir registros (PDF)',
         'helpManage' => 'Administrar la ayuda contextual',
         'lockRecord' => 'Bloquear y desbloquear registros',
+        'printTemplateManage' => 'Administrar plantillas de impresión',
+        'automationManage' => 'Administrar Automations',
+        'menuManage' => 'Administrar el menú de navegación',
         'massUpdate' => 'Actualización masiva',
         'groupEmailAccount' => 'Cuentas de correo grupales',
         'followerManagement' => 'Gestión de seguidores',
@@ -89,6 +92,11 @@ final class PermissionRolePageController
 
         $globalRows = [];
         foreach (GlobalPermission::cases() as $permission) {
+            // Only the permissions some function consults are offered.
+            if (!$permission->isEnforced()) {
+                continue;
+            }
+
             $globalRows[] = [
                 'permission' => $permission,
                 'label' => self::GLOBAL_PERMISSION_LABELS[$permission->value],

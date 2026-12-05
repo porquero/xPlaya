@@ -37,6 +37,18 @@ final class GlobalPermissionResolver
     {
         $effective = GlobalPermissionValue::No;
 
+        // The platform administrator holds every permission at its widest
+        // value, with no role needed.
+        if ($actor->isPlatformAdmin) {
+            foreach ($permission->allowedValues() as $value) {
+                if ($value->rank() > $effective->rank()) {
+                    $effective = $value;
+                }
+            }
+
+            return $effective;
+        }
+
         foreach ($this->gateway->findGlobalPermissions($actor->roleIds) as $row) {
             if ($row['permission'] !== $permission->value) {
                 continue;

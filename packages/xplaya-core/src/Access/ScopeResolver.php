@@ -39,6 +39,11 @@ final class ScopeResolver implements ScopeResolverInterface
     public function resolve(UserContext $actor, string $entityType, Action $action): ScopePredicate
     {
         $meta = $this->entities->get($entityType);
+
+        if ($actor->isPlatformAdmin) {
+            return ScopePredicate::full([UserContext::PLATFORM_ADMIN_ROLE]);
+        }
+
         $levelByRole = $this->effectiveLevelsByRole($actor->roleIds, $entityType, $action);
 
         [$allRoleIds, $ownRoleIds, $teamRoleIds] = $this->partitionByLevel($levelByRole, $meta->supportsOwnScope, $meta->supportsTeamScope);
@@ -97,6 +102,11 @@ final class ScopeResolver implements ScopeResolverInterface
     public function rolesWithAccessToRow(UserContext $actor, string $entityType, Action $action, array $row): array
     {
         $meta = $this->entities->get($entityType);
+
+        if ($actor->isPlatformAdmin) {
+            return [UserContext::PLATFORM_ADMIN_ROLE];
+        }
+
         $levelByRole = $this->effectiveLevelsByRole($actor->roleIds, $entityType, $action);
 
         if ($levelByRole === []) {

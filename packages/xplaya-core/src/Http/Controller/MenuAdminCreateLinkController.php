@@ -35,7 +35,7 @@ final class MenuAdminCreateLinkController
     }
 
     #[Route(path: '/admin/menu/links', name: 'xplaya_admin_menu_link_create', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.menuManage')]
     public function __invoke(Request $request): Response
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_menu_link_create', (string) $request->request->get('_csrf_token')))) {

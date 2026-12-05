@@ -35,7 +35,7 @@ final class MenuAdminDeleteController
     }
 
     #[Route(path: '/admin/menu/{id}/delete', name: 'xplaya_admin_menu_delete', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.menuManage')]
     public function __invoke(string $id, Request $request): Response
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_menu_delete', (string) $request->request->get('_csrf_token')))) {

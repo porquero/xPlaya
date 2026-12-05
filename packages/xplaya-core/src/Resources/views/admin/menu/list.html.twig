@@ -161,7 +161,7 @@
                         {% else %}
                             <span class="text-secondary small font-monospace">{{ item.routeName }}</span>
                         {% endif %}
-                        {% if item.requiresAdmin %}<span class="badge bg-orange-lt">ROLE_ADMIN</span>{% endif %}
+                        {% if item.requiresAdmin %}<span class="badge bg-orange-lt">Solo administradores</span>{% endif %}
                         {{ _self.visible_toggle(item) }}
                         {{ _self.item_actions(item, groups) }}
                     </div>
@@ -179,7 +179,7 @@
                                         {% else %}
                                             <span class="text-secondary small font-monospace">{{ child.routeName }}</span>
                                         {% endif %}
-                                        {% if child.requiresAdmin %}<span class="badge bg-orange-lt">ROLE_ADMIN</span>{% endif %}
+                                        {% if child.requiresAdmin %}<span class="badge bg-orange-lt">Solo administradores</span>{% endif %}
                                         {{ _self.visible_toggle(child) }}
                                         {{ _self.item_actions(child, groups) }}
                                     </div>

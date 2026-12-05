@@ -31,6 +31,7 @@ use Xplaya\Core\Access\Exception\FieldValueException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
+use Xplaya\Core\Http\UserAdminAssignment;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -86,6 +87,7 @@ final class EntityCreatePageController
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
         private readonly SystemSettingsAdministrator $systemSettings,
+        private readonly UserAdminAssignment $adminAssignment,
     ) {
     }
 
@@ -703,6 +705,15 @@ final class EntityCreatePageController
 
         $roleIds = array_values(array_unique(array_map('strval', $request->request->all('_roleIds'))));
         $this->humanUsers->replaceUserRoles($userId, $roleIds);
+
+        // The administrator flag travels as a hidden 0 plus a checkbox 1.
+        if ($request->request->has('_isAdmin')) {
+            $actorId = $this->userContexts->fromToken($this->tokenStorage->getToken())->userId;
+            $adminNotice = $this->adminAssignment->apply($userId, $userType, (string) $request->request->get('_isAdmin') === '1', $actorId);
+            if ($adminNotice !== null) {
+                $notices[] = $adminNotice;
+            }
+        }
 
         return $notices;
     }

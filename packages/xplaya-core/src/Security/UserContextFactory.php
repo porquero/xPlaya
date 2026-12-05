@@ -37,6 +37,7 @@ final class UserContextFactory
             roleIds: $user->getXplayaRoleIds(),
             teamIds: $user->getXplayaTeamIds(),
             userType: $user->getXplayaUserType(),
+            isPlatformAdmin: $user->isXplayaPlatformAdmin(),
         );
     }
 }

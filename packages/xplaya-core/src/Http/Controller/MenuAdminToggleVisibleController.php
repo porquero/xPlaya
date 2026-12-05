@@ -35,7 +35,7 @@ final class MenuAdminToggleVisibleController
     }
 
     #[Route(path: '/admin/menu/{id}/toggle-visible', name: 'xplaya_admin_menu_toggle_visible', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.menuManage')]
     public function __invoke(string $id, Request $request): Response
     {
         if ($this->menu->findById($id) === null) {

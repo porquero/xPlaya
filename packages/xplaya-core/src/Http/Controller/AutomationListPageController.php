@@ -27,7 +27,7 @@ final class AutomationListPageController
     }
 
     #[Route(path: '/admin/automations', name: 'xplaya_admin_automations', methods: ['GET'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.automationManage')]
     public function __invoke(): Response
     {
         return new Response($this->twig->render('@XplayaCore/admin/automations/list.html.twig', [

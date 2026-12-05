@@ -36,7 +36,7 @@ final class MenuAdminCreateGroupController
     }
 
     #[Route(path: '/admin/menu/groups', name: 'xplaya_admin_menu_group_create', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.menuManage')]
     public function __invoke(Request $request): Response
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_menu_group_create', (string) $request->request->get('_csrf_token')))) {

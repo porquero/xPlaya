@@ -41,7 +41,7 @@ final class MenuAdminEditItemController
     }
 
     #[Route(path: '/admin/menu/{id}/edit', name: 'xplaya_admin_menu_item_edit', methods: ['GET', 'POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.menuManage')]
     public function __invoke(string $id, Request $request): Response
     {
         try {

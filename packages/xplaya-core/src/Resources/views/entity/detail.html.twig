@@ -99,6 +99,19 @@
         </div>
     {% endif %}
 
+    {% if userMemberships is not null %}
+        <div class="d-flex flex-wrap align-items-center gap-4 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <b>Roles:</b>
+                {% for name in userMemberships.roles %}<span class="badge bg-blue-lt">{{ name }}</span>{% else %}<span class="text-secondary">Sin roles</span>{% endfor %}
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <b>Equipos:</b>
+                {% for name in userMemberships.teams %}<span class="badge bg-blue-lt">{{ name }}</span>{% else %}<span class="text-secondary">Sin equipos</span>{% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
     {# Bajo la franja de ancho completo: el detalle a la izquierda y, si la entidad lo lleva, el historial a la derecha, a la misma altura. #}
     <div class="row">
     <div class="col-12{{ activity is not null ? ' col-xl-8' : '' }}">

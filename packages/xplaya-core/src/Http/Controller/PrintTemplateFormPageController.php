@@ -49,7 +49,7 @@ final class PrintTemplateFormPageController
 
     #[Route(path: '/admin/print-templates/new', name: 'xplaya_admin_print_template_new', methods: ['GET', 'POST'], defaults: ['id' => null])]
     #[Route(path: '/admin/print-templates/{id}/edit', name: 'xplaya_admin_print_template_edit', methods: ['GET', 'POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.printTemplateManage')]
     public function __invoke(Request $request, ?string $id): Response
     {
         $existing = null;

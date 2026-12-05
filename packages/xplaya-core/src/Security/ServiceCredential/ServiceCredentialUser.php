@@ -51,6 +51,11 @@ final class ServiceCredentialUser implements UserInterface, XplayaUserInterface
         return UserType::Service;
     }
 
+    public function isXplayaPlatformAdmin(): bool
+    {
+        return false;
+    }
+
     /** @return array<int, string> */
     public function getRoles(): array
     {

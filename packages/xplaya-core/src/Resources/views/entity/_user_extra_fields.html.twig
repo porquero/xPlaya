@@ -17,13 +17,36 @@
 #}
 <div class="hr-text">Usuario</div>
 
-<div class="mb-3">
+{#
+    Roles - mismo patrón que "Equipos" arriba, mismo motivo (B004,
+    RelationDefinition::$isManaged=false a propósito para 'roles': el
+    panel genérico de "registros relacionados" nunca escribe user_role,
+    así que esta sección es el único camino de escritura,
+    HumanUserGatewayInterface::replaceUserRoles(), vía
+    EntityCreatePageController/EntityEditPageController::applyUserExtras()).
+#}
+
+{#
+    Administrador (User.isAdmin): reaches every entity and every screen without
+    holding any role. Only an administrator sees this section, and the server
+    refuses removing your own privilege or the last administrator.
+#}
+
+<div class="row">
+<div class="col-md-6 mb-3">
     <label class="form-label{{ isNew|default(false) ? ' required' : '' }}" for="user-extra-password">Contraseña</label>
     <input type="password" class="form-control" id="user-extra-password" name="_password" autocomplete="new-password" placeholder="{{ isNew|default(false) ? 'Contraseña para iniciar sesión' : 'Dejar en blanco para no cambiarla' }}">
     <small class="form-hint">{{ isNew|default(false) ? 'Obligatoria para usuarios de tipo "Regular".' : 'Solo aplica a usuarios de tipo "Regular".' }} Los de tipo "Servicio" se autentican con token de API, no con contraseña.</small>
 </div>
-
-<div class="mb-3">
+<div class="col-md-6 mb-3">
+    <input type="hidden" name="_isAdmin" value="0">
+    <label class="form-check">
+        <input type="checkbox" class="form-check-input" name="_isAdmin" value="1"{{ userIsAdmin|default(false) ? ' checked' : '' }}>
+        <span class="form-check-label">Administrador</span>
+    </label>
+    <small class="form-hint">Accede a todos los datos y a todas las pantallas de administración sin necesitar roles. Solo aplica a usuarios de tipo "Regular".</small>
+</div>
+<div class="col-md-6 mb-3">
     <label class="form-label">Equipos</label>
     <div class="mb-2 d-flex flex-wrap gap-2 relation-selected-chips" id="user-extra-teams-chips" data-chip-name="_teamIds[]">
         {% for team in userTeams %}
@@ -37,16 +60,7 @@
     <input type="text" class="form-control relation-picker-search" data-target-entity="Team" data-multi-chips="user-extra-teams-chips" placeholder="Escribe para buscar...">
     <div class="list-group relation-picker-results"></div>
 </div>
-
-{#
-    Roles - mismo patrón que "Equipos" arriba, mismo motivo (B004,
-    RelationDefinition::$isManaged=false a propósito para 'roles': el
-    panel genérico de "registros relacionados" nunca escribe user_role,
-    así que esta sección es el único camino de escritura,
-    HumanUserGatewayInterface::replaceUserRoles(), vía
-    EntityCreatePageController/EntityEditPageController::applyUserExtras()).
-#}
-<div class="mb-3">
+<div class="col-md-6 mb-3">
     <label class="form-label">Roles</label>
     <div class="mb-2 d-flex flex-wrap gap-2 relation-selected-chips" id="user-extra-roles-chips" data-chip-name="_roleIds[]">
         {% for role in userRoles %}
@@ -59,6 +73,7 @@
     </div>
     <input type="text" class="form-control relation-picker-search" data-target-entity="Role" data-multi-chips="user-extra-roles-chips" placeholder="Escribe para buscar...">
     <div class="list-group relation-picker-results"></div>
+</div>
 </div>
 
 <input type="hidden" name="_userExtrasPresent" value="1">

@@ -59,6 +59,12 @@ final class PermissionGlobalSaveController
         $error = null;
 
         foreach (GlobalPermission::cases() as $permission) {
+            // A permission the screen does not offer (nothing consults it yet)
+            // is left exactly as stored.
+            if (!$permission->isEnforced()) {
+                continue;
+            }
+
             $value = $submitted[$permission->value] ?? '';
 
             if ($value === '') {

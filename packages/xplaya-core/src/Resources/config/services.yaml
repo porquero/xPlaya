@@ -178,6 +178,7 @@ services:
     # ------------------------------------------------------------------
     Xplaya\Core\Security\UserContextFactory: ~
     Xplaya\Core\Security\XplayaVoter: ~
+    Xplaya\Core\Security\GlobalPermissionVoter: ~
 
     # El actor "Sistema": con el que corren las reglas automaticas. Se arma con
     # constantes, sin tocar la base - ver el docblock de la clase.
@@ -442,6 +443,7 @@ services:
     Xplaya\Core\Admin\Help\HelpImporter: ~
     Xplaya\Core\Http\HelpAccess: ~
     Xplaya\Core\Http\RecordLockAccess: ~
+    Xplaya\Core\Http\UserAdminAssignment: ~
     Xplaya\Core\Http\HelpPanel: ~
     Xplaya\Core\Http\Twig\HelpExtension: ~
     Xplaya\Core\Http\Controller\HelpListPageController: ~

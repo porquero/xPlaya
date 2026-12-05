@@ -29,7 +29,7 @@ final class PrintTemplateDeleteController
     }
 
     #[Route(path: '/admin/print-templates/{id}/delete', name: 'xplaya_admin_print_template_delete', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('xplaya.printTemplateManage')]
     public function __invoke(string $id, Request $request): Response
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_admin_print_template_delete', (string) $request->request->get('_csrf_token')))) {

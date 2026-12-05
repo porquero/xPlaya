@@ -36,6 +36,9 @@ Los ocho parámetros están declarados en `Domain/Permission/GlobalPermission.ph
 | `export` | yes · no | **sí** (docs/73, B015) |
 | `print` | yes · no | **sí** (docs/98) |
 | `lockRecord` | yes · no | **sí** (docs/103) |
+| `printTemplateManage` | yes · no | **sí** (docs/104) |
+| `automationManage` | yes · no | **sí** (docs/104) |
+| `menuManage` | yes · no | **sí** (docs/104) |
 | `massUpdate` | yes · no | no |
 | `groupEmailAccount` | yes · no | no |
 | `followerManagement` | yes · no | no |

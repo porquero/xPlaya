@@ -24,4 +24,7 @@ interface XplayaUserInterface
     public function getXplayaTeamIds(): array;
 
     public function getXplayaUserType(): UserType;
+
+    /** True only for a human user flagged as administrator (User.isAdmin). */
+    public function isXplayaPlatformAdmin(): bool;
 }

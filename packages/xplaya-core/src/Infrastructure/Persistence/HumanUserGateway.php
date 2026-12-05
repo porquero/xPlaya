@@ -108,6 +108,34 @@ final class HumanUserGateway implements HumanUserGatewayInterface
         $stmt->execute(['userId' => $userId, 'isAdmin' => $isAdmin ? 1 : 0]);
     }
 
+    public function isAdmin(string $userId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT is_admin
+             FROM {$this->naming->physical('user')}
+             WHERE id = :userId
+               AND user_type = 'regular'
+               AND deleted = 0"
+        );
+        $stmt->execute(['userId' => $userId]);
+
+        return (bool) $stmt->fetchColumn();
+    }
+
+    public function countAdmins(): int
+    {
+        $stmt = $this->pdo->query(
+            "SELECT COUNT(*)
+             FROM {$this->naming->physical('user')}
+             WHERE is_admin = 1
+               AND user_type = 'regular'
+               AND is_active = 1
+               AND deleted = 0"
+        );
+
+        return (int) $stmt->fetchColumn();
+    }
+
     /**
      * Same delete-then-selective-upsert shape as
      * DbalEntityGateway::replaceTeams() - plain PDO here instead of DBAL's
