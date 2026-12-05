@@ -21,6 +21,7 @@
         "symfony/security-core": "^7.4",
         "symfony/security-http": "^7.4",
         "symfony/workflow": "^7.4",
+        "symfony/yaml": "^7.4",
         "twig/twig": "^3.0"
     },
     "autoload": {

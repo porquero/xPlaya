@@ -414,6 +414,34 @@ services:
     Xplaya\Core\Http\Controller\PrintTemplatePreviewController: ~
     Xplaya\Core\Http\Controller\EntityPrintController: ~
 
+    # Ayuda contextual: guias breves por pantalla en un panel lateral. El
+    # contenido vive en xplaya_help; la libreria YAML queda en Infrastructure.
+    Xplaya\Core\Infrastructure\Persistence\PdoHelpGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\HelpGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoHelpGateway
+    Xplaya\Core\Infrastructure\Help\SymfonyHelpYamlCodec: ~
+    Xplaya\Core\Access\Contract\HelpYamlCodecInterface:
+        alias: Xplaya\Core\Infrastructure\Help\SymfonyHelpYamlCodec
+    Xplaya\Core\Access\Help\HelpContextResolver: ~
+    # Contextos que no pertenecen a ninguna entidad. Una instancia puede sumar
+    # los suyos redefiniendo este argumento.
+    Xplaya\Core\Access\Help\HelpEntryValidator:
+        arguments:
+            $specialContexts: ['Dashboard.home']
+    Xplaya\Core\Admin\HelpAdministrator: ~
+    Xplaya\Core\Admin\Help\HelpImporter: ~
+    Xplaya\Core\Http\HelpAccess: ~
+    Xplaya\Core\Http\HelpPanel: ~
+    Xplaya\Core\Http\Twig\HelpExtension: ~
+    Xplaya\Core\Http\Controller\HelpListPageController: ~
+    Xplaya\Core\Http\Controller\HelpFormPageController: ~
+    Xplaya\Core\Http\Controller\HelpToggleController: ~
+    Xplaya\Core\Http\Controller\HelpDeleteController: ~
+    Xplaya\Core\Http\Controller\HelpExportController: ~
+    Xplaya\Core\Command\ImportHelpCommand: ~
+
     # Motor de reglas automáticas. DataAccess lo llama al guardar y el motor
     # llama a DataAccess al ejecutar sus acciones: un ciclo que se corta
     # haciendo perezoso al motor (se construye la primera vez que se usa).

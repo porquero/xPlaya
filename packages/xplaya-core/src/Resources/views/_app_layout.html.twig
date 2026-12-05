@@ -75,6 +75,12 @@
                                justamente que esta franja no se mueva ni cambie de
                                una pantalla a la otra. #}
                             <div class="btn-list align-items-center">
+                                {% if help_panel() %}
+                                    <button type="button" class="btn btn-outline-primary" id="xplaya-help-toggle" aria-expanded="false" aria-controls="xplaya-help-panel">
+                                        <i class="ti ti-help-circle" aria-hidden="true"></i>
+                                        Ayuda
+                                    </button>
+                                {% endif %}
                                 {% if app.user is not null and app.user.xplayaUserId is defined %}
                                     <a href="{{ path('xplaya_entity_detail', { type: 'User', id: app.user.xplayaUserId }) }}" class="btn btn-ghost-secondary" title="Mi usuario">
                                         <i class="ti ti-user"></i>
@@ -152,5 +158,6 @@
                 </div>
             </div>
         </div>
+        {% include '@XplayaCore/_help_panel.html.twig' %}
     </div>
 {% endblock %}

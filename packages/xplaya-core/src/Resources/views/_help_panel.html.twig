@@ -1,0 +1,16 @@
+{# Panel lateral de ayuda. Los datos los calcula el servidor al renderizar la
+   pagina (Http\HelpPanel): que ayudas ofrece esta pantalla y la lista de todo
+   lo que la persona puede leer, para que el panel abra cualquiera sin pedir
+   nada mas. El JSON va en un bloque no ejecutable; los textos de los pasos ya
+   vienen escapados y con solo negrita, cursiva y codigo. #}
+{% set help = help_panel() %}
+{% if help %}
+    <script type="application/json" id="xplaya-help-data">{{ help|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}</script>
+    <aside id="xplaya-help-panel" class="xplaya-help-panel d-print-none" role="complementary" aria-label="Ayuda" hidden>
+        <div class="xplaya-help-header">
+            <h3 class="xplaya-help-heading"><i class="ti ti-help-circle me-1" aria-hidden="true"></i>Ayuda</h3>
+            <button type="button" class="btn-close" id="xplaya-help-close" aria-label="Cerrar la ayuda"></button>
+        </div>
+        <div class="xplaya-help-body" id="xplaya-help-body"></div>
+    </aside>
+{% endif %}

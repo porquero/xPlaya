@@ -1438,3 +1438,158 @@ document.addEventListener('DOMContentLoaded', function () {
         input.addEventListener('input', apply);
     });
 });
+
+// Panel lateral de ayuda (_help_panel.html.twig). Los datos ya vienen
+// resueltos del servidor en un bloque JSON: aqui solo se pinta, se abre y se
+// cierra. El estado abierto/cerrado se guarda en sessionStorage para
+// restaurarlo al navegar. Los titulos y resumenes se ponen como texto; los
+// pasos traen HTML que el servidor ya escapo (solo negrita, cursiva, codigo).
+document.addEventListener('DOMContentLoaded', function () {
+    var dataNode = document.getElementById('xplaya-help-data');
+    var panel = document.getElementById('xplaya-help-panel');
+    var toggle = document.getElementById('xplaya-help-toggle');
+    var body = document.getElementById('xplaya-help-body');
+    var closeButton = document.getElementById('xplaya-help-close');
+    if (!dataNode || !panel || !toggle || !body) {
+        return;
+    }
+
+    var data;
+    try {
+        data = JSON.parse(dataNode.textContent);
+    } catch (e) {
+        return;
+    }
+
+    var STORAGE_KEY = 'xplayaHelpOpen';
+    var view = { mode: 'context', key: null };
+
+    function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) {
+            node.className = className;
+        }
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+        return node;
+    }
+
+    function link(text, onClick) {
+        var button = el('button', 'btn btn-link p-0', text);
+        button.type = 'button';
+        button.addEventListener('click', onClick);
+        return button;
+    }
+
+    function show(mode, key) {
+        view = { mode: mode, key: key || null };
+        render();
+    }
+
+    function renderEntry(entry, expanded) {
+        var details = el('details', 'xplaya-help-entry');
+        details.open = expanded;
+        details.appendChild(el('summary', null, entry.title));
+
+        var inner = el('div', 'xplaya-help-entry-body');
+        if (entry.summary) {
+            inner.appendChild(el('p', 'xplaya-help-summary', entry.summary));
+        }
+        if (entry.current !== null) {
+            inner.appendChild(el('div', 'xplaya-help-here', 'Estás aquí: paso ' + (entry.current + 1) + ' de ' + entry.steps.length));
+        }
+        var list = el('ol', 'xplaya-help-steps');
+        entry.steps.forEach(function (step, index) {
+            var item = el('li', index === entry.current ? 'is-current' : '');
+            item.innerHTML = step.html;
+            if (index === entry.current) {
+                item.setAttribute('aria-current', 'step');
+            }
+            list.appendChild(item);
+        });
+        inner.appendChild(list);
+
+        if (entry.next) {
+            var next = el('div', 'mt-2');
+            next.appendChild(document.createTextNode('Después: '));
+            next.appendChild(link(entry.next.title, function () { show('entry', entry.next.key); }));
+            inner.appendChild(next);
+        }
+
+        details.appendChild(inner);
+        return details;
+    }
+
+    function render() {
+        body.textContent = '';
+
+        if (view.mode === 'all') {
+            body.appendChild(link('← Volver a esta pantalla', function () { show('context'); }));
+            body.appendChild(el('h4', 'mt-3', 'Todas las ayudas'));
+            data.all.forEach(function (key) {
+                var entry = data.entries[key];
+                var row = el('div', 'mb-2');
+                row.appendChild(link(entry.title, function () { show('entry', key); }));
+                if (entry.summary) {
+                    row.appendChild(el('div', 'text-secondary small', entry.summary));
+                }
+                body.appendChild(row);
+            });
+            return;
+        }
+
+        if (view.mode === 'entry' && data.entries[view.key]) {
+            body.appendChild(link('← Volver a esta pantalla', function () { show('context'); }));
+            var single = el('div', 'mt-3');
+            single.appendChild(renderEntry(data.entries[view.key], true));
+            body.appendChild(single);
+            body.appendChild(link('Todas las ayudas', function () { show('all'); }));
+            return;
+        }
+
+        data.matching.forEach(function (key, index) {
+            body.appendChild(renderEntry(data.entries[key], index === 0));
+        });
+        var all = el('div', 'mt-3');
+        all.appendChild(link('Todas las ayudas', function () { show('all'); }));
+        body.appendChild(all);
+    }
+
+    function setOpen(open, focusToggle) {
+        panel.hidden = !open;
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        try {
+            sessionStorage.setItem(STORAGE_KEY, open ? '1' : '0');
+        } catch (e) {
+            // sessionStorage can be unavailable (private mode); the panel still works.
+        }
+        if (open) {
+            render();
+        } else if (focusToggle) {
+            toggle.focus();
+        }
+    }
+
+    toggle.addEventListener('click', function () {
+        setOpen(panel.hidden, false);
+    });
+    if (closeButton) {
+        closeButton.addEventListener('click', function () { setOpen(false, true); });
+    }
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !panel.hidden) {
+            setOpen(false, true);
+        }
+    });
+
+    var wasOpen = false;
+    try {
+        wasOpen = sessionStorage.getItem(STORAGE_KEY) === '1';
+    } catch (e) {
+        wasOpen = false;
+    }
+    if (wasOpen) {
+        setOpen(true, false);
+    }
+});

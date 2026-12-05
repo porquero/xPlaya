@@ -406,3 +406,10 @@ INSERT INTO xplaya_menu_item
     (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
 VALUES
     ('menu-admin-print-tpl', 'menu-admin', 'route', NULL, 'xplaya_admin_print_templates', 'xplaya_admin_print_template', 'Admin.printTemplates', 'Plantillas de impresión', 'printer', 1, 1, 8);
+
+-- Ayuda contextual: pantalla donde quien tiene el permiso helpManage (o un
+-- administrador) edita las ayudas. active_route_prefix cubre todas sus rutas.
+INSERT INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
+VALUES
+    ('menu-admin-help', 'menu-admin', 'route', NULL, 'xplaya_admin_help', 'xplaya_admin_help', 'Admin.help', 'Ayuda', 'help-circle', 1, 1, 9);

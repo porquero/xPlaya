@@ -661,3 +661,42 @@ html[data-bs-theme="dark"] {
     position: relative;
     z-index: 1030;
 }
+
+/* Panel lateral de ayuda: en escritorio es una columna mas del .page (flex) y
+   empuja el contenido; en pantallas angostas ocupa todo el ancho encima. */
+.xplaya-help-panel {
+    flex: 0 0 22rem;
+    width: 22rem;
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--tblr-bg-surface, #fff);
+    border-left: 1px solid var(--tblr-border-color, #e6e7e9);
+}
+.xplaya-help-panel[hidden] { display: none; }
+.xplaya-help-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--tblr-border-color, #e6e7e9);
+    position: sticky;
+    top: 0;
+    background: inherit;
+    z-index: 1;
+}
+.xplaya-help-heading { margin: 0; font-size: 1rem; }
+.xplaya-help-body { padding: 1rem; }
+.xplaya-help-entry { margin-bottom: .75rem; border: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: 4px; }
+.xplaya-help-entry > summary { cursor: pointer; padding: .6rem .75rem; font-weight: 600; }
+.xplaya-help-entry-body { padding: 0 .75rem .75rem; }
+.xplaya-help-summary { color: var(--tblr-secondary, #667382); margin-bottom: .5rem; }
+.xplaya-help-steps { padding-left: 1.25rem; margin-bottom: .5rem; }
+.xplaya-help-steps li { margin-bottom: .35rem; }
+.xplaya-help-steps li.is-current { background: var(--tblr-primary-lt, #e9f0fb); border-radius: 4px; padding: .25rem .4rem; margin-left: -.4rem; font-weight: 500; }
+.xplaya-help-here { font-size: .8rem; color: var(--tblr-primary, #206bc4); margin-bottom: .5rem; }
+@media (max-width: 767.98px) {
+    .xplaya-help-panel { position: fixed; inset: 0; width: 100%; z-index: 1050; }
+}

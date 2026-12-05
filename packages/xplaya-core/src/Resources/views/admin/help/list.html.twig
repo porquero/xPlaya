@@ -1,0 +1,86 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Ayuda · Administración — xPlaya{% endblock %}
+
+{% block page_title %}Ayuda{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_help_new') }}" class="btn btn-primary">
+        <i class="ti ti-plus"></i>
+        Nueva ayuda
+    </a>
+{% endblock %}
+
+{% block toolbar_search %}
+    {% include '@XplayaCore/_table_filter.html.twig' with { target: '#help-table', placeholder: 'Filtrar ayudas…' } only %}
+{% endblock %}
+
+{% block content %}
+    <div class="alert alert-info" role="alert">
+        <div>
+            Cada ayuda describe, por la ruta más corta, los pasos de un proceso. Aparece en el panel lateral de las
+            pantallas que nombra: un paso con <code>context: Producto.list</code> la ofrece en el listado de Producto.
+            Para cargar las que trae un archivo, usa el comando <code>bin/console xplaya:help:import archivo.yaml</code>.
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table" id="help-table">
+                <thead>
+                    <tr>
+                        <th>Clave</th>
+                        <th>Título</th>
+                        <th>Roles</th>
+                        <th>Origen</th>
+                        <th>Versión semilla</th>
+                        <th>Ediciones</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in entries %}
+                        <tr>
+                            <td><a href="{{ path('xplaya_admin_help_edit', { id: entry.id }) }}"><code>{{ entry.key }}</code></a></td>
+                            <td>{{ entry.title }}</td>
+                            <td>{% if entry.roles is empty %}<span class="text-secondary">Todos</span>{% else %}{% for role in entry.roles %}<code>{{ role }}</code>{% if not loop.last %} {% endif %}{% endfor %}{% endif %}</td>
+                            <td>{{ entry.origin == 'seed' ? 'Semilla' : 'A mano' }}</td>
+                            <td>{{ entry.seedVersion ?? '—' }}</td>
+                            <td>{{ entry.localVersion }}</td>
+                            <td>
+                                {% if entry.isActive %}
+                                    <span class="badge bg-green-lt">Activa</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-lt">Desactivada</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ path('xplaya_admin_help_edit', { id: entry.id }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
+                                <a href="{{ path('xplaya_admin_help_export', { id: entry.id }) }}" class="btn btn-outline-secondary btn-sm">Exportar</a>
+                                <form method="post" action="{{ path('xplaya_admin_help_toggle', { id: entry.id }) }}" class="d-inline">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_help_toggle') }}">
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm">{{ entry.isActive ? 'Desactivar' : 'Activar' }}</button>
+                                </form>
+                                <form method="post" action="{{ path('xplaya_admin_help_delete', { id: entry.id }) }}" class="d-inline"
+                                      onsubmit="return confirm('¿Borrar la ayuda «{{ entry.key|e('js') }}»?');">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_help_delete') }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="8">
+                                <div class="empty">
+                                    <p class="empty-title">Todavía no hay ayudas</p>
+                                    <p class="empty-subtitle text-secondary">Crea la primera o importa un archivo semilla con <code>xplaya:help:import</code>.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

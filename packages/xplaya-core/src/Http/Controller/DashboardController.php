@@ -28,7 +28,7 @@ final class DashboardController
     ) {
     }
 
-    #[Route(path: '/', name: 'xplaya_dashboard', methods: ['GET'])]
+    #[Route(path: '/', name: 'xplaya_dashboard', methods: ['GET'], defaults: ['_help_context' => 'Dashboard.home'])]
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function __invoke(): Response
     {

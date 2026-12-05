@@ -192,3 +192,15 @@ services:
     test.xplaya.menu_builder:
         alias: Xplaya\Core\Http\MenuBuilder
         public: true
+
+    # Ayuda contextual: el test de integracion importa una semilla, arma la
+    # ayuda de una pantalla y renderiza el panel.
+    test.xplaya.help_administrator:
+        alias: Xplaya\Core\Admin\HelpAdministrator
+        public: true
+    test.xplaya.help_importer:
+        alias: Xplaya\Core\Admin\Help\HelpImporter
+        public: true
+    test.xplaya.help_panel:
+        alias: Xplaya\Core\Http\HelpPanel
+        public: true

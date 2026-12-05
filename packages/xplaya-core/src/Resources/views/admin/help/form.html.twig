@@ -1,0 +1,73 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ entry ? 'Editar ayuda' : 'Nueva ayuda' }} · Ayuda — xPlaya{% endblock %}
+
+{% block page_title %}{{ entry ? 'Editar ayuda' : 'Nueva ayuda' }}{% endblock %}
+
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions_left %}
+    <a href="{{ path('xplaya_admin_help') }}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left"></i>
+        Volver
+    </a>
+{% endblock %}
+
+{% block page_actions %}
+    {% if entry %}
+        <a href="{{ path('xplaya_admin_help_export', { id: entry.id }) }}" class="btn btn-outline-secondary">
+            <i class="ti ti-download"></i>
+            Exportar
+        </a>
+    {% endif %}
+    <button type="submit" form="help-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
+{% block content %}
+    {% if issues %}
+        <div class="alert alert-danger" role="alert">
+            <strong>La ayuda no se guardó:</strong>
+            <ul class="mb-0">
+                {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <form id="help-form" method="post" action="{{ entry ? path('xplaya_admin_help_edit', { id: entry.id }) : path('xplaya_admin_help_new') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_help_form') }}">
+                <div class="card">
+                    <div class="card-body">
+                        <label for="help-yaml" class="form-label">Contenido (YAML)</label>
+                        <textarea id="help-yaml" name="yaml" class="form-control font-monospace" rows="24" spellcheck="false" style="tab-size: 2;">{{ yaml }}</textarea>
+                        <small class="form-hint">Cada guardado manual suma una edición: una actualización posterior del archivo semilla no pisará lo que cambies aquí.</small>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header"><h3 class="card-title">Campos</h3></div>
+                <div class="card-body">
+                    <dl class="mb-0">
+                        <dt><code>key</code></dt>
+                        <dd>Identidad de la ayuda: minúsculas, números y guiones. No se puede cambiar.</dd>
+                        <dt><code>title</code>, <code>summary</code></dt>
+                        <dd>Título y una línea que dice para qué sirve.</dd>
+                        <dt><code>roles</code></dt>
+                        <dd>Ids de rol que la ven, por ejemplo <code>[role-admin]</code>. Vacío = todos.</dd>
+                        <dt><code>contexts</code></dt>
+                        <dd>Pantallas extra donde se ofrece, como <code>Dashboard.home</code>. Los contextos de los pasos se suman solos.</dd>
+                        <dt><code>steps</code></dt>
+                        <dd>Lista de pasos con <code>text</code> y, si quieres, <code>context</code> (<code>Entidad.list</code>, <code>.edit</code>, <code>.detail</code> o <code>.*</code>). En el texto: <code>**negrita**</code>, <code>*cursiva*</code> y <code>`código`</code>.</dd>
+                        <dt><code>next</code></dt>
+                        <dd>Clave de la ayuda que sigue.</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

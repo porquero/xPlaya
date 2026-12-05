@@ -1300,6 +1300,46 @@ CREATE TABLE xplaya_print_template (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- Ayuda contextual: guias breves por pantalla que el usuario abre en un panel
+-- lateral. Una fila por ayuda; "help_key" es su identidad (slug, unica). Los
+-- pasos y los roles viajan como JSON porque siempre se leen y escriben enteros.
+-- "origin" distingue lo que trajo un archivo semilla de lo creado a mano;
+-- "seed_version" es la version del archivo del que vino y "local_version"
+-- cuenta los guardados manuales (0 = sin ediciones). "entry_contexts" son los
+-- contextos declarados a nivel de la ayuda; la tabla de contextos guarda la
+-- union con los de cada paso, para buscar por pantalla con un indice. Solo la
+-- edita quien tiene el permiso global helpManage; no es una entidad del motor
+-- (sin ACL por fila). Sin FK (regla 8).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_help (
+    id             VARCHAR(24)  NOT NULL,
+    help_key       VARCHAR(60)  NOT NULL,
+    title          VARCHAR(150) NOT NULL,
+    summary        VARCHAR(300) NOT NULL DEFAULT '',
+    roles          JSON         NOT NULL,
+    entry_contexts JSON         NOT NULL,
+    steps          JSON         NOT NULL,
+    sort_order     INT          NOT NULL DEFAULT 0,
+    next_key       VARCHAR(60)  NULL,
+    origin         VARCHAR(10)  NOT NULL DEFAULT 'custom',
+    seed_version   INT          NULL,
+    local_version  INT          NOT NULL DEFAULT 0,
+    is_active      TINYINT(1)   NOT NULL DEFAULT 1,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted        TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_help_key (help_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_help_context (
+    help_id VARCHAR(24) NOT NULL,
+    context VARCHAR(120) NOT NULL,
+    PRIMARY KEY (help_id, context),
+    KEY idx_help_context_context (context)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- Registro de ejecuciones de reglas. Una fila por (regla, registro, clave de
 -- disparo): la clave única es lo que impide ejecutar dos veces el mismo
 -- disparo. "rule_name" es una copia del nombre al momento de ejecutar, para

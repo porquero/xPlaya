@@ -58,6 +58,14 @@ enum GlobalPermission: string
      */
     case Print = 'print';
 
+    /**
+     * Edit, import and export the contextual help entries.
+     * yes/no. ENFORCED - see Http\Controller\Help*Controller. An
+     * administrator (isAdmin) manages the help without it; seeing the help
+     * is not a permission at all, only the roles each entry lists.
+     */
+    case HelpManage = 'helpManage';
+
     /** Mass-update records. yes/no. Not enforced yet: there is no mass update. */
     case MassUpdate = 'massUpdate';
 
@@ -96,7 +104,7 @@ enum GlobalPermission: string
     public function isEnforced(): bool
     {
         return match ($this) {
-            self::Assignment, self::DataPrivacy, self::Export, self::Print => true,
+            self::Assignment, self::DataPrivacy, self::Export, self::Print, self::HelpManage => true,
             default => false,
         };
     }

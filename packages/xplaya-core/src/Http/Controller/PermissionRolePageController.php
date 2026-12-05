@@ -54,6 +54,7 @@ final class PermissionRolePageController
         'dataPrivacy' => 'Ver/anonimizar datos personales',
         'export' => 'Exportar registros',
         'print' => 'Imprimir registros (PDF)',
+        'helpManage' => 'Administrar la ayuda contextual',
         'massUpdate' => 'Actualización masiva',
         'groupEmailAccount' => 'Cuentas de correo grupales',
         'followerManagement' => 'Gestión de seguidores',

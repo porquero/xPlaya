@@ -1,0 +1,52 @@
+# Archivo semilla de ejemplo para la ayuda contextual.
+#
+#   bin/console xplaya:help:import database/ejemplos/ayuda-semilla.yaml --dry-run
+#   bin/console xplaya:help:import database/ejemplos/ayuda-semilla.yaml
+#
+# Formato de las claves de contexto: <Entidad>.<vista>, con vista list | edit |
+# detail (o * para las tres). Dashboard.home es el contexto de la portada.
+# "roles" son ids de rol (aquí los del seed_demo.sql); vacío = todos.
+# "version" es la versión de la entrada en este archivo: al subirla, una
+# importación posterior actualiza la ayuda si nadie la editó a mano.
+# Los contextos de los pasos se suman solos; "contexts" (opcional) agrega
+# pantallas extra donde se ofrece la entrada.
+
+- key: getting-started
+  version: 1
+  title: Por dónde empezar
+  summary: El orden recomendado para empezar a trabajar.
+  roles: []
+  contexts: [Dashboard.home]
+  sort_order: 1
+  next: create-account
+  steps:
+    - text: "Crea tus **Cuentas**: las empresas con las que trabajas."
+    - text: "Agrega los **Contactos** de cada cuenta."
+    - text: "Registra las **Tareas** que quedan pendientes."
+
+- key: create-account
+  version: 1
+  title: Crear una cuenta
+  summary: Deja registrada una empresa para asociarle contactos.
+  roles: [role-admin, role-sales-rep]
+  sort_order: 2
+  next: add-contact
+  steps:
+    - text: "Entra a **Cuentas** y presiona **Nuevo registro**."
+      context: Account.list
+    - text: "Completa el nombre y los datos de la empresa."
+      context: Account.edit
+    - text: "Guarda y revisa que la cuenta aparezca con sus datos."
+      context: Account.detail
+
+- key: add-contact
+  version: 1
+  title: Agregar un contacto
+  summary: Registra a una persona de una cuenta.
+  roles: [role-admin, role-sales-rep]
+  sort_order: 3
+  steps:
+    - text: "Entra a **Contactos** y presiona **Nuevo registro**."
+      context: Contact.list
+    - text: "Indica el nombre y selecciona la cuenta a la que pertenece."
+      context: Contact.edit
