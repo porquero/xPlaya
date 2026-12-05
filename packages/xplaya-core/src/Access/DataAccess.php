@@ -20,6 +20,7 @@ use Xplaya\Core\Access\Contract\FieldSecurityInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
+use Xplaya\Core\Access\Contract\RecordLockGatewayInterface;
 use Xplaya\Core\Access\Contract\ScopeResolverInterface;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
 use Xplaya\Core\Access\Exception\InvalidActionResponseException;
@@ -27,6 +28,7 @@ use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\ProtectedRecordException;
+use Xplaya\Core\Access\Exception\RecordLockedException;
 use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -91,6 +93,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         private readonly ?ExpressionEvaluatorInterface $expressions = null,
         private readonly FieldDependencyEvaluator $dependencyEvaluator = new FieldDependencyEvaluator(),
         private readonly ?ActivityRecorderInterface $activity = null,
+        private readonly ?RecordLockGatewayInterface $locks = null,
     ) {
     }
 
@@ -343,6 +346,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             throw new AccessDeniedException($entityType, Action::Edit, $id);
         }
 
+        $this->assertNotLocked($entityType, $id, $actor);
+
         [$changes, $requestedTeams] = $this->extractTeams($changes);
 
         // enforceMissingRequired se deja en false (default): no decir nada
@@ -457,6 +462,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     {
         $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
+        $this->assertNotLocked($entityType, $id, $actor);
 
         $definition = $meta->fieldByLogicalName($field);
         if ($definition === null) {
@@ -657,6 +663,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         if ($this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Delete, $row) === []) {
             throw new AccessDeniedException($entityType, Action::Delete, $id);
         }
+
+        $this->assertNotLocked($entityType, $id, $actor);
 
         if ($this->automation?->handles($entityType, ChangeKind::Deleted, AutomationMode::Atomic)) {
             // The rules run BEFORE the soft delete, while the record's
@@ -1192,6 +1200,60 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         }
 
         throw new \LogicException(sprintf('"%s" has no BelongsTo relation pointing back at "%s".', $targetMeta->name, $sourceEntityType));
+    }
+
+    public function isLocked(string $entityType, string $id, UserContext $actor): bool
+    {
+        if ($this->locks === null) {
+            return false;
+        }
+
+        $predicate = $this->scopeResolver->resolve($actor, $entityType, Action::Read);
+        if ($predicate->noAccess) {
+            return false;
+        }
+
+        $meta = $this->entities->get($entityType);
+        if ($this->gateway->fetchRow($meta->table, $id, $predicate->where) === null) {
+            return false;
+        }
+
+        return $this->locks->isLocked($entityType, $id);
+    }
+
+    public function lockedIds(string $entityType, array $ids): array
+    {
+        return $this->locks?->lockedAmong($entityType, $ids) ?? [];
+    }
+
+    public function setLocked(string $entityType, string $id, bool $locked, UserContext $actor): void
+    {
+        if ($this->locks === null) {
+            throw new \LogicException('El bloqueo de registros no está disponible en esta instalación.');
+        }
+
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
+
+        $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
+        if ($row === null || $this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Edit, $row) === []) {
+            throw new AccessDeniedException($entityType, Action::Edit, $id);
+        }
+
+        $this->locks->setLocked($entityType, $id, $locked, $actor->userId);
+    }
+
+    /**
+     * A locked record rejects edits and deletes from people. The system actor
+     * is exempt, like it is for read-only fields: it is who the automations
+     * run as, and a rule that keeps a locked record consistent (a total, a
+     * stock level) must still be able to write.
+     */
+    private function assertNotLocked(string $entityType, string $id, UserContext $actor): void
+    {
+        if ($this->locks !== null && $actor->userId !== SystemRecords::USER_ID && $this->locks->isLocked($entityType, $id)) {
+            throw new RecordLockedException($entityType, $id);
+        }
     }
 
     public function lockedRelations(string $entityType, string $id, UserContext $actor): array

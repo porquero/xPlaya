@@ -105,6 +105,7 @@ final class AutomationRuleValidator
                 ActionType::AdjustField => $this->checkAdjust($action, $scope, $here, $issues),
                 ActionType::ForEachRelated => $this->checkForEach($action, $scope, $here, $issues, $aliases),
                 ActionType::AddComment => $this->checkComment($action, $scope, $here, $issues),
+                ActionType::LockRecord, ActionType::UnlockRecord => $this->target($action, $scope, $here, $issues),
                 ActionType::Reject => null,
             };
         }

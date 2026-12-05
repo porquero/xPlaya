@@ -59,6 +59,8 @@ final class ActionRunner
             ActionType::AdjustField => $this->adjustField($action, $scope, $context),
             ActionType::ForEachRelated => $this->forEachRelated($action, $scope, $context),
             ActionType::AddComment => $this->addComment($action, $scope, $context),
+            ActionType::LockRecord => $this->setLocked($action, $scope, $context, true),
+            ActionType::UnlockRecord => $this->setLocked($action, $scope, $context, false),
             ActionType::Reject => throw new RuleRejectedException((string) $action->message),
         };
     }
@@ -151,6 +153,13 @@ final class ActionRunner
 
         if ($action->relation === null) {
             $this->refresh($scope, $context);
+        }
+    }
+
+    private function setLocked(RuleAction $action, Scope $scope, ExecutionContext $context, bool $locked): void
+    {
+        foreach ($this->targets($action, $scope, $context) as [$entity, $id]) {
+            $this->dataAccess->setLocked($entity, $id, $locked, $context->actor);
         }
     }
 

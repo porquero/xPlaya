@@ -1371,6 +1371,22 @@ CREATE TABLE xplaya_automation_run (
 
 
 -- ------------------------------------------------------------
+-- Bloqueo de registros: mientras is_locked = 1, ninguna persona edita ni
+-- borra el registro. Lo activan y desactivan las acciones lockRecord y
+-- unlockRecord de las reglas automaticas. Desbloquear pone is_locked en 0
+-- (no se borra la fila); sin llave foranea, como el resto del esquema.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_record_lock (
+    entity_name   VARCHAR(100) NOT NULL,
+    record_id     VARCHAR(24)  NOT NULL,
+    is_locked     TINYINT(1)   NOT NULL DEFAULT 1,
+    changed_by_id VARCHAR(24)  NULL,
+    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (entity_name, record_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- El actor "Sistema": con el que corren las reglas automáticas. Un usuario de
 -- servicio sin contraseña ni token (nadie puede iniciar sesión con él), con un
 -- rol sintético que tiene acceso total a todas las entidades del catálogo y el

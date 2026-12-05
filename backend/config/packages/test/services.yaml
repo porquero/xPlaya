@@ -204,3 +204,8 @@ services:
     test.xplaya.help_panel:
         alias: Xplaya\Core\Http\HelpPanel
         public: true
+
+    # Bloqueo manual de registros: el test pide el chequeo de acceso directo.
+    test.xplaya.record_lock_access:
+        alias: Xplaya\Core\Http\RecordLockAccess
+        public: true

@@ -143,6 +143,14 @@ services:
     Xplaya\Core\Access\Contract\ActivityRecorderInterface:
         alias: Xplaya\Core\Access\ActivityLog
 
+    # Estado "bloqueado" de un registro: nadie lo edita ni lo borra mientras
+    # dure; lo activan y desactivan las acciones lockRecord/unlockRecord.
+    Xplaya\Core\Infrastructure\Persistence\PdoRecordLockGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\RecordLockGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoRecordLockGateway
+
     Xplaya\Core\Access\DataAccess: ~
     Xplaya\Core\Access\Contract\DataAccessInterface:
         alias: Xplaya\Core\Access\DataAccess
@@ -433,6 +441,7 @@ services:
     Xplaya\Core\Admin\HelpAdministrator: ~
     Xplaya\Core\Admin\Help\HelpImporter: ~
     Xplaya\Core\Http\HelpAccess: ~
+    Xplaya\Core\Http\RecordLockAccess: ~
     Xplaya\Core\Http\HelpPanel: ~
     Xplaya\Core\Http\Twig\HelpExtension: ~
     Xplaya\Core\Http\Controller\HelpListPageController: ~
@@ -532,6 +541,8 @@ services:
     Xplaya\Core\Http\Controller\EntityDeletePageController: ~
     Xplaya\Core\Http\Controller\EntityBulkDeletePageController: ~
     Xplaya\Core\Http\Controller\EntityBulkRunFormulaPageController: ~
+    Xplaya\Core\Http\Controller\EntityBulkLockPageController: ~
+    Xplaya\Core\Http\Controller\EntityLockController: ~
     Xplaya\Core\Http\Controller\EntityActionAnswerController: ~
     Xplaya\Core\Http\Controller\EntityCommentController: ~
     Xplaya\Core\Http\Controller\EntityCommentDeleteController: ~

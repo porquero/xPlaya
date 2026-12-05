@@ -37,9 +37,21 @@
         </a>
     {% endif %}
     {% include '@XplayaCore/entity/_record_buttons.html.twig' %}
+    {% if canLock %}
+        <form method="post" action="{{ path('xplaya_entity_lock', { type: type, id: id, mode: locked ? 'unlock' : 'lock' }) }}" class="d-inline">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_lock') }}">
+            <button type="submit" class="btn btn-outline-secondary">
+                <i class="ti {{ locked ? 'ti-lock-open' : 'ti-lock' }}"></i>
+                {{ locked ? 'Desbloquear' : 'Bloquear' }}
+            </button>
+        </form>
+    {% endif %}
 {% endblock %}
 
 {% block content %}
+    {% if locked %}
+        <div class="alert alert-warning py-2" role="status"><i class="ti ti-lock me-1"></i>Este registro está bloqueado: no se puede modificar ni eliminar hasta que se desbloquee.</div>
+    {% endif %}
     {# Franja fija de auditoría - NUNCA configurable por administrador, a
        diferencia del árbol de layoutRows de más abajo: los mismos cinco
        datos, en el mismo lugar, para cualquier entidad, todos en una sola

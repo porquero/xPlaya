@@ -19,7 +19,7 @@
 {% endblock %}
 
 {% block page_actions_left %}
-    {% if canDeleteAny or canRunFormula or canExport %}
+    {% if canDeleteAny or canRunFormula or canExport or canLock %}
         {#- La selección está asociada a las acciones, así que vive en la
            misma fila que los botones de acción, a la izquierda. Oculta por
            defecto - updateBulkToolbar() del script de más abajo la muestra
@@ -48,6 +48,20 @@
                             <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
                                 <i class="ti ti-calculator"></i>
                                 Ejecutar fórmula
+                            </button>
+                        </li>
+                    {% endif %}
+                    {% if canLock %}
+                        <li>
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_lock', { type: type, mode: 'lock' }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_lock') }}">
+                                <i class="ti ti-lock"></i>
+                                Bloquear seleccionados
+                            </button>
+                        </li>
+                        <li>
+                            <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_lock', { type: type, mode: 'unlock' }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_lock') }}">
+                                <i class="ti ti-lock-open"></i>
+                                Desbloquear seleccionados
                             </button>
                         </li>
                     {% endif %}
@@ -154,7 +168,7 @@
                     <table class="table table-vcenter card-table">
                         <thead>
                             <tr>
-                                {% if canDeleteAny or canRunFormula or canExport %}
+                                {% if canDeleteAny or canRunFormula or canExport or canLock %}
                                     <th class="w-1">
                                         <input type="checkbox" class="form-check-input" id="bulk-select-all" aria-label="Seleccionar todos">
                                     </th>
@@ -173,7 +187,7 @@
                         <tbody>
                             {% for row in rows %}
                                 <tr>
-                                    {% if canDeleteAny or canRunFormula or canExport %}
+                                    {% if canDeleteAny or canRunFormula or canExport or canLock %}
                                         <td class="w-1">
                                             <input type="checkbox" class="form-check-input bulk-row-check" name="ids[]" value="{{ row.id }}" aria-label="Seleccionar registro">
                                         </td>
@@ -226,6 +240,7 @@
                                                         {{ value }}
                                                     {%- endif -%}
                                                 </a>
+                                                {%- if row.id in lockedIds %} <i class="ti ti-lock text-muted" title="Registro bloqueado" aria-label="Registro bloqueado"></i>{% endif -%}
                                             {%- elseif value is same as(true) -%}
                                                 <span class="badge bg-green-lt">Sí</span>
                                             {%- elseif value is same as(false) -%}
@@ -283,7 +298,7 @@
             </div>
         </form>
 
-        {% if canDeleteAny or canRunFormula or canExport %}
+        {% if canDeleteAny or canRunFormula or canExport or canLock %}
             {#- Seleccionar todo/destildar + mostrar/ocultar la barra de
                accion masiva segun cuantas casillas de ESTA pagina (ya
                filtrada por 'q' si venis de buscar) esten tildadas. A

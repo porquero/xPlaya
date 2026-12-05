@@ -38,6 +38,7 @@ use Xplaya\Core\Http\FormDependencyRules;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Http\RelatedBlocks;
+use Xplaya\Core\Http\RecordLockAccess;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -71,6 +72,7 @@ final class EntityDetailPageController
         private readonly RelatedBlocks $relatedBlocks,
         private readonly ActivityFeed $activityFeed,
         private readonly PrintMenu $printMenu,
+        private readonly RecordLockAccess $lockAccess,
     ) {
     }
 
@@ -98,6 +100,8 @@ final class EntityDetailPageController
         $editableFields = $this->dataAccess->editableFieldNames($type, $id, $actor);
         $parentLinks = $this->parentLinks($meta, $row, $actor);
 
+        $locked = $this->dataAccess->isLocked($type, $id, $actor);
+
         return new Response($this->twig->render('@XplayaCore/entity/detail.html.twig', [
             'type' => $type,
             'id' => $id,
@@ -105,8 +109,12 @@ final class EntityDetailPageController
             'row' => $row,
             'recordLabel' => RecordLabel::of($meta, $row, $id),
             'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
-            'canEdit' => $editableFields !== [],
-            'canDelete' => $this->dataAccess->isDeletable($type, $id, $actor),
+            // Un registro bloqueado no se edita ni se borra: los botones se
+            // ocultan y la pantalla lo avisa (el motor lo rechaza igual).
+            'locked' => $locked,
+            'canLock' => $this->lockAccess->canLock(),
+            'canEdit' => $editableFields !== [] && !$locked,
+            'canDelete' => !$locked && $this->dataAccess->isDeletable($type, $id, $actor),
             'printTemplates' => $this->printMenu->templatesFor($type, $actor),
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
             'fieldFormats' => $this->fieldFormats($meta),

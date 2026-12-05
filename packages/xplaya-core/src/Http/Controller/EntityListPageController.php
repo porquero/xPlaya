@@ -31,6 +31,7 @@ use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
+use Xplaya\Core\Http\RecordLockAccess;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -58,6 +59,7 @@ final class EntityListPageController
         private readonly Environment $twig,
         private readonly SystemSettingsAdministrator $systemSettings,
         private readonly GlobalPermissionResolver $globalPermissions,
+        private readonly RecordLockAccess $lockAccess,
     ) {
     }
 
@@ -99,6 +101,7 @@ final class EntityListPageController
             // proporcionalmente, mismo comportamiento de siempre.
             'columnWidths' => $meta->layout->listColumnWidths,
             'rows' => $result->rows,
+            'lockedIds' => $this->dataAccess->lockedIds($type, array_map(static fn (array $row): string => (string) ($row['id'] ?? ''), $result->rows)),
             'total' => $result->total,
             'limit' => $limit,
             'offset' => $offset,
@@ -153,6 +156,7 @@ final class EntityListPageController
             // servir el CSV - duplicada a proposito para no mostrar un
             // link que el propio controlador de exportacion rechazaria
             // con 403 al hacer clic.
+            'canLock' => $this->lockAccess->canLock(),
             'canExport' => $this->globalPermissions->grants($actor, GlobalPermission::Export),
         ]));
 

@@ -55,6 +55,7 @@ final class PermissionRolePageController
         'export' => 'Exportar registros',
         'print' => 'Imprimir registros (PDF)',
         'helpManage' => 'Administrar la ayuda contextual',
+        'lockRecord' => 'Bloquear y desbloquear registros',
         'massUpdate' => 'Actualización masiva',
         'groupEmailAccount' => 'Cuentas de correo grupales',
         'followerManagement' => 'Gestión de seguidores',

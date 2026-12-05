@@ -222,4 +222,22 @@ final class FakeDataAccess implements DataAccessInterface, NumericAdjusterInterf
     public function assertRelationUnlocked(string $entityType, string $id, string $relationName, UserContext $actor): void
     {
     }
+
+    /** @var array<string, bool> "Entity#id" => locked */
+    public array $locks = [];
+
+    public function isLocked(string $entityType, string $id, UserContext $actor): bool
+    {
+        return $this->locks[$entityType . '#' . $id] ?? false;
+    }
+
+    public function lockedIds(string $entityType, array $ids): array
+    {
+        return array_values(array_filter($ids, fn (string $id): bool => $this->locks[$entityType . '#' . $id] ?? false));
+    }
+
+    public function setLocked(string $entityType, string $id, bool $locked, UserContext $actor): void
+    {
+        $this->locks[$entityType . '#' . $id] = $locked;
+    }
 }

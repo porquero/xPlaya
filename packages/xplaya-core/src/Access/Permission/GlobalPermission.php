@@ -66,6 +66,15 @@ enum GlobalPermission: string
      */
     case HelpManage = 'helpManage';
 
+    /**
+     * Lock and unlock records by hand (detail button and bulk action). An
+     * administrator (isAdmin) can do it without the permission; the actor
+     * also needs to be allowed to edit the record. The automation actions
+     * lockRecord/unlockRecord are not gated by it: they run as the system.
+     * yes/no. ENFORCED - see Http\RecordLockAccess.
+     */
+    case LockRecord = 'lockRecord';
+
     /** Mass-update records. yes/no. Not enforced yet: there is no mass update. */
     case MassUpdate = 'massUpdate';
 
@@ -104,7 +113,7 @@ enum GlobalPermission: string
     public function isEnforced(): bool
     {
         return match ($this) {
-            self::Assignment, self::DataPrivacy, self::Export, self::Print, self::HelpManage => true,
+            self::Assignment, self::DataPrivacy, self::Export, self::Print, self::HelpManage, self::LockRecord => true,
             default => false,
         };
     }

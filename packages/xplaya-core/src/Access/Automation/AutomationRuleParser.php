@@ -61,6 +61,8 @@ final class AutomationRuleParser
         'adjustField' => ['type', 'relation', 'entity', 'field', 'by', 'ifMissing'],
         'forEachRelated' => ['type', 'relation', 'entity', 'actions', 'ifMissing'],
         'addComment' => ['type', 'relation', 'entity', 'text', 'formula', 'ifMissing'],
+        'lockRecord' => ['type', 'relation', 'entity', 'ifMissing'],
+        'unlockRecord' => ['type', 'relation', 'entity', 'ifMissing'],
         'reject' => ['type', 'message'],
     ];
 
@@ -273,6 +275,12 @@ final class AutomationRuleParser
                 relation: $this->optionalString($raw, 'relation', $path, $issues),
                 skipIfMissing: $skipIfMissing,
                 comment: $this->parseComment($raw, $path, $issues),
+            ),
+            ActionType::LockRecord, ActionType::UnlockRecord => new RuleAction(
+                $type,
+                entity: $this->optionalString($raw, 'entity', $path, $issues),
+                relation: $this->optionalString($raw, 'relation', $path, $issues),
+                skipIfMissing: $skipIfMissing,
             ),
             ActionType::Reject => $this->parseReject($raw, $path, $issues),
         };

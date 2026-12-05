@@ -175,6 +175,11 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoActivityGateway'
             => 'record activity history reads',
 
+        // Reads/writes xplaya_record_lock - the locked state of a record.
+        // Nothing else may write that table.
+        'Xplaya\Core\Infrastructure\Persistence\PdoRecordLockGateway'
+            => 'record lock state reads/writes',
+
         // Reads/writes xplaya_entity_small_list_layout - qué columnas
         // muestra la tabla compacta de un hijo dentro de la vista de su
         // padre (B041). Misma tabla de bootstrapping que PdoListLayoutGateway

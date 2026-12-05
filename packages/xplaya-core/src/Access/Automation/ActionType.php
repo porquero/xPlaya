@@ -33,6 +33,16 @@ enum ActionType: string
     case AddComment = 'addComment';
 
     /**
+     * Locks the scope record, or the records one relation away: while locked,
+     * people can neither edit nor delete it. Rules still can (they run as the
+     * system), so a locked record stays consistent.
+     */
+    case LockRecord = 'lockRecord';
+
+    /** Unlocks the scope record, or the records one relation away. */
+    case UnlockRecord = 'unlockRecord';
+
+    /**
      * Refuses the save that triggered the rule, with a message written for
      * the person who saved. Only meaningful in an atomic rule, where it rolls
      * the whole save back; put it before any action that writes.

@@ -200,6 +200,12 @@ final class EntityEditPageController
             throw new NotFoundHttpException(sprintf('%s#%s not found.', $type, $id));
         }
 
+        if ($this->dataAccess->isLocked($type, $id, $actor)) {
+            $request->getSession()->getFlashBag()->add('error', 'Este registro está bloqueado: no se puede modificar hasta que se desbloquee.');
+
+            return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
+        }
+
         $editableFields = $this->dataAccess->editableFieldNames($type, $id, $actor);
 
         // B041: presente solo cuando esta edicion se abrio desde el boton

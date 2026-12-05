@@ -233,4 +233,25 @@ interface DataAccessInterface
 
     /** @throws \Xplaya\Core\Access\Exception\RelationLockedException si la relación está bloqueada para ese registro */
     public function assertRelationUnlocked(string $entityType, string $id, string $relationName, UserContext $actor): void;
+
+    /**
+     * Whether the record is locked (people cannot edit or delete it). False
+     * when the record does not exist or the actor cannot read it.
+     */
+    public function isLocked(string $entityType, string $id, UserContext $actor): bool;
+
+    /**
+     * Which of $ids are locked. Pure state lookup, no permission check: the
+     * caller passes ids of rows it already read.
+     *
+     * @param array<int, string> $ids
+     * @return array<int, string>
+     */
+    public function lockedIds(string $entityType, array $ids): array;
+
+    /**
+     * Turns the lock of a record on or off. Needs Edit access to the row but is
+     * not itself stopped by the lock, so a locked record can be unlocked.
+     */
+    public function setLocked(string $entityType, string $id, bool $locked, UserContext $actor): void;
 }
