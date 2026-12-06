@@ -1594,3 +1594,27 @@ document.addEventListener('DOMContentLoaded', function () {
         setOpen(true, false);
     }
 });
+
+// Sidebar menu groups stay open when they lose focus (Bootstrap's
+// auto-close is switched off on their toggles in the layout); a group only
+// closes when another group is opened or its own toggle is clicked again.
+document.addEventListener('show.bs.dropdown', function (event) {
+    var opening = event.target.closest('.navbar-vertical .navbar-nav > .dropdown');
+    if (!opening) {
+        return;
+    }
+    document.querySelectorAll('.navbar-vertical .navbar-nav > .dropdown').forEach(function (group) {
+        if (group === opening) {
+            return;
+        }
+        var toggle = group.querySelector('.dropdown-toggle');
+        var menu = group.querySelector('.dropdown-menu');
+        if (toggle) {
+            toggle.classList.remove('show');
+            toggle.setAttribute('aria-expanded', 'false');
+        }
+        if (menu) {
+            menu.classList.remove('show');
+        }
+    });
+});

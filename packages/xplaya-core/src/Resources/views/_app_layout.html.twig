@@ -31,7 +31,7 @@
                         {% for item in main_menu() %}
                             {% if item.kind == 'group' %}
                                 <li class="nav-item dropdown {% if item.active %}active{% endif %}">
-                                    <a class="nav-link dropdown-toggle" href="#navbar-{{ loop.index }}" data-bs-toggle="dropdown" role="button" aria-expanded="{{ item.active ? 'true' : 'false' }}">
+                                    <a class="nav-link dropdown-toggle" href="#navbar-{{ loop.index }}" data-bs-toggle="dropdown" data-bs-auto-close="false" role="button" aria-expanded="{{ item.active ? 'true' : 'false' }}">
                                         <span class="nav-link-icon"><i class="ti ti-{{ item.icon }}"></i></span>
                                         <span class="nav-link-title">{{ item.label }}</span>
                                     </a>
