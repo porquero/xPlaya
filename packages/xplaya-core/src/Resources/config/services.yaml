@@ -605,6 +605,7 @@ services:
     # golpe (SchemaFieldEnumValuesPageController, B046), borrar.
     Xplaya\Core\Http\Controller\SchemaFieldEnumValuesPageController: ~
     Xplaya\Core\Http\Controller\SchemaFieldEnumSourceController: ~
+    Xplaya\Core\Http\Controller\SchemaFieldActionsTargetController: ~
     Xplaya\Core\Http\Controller\SchemaFieldEnumValueDeleteController: ~
 
     # Administracion del menu de navegacion: mostrar/ocultar y

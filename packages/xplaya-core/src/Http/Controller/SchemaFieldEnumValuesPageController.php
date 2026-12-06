@@ -18,6 +18,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\EnumColor;
+use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
@@ -79,6 +80,7 @@ final class SchemaFieldEnumValuesPageController
                 'error' => null,
                 'deprecated' => $current['deprecated'],
                 'otherEntities' => $this->otherEntities($entity),
+                'responseFields' => $this->responseFields($entity, $field),
             ]));
         }
 
@@ -126,8 +128,41 @@ final class SchemaFieldEnumValuesPageController
                 'error' => $e->getMessage(),
                 'deprecated' => $current['deprecated'],
                 'otherEntities' => $this->otherEntities($entity),
+                'responseFields' => $this->responseFields($entity, $field),
             ]));
         }
+    }
+
+    /**
+     * Text fields of the entity that can hold the answer of an action
+     * palette: not the palette itself, not deprecated, and not already the
+     * answer field of another palette.
+     *
+     * @return array<int, string> logical names, alphabetical
+     */
+    private function responseFields(string $entity, string $field): array
+    {
+        $meta = $this->entities->get($entity);
+        $taken = [];
+        foreach ($meta->fields as $other) {
+            if ($other->logicalName !== $field && $other->actionsTarget !== null) {
+                $taken[$other->actionsTarget] = true;
+            }
+        }
+
+        $names = [];
+        foreach ($meta->fields as $candidate) {
+            if ($candidate->logicalName === $field || isset($taken[$candidate->logicalName])) {
+                continue;
+            }
+            if ($candidate->type !== FieldType::String && $candidate->type !== FieldType::Text) {
+                continue;
+            }
+            $names[] = $candidate->logicalName;
+        }
+        sort($names);
+
+        return $names;
     }
 
     /**

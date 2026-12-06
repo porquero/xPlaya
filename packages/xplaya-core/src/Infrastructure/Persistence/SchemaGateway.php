@@ -384,7 +384,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text, default_expression, read_only, validation_pattern
+            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text, default_expression, read_only, validation_pattern, actions_target
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
         );
@@ -411,6 +411,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'defaultExpression' => $row['default_expression'],
             'readOnly' => (bool) $row['read_only'],
             'validationPattern' => $row['validation_pattern'],
+            'actionsTarget' => $row['actions_target'],
         ];
     }
 

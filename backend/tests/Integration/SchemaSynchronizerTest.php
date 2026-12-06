@@ -1821,6 +1821,23 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertCount(1, $field->enumOptions, 'apagar la fuente revive el catálogo manual tal cual estaba, sin haberlo borrado');
     }
 
+    public function test_the_action_palette_of_any_entity_is_configurable_and_readable_back_for_the_admin_screen(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'choices', 'choices', FieldType::Enum, nullable: true);
+        $this->synchronizer->addField('Vendor', 'answer', 'answer', FieldType::String, nullable: true);
+        $this->synchronizer->addEnumValue('Vendor', 'choices', 'approve', 'Aprobar');
+
+        self::assertNull($this->synchronizer->findFieldForEdit('Vendor', 'choices')['actionsTarget']);
+
+        $this->synchronizer->setFieldActionsTarget('Vendor', 'choices', 'answer');
+        self::assertSame('answer', $this->synchronizer->findFieldForEdit('Vendor', 'choices')['actionsTarget']);
+
+        $this->synchronizer->setFieldActionsTarget('Vendor', 'choices', null);
+        self::assertNull($this->synchronizer->findFieldForEdit('Vendor', 'choices')['actionsTarget']);
+        self::assertCount(1, $this->synchronizer->enumValuesForField('Vendor', 'choices'), 'volver a lista común no borra los valores');
+    }
+
     // ------------------------------------------------------------------
     // B040 - Configuración de layout: elegir qué campos muestra la vista
     // LISTA de una entidad, y en qué orden.

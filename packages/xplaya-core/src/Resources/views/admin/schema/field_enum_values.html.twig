@@ -65,6 +65,43 @@
         </div>
     </div>
 
+    {# Botones de acción: los valores de abajo se ofrecen como botones en el
+       detalle del registro y el que se pulse queda guardado en otro campo de
+       texto de la misma entidad. No aplica si la lista toma sus opciones de
+       otra entidad. #}
+    {% if current.enumSourceEntity is empty %}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Botones de acción</h3></div>
+            <div class="card-body">
+                {% if deprecated %}
+                    <p class="mb-0">{{ current.actionsTarget is not empty ? ('Se muestra como botones; la respuesta se guarda en "' ~ label(entity ~ '.' ~ current.actionsTarget) ~ '".') : 'Lista común, sin botones de acción.' }}</p>
+                {% else %}
+                    <form method="post" action="{{ path('xplaya_admin_schema_field_actions_target', { entity: entity, field: field }) }}" class="row g-2 align-items-end">
+                        <div class="col-auto" style="min-width: 260px;">
+                            <label for="actions-response-field" class="form-label">Guardar la respuesta en</label>
+                            <select id="actions-response-field" name="responseField" class="form-select">
+                                <option value="" {% if current.actionsTarget is empty %}selected{% endif %}>— Lista común (sin botones) —</option>
+                                {% for name in responseFields %}
+                                    <option value="{{ name }}" {% if name == current.actionsTarget %}selected{% endif %}>{{ label(entity ~ '.' ~ name) }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_actions_target') }}">
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-primary">Guardar</button>
+                        </div>
+                    </form>
+                    <small class="form-hint d-block mt-2">
+                        Al elegir un campo de texto, los valores de este campo aparecen como botones en el detalle de cada registro.
+                        Al pulsar uno, su valor se guarda en el campo elegido y los botones dejan de estar disponibles para ese registro.
+                        Qué acciones ofrece cada registro se define desde una regla de automatización; estos campos no aparecen en el formulario.
+                        Volver a "Lista común" no borra ningún valor.
+                    </small>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+
     {# Valores (B046): UN solo <form> para las etiquetas ya
        cargadas + agregar una nueva, con UN solo botón "Guardar" al pie -
        antes eran tres botones "Guardar" en la pantalla (uno por fila más
