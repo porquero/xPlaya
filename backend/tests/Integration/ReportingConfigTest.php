@@ -326,28 +326,23 @@ final class ReportingConfigTest extends KernelTestCase
         self::assertFalse($this->dashboards->findPanel($a)->config['drillDown']);
     }
 
-    private function contactsOfAnAccount(?string $context = 'accountId'): ReportDefinition
+    private function contactsOfAnAccount(): ReportDefinition
     {
-        return new ReportDefinition(ChartType::Kpi, [new AggregateMeasure('n', MeasureFunction::Count)], contextField: $context);
+        return new ReportDefinition(ChartType::Kpi, [new AggregateMeasure('n', MeasureFunction::Count)]);
     }
 
     public function test_a_report_tied_to_a_record_counts_only_what_belongs_to_it(): void
     {
         $id = $this->reports->create('Contactos de la cuenta', 'Contact', $this->contactsOfAnAccount());
         $report = $this->reports->find($id);
-        self::assertSame('accountId', $report->definition->contextField, 'the context survives being saved');
+        self::assertSame('accountId', $this->reports->contextFieldFor($report, 'Account'), 'the context comes from the relation');
+        self::assertSame(['Account'], $this->reports->contextEntities($report));
 
         $all = $this->runner->run($report, $this->camila);
-        $mine = $this->runner->run($report, $this->camila, null, null, 'acct-andes-sur');
+        $mine = $this->runner->run($report, $this->camila, null, null, 'accountId', 'acct-andes-sur');
 
         self::assertSame(1, (int) $mine['totals']['n']);
         self::assertGreaterThan((int) $mine['totals']['n'], (int) $all['totals']['n'], 'without a record it counts everything');
-    }
-
-    public function test_a_context_field_must_be_the_key_of_a_relation(): void
-    {
-        $issues = implode(' ', $this->issuesOf(fn () => $this->reports->create('Mal', 'Contact', $this->contactsOfAnAccount('firstName'))));
-        self::assertStringContainsString('Registro de contexto', $issues);
     }
 
     public function test_a_report_is_placed_above_the_detail_of_the_entity_its_context_points_to(): void
@@ -356,11 +351,13 @@ final class ReportingConfigTest extends KernelTestCase
         $free = $this->reports->create('Cuentas por rubro', 'Account', $this->byIndustry());
 
         $placement = $this->placements->add($tied, ReportPlacement::ABOVE_DETAIL, 'Account');
+        $side = $this->placements->add($tied, ReportPlacement::RIGHT_OF_DETAIL, 'Account');
+        self::assertSame([$side], array_map(static fn ($p) => $p->id, $this->placements->forEntity('Account', ReportPlacement::RIGHT_OF_DETAIL)));
         $this->placements->add($free, ReportPlacement::ABOVE_LIST, 'Account');
 
         self::assertSame([$placement], array_map(static fn ($p) => $p->id, $this->placements->forEntity('Account', ReportPlacement::ABOVE_DETAIL)));
         self::assertCount(1, $this->placements->forEntity('Account', ReportPlacement::ABOVE_LIST));
-        self::assertCount(1, $this->placements->forReport($tied));
+        self::assertCount(2, $this->placements->forReport($tied));
 
         $this->placements->delete($placement);
         self::assertSame([], $this->placements->forEntity('Account', ReportPlacement::ABOVE_DETAIL));
@@ -410,9 +407,9 @@ final class ReportingConfigTest extends KernelTestCase
         $free = $this->reports->create('Cuentas por rubro', 'Account', $this->byIndustry());
 
         $cases = [
-            'sobre un detalle sin contexto' => [fn () => $this->placements->add($free, ReportPlacement::ABOVE_DETAIL, 'Account'), 'registro de contexto'],
-            'contexto de otra entidad' => [fn () => $this->placements->add($tied, ReportPlacement::ABOVE_DETAIL, 'Task'), 'no apunta'],
-            'listado con contexto' => [fn () => $this->placements->add($tied, ReportPlacement::ABOVE_LIST, 'Contact'), 'sobre un listado'],
+            'sobre un detalle sin relación' => [fn () => $this->placements->add($free, ReportPlacement::ABOVE_DETAIL, 'Account'), 'no se relaciona'],
+            'a la derecha sin relación' => [fn () => $this->placements->add($free, ReportPlacement::RIGHT_OF_DETAIL, 'Account'), 'no se relaciona'],
+            'relación con otra entidad' => [fn () => $this->placements->add($tied, ReportPlacement::ABOVE_DETAIL, 'Task'), 'no se relaciona'],
             'lugar desconocido' => [fn () => $this->placements->add($free, 'abajo', 'Account'), 'Lugar'],
             'entidad inexistente' => [fn () => $this->placements->add($free, ReportPlacement::ABOVE_LIST, 'Nada'), 'no existe'],
         ];

@@ -1,11 +1,16 @@
 {#
-   Franja de informes sobre un detalle o un listado. Recibe `strips`: la lista
-   de {name, url} que arma Http\ReportStrips. Cada tarjeta pide sus datos sola.
+   Informes puestos junto a un registro o sobre un listado. Recibe `strips`: la
+   lista de {name, url} que arma Http\ReportStrips, y `perRow`: cuantos bloques
+   caben por fila (3 en el ancho de la pagina, 1 en una columna lateral). Cada
+   bloque mide siempre 4 columnas de 12 por 2 filas (la grilla del tablero);
+   en una columna lateral ocupa todo su ancho. Cada tarjeta pide sus datos sola.
 #}
 {% if strips|default([]) %}
-    <div class="row g-3 mb-3">
+    {% set perRow = perRow|default(3) %}
+    {% set blockWidth = perRow == 1 ? 12 : 4 %}
+    <div class="dashboard-grid mb-3">
         {% for strip in strips %}
-            <div class="col-md-6 col-xl-4">
+            <div class="dashboard-cell" style="--x: {{ (loop.index0 % perRow) * blockWidth }}; --y: {{ (loop.index0 // perRow) * 2 }}; --w: {{ blockWidth }}; --h: 2">
                 {% include '@XplayaCore/dashboard/_report_widget.html.twig' with { name: strip.name, url: strip.url } only %}
             </div>
         {% endfor %}

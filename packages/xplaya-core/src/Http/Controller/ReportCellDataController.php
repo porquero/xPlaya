@@ -22,9 +22,9 @@ use Xplaya\Core\Security\UserContextFactory;
 /**
  * GET /entities/{type}/{id}/report-cells/{reportId}/data - what a report drawn
  * inside a record shows, as JSON. The report is served only when the detail
- * layout of the entity has a cell for it and its context points to that
- * entity; the record is read with the viewer's own permissions and is what
- * ties the report, so the browser never sends a filter of its own.
+ * layout of the entity has a cell for it and the report's entity has a
+ * relation towards that entity; the record is read with the viewer's own
+ * permissions and is what ties the report, so the browser never sends a filter of its own.
  */
 #[AsController]
 final class ReportCellDataController
@@ -60,7 +60,8 @@ final class ReportCellDataController
         } catch (\LogicException $e) {
             throw new NotFoundHttpException($e->getMessage());
         }
-        if (!$placed || $this->reports->contextTargetOf($report) !== $type) {
+        $contextField = $this->reports->contextFieldFor($report, $type);
+        if (!$placed || $contextField === null) {
             throw new NotFoundHttpException('Este informe no se muestra en ese registro.');
         }
 
@@ -69,7 +70,7 @@ final class ReportCellDataController
             if ($this->dataAccess->find($type, $id, $actor) === null) {
                 throw new NotFoundHttpException('No existe el registro.');
             }
-            $result = $this->runner->run($report, $actor, null, null, $id);
+            $result = $this->runner->run($report, $actor, null, null, $contextField, $id);
         } catch (AccessException) {
             return new JsonResponse(['error' => 'Con tus permisos no puedes ver este informe.'], Response::HTTP_FORBIDDEN);
         }

@@ -248,18 +248,6 @@
                             </select>
                             <small class="form-hint">Permite que el tablero acote el informe a un período.</small>
                         </div>
-                        {% if contextOptions %}
-                            <div class="col-md-4">
-                                <label for="rp-context" class="form-label">Atar a un registro (opcional)</label>
-                                <select id="rp-context" name="contextField" class="form-select">
-                                    <option value="">— Ninguno: cuenta todos los registros —</option>
-                                    {% for option in contextOptions %}
-                                        <option value="{{ option.name }}" {% if option.name == form.contextField %}selected{% endif %}>{{ option.label }}</option>
-                                    {% endfor %}
-                                </select>
-                                <small class="form-hint">Mostrado dentro de un registro de esa entidad, el informe cuenta solo lo que le pertenece.</small>
-                            </div>
-                        {% endif %}
                         <div class="col-md-2" data-chart-uses="grouped list">
                             <label for="rp-limit" class="form-label" data-chart-uses="grouped">Límite de grupos</label>
                             <label for="rp-limit" class="form-label" data-chart-uses="list">Límite de filas</label>
@@ -276,7 +264,7 @@
                 <div class="card-header"><h3 class="card-title">Dónde se muestra</h3></div>
                 <div class="card-body">
                     <p class="text-secondary">
-                        Además de en un tablero, el informe puede verse en una franja sobre el detalle de un registro (si lo atas a un registro) o sobre un listado.
+                        Además de en un tablero, el informe puede verse dentro de un registro (arriba o a la derecha) de cualquier entidad con la que se relacione, contando solo lo de ese registro, o sobre el listado de una entidad.
                     </p>
                     {% for placement in placements %}
                         <form method="post" action="{{ path('xplaya_admin_report_placement_delete', { placementId: placement.id }) }}" class="d-flex align-items-center gap-2 mb-2">
@@ -289,19 +277,15 @@
                     {% endfor %}
                     <form method="post" action="{{ path('xplaya_admin_report_placement_add', { id: existing.id }) }}" class="row g-2 align-items-end mt-2">
                         <input type="hidden" name="_csrf_token" value="{{ placementTokens.add }}">
-                        <div class="col-md-4">
+                        <div class="col-md-8">
                             <label class="form-label">Lugar</label>
-                            <select name="destination" class="form-select">
-                                {% for value, text in destinations %}
-                                    <option value="{{ value }}">{{ text }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Entidad</label>
-                            <select name="entityName" class="form-select">
-                                {% for entity in entities %}
-                                    <option value="{{ entity.name }}">{{ entity.label }}</option>
+                            <select name="target" class="form-select" required>
+                                {% for group in placementTargets %}
+                                    <optgroup label="{{ group.group }}">
+                                        {% for option in group.options %}
+                                            <option value="{{ option.value }}">{{ option.label }}</option>
+                                        {% endfor %}
+                                    </optgroup>
                                 {% endfor %}
                             </select>
                         </div>

@@ -12,9 +12,10 @@ use Xplaya\Core\Access\Dashboard\InvalidReportingConfigException;
 use Xplaya\Core\Access\Dashboard\ReportPlacement;
 
 /**
- * The only way a report gets placed in a strip above a detail or a list. A
- * strip above a detail needs a report tied to a record (its context field
- * points to that entity); a strip above a list shows a report with no context.
+ * The only way a report gets placed above a detail, to the right of it, or
+ * above a list. Inside a record only a report whose entity has a single
+ * relation towards that record's entity can be shown (it is what ties the
+ * report to the record); above a list any report can.
  *
  * No Symfony imports.
  */
@@ -49,15 +50,8 @@ final class ReportPlacementAdministrator
         }
 
         if ($issues === [] && $report !== null) {
-            $context = $report->definition->contextField;
-            if ($destination === ReportPlacement::ABOVE_DETAIL) {
-                if ($context === null) {
-                    $issues[] = 'Este informe no tiene un registro de contexto: sobre un detalle solo se muestra un informe que cuente lo de ese registro.';
-                } elseif ($this->reportAdmin->contextTarget($this->entities->get($report->entityName), $context) !== $entityName) {
-                    $issues[] = sprintf('Entidad: el contexto de este informe no apunta a "%s".', $entityName);
-                }
-            } elseif ($context !== null) {
-                $issues[] = 'Este informe cuenta lo de un registro: sobre un listado no hay registro al que atarlo.';
+            if (in_array($destination, ReportPlacement::DETAIL_DESTINATIONS, true) && $this->reportAdmin->contextFieldFor($report, $entityName) === null) {
+                $issues[] = sprintf('Este informe no se relaciona de forma única con "%s": dentro de un registro solo se muestra un informe que cuente lo de ese registro.', $entityName);
             }
 
             foreach ($this->placements->findFor($entityName, $destination) as $other) {

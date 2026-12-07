@@ -28,7 +28,7 @@ final class ReportStrips
     /**
      * The reports drawn inside the record, by the report cells of its detail
      * layout: report id => name and data URL. A report that no longer exists,
-     * or whose context does not point to this entity, is left out.
+     * or that has no single relation towards this entity, is left out.
      *
      * @return array<string, array{name: string, url: string}>
      */
@@ -41,7 +41,7 @@ final class ReportStrips
                     continue;
                 }
                 $report = $this->reports->find($cell->name);
-                if ($report === null || $this->reportAdmin->contextTargetOf($report) !== $meta->name) {
+                if ($report === null || $this->reportAdmin->contextFieldFor($report, $meta->name) === null) {
                     continue;
                 }
 

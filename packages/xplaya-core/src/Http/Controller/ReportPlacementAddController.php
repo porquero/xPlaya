@@ -38,7 +38,9 @@ final class ReportPlacementAddController
 
         $flash = $request->getSession()->getFlashBag();
         try {
-            $this->placements->add($id, (string) $request->request->get('destination', ''), trim((string) $request->request->get('entityName', '')));
+            // The place and the entity travel together as "destination|Entity".
+            [$destination, $entityName] = array_pad(explode('|', (string) $request->request->get('target', ''), 2), 2, '');
+            $this->placements->add($id, $destination, $entityName);
             $flash->add('success', 'Informe colocado.');
         } catch (InvalidReportingConfigException $e) {
             $flash->add('error', 'No se colocó el informe: ' . implode(' ', $e->issues));

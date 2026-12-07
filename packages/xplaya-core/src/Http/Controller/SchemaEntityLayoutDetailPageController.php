@@ -108,7 +108,7 @@ final class SchemaEntityLayoutDetailPageController
 
     /**
      * Informes que se pueden dibujar dentro de un registro de esta entidad (los
-     * atados a ella por su campo de contexto) y todavía no están en el árbol.
+     * de una entidad con una relación hacia ella) y todavía no están en el árbol.
      *
      * @return array<int, array{id: string, name: string}>
      */
@@ -125,7 +125,7 @@ final class SchemaEntityLayoutDetailPageController
 
         $available = [];
         foreach ($this->reports->all() as $report) {
-            if (!isset($placed[$report->id]) && $this->reports->contextTargetOf($report) === $meta->name) {
+            if (!isset($placed[$report->id]) && $this->reports->contextFieldFor($report, $meta->name) !== null) {
                 $available[] = ['id' => $report->id, 'name' => $report->name];
             }
         }

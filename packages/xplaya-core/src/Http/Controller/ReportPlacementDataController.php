@@ -22,9 +22,9 @@ use Xplaya\Core\Http\ReportResultPresenter;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
- * GET /report-placements/{id}/data - what a report placed above a detail or a
- * list shows the person who asks, as JSON. A report is served only through a
- * placement that exists. Above a detail the record comes in `recordId`: the
+ * GET /report-placements/{id}/data - what a report placed above or beside a detail,
+ * or above a list, shows the person who asks, as JSON. A report is served only through a
+ * placement that exists. Inside a record the record comes in `recordId`: the
  * server confirms the person may read it and ties the report to it, so the
  * browser never sends a filter of its own.
  */
@@ -56,7 +56,12 @@ final class ReportPlacementDataController
         }
 
         $recordId = null;
-        if ($placement->destination === ReportPlacement::ABOVE_DETAIL) {
+        $contextField = null;
+        if (in_array($placement->destination, ReportPlacement::DETAIL_DESTINATIONS, true)) {
+            $contextField = $this->reports->contextFieldFor($report, $placement->entityName);
+            if ($contextField === null) {
+                throw new NotFoundHttpException('Este informe ya no se relaciona con ese registro.');
+            }
             $recordId = (string) $request->query->get('recordId', '');
             try {
                 if ($recordId === '' || $this->dataAccess->find($placement->entityName, $recordId, $actor) === null) {
@@ -68,7 +73,7 @@ final class ReportPlacementDataController
         }
 
         try {
-            $result = $this->runner->run($report, $actor, null, null, $recordId);
+            $result = $this->runner->run($report, $actor, null, null, $contextField, $recordId);
         } catch (AccessException) {
             return new JsonResponse(['error' => 'Con tus permisos no puedes ver este informe.'], Response::HTTP_FORBIDDEN);
         }

@@ -109,6 +109,7 @@ final class EntityDetailPageController
             'type' => $type,
             'id' => $id,
             'reportStrips' => $this->reportStrips->for($type, ReportPlacement::ABOVE_DETAIL, $id),
+            'sideReports' => $this->reportStrips->for($type, ReportPlacement::RIGHT_OF_DETAIL, $id),
             'reportCells' => $this->reportStrips->cells($meta, $id),
             'layoutRows' => $meta->detailLayout->rows,
             'row' => $row,

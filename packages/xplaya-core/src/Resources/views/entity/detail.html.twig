@@ -113,9 +113,9 @@
         </div>
     {% endif %}
 
-    {# Bajo la franja de ancho completo: el detalle a la izquierda y, si la entidad lo lleva, el historial a la derecha, a la misma altura. #}
+    {# Bajo la franja de ancho completo: el detalle a la izquierda y, si la entidad lleva historial o hay informes puestos a la derecha, esa columna a la derecha, a la misma altura. #}
     <div class="row">
-    <div class="col-12{{ activity is not null ? ' col-xl-8' : '' }}">
+    <div class="col-12{{ activity is not null or sideReports ? ' col-xl-8' : '' }}">
 
     {% if audit.canEditAssignment %}
         {# Un solo modal, sin el paso intermedio "Buscar abre otro modal, y
@@ -313,9 +313,12 @@
 
     {% include '@XplayaCore/entity/_related_blocks.html.twig' %}
     </div>
-    {% if activity is not null %}
+    {% if activity is not null or sideReports %}
         <div class="col-12 col-xl-4">
-            {% include '@XplayaCore/entity/_activity.html.twig' %}
+            {% include '@XplayaCore/entity/_report_strip.html.twig' with { strips: sideReports, perRow: 1 } only %}
+            {% if activity is not null %}
+                {% include '@XplayaCore/entity/_activity.html.twig' %}
+            {% endif %}
         </div>
     {% endif %}
     </div>

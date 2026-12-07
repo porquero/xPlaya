@@ -22,7 +22,6 @@ use Xplaya\Core\Access\Dashboard\Report;
 use Xplaya\Core\Access\Dashboard\ReportPlacement;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
-use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Admin\ReportAdministrator;
 use Xplaya\Core\Admin\ReportPlacementAdministrator;
 use Xplaya\Core\Http\Labels;
@@ -151,33 +150,41 @@ final class ReportFormPageController
             'maxMeasures' => ReportFormParser::MEASURE_SLOTS,
             'maxFilters' => ReportFormParser::FILTER_SLOTS,
             'granularities' => self::GRANULARITY_LABELS,
-            'contextOptions' => $entityName === '' ? [] : $this->contextOptions($entityName),
             'placements' => $existing === null ? [] : $this->placementRows($existing),
-            'destinations' => [ReportPlacement::ABOVE_DETAIL => 'Sobre el detalle de un registro', ReportPlacement::ABOVE_LIST => 'Sobre el listado'],
+            'placementTargets' => $existing === null ? [] : $this->placementTargets($existing),
             'placementTokens' => ['add' => $this->csrfTokenManager->getToken('xplaya_admin_report_placement_add')->getValue(), 'delete' => $this->csrfTokenManager->getToken('xplaya_admin_report_placement_delete')->getValue()],
             'limits' => ['groups' => ReportAdministrator::MAX_GROUPS, 'rows' => ReportAdministrator::MAX_LIST_ROWS],
         ]), $status);
     }
 
     /**
-     * The relations a report can be tied to a record through: the field that holds the
-     * key of each BelongsTo relation, with the entity it points to.
+     * Where the report can be placed, as the options of one list: inside the records
+     * of every entity the report's entity relates to (above or to the right of the
+     * detail) and above the list of any entity.
      *
-     * @return list<array{name: string, label: string}>
+     * @return list<array{group: string, options: list<array{value: string, label: string}>}>
      */
-    private function contextOptions(string $entityName): array
+    private function placementTargets(Report $report): array
     {
-        $options = [];
-        foreach ($this->entities->get($entityName)->relations as $relation) {
-            if ($relation->type === RelationType::BelongsTo) {
-                $options[] = [
-                    'name' => $relation->name . 'Id',
-                    'label' => sprintf('%s (%s)', $this->labels->field($entityName, $relation->name . 'Id'), $this->labels->entity($relation->targetEntity)),
-                ];
-            }
+        $related = [];
+        foreach ($this->reports->contextEntities($report) as $name) {
+            $related[] = ['value' => ReportPlacement::ABOVE_DETAIL . '|' . $name, 'label' => $this->labels->entity($name)];
         }
+        $beside = [];
+        foreach ($this->reports->contextEntities($report) as $name) {
+            $beside[] = ['value' => ReportPlacement::RIGHT_OF_DETAIL . '|' . $name, 'label' => $this->labels->entity($name)];
+        }
+        $lists = [];
+        foreach ($this->entities->all() as $name => $unused) {
+            $lists[] = ['value' => ReportPlacement::ABOVE_LIST . '|' . $name, 'label' => $this->labels->entity($name)];
+        }
+        usort($lists, static fn (array $a, array $b): int => strcasecmp($a['label'], $b['label']));
 
-        return $options;
+        return array_values(array_filter([
+            ['group' => 'Sobre el detalle de un registro', 'options' => $related],
+            ['group' => 'A la derecha de un registro', 'options' => $beside],
+            ['group' => 'Sobre el listado', 'options' => $lists],
+        ], static fn (array $group): bool => $group['options'] !== []));
     }
 
     /** @return list<array{id: string, where: string}> */
@@ -187,7 +194,11 @@ final class ReportFormPageController
         foreach ($this->placements->forReport($report->id) as $placement) {
             $rows[] = [
                 'id' => $placement->id,
-                'where' => ($placement->destination === ReportPlacement::ABOVE_DETAIL ? 'Sobre el detalle de ' : 'Sobre el listado de ') . $this->labels->entity($placement->entityName),
+                'where' => match ($placement->destination) {
+                    ReportPlacement::ABOVE_DETAIL => 'Sobre el detalle de ',
+                    ReportPlacement::RIGHT_OF_DETAIL => 'A la derecha de un registro de ',
+                    default => 'Sobre el listado de ',
+                } . $this->labels->entity($placement->entityName),
             ];
         }
 

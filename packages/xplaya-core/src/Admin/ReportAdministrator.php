@@ -253,10 +253,6 @@ final class ReportAdministrator
         array_push($issues, ...$this->dimensionIssues($meta, 'Agrupar por', $definition->groupBy, $definition->groupGranularity));
         array_push($issues, ...$this->dimensionIssues($meta, 'Serie', $definition->seriesBy, $definition->seriesGranularity));
 
-        if ($definition->contextField !== null && $this->contextTarget($meta, $definition->contextField) === null) {
-            $issues[] = sprintf('Registro de contexto: "%s" no es el campo de una relación hacia otra entidad.', $definition->contextField);
-        }
-
         if ($definition->periodField !== null) {
             $period = $this->field($meta, $definition->periodField);
             if ($period === null) {
@@ -269,31 +265,48 @@ final class ReportAdministrator
         return $issues;
     }
 
-    /** The entity a report's context field points to, or null when it has none (or it is not valid). */
-    public function contextTargetOf(Report $report): ?string
+    /**
+     * The field that ties this report to the records of an entity: the key of the
+     * single BelongsTo relation the report's entity has towards it (`clienteId`
+     * for a report on Venta shown inside a Cliente). Null when there is no such
+     * relation, or more than one, because then it would be a guess.
+     */
+    public function contextFieldFor(Report $report, string $entityName): ?string
     {
-        $field = $report->definition->contextField;
-        if ($field === null || !$this->entities->has($report->entityName)) {
+        if (!$this->entities->has($report->entityName)) {
             return null;
         }
 
-        return $this->contextTarget($this->entities->get($report->entityName), $field);
-    }
-
-    /**
-     * The entity a context field points to: `clienteId` of an entity with a
-     * BelongsTo relation `cliente` to Cliente gives "Cliente"; null when the
-     * field is not the key of such a relation.
-     */
-    public function contextTarget(EntityMeta $meta, string $contextField): ?string
-    {
-        foreach ($meta->relations as $relation) {
-            if ($relation->type === RelationType::BelongsTo && $relation->name . 'Id' === $contextField) {
-                return $relation->targetEntity;
+        $keys = [];
+        foreach ($this->entities->get($report->entityName)->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo && $relation->targetEntity === $entityName) {
+                $keys[] = $relation->name . 'Id';
             }
         }
 
-        return null;
+        return count($keys) === 1 ? $keys[0] : null;
+    }
+
+    /**
+     * The entities whose records can show this report, one per relation the
+     * report's entity has towards them.
+     *
+     * @return list<string>
+     */
+    public function contextEntities(Report $report): array
+    {
+        if (!$this->entities->has($report->entityName)) {
+            return [];
+        }
+
+        $names = [];
+        foreach ($this->entities->get($report->entityName)->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo && $this->contextFieldFor($report, $relation->targetEntity) !== null) {
+                $names[$relation->targetEntity] = true;
+            }
+        }
+
+        return array_keys($names);
     }
 
     /**
