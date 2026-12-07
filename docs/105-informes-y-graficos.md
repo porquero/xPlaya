@@ -262,6 +262,34 @@ igual. Cubierto en `DataAccessTest`.
 - **Pruebas:** `ReportingConfigTest` (14, con base) y `ReportFormParserTest` (5,
   PHP puro). Sin cambios de comportamiento en el resto del motor.
 
+## Fase 3 implementada: widget y endpoint de datos
+
+- **ECharts 6.1.0** instalado con `importmap:require echarts` (Apache-2.0; la
+  cabecera de licencia no viaja en el archivo minificado, así que el aviso queda
+  aquí: Apache ECharts, https://echarts.apache.org, licencia Apache-2.0). Se carga
+  con `import()` solo en páginas que tienen alguna tarjeta de informe.
+- **Endpoint:** `GET /panels/{id}/data` (`PanelDataController`), un panel por
+  petición, con `from`/`to` opcionales (`Y-m-d`, fecha real o se ignoran). Un panel
+  solo existe para quien ve su tablero (administrador o rol asignado, regla en
+  `Dashboard::isVisibleTo()`); para cualquier otro es un 404. Un error de permisos
+  al leer los datos responde 403 con un aviso, sin afectar a las demás tarjetas.
+- **Datos legibles:** `ReportResultPresenter` agrega `groupLabel`/`seriesLabel`
+  (texto de un valor de lista o del registro relacionado, con los permisos de quien
+  mira) y, en un listado, `columnLabels` y celdas ya resueltas. Lo que no se puede
+  resolver queda como estaba guardado.
+- **Widget:** `_report_widget.html.twig` (tarjeta, con datos en línea o por URL) y
+  `backend/assets/report_widget.js`, que dibuja contador y listado como HTML y el
+  resto con ECharts: barras, barras apiladas, líneas, torta y radar, con leyenda
+  desplazable, etiquetas truncadas con el texto completo en el tooltip, cifras
+  abreviadas ("1,2 M", "3,4 mil") y tema claro/oscuro (se redibuja al cambiar).
+  `_report_table.html.twig` es el mismo resultado en cifras.
+- **Vista previa:** ahora dibuja el gráfico y deja "Ver las cifras" debajo.
+- **Pruebas:** 3 nuevas en `ReportingConfigTest` (etiqueta del registro
+  relacionado, etiquetas de columnas, quién ve un tablero). El dibujo se verificó
+  en el navegador con datos de ejemplo de cada tipo, en tema claro y oscuro; el
+  endpoint y la vista previa reales con la base local no se probaron en el
+  navegador.
+
 ## Fases
 
 Cada fase se prueba y se confirma antes de la siguiente.

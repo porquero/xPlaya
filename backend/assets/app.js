@@ -1618,3 +1618,8 @@ document.addEventListener('show.bs.dropdown', function (event) {
         }
     });
 });
+
+// Tarjetas de informes: el script que las dibuja (y ECharts) se descarga solo si la pagina tiene alguna.
+if (document.querySelector('[data-report-widget]')) {
+    import('report_widget').then(function (module) { module.initReportWidgets(document); });
+}

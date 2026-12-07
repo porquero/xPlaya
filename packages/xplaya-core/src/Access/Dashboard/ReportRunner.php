@@ -41,6 +41,9 @@ final class ReportRunner
 
         return [
             'chart' => $definition->chart->value,
+            'entity' => $report->entityName,
+            'groupField' => $definition->groupBy,
+            'seriesField' => $definition->seriesBy,
             'format' => $definition->format,
             'measures' => array_map(static fn ($m): string => $m->alias, $definition->measures),
             'groups' => array_map(static fn (AggregateRow $row): array => [
@@ -69,6 +72,7 @@ final class ReportRunner
 
         return [
             'chart' => ChartType::List->value,
+            'entity' => $report->entityName,
             'format' => $definition->format,
             'columns' => $columns,
             'rows' => $result->rows,

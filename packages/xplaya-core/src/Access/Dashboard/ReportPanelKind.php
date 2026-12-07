@@ -64,6 +64,6 @@ final class ReportPanelKind implements PanelKind
 
     public function template(): string
     {
-        return '@XplayaCore/dashboard/_panel_report.html.twig';
+        return '@XplayaCore/dashboard/_report_widget.html.twig';
     }
 }

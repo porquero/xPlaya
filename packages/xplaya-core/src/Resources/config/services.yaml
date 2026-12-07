@@ -454,6 +454,8 @@ services:
     Xplaya\Core\Http\Controller\DashboardPanelAddController: ~
     Xplaya\Core\Http\Controller\DashboardPanelDeleteController: ~
     Xplaya\Core\Http\Controller\DashboardPanelMoveController: ~
+    Xplaya\Core\Http\Controller\PanelDataController: ~
+    Xplaya\Core\Http\ReportResultPresenter: ~
 
     # Ayuda contextual: guias breves por pantalla en un panel lateral. El
     # contenido vive en xplaya_help; la libreria YAML queda en Infrastructure.

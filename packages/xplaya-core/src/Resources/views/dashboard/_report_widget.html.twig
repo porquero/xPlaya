@@ -1,0 +1,19 @@
+{#
+   Tarjeta de un informe. Recibe `name` y una de dos fuentes de datos:
+   - `url`: el endpoint de datos del panel; la tarjeta lo pide sola y una consulta
+     lenta o que falla solo afecta a esta tarjeta.
+   - `result`: los datos ya calculados (la vista previa del administrador).
+   Un solo script (`report_widget`) dibuja todas las tarjetas de la pagina; ECharts
+   se descarga solo si algun informe es un grafico.
+#}
+<div class="card h-100" data-report-widget{% if url|default(null) %} data-url="{{ url }}"{% endif %}>
+    <div class="card-header">
+        <h3 class="card-title">{{ name }}</h3>
+    </div>
+    <div class="card-body">
+        <div class="report-widget-body text-secondary">Cargando…</div>
+    </div>
+    {% if result|default(null) %}
+        <script type="application/json" class="report-widget-data">{{ result|json_encode(3)|raw }}</script>
+    {% endif %}
+</div>

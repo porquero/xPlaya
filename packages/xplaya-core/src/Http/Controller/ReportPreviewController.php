@@ -21,6 +21,7 @@ use Xplaya\Core\Access\Dashboard\ReportRunner;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Admin\ReportAdministrator;
 use Xplaya\Core\Http\ReportFormParser;
+use Xplaya\Core\Http\ReportResultPresenter;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -35,6 +36,7 @@ final class ReportPreviewController
     public function __construct(
         private readonly ReportAdministrator $reports,
         private readonly ReportRunner $runner,
+        private readonly ReportResultPresenter $presenter,
         private readonly EntityMetaProviderInterface $entities,
         private readonly UserContextFactory $userContexts,
         private readonly TokenStorageInterface $tokenStorage,
@@ -64,10 +66,11 @@ final class ReportPreviewController
 
         if ($issues === []) {
             try {
+                $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
                 $panel = [
                     'name' => $name,
                     'drillDown' => false,
-                    'result' => $this->runner->run(new Report('preview', $name, $entityName, $definition), $this->userContexts->fromToken($this->tokenStorage->getToken())),
+                    'result' => $this->presenter->present($this->runner->run(new Report('preview', $name, $entityName, $definition), $actor), $actor),
                 ];
             } catch (AccessException $e) {
                 $error = 'Con tus permisos no puedes leer algo que usa este informe: ' . $e->getMessage();

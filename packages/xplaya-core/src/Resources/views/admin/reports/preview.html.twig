@@ -22,6 +22,12 @@
     {% elseif error %}
         <div class="alert alert-warning" role="alert">{{ error }}</div>
     {% else %}
-        {% include '@XplayaCore/dashboard/_panel_report.html.twig' with { panel: panel } only %}
+        <div class="mb-3">
+            {% include '@XplayaCore/dashboard/_report_widget.html.twig' with { name: panel.name, result: panel.result } only %}
+        </div>
+        <details>
+            <summary class="mb-2">Ver las cifras</summary>
+            {% include '@XplayaCore/dashboard/_report_table.html.twig' with { panel: panel } only %}
+        </details>
     {% endif %}
 {% endblock %}

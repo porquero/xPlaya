@@ -1,7 +1,7 @@
 {#
    Un informe como datos: contador, tabla de grupos o listado. Recibe `panel` con
    `name` y `result` (lo que devuelve el ejecutor de informes). Es la salida de
-   texto de un informe; el dibujo del grafico se agrega encima de estos mismos datos.
+   texto de un informe: la misma informacion que dibuja el grafico, para leerla en cifras.
 #}
 {% macro number(value, format) %}
     {%- if value is null -%}
@@ -19,7 +19,7 @@
 
 {% set result = panel.result %}
 
-<div class="card h-100">
+<div class="card">
     <div class="card-header">
         <h3 class="card-title">{{ panel.name }}</h3>
     </div>
@@ -30,7 +30,7 @@
                 <thead>
                     <tr>
                         {% for column in result.columns %}
-                            <th>{{ column }}</th>
+                            <th>{{ result.columnLabels[column] ?? column }}</th>
                         {% endfor %}
                     </tr>
                 </thead>
@@ -81,10 +81,10 @@
                     {% for group in result.groups %}
                         <tr>
                             <td>
-                                {% if group.isOthers %}<em>Otros</em>{% elseif group.group == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.group }}{% endif %}
+                                {% if group.isOthers %}<em>Otros</em>{% elseif group.group == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.groupLabel ?? group.group }}{% endif %}
                             </td>
                             {% if hasSeries %}
-                                <td>{% if group.series == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.series }}{% endif %}</td>
+                                <td>{% if group.series == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.seriesLabel ?? group.series }}{% endif %}</td>
                             {% endif %}
                             {% for alias in result.measures %}
                                 <td class="text-end">{{ report.number(group.values[alias], result.format) }}</td>

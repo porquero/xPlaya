@@ -154,6 +154,9 @@ services:
     test.xplaya.report_runner:
         alias: Xplaya\Core\Access\Dashboard\ReportRunner
         public: true
+    test.xplaya.report_result_presenter:
+        alias: Xplaya\Core\Http\ReportResultPresenter
+        public: true
     test.xplaya.panel_kind_registry:
         alias: Xplaya\Core\Access\Dashboard\PanelKindRegistry
         public: true

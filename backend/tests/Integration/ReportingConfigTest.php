@@ -21,6 +21,7 @@ use Xplaya\Core\Access\Query\MeasureFunction;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\DashboardAdministrator;
 use Xplaya\Core\Admin\ReportAdministrator;
+use Xplaya\Core\Http\ReportResultPresenter;
 
 /**
  * Reports, dashboards and panels end to end against a real database: what is
@@ -33,6 +34,7 @@ final class ReportingConfigTest extends KernelTestCase
     private ReportAdministrator $reports;
     private DashboardAdministrator $dashboards;
     private ReportRunner $runner;
+    private ReportResultPresenter $presenter;
     private PanelKindRegistry $kinds;
     private UserContext $camila;
     private UserContext $matias;
@@ -47,6 +49,7 @@ final class ReportingConfigTest extends KernelTestCase
         $this->dashboards = $container->get('test.xplaya.dashboard_administrator');
         $this->runner = $container->get('test.xplaya.report_runner');
         $this->kinds = $container->get('test.xplaya.panel_kind_registry');
+        $this->presenter = $container->get('test.xplaya.report_result_presenter');
 
         $this->reloadFixtures();
 
@@ -328,7 +331,7 @@ final class ReportingConfigTest extends KernelTestCase
         self::assertSame(2.0, $forMatias['result']['totals']['n']);
         self::assertSame(3.0, $kind->resolve(['reportId' => $reportId], $this->camila, new PanelRequest())['result']['totals']['n']);
 
-        self::assertSame('@XplayaCore/dashboard/_panel_report.html.twig', $kind->template());
+        self::assertSame('@XplayaCore/dashboard/_report_widget.html.twig', $kind->template());
 
         $this->reports->delete($reportId);
         self::assertSame(['missing' => true], $kind->resolve(['reportId' => $reportId], $this->camila, new PanelRequest()));
@@ -351,5 +354,46 @@ final class ReportingConfigTest extends KernelTestCase
 
         $both = $kind->resolve(['reportId' => $reportId], $this->camila, new PanelRequest());
         self::assertSame(2.0, $both['result']['totals']['n']);
+    }
+
+    public function test_the_groups_of_a_chart_carry_the_name_of_the_related_record(): void
+    {
+        $this->connection->executeStatement("INSERT INTO xplaya_contact (id, first_name, last_name, account_id) VALUES ('c-1', 'Ana', 'Pérez', 'acct-el-pilar'), ('c-2', 'Luis', 'Soto', 'acct-el-pilar')");
+        $reportId = $this->reports->create('Contactos por cuenta', 'Contact', new ReportDefinition(
+            ChartType::Bar,
+            [new AggregateMeasure('n', MeasureFunction::Count)],
+            groupBy: 'accountId',
+        ));
+
+        $result = $this->presenter->present($this->runner->run($this->reports->find($reportId), $this->camila), $this->camila);
+
+        self::assertSame('acct-el-pilar', $result['groups'][0]['group']);
+        self::assertSame('Ferreteria El Pilar Ltda.', $result['groups'][0]['groupLabel']);
+    }
+
+    public function test_a_list_carries_the_label_of_each_column(): void
+    {
+        $reportId = $this->reports->create('Cuentas', 'Account', new ReportDefinition(ChartType::List, limit: 10));
+
+        $result = $this->presenter->present($this->runner->run($this->reports->find($reportId), $this->camila), $this->camila);
+
+        self::assertArrayHasKey('name', $result['columnLabels']);
+        self::assertNotSame('', $result['columnLabels']['name']);
+        self::assertCount(count($result['rows']), $result['rows']);
+    }
+
+    public function test_a_dashboard_is_seen_by_its_roles_and_by_administrators(): void
+    {
+        $id = $this->dashboards->create('Comercial', ['role-sales-rep']);
+        $dashboard = $this->dashboards->find($id);
+        $admin = new UserContext('user-admin', [], [], UserType::Regular, isPlatformAdmin: true);
+
+        self::assertTrue($dashboard->isVisibleTo($this->matias));
+        self::assertFalse($dashboard->isVisibleTo($this->camila), 'a role that is not assigned does not see it');
+        self::assertTrue($dashboard->isVisibleTo($admin));
+
+        $noRoles = $this->dashboards->find($this->dashboards->create('Interno', []));
+        self::assertFalse($noRoles->isVisibleTo($this->matias));
+        self::assertTrue($noRoles->isVisibleTo($admin));
     }
 }
