@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Contract;
 
+use Xplaya\Core\Access\Query\AggregateCriteria;
+use Xplaya\Core\Access\Query\AggregateResult;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\Query\ResultCollection;
 use Xplaya\Core\Access\UserContext;
@@ -28,6 +30,16 @@ interface DataAccessInterface
     public function find(string $entityType, string $id, UserContext $actor): ?array;
 
     public function list(string $entityType, QueryCriteria $criteria, UserContext $actor): ResultCollection;
+
+    /**
+     * Counts, sums, averages and ratios grouped by up to two fields, over the
+     * records this actor can read. Same ACL as list(): the scope predicate
+     * trims what is counted, and a field the actor cannot read is refused as a
+     * measure, a group, a series or a filter.
+     *
+     * @throws \InvalidArgumentException For a malformed criteria (no measures, a sum over a text field, a date group without granularity, ...).
+     */
+    public function aggregate(string $entityType, AggregateCriteria $criteria, UserContext $actor): AggregateResult;
 
     /**
      * @param array<string, mixed> $data

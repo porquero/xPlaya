@@ -205,6 +205,35 @@ sigue siendo igualdad, y una lista vacía no coincide con nada. La regla de camp
 ilegibles no cambia: filtrar por un campo que el actor no puede leer se rechaza
 igual. Cubierto en `DataAccessTest`.
 
+## Fase 1 implementada: `DataAccess::aggregate()`
+
+- **API:** `DataAccessInterface::aggregate(entityType, AggregateCriteria, actor)`
+  devuelve un `AggregateResult` con filas (`AggregateRow`: grupo, serie, valores
+  por alias, marca "Otros") y totales.
+- **Medidas** (`AggregateMeasure`): `count`, `sum`, `avg` (sobre un campo numérico
+  legible) y `ratio` (filtros del numerador sobre filtros del denominador; sin
+  denominador, el total). Cada medida acepta sus propios `filters`, así que
+  "compra vs ingreso" o "cerradas / totales" son varias medidas en una consulta.
+  Un conteo o suma sobre nada da 0; un promedio o razón sobre nada da `null`
+  ("sin datos"), nunca 0 ni error.
+- **Agrupación y serie:** cualquier campo legible. Un campo de fecha exige
+  granularidad (`DateGranularity`: día, semana ISO, mes, año) y un campo que no
+  es fecha la rechaza. Un registro sin valor cae en el grupo `''`, no desaparece.
+- **Periodo:** `periodField` + `periodFrom`/`periodTo`, ambos días incluidos.
+- **Tope:** un eje que no es fecha conserva sus `maxGroups` mayores y junta el
+  resto en una fila "Otros" (recalculada en SQL, así que `avg` y `ratio` de
+  "Otros" son exactos, no sumas de promedios). Un eje de fecha conserva todos sus
+  periodos, en orden cronológico.
+- **Totales:** siempre sobre todo lo que el actor ve, sin importar el tope.
+- **Seguridad:** misma regla que `list()`. Medir, agrupar, filtrar o poner de
+  serie un campo que el actor no puede leer lanza `FieldNotAllowedException`;
+  el alcance (`own`, `team`, unión de roles) recorta lo que se cuenta. El SQL
+  vive solo en `DbalEntityGateway::aggregateRows()`.
+- **Pruebas:** 11 nuevas en `DataAccessTest` (grupos y totales, alcance, campo
+  ilegible en cada posición, suma y promedio, razón con denominador vacío, filtro
+  propio de la medida, mes con serie en orden, periodo inclusivo, "Otros" y
+  criterios mal formados).
+
 ## Fases
 
 Cada fase se prueba y se confirma antes de la siguiente.

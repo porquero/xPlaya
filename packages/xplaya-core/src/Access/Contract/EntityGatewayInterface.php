@@ -64,6 +64,36 @@ interface EntityGatewayInterface
     public function countRows(string $table, ?QueryFragment $scope, array $filters, array $searchColumns = [], ?string $searchTerm = null): int;
 
     /**
+     * Grouped numbers over the rows the scope allows, in ONE query. Physical
+     * names only; the logical side (readable fields, types, caps) is
+     * DataAccess::aggregate()'s job.
+     *
+     * Each returned row has 'g' (group key, '' when the record has none, absent
+     * without $group), 's' (series key, same rules) and one entry per measure
+     * alias. Groups come ordered by key when $group has a date $format, and by
+     * the first measure descending otherwise; $limit > 0 caps the rows.
+     *
+     * @param array<string, mixed> $filters Column => value (scalar = equality, list = one of)
+     * @param array{column: string, from: ?string, to: ?string}|null $period Both ends inclusive, 'Y-m-d'
+     * @param array{column: string, format: ?string}|null $group
+     * @param array{column: string, format: ?string}|null $series
+     * @param list<array{alias: string, function: string, column: ?string, filters: array<string, mixed>, denominatorFilters: array<string, mixed>}> $measures function: count|sum|avg|ratio
+     * @param array{column: string, format: ?string, mode: string, values: list<string>}|null $groupFilter mode: in|notIn, on the group key
+     * @return array<int, array<string, mixed>>
+     */
+    public function aggregateRows(
+        string $table,
+        ?QueryFragment $scope,
+        array $filters,
+        ?array $period,
+        ?array $group,
+        ?array $series,
+        array $measures,
+        ?array $groupFilter,
+        int $limit,
+    ): array;
+
+    /**
      * Case-insensitive substring match (LIKE) on exactly one column -
      * relation pickers, deliberately not a generic filter
      * language reserved for later. $term is escaped for LIKE's

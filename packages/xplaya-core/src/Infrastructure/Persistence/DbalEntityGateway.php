@@ -131,6 +131,197 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         return (int) $qb->executeQuery()->fetchOne();
     }
 
+    public function aggregateRows(
+        string $table,
+        ?QueryFragment $scope,
+        array $filters,
+        ?array $period,
+        ?array $group,
+        ?array $series,
+        array $measures,
+        ?array $groupFilter,
+        int $limit,
+    ): array {
+        $qb = $this->connection->createQueryBuilder()
+            ->from($table)
+            ->where($table . '.deleted = 0');
+
+        $params = [];
+        $select = [];
+        $groupBy = [];
+
+        if ($group !== null) {
+            $expression = $this->bucketExpression($table, $group['column'], $group['format']);
+            $select[] = $expression . ' AS g';
+            $groupBy[] = $expression;
+        }
+
+        if ($series !== null) {
+            $expression = $this->bucketExpression($table, $series['column'], $series['format']);
+            $select[] = $expression . ' AS s';
+            $groupBy[] = $expression;
+        }
+
+        foreach (array_values($measures) as $i => $measure) {
+            $select[] = $this->measureExpression($table, $measure, 'm' . $i, $params) . ' AS m' . $i;
+        }
+
+        $qb->select(...$select);
+
+        $this->applyScope($qb, $scope);
+        $this->applyFilters($qb, $table, $filters);
+
+        if ($period !== null) {
+            if ($period['from'] !== null) {
+                $qb->andWhere(sprintf('%s.%s >= :aggPeriodFrom', $table, $period['column']))
+                    ->setParameter('aggPeriodFrom', $period['from']);
+            }
+
+            if ($period['to'] !== null) {
+                $qb->andWhere(sprintf('%s.%s < :aggPeriodTo', $table, $period['column']))
+                    ->setParameter('aggPeriodTo', (new \DateTimeImmutable($period['to']))->modify('+1 day')->format('Y-m-d'));
+            }
+        }
+
+        if ($groupFilter !== null) {
+            $expression = $this->bucketExpression($table, $groupFilter['column'], $groupFilter['format']);
+
+            if ($groupFilter['mode'] === 'in') {
+                if ($groupFilter['values'] === []) {
+                    $qb->andWhere('1 = 0');
+                } else {
+                    $qb->andWhere($expression . ' IN (:aggGroupValues)')
+                        ->setParameter('aggGroupValues', $groupFilter['values'], \Doctrine\DBAL\ArrayParameterType::STRING);
+                }
+            } elseif ($groupFilter['values'] !== []) {
+                $qb->andWhere($expression . ' NOT IN (:aggGroupValues)')
+                    ->setParameter('aggGroupValues', $groupFilter['values'], \Doctrine\DBAL\ArrayParameterType::STRING);
+            }
+        }
+
+        foreach ($params as $name => $value) {
+            if (is_array($value)) {
+                $qb->setParameter($name, $value, \Doctrine\DBAL\ArrayParameterType::STRING);
+                continue;
+            }
+
+            $qb->setParameter($name, $value);
+        }
+
+        foreach ($groupBy as $expression) {
+            $qb->addGroupBy($expression);
+        }
+
+        if ($group !== null) {
+            if ($group['format'] !== null) {
+                $qb->addOrderBy('g', 'ASC');
+            } else {
+                $qb->addOrderBy('m0', 'DESC')->addOrderBy('g', 'ASC');
+            }
+        }
+
+        if ($series !== null) {
+            $qb->addOrderBy('s', 'ASC');
+        }
+
+        if ($limit > 0) {
+            $qb->setMaxResults($limit);
+        }
+
+        return $qb->executeQuery()->fetchAllAssociative();
+    }
+
+    /**
+     * The bucket a record falls in for one dimension: the raw value, or a date
+     * cut by a DATE_FORMAT pattern (always one of the DateGranularity
+     * patterns, so it is quoted rather than bound only because a grouped
+     * expression has to be identical in SELECT and GROUP BY). A record with no
+     * value falls in the '' bucket instead of disappearing.
+     */
+    private function bucketExpression(string $table, string $column, ?string $format): string
+    {
+        $qualified = $table . '.' . $column;
+
+        if ($format !== null) {
+            return sprintf("COALESCE(DATE_FORMAT(%s, %s), '')", $qualified, $this->connection->quote($format));
+        }
+
+        return sprintf("COALESCE(CAST(%s AS CHAR), '')", $qualified);
+    }
+
+    /**
+     * @param array{alias: string, function: string, column: ?string, filters: array<string, mixed>, denominatorFilters: array<string, mixed>} $measure
+     * @param array<string, mixed> $params Collects the bound values of the conditions
+     */
+    private function measureExpression(string $table, array $measure, string $prefix, array &$params): string
+    {
+        $when = $this->conditionSql($table, $measure['filters'], $prefix . 'n', $params);
+
+        switch ($measure['function']) {
+            case 'count':
+                return $when === null ? 'COUNT(*)' : sprintf('SUM(IF(%s, 1, 0))', $when);
+
+            case 'sum':
+            case 'avg':
+                $aggregate = $measure['function'] === 'sum' ? 'SUM' : 'AVG';
+                $value = $table . '.' . $measure['column'];
+
+                return $when === null
+                    ? sprintf('%s(%s)', $aggregate, $value)
+                    : sprintf('%s(IF(%s, %s, NULL))', $aggregate, $when, $value);
+
+            case 'ratio':
+                $denominator = $this->conditionSql($table, $measure['denominatorFilters'], $prefix . 'd', $params);
+
+                return sprintf(
+                    'SUM(IF(%s, 1, 0)) / NULLIF(SUM(IF(%s, 1, 0)), 0)',
+                    $when ?? '1 = 1',
+                    $denominator ?? '1 = 1',
+                );
+        }
+
+        throw new \InvalidArgumentException(sprintf('Unknown measure function "%s".', $measure['function']));
+    }
+
+    /**
+     * The filters as one SQL condition usable inside an expression, with its
+     * values collected into $params under names starting with $prefix. Null
+     * when there is nothing to test. Same value rules as applyFilters().
+     *
+     * @param array<string, mixed> $filters
+     * @param array<string, mixed> $params
+     */
+    private function conditionSql(string $table, array $filters, string $prefix, array &$params): ?string
+    {
+        $parts = [];
+        $i = 0;
+
+        foreach ($filters as $column => $value) {
+            $placeholder = 'agg' . $prefix . $i++;
+
+            if (is_array($value)) {
+                $values = array_values(array_map(
+                    static fn (mixed $item): string => is_bool($item) ? (string) (int) $item : (string) $item,
+                    array_filter($value, static fn (mixed $item): bool => $item !== null),
+                ));
+
+                if ($values === []) {
+                    $parts[] = '1 = 0';
+                    continue;
+                }
+
+                $parts[] = sprintf('%s.%s IN (:%s)', $table, $column, $placeholder);
+                $params[$placeholder] = $values;
+                continue;
+            }
+
+            $parts[] = sprintf('%s.%s = :%s', $table, $column, $placeholder);
+            $params[$placeholder] = is_bool($value) ? (int) $value : $value;
+        }
+
+        return $parts === [] ? null : '(' . implode(' AND ', $parts) . ')';
+    }
+
     public function fetchRowsViaJunction(
         string $table,
         string $junctionTable,

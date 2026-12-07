@@ -10,6 +10,10 @@ use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Query\AggregateCriteria;
+use Xplaya\Core\Access\Query\AggregateMeasure;
+use Xplaya\Core\Access\Query\DateGranularity;
+use Xplaya\Core\Access\Query\MeasureFunction;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Access\Permission\UserType;
@@ -139,6 +143,216 @@ final class DataAccessTest extends KernelTestCase
     {
         $this->expectException(FieldNotAllowedException::class);
         $this->dataAccess->list('Account', new QueryCriteria(filters: ['creditLimit' => [1, 2]]), $this->matias);
+    }
+
+    private function insertAccount(string $id, string $industry, ?string $createdAt = null, ?string $creditLimit = null): void
+    {
+        $this->connection->executeStatement(
+            'INSERT INTO xplaya_account (id, name, industry, credit_limit, created_by_id, created_at) VALUES (?, ?, ?, ?, ?, COALESCE(?, NOW()))',
+            [$id, 'Cuenta ' . $id, $industry, $creditLimit, 'user-camila', $createdAt],
+        );
+    }
+
+    public function test_aggregate_counts_per_group_and_totals_over_everything(): void
+    {
+        $this->insertAccount('acct-x1', 'Retail');
+
+        $result = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [new AggregateMeasure('n', MeasureFunction::Count)],
+            groupBy: 'industry',
+        ), $this->camila);
+
+        $byGroup = [];
+        foreach ($result->rows as $row) {
+            $byGroup[$row->group] = $row->values['n'];
+        }
+
+        self::assertSame(['Retail' => 2.0, 'Construction' => 1.0], $byGroup);
+        self::assertSame(['Retail', 'Construction'], array_map(static fn ($r) => $r->group, $result->rows), 'biggest group first');
+        self::assertSame(3.0, $result->totals['n']);
+    }
+
+    public function test_aggregate_without_grouping_returns_a_single_row_with_the_totals(): void
+    {
+        $result = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [new AggregateMeasure('n', MeasureFunction::Count)],
+        ), $this->camila);
+
+        self::assertCount(1, $result->rows);
+        self::assertNull($result->rows[0]->group);
+        self::assertSame(2.0, $result->rows[0]->values['n']);
+        self::assertSame($result->rows[0]->values, $result->totals);
+    }
+
+    public function test_aggregate_only_counts_what_the_actors_scope_reaches(): void
+    {
+        // Belongs to no team: matias (team scope) must not count it.
+        $this->insertAccount('acct-sin-equipo', 'Retail');
+
+        $criteria = new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count)]);
+
+        self::assertSame(3.0, $this->dataAccess->aggregate('Account', $criteria, $this->camila)->totals['n']);
+        self::assertSame(2.0, $this->dataAccess->aggregate('Account', $criteria, $this->matias)->totals['n']);
+    }
+
+    public function test_aggregate_refuses_a_field_the_actor_cannot_read(): void
+    {
+        foreach ([
+            new AggregateCriteria(measures: [new AggregateMeasure('s', MeasureFunction::Sum, 'creditLimit')]),
+            new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count)], groupBy: 'creditLimit'),
+            new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count)], filters: ['creditLimit' => 1]),
+            new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count, filters: ['creditLimit' => 1])]),
+        ] as $criteria) {
+            try {
+                $this->dataAccess->aggregate('Account', $criteria, $this->matias);
+                self::fail('A masked field must never be measured, grouped or filtered.');
+            } catch (FieldNotAllowedException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_aggregate_sums_and_averages_a_numeric_field(): void
+    {
+        $this->insertAccount('acct-x1', 'Construction', null, '5000000.00');
+
+        $result = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [
+                new AggregateMeasure('total', MeasureFunction::Sum, 'creditLimit'),
+                new AggregateMeasure('media', MeasureFunction::Avg, 'creditLimit'),
+            ],
+            groupBy: 'industry',
+        ), $this->ignacio);
+
+        $construction = null;
+        foreach ($result->rows as $row) {
+            if ($row->group === 'Construction') {
+                $construction = $row;
+            }
+        }
+
+        self::assertNotNull($construction);
+        self::assertSame(20000000.0, $construction->values['total']);
+        self::assertSame(10000000.0, $construction->values['media']);
+        self::assertSame(20000000.0, $result->totals['total']);
+    }
+
+    public function test_aggregate_ratio_divides_two_filtered_counts(): void
+    {
+        $result = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [new AggregateMeasure('retail', MeasureFunction::Ratio, filters: ['industry' => 'Retail'])],
+        ), $this->camila);
+
+        self::assertSame(0.5, $result->totals['retail']);
+
+        // A denominator with nothing in it is "no data", never zero or an error.
+        $none = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [new AggregateMeasure('x', MeasureFunction::Ratio, filters: ['industry' => 'Retail'], denominatorFilters: ['industry' => 'Nada'])],
+        ), $this->camila);
+
+        self::assertNull($none->totals['x']);
+    }
+
+    public function test_aggregate_counts_only_the_records_matching_a_measures_own_filter(): void
+    {
+        $result = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [
+                new AggregateMeasure('todas', MeasureFunction::Count),
+                new AggregateMeasure('listas', MeasureFunction::Count, filters: ['industry' => ['Retail', 'Banca']]),
+            ],
+        ), $this->camila);
+
+        self::assertSame(2.0, $result->totals['todas']);
+        self::assertSame(1.0, $result->totals['listas']);
+    }
+
+    public function test_aggregate_groups_a_date_by_month_in_time_order_with_a_series(): void
+    {
+        $this->insertAccount('acct-m1', 'Retail', '2026-01-10 10:00:00');
+        $this->insertAccount('acct-m2', 'Retail', '2026-01-20 10:00:00');
+        $this->insertAccount('acct-m3', 'Construction', '2026-02-05 10:00:00');
+        $this->connection->executeStatement("UPDATE xplaya_account SET created_at = '2025-12-01 00:00:00' WHERE id IN ('acct-andes-sur', 'acct-el-pilar')");
+
+        $result = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [new AggregateMeasure('n', MeasureFunction::Count)],
+            groupBy: 'createdAt',
+            groupGranularity: DateGranularity::Month,
+            seriesBy: 'industry',
+        ), $this->camila);
+
+        $cells = [];
+        foreach ($result->rows as $row) {
+            $cells[] = [$row->group, $row->series, $row->values['n']];
+        }
+
+        self::assertSame([
+            ['2025-12', 'Construction', 1.0],
+            ['2025-12', 'Retail', 1.0],
+            ['2026-01', 'Retail', 2.0],
+            ['2026-02', 'Construction', 1.0],
+        ], $cells);
+    }
+
+    public function test_aggregate_limits_the_period_to_inclusive_days(): void
+    {
+        $this->insertAccount('acct-p1', 'Retail', '2026-03-01 00:00:00');
+        $this->insertAccount('acct-p2', 'Retail', '2026-03-31 23:59:59');
+        $this->insertAccount('acct-p3', 'Retail', '2026-04-01 00:00:00');
+
+        $result = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [new AggregateMeasure('n', MeasureFunction::Count)],
+            periodField: 'createdAt',
+            periodFrom: '2026-03-01',
+            periodTo: '2026-03-31',
+        ), $this->camila);
+
+        self::assertSame(2.0, $result->totals['n']);
+    }
+
+    public function test_aggregate_gathers_the_groups_beyond_the_cap_into_others(): void
+    {
+        foreach (['A', 'B', 'C', 'D'] as $i => $industry) {
+            for ($n = 0; $n <= $i; $n++) {
+                $this->insertAccount("acct-{$industry}{$n}", $industry);
+            }
+        }
+        // D:4, C:3, B:2, A:1 plus the two seeded accounts (1 each).
+
+        $result = $this->dataAccess->aggregate('Account', new AggregateCriteria(
+            measures: [new AggregateMeasure('n', MeasureFunction::Count)],
+            groupBy: 'industry',
+            maxGroups: 2,
+        ), $this->camila);
+
+        self::assertCount(3, $result->rows);
+        self::assertSame(['D', 'C'], [$result->rows[0]->group, $result->rows[1]->group]);
+        self::assertTrue($result->rows[2]->isOthers);
+        self::assertNull($result->rows[2]->group);
+        self::assertSame(5.0, $result->rows[2]->values['n']);
+        self::assertSame(12.0, $result->totals['n']);
+    }
+
+    public function test_aggregate_rejects_a_malformed_criteria(): void
+    {
+        $bad = [
+            'no measures' => new AggregateCriteria(measures: []),
+            'sum over text' => new AggregateCriteria(measures: [new AggregateMeasure('s', MeasureFunction::Sum, 'name')]),
+            'sum without field' => new AggregateCriteria(measures: [new AggregateMeasure('s', MeasureFunction::Sum)]),
+            'date group without granularity' => new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count)], groupBy: 'createdAt'),
+            'granularity on a non-date' => new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count)], groupBy: 'industry', groupGranularity: DateGranularity::Month),
+            'period on a non-date' => new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count)], periodField: 'name'),
+            'repeated alias' => new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count), new AggregateMeasure('n', MeasureFunction::Count)]),
+            'bad period day' => new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count)], periodField: 'createdAt', periodFrom: 'ayer'),
+        ];
+
+        foreach ($bad as $label => $criteria) {
+            try {
+                $this->dataAccess->aggregate('Account', $criteria, $this->camila);
+                self::fail("Expected a rejection: {$label}");
+            } catch (\InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     /**

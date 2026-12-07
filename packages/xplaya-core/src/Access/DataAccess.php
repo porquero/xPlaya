@@ -41,6 +41,12 @@ use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Permission\Action;
 use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Permission\GlobalPermissionValue;
+use Xplaya\Core\Access\Query\AggregateCriteria;
+use Xplaya\Core\Access\Query\AggregateMeasure;
+use Xplaya\Core\Access\Query\AggregateResult;
+use Xplaya\Core\Access\Query\AggregateRow;
+use Xplaya\Core\Access\Query\DateGranularity;
+use Xplaya\Core\Access\Query\MeasureFunction;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\Query\QueryFragment;
 use Xplaya\Core\Access\Query\ResultCollection;
@@ -77,6 +83,9 @@ use Xplaya\Core\Access\UserContext;
 final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 {
     private const TEAMS_KEY = 'teams';
+
+    /** Hard ceiling on the rows one aggregate query may return (date axes, series). */
+    private const AGGREGATE_ROW_CAP = 5000;
 
     public function __construct(
         private readonly EntityGatewayInterface $gateway,
@@ -149,6 +158,218 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $total = $this->gateway->countRows($meta->table, $predicate->where, $filters, $searchColumns, $criteria->search);
 
         return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), $total);
+    }
+
+    public function aggregate(string $entityType, AggregateCriteria $criteria, UserContext $actor): AggregateResult
+    {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Read);
+
+        // Same rule as list(): only fields this actor can read may be grouped,
+        // filtered or measured, or the numbers would reveal masked values.
+        $readable = $this->fieldSecurity->readableFields($predicate->contributingRoleIds, $entityType);
+        if ($predicate->fullAccess) {
+            $readable = $this->fieldSecurity->readableFields($this->rolesGrantingFullAccess($predicate), $entityType);
+        }
+
+        if ($criteria->measures === []) {
+            throw new \InvalidArgumentException('An aggregate needs at least one measure.');
+        }
+
+        $filters = $this->aggregateFilters($meta, $criteria->filters, $readable);
+        $period = $this->aggregatePeriod($meta, $criteria, $readable);
+        $group = $this->aggregateDimension($meta, $criteria->groupBy, $criteria->groupGranularity, $readable);
+        $series = $this->aggregateDimension($meta, $criteria->seriesBy, $criteria->seriesGranularity, $readable);
+        $measures = $this->aggregateMeasures($meta, $criteria->measures, $readable);
+        $aliases = array_map(static fn (AggregateMeasure $m): string => $m->alias, $criteria->measures);
+
+        $run = function (?array $groupSpec, ?array $seriesSpec, ?array $groupFilter, int $limit) use ($meta, $predicate, $filters, $period, $measures): array {
+            return $this->gateway->aggregateRows($meta->table, $predicate->where, $filters, $period, $groupSpec, $seriesSpec, $measures, $groupFilter, $limit);
+        };
+
+        $totalsRow = $run(null, null, null, 0)[0] ?? [];
+        $totals = $this->aggregateValues($totalsRow, $measures, $aliases);
+
+        if ($group === null && $series === null) {
+            return new AggregateResult([new AggregateRow(null, null, $totals)], $totals);
+        }
+
+        $rows = [];
+
+        if ($group === null) {
+            foreach ($run(null, $series, null, self::AGGREGATE_ROW_CAP) as $raw) {
+                $rows[] = new AggregateRow(null, (string) $raw['s'], $this->aggregateValues($raw, $measures, $aliases));
+            }
+
+            return new AggregateResult($rows, $totals);
+        }
+
+        // A date axis keeps every bucket, in time order; any other dimension
+        // keeps its biggest groups and gathers the rest into "others".
+        $isDateAxis = $group['format'] !== null;
+        $maxGroups = max(1, $criteria->maxGroups);
+
+        $groupRows = $run($group, null, null, $isDateAxis ? self::AGGREGATE_ROW_CAP : $maxGroups + 1);
+        $overflow = !$isDateAxis && count($groupRows) > $maxGroups;
+        $groupRows = $overflow ? array_slice($groupRows, 0, $maxGroups) : $groupRows;
+        $keys = array_map(static fn (array $raw): string => (string) $raw['g'], $groupRows);
+
+        if ($series === null) {
+            foreach ($groupRows as $raw) {
+                $rows[] = new AggregateRow((string) $raw['g'], null, $this->aggregateValues($raw, $measures, $aliases));
+            }
+        } else {
+            $inKeys = $isDateAxis ? null : ['column' => $group['column'], 'format' => $group['format'], 'mode' => 'in', 'values' => $keys];
+            foreach ($run($group, $series, $inKeys, self::AGGREGATE_ROW_CAP) as $raw) {
+                $rows[] = new AggregateRow((string) $raw['g'], (string) $raw['s'], $this->aggregateValues($raw, $measures, $aliases));
+            }
+        }
+
+        if ($overflow) {
+            $notKeys = ['column' => $group['column'], 'format' => $group['format'], 'mode' => 'notIn', 'values' => $keys];
+            foreach ($run(null, $series, $notKeys, self::AGGREGATE_ROW_CAP) as $raw) {
+                $rows[] = new AggregateRow(null, $series === null ? null : (string) $raw['s'], $this->aggregateValues($raw, $measures, $aliases), true);
+            }
+        }
+
+        return new AggregateResult($rows, $totals);
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     * @param array<int, string> $readable
+     * @return array<string, mixed> Column => value
+     */
+    private function aggregateFilters(EntityMeta $meta, array $filters, array $readable): array
+    {
+        $columns = [];
+        foreach ($filters as $logicalName => $value) {
+            $columns[$this->mapper->columnForReadableField($meta, (string) $logicalName, $readable)] = $value;
+        }
+
+        return $columns;
+    }
+
+    /**
+     * @param array<int, string> $readable
+     * @return array{column: string, from: ?string, to: ?string}|null
+     */
+    private function aggregatePeriod(EntityMeta $meta, AggregateCriteria $criteria, array $readable): ?array
+    {
+        if ($criteria->periodField === null) {
+            return null;
+        }
+
+        $column = $this->aggregateDateColumn($meta, $criteria->periodField, $readable);
+
+        foreach ([$criteria->periodFrom, $criteria->periodTo] as $day) {
+            if ($day !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $day) !== 1) {
+                throw new \InvalidArgumentException(sprintf('"%s" is not a date in Y-m-d format.', $day));
+            }
+        }
+
+        return ['column' => $column, 'from' => $criteria->periodFrom, 'to' => $criteria->periodTo];
+    }
+
+    /**
+     * @param array<int, string> $readable
+     */
+    private function aggregateDateColumn(EntityMeta $meta, string $logicalName, array $readable): string
+    {
+        $column = $this->mapper->columnForReadableField($meta, $logicalName, $readable);
+        $type = $meta->fieldByLogicalName($logicalName)?->type;
+
+        if ($type !== FieldType::Date && $type !== FieldType::DateTime) {
+            throw new \InvalidArgumentException(sprintf("Field '%s' is not a date field.", $logicalName));
+        }
+
+        return $column;
+    }
+
+    /**
+     * @param array<int, string> $readable
+     * @return array{column: string, format: ?string}|null
+     */
+    private function aggregateDimension(EntityMeta $meta, ?string $logicalName, ?DateGranularity $granularity, array $readable): ?array
+    {
+        if ($logicalName === null) {
+            return null;
+        }
+
+        $column = $this->mapper->columnForReadableField($meta, $logicalName, $readable);
+        $type = $meta->fieldByLogicalName($logicalName)?->type;
+        $isDate = $type === FieldType::Date || $type === FieldType::DateTime;
+
+        if ($isDate && $granularity === null) {
+            throw new \InvalidArgumentException(sprintf("Grouping by the date field '%s' needs a granularity.", $logicalName));
+        }
+
+        if (!$isDate && $granularity !== null) {
+            throw new \InvalidArgumentException(sprintf("Field '%s' is not a date field, so it has no granularity.", $logicalName));
+        }
+
+        return ['column' => $column, 'format' => $granularity?->sqlFormat()];
+    }
+
+    /**
+     * @param list<AggregateMeasure> $measures
+     * @param array<int, string> $readable
+     * @return list<array{alias: string, function: string, column: ?string, filters: array<string, mixed>, denominatorFilters: array<string, mixed>}>
+     */
+    private function aggregateMeasures(EntityMeta $meta, array $measures, array $readable): array
+    {
+        $specs = [];
+        $seen = [];
+
+        foreach ($measures as $measure) {
+            if ($measure->alias === '' || isset($seen[$measure->alias])) {
+                throw new \InvalidArgumentException(sprintf("Measure alias '%s' is empty or repeated.", $measure->alias));
+            }
+            $seen[$measure->alias] = true;
+
+            $column = null;
+            if ($measure->function === MeasureFunction::Sum || $measure->function === MeasureFunction::Avg) {
+                if ($measure->field === null) {
+                    throw new \InvalidArgumentException(sprintf("Measure '%s' needs a numeric field.", $measure->alias));
+                }
+
+                $column = $this->mapper->columnForReadableField($meta, $measure->field, $readable);
+                $type = $meta->fieldByLogicalName($measure->field)?->type;
+                if ($type !== FieldType::Int && $type !== FieldType::Decimal) {
+                    throw new \InvalidArgumentException(sprintf("Field '%s' is not numeric.", $measure->field));
+                }
+            }
+
+            $specs[] = [
+                'alias' => $measure->alias,
+                'function' => $measure->function->value,
+                'column' => $column,
+                'filters' => $this->aggregateFilters($meta, $measure->filters, $readable),
+                'denominatorFilters' => $this->aggregateFilters($meta, $measure->denominatorFilters, $readable),
+            ];
+        }
+
+        return $specs;
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param list<array{alias: string, function: string, column: ?string, filters: array<string, mixed>, denominatorFilters: array<string, mixed>}> $measures
+     * @param list<string> $aliases
+     * @return array<string, float|null>
+     */
+    private function aggregateValues(array $raw, array $measures, array $aliases): array
+    {
+        $values = [];
+        foreach ($measures as $i => $measure) {
+            $value = $raw['m' . $i] ?? null;
+            // A count over nothing is zero; an average or ratio over nothing is undefined.
+            $values[$aliases[$i]] = $value === null
+                ? ($measure['function'] === 'count' || $measure['function'] === 'sum' ? 0.0 : null)
+                : (float) $value;
+        }
+
+        return $values;
     }
 
     /**
