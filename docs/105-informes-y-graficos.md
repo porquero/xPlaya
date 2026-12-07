@@ -1,0 +1,244 @@
+# 105 — Informes y gráficos en todo el sistema
+
+Estado: **diseño, sin implementar.** Este documento fija el modelo y las fases
+antes de escribir código.
+
+## El problema
+
+Hoy la página de inicio (`DashboardController`) solo da la bienvenida. Los
+clientes piden información de calidad y fácil de interpretar **sin tener que
+"ir a"** otra pantalla: ingresos por mes, ventas por automotora, un resumen del
+cliente dentro de su propio detalle. En EspoCRM esto se resolvió con una sección
+de informes más un dashboard, con límites conocidos (un gráfico por entidad,
+leyendas truncadas, sin razones entre conteos, sin desglose por niveles).
+
+## La idea en una frase
+
+Un **informe** es una definición reutilizable de qué se mide y cómo se dibuja.
+Una **colocación** dice en qué lugares aparece. Un **contexto** lo ata al
+registro que se está mirando. Los tres son conceptos separados.
+
+## Decisiones tomadas
+
+| Decisión | Resolución |
+|---|---|
+| Quién crea y edita informes | **Solo administradores** (`ROLE_ADMIN`). Sin permiso delegable y sin informes creados por usuarios finales. |
+| Quién los ve | Cualquier usuario, según la **asignación por rol** del tablero y sus propios permisos de datos. |
+| Librería de gráficos | **Apache ECharts** (Apache-2.0), vía `importmap:require`, sin Node. ApexCharts descartada: su licencia exige OEM para incrustarla en un producto de terceros. |
+| Desglose por niveles (drill-down) | **Solo en el tablero de inicio.** Es un atributo de la colocación, no del informe. |
+| Agrupar por campos de una entidad relacionada | **Fuera de v1.** Se agrupa por campos de la propia entidad (una relación `BelongsTo` se muestra con su etiqueta). |
+
+## Modelo
+
+### Informe
+
+Definición guardada como JSON validado, más columnas de identidad:
+
+```json
+{
+  "entity": "Venta",
+  "chart": "bar",
+  "measures": [
+    {"type": "sum", "field": "precioFinal", "label": "Ingreso"},
+    {"type": "sum", "field": "precioCompra", "label": "Compra"}
+  ],
+  "groupBy": {"field": "fechaCierre", "granularity": "month"},
+  "series": null,
+  "filters": [{"field": "estado", "value": "cerrada"}],
+  "period": {"field": "fechaCierre"},
+  "context": {"field": "clienteId"},
+  "levels": [
+    {"field": "fechaCierre", "granularity": "year"},
+    {"field": "fechaCierre", "granularity": "month"},
+    {"field": "fechaCierre", "granularity": "day"}
+  ],
+  "limit": 12,
+  "format": "currency"
+}
+```
+
+- **Medidas:** `count`, `sum`, `avg` y `ratio` (razón de dos conteos con filtros
+  distintos, por ejemplo cerradas sobre totales por vendedor). Varias medidas
+  por informe permiten "compra vs ingreso".
+- **Agrupación:** un campo propio de la entidad. Para fechas, granularidad
+  `day`, `week`, `month` o `year`. Para Lista y `BelongsTo`, el valor se
+  resuelve a su etiqueta.
+- **Serie:** una segunda dimensión opcional (por ejemplo automotora por mes).
+- **Periodo:** el campo de fecha sobre el que actúa el selector de periodo del
+  tablero.
+- **Contexto:** el campo de relación del informe que apunta al registro actual
+  cuando está colocado en un detalle.
+- **Niveles:** la lista ordenada de agrupaciones del desglose (solo se usan si
+  la colocación lo permite).
+- **Moneda:** una medida sobre un campo Moneda suma siempre el campo
+  convertido a la moneda base de `/admin/settings`, para no mezclar monedas.
+- **Tipos de gráfico v1:** contador (KPI), barras (agrupadas o apiladas),
+  líneas, torta, radar y listado filtrado.
+
+### Colocación
+
+| Destino | Qué es |
+|---|---|
+| `dashboard` | Un panel dentro de un tablero (pestaña) del inicio. Permite desglose. |
+| `detailCell` | Una celda `report` dentro del layout de detalle de una entidad. No requiere tabla propia: es un cuarto tipo de celda junto a campo, separador y espaciador. |
+| `aboveDetail` | Franja ordenada sobre el detalle de una entidad. |
+| `aboveList` | Franja ordenada sobre el listado de una entidad. |
+
+### Tablero y panel
+
+Un tablero es una pestaña del inicio (ejemplo real: Comercial, Financiero,
+Operativo). Agrupa **paneles**, tiene orden y se **asigna a roles**.
+
+Un panel no es "un informe": es un contenedor con un **tipo** y su
+configuración. Hoy el único tipo implementado es `report`, pero el modelo está
+pensado para que convivan otros en el mismo escritorio sin rehacer nada:
+
+| Tipo de panel | Estado | Qué muestra |
+|---|---|---|
+| `report` | v1 de este documento | Un informe (KPI, gráfico o listado filtrado) |
+| `quickActions` | futuro (escritorio operativo) | Botones de acción rápida: "Agregar cliente", etc. |
+| `list` | futuro | Una lista corta de registros (por ejemplo mis tareas de hoy) |
+| otros | futuro | Búsquedas guardadas, avisos, accesos directos |
+
+Cada tipo aporta su render y su validación; el tablero solo sabe de orden,
+ancho y a qué roles se muestra. Ver "Extensibilidad" más abajo.
+
+El usuario ve
+la unión de los tableros de todos sus roles; un administrador ve todos. El
+tablero lleva el **selector de periodo** (este mes, mes anterior, últimos 30
+días, este año).
+
+### Tablas nuevas
+
+Sin llaves foráneas, borrado lógico y nombre físico vía `TableNaming`.
+Migración: `database/migraciones/105-informes-y-graficos.sql`, y
+`database/schema.sql` con la forma final.
+
+| Tabla | Contenido |
+|---|---|
+| `report` | id, nombre, entidad, definición JSON |
+| `dashboard` | id, nombre, orden |
+| `dashboard_role` | tablero y rol que lo ve |
+| `dashboard_panel` | tablero, `kind` (`report` hoy), `config` JSON propio del tipo (para `report`: el id del informe y `drill_down`), posición y ancho (de 12) |
+| `report_placement` | colocaciones de un informe **fuera** del tablero: destino `aboveDetail` o `aboveList`, entidad y posición |
+
+La colocación en un tablero vive en `dashboard_panel`, no en
+`report_placement`, justamente para que el mismo contenedor sirva a otros tipos
+de panel. La celda `report` del layout de detalle sigue sin tabla propia.
+
+## Cómo se obtienen los datos
+
+### `DataAccess::aggregate()`
+
+Todo cálculo pasa por `DataAccess` (regla 1). `aggregate()` aplica el mismo
+predicado de alcance y la misma lectura de campos que `list()`:
+
+- Solo se puede agrupar, filtrar o medir por campos que el actor puede **leer**.
+  De lo contrario, el resultado filtraría datos enmascarados.
+- Un rol con alcance `own` solo cuenta sus registros, y la unión de varios roles
+  sigue la regla 3.
+- Tope de grupos por consulta, con "Otros" para el resto.
+- El SQL vive solo en `Infrastructure/Persistence/`
+  (`EntityGatewayInterface::aggregateRows()`, `DbalEntityGateway`).
+- Tipos nuevos en `Access/Query/`: `AggregateCriteria`, `AggregateResult`.
+
+### Endpoint del widget
+
+`GET /reports/{id}/data` devuelve JSON. Parámetros: periodo, ruta de desglose y,
+si el informe está en un detalle, la entidad y el id del registro.
+
+- **El contexto lo resuelve el servidor desde la ruta de la colocación**, nunca
+  desde un filtro libre del navegador, y confirma con `find()` que el actor puede
+  leer ese registro.
+- **El desglose manda solo la lista de valores elegidos** (por ejemplo
+  `["2026", "03"]`). El servidor los traduce a los filtros que el informe
+  definió para cada nivel. Nadie puede inyectar un filtro arbitrario.
+- El informe solo se sirve si hay una colocación a la que el actor tiene acceso.
+- Cada widget pide sus datos por separado, de forma asíncrona. Una consulta
+  lenta o que falla solo afecta su tarjeta, que muestra "Sin datos" o un aviso.
+
+## Interfaz
+
+- **Administración:** `/admin/reports` (lista, alta y edición con vista previa en
+  vivo del gráfico) y `/admin/dashboards` (pestañas, paneles, roles). El
+  formulario es guiado por tipo de gráfico, no un editor libre.
+- **Widget:** una tarjeta única reutilizable (`_report_widget.html.twig`) con un
+  solo script que lee atributos `data-*`. ECharts se carga con `import()`
+  dinámico solo en las páginas que tienen un informe.
+- **Formato:** moneda base con abreviatura de miles y millones; leyendas
+  envueltas o abreviadas con el texto completo en el tooltip; ejes de fecha con
+  todos los periodos o rotados; tema claro y oscuro integrados.
+- **Desglose:** ruta de migas dentro de la tarjeta, botón "Volver" y clic en una
+  barra, un área o una porción para bajar. El último nivel muestra, en el propio
+  widget, los registros que componen esa barra.
+- **Móvil:** tarjetas apiladas en una columna y gráficos que se redimensionan
+  con su tarjeta.
+
+## Extensibilidad: un escritorio con más que gráficos
+
+Está previsto un escritorio operativo (iniciativa aparte, doc propio) donde
+convivan botones de acción rápida, listados y reportes en el mismo inicio, para
+no tener que ir a Menú > Entidad > Agregar > Guardar. Para no reconstruir nada
+cuando llegue, esta ronda deja fijas tres piezas genéricas:
+
+1. **`PanelKind`:** una interfaz en `Access/` con tres operaciones: validar la
+   configuración al guardarla, resolver los datos o la acción de un panel para un
+   actor, y declarar la plantilla que lo dibuja. `report` es la primera
+   implementación; un tipo nuevo se agrega registrando otra, sin tocar el
+   tablero ni la administración.
+2. **Endpoint de panel:** el endpoint de datos se nombra por panel
+   (`/panels/{id}/data`), no por informe. El de informes es el caso `report`.
+3. **Administración de tableros:** la pantalla `/admin/dashboards` ya gestiona
+   paneles de cualquier tipo; solo el formulario de configuración depende del
+   tipo.
+
+Qué reutilizaría un panel `quickActions` cuando se construya: el formulario de
+alta en modal que ya usa "Nuevo {hijo}", y los chequeos que ocultan "Nuevo" a un
+rol sin permiso de crear. Esos permisos no cambian: el panel solo decide qué
+botones se ofrecen, nunca qué se puede hacer.
+
+## Ya implementado: filtro "uno de varios valores"
+
+Para que un listado pueda mostrar, por ejemplo, las OT en varios estados a la
+vez, `QueryCriteria::$filters` acepta una lista de valores como `IN`. Un escalar
+sigue siendo igualdad, y una lista vacía no coincide con nada. La regla de campos
+ilegibles no cambia: filtrar por un campo que el actor no puede leer se rechaza
+igual. Cubierto en `DataAccessTest`.
+
+## Fases
+
+Cada fase se prueba y se confirma antes de la siguiente.
+
+| Fase | Entrega | Verificación |
+|---|---|---|
+| 1 | Motor: `aggregate()`, medidas (incluida `ratio`), granularidad de fecha, serie, totales, tope con "Otros" | Pruebas de integración: la ACL recorta, un campo ilegible se rechaza, `own` cuenta solo lo propio |
+| 2 | Modelo de informes, tableros y paneles con `PanelKind`, migración 105, administración con vista previa | El administrador crea un informe |
+| 3 | Widget y endpoint de datos con ECharts | Un informe se dibuja en una página de prueba |
+| 4 | Tablero de inicio con pestañas, periodo y asignación por rol | El inicio muestra los gráficos del perfil |
+| 5 | Celda `report` en el layout de detalle y franjas sobre detalle y listado, con contexto de registro | Un detalle de cliente muestra sus propios ingresos |
+| 6 | Desglose por niveles en el tablero | Clic en una barra baja de nivel; volver sube |
+
+## Fuera de alcance de esta ronda
+
+- Agrupar por campos de una entidad relacionada (requiere joins).
+- Informes creados por usuarios finales.
+- Operación de Setup IA para definir informes.
+- Un informe sobre el listado que respete la búsqueda activa.
+- Abrir el listado completo con el filtro del desglose aplicado (el lenguaje de
+  filtros del listado admite igualdad y "uno de varios valores", pero no
+  rangos de fecha).
+- Caché de resultados por consulta, hasta que exista un tablero lento que lo
+  justifique.
+- Panel "Asistente IA", que es una función distinta.
+- Menú "…" por tarjeta más allá de "actualizar".
+
+## Riesgos
+
+- **Rendimiento:** muchas consultas por pantalla. Mitigación: carga asíncrona por
+  widget, tope de grupos y límite de periodos.
+- **Complejidad del constructor:** exige conocer el esquema. Mitigación: solo
+  administradores, formulario guiado y plantillas por tipo de gráfico.
+- **Mezcla de monedas:** sumar importes sin convertir da cifras sin sentido.
+  Mitigación: toda medida sobre un campo Moneda usa el valor convertido.
+- **Licencia:** conservar el aviso de licencia de ECharts junto al archivo
+  instalado y verificar el texto de la versión que se fije.

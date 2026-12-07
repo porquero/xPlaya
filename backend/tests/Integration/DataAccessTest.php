@@ -110,6 +110,37 @@ final class DataAccessTest extends KernelTestCase
         $this->dataAccess->list('Account', new QueryCriteria(filters: ['creditLimit' => 1]), $this->matias);
     }
 
+    public function test_a_list_of_values_in_a_filter_means_one_of_them(): void
+    {
+        $one = $this->dataAccess->list('Account', new QueryCriteria(filters: ['name' => 'Constructora Andes Sur SpA']), $this->camila);
+        self::assertSame(1, $one->total);
+
+        $oneOf = $this->dataAccess->list('Account', new QueryCriteria(filters: ['name' => ['Constructora Andes Sur SpA', 'No existe']]), $this->camila);
+        self::assertSame(1, $oneOf->total);
+        self::assertSame($one->rows[0]['id'], $oneOf->rows[0]['id']);
+
+        $none = $this->dataAccess->list('Account', new QueryCriteria(filters: ['name' => ['No existe', 'Tampoco']]), $this->camila);
+        self::assertSame(0, $none->total);
+
+        $all = $this->dataAccess->list('Account', new QueryCriteria(), $this->camila)->total;
+        $both = $this->dataAccess->list('Account', new QueryCriteria(filters: ['name' => array_column($this->dataAccess->list('Account', new QueryCriteria(), $this->camila)->rows, 'name')]), $this->camila);
+        self::assertSame($all, $both->total);
+    }
+
+    public function test_an_empty_list_in_a_filter_matches_nothing_never_everything(): void
+    {
+        $result = $this->dataAccess->list('Account', new QueryCriteria(filters: ['name' => []]), $this->camila);
+
+        self::assertSame(0, $result->total);
+        self::assertSame([], $result->rows);
+    }
+
+    public function test_a_list_filter_on_an_unreadable_field_is_still_refused(): void
+    {
+        $this->expectException(FieldNotAllowedException::class);
+        $this->dataAccess->list('Account', new QueryCriteria(filters: ['creditLimit' => [1, 2]]), $this->matias);
+    }
+
     /**
      * DataAccess::buildSearchColumns() usaba una lista fija ('name',
      * 'description', 'firstName', 'lastName') para CUALQUIER entidad -

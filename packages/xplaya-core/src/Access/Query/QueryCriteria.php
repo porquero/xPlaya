@@ -14,7 +14,9 @@ namespace Xplaya\Core\Access\Query;
 final class QueryCriteria
 {
     /**
-     * @param array<string, mixed> $filters Column => value (simple equality, Phase 1)
+     * @param array<string, mixed> $filters Field => value. A scalar means
+     *        equality; a list of scalars means "one of these values" (an empty
+     *        list matches nothing).
      * @param array<string, string> $orderBy Column => 'asc'|'desc'
      * @param ?string $search Termino libre para el cuadro de busqueda de
      *        EntityListPageController - el lenguaje de filtros generico

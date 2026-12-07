@@ -429,6 +429,25 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         $i = 0;
         foreach ($filters as $column => $value) {
             $placeholder = 'filter' . $i++;
+
+            if (is_array($value)) {
+                // "One of several values". Null entries never match in SQL and
+                // are dropped; an empty list matches nothing, never everything.
+                $values = array_values(array_map(
+                    static fn (mixed $item): string => is_bool($item) ? (string) (int) $item : (string) $item,
+                    array_filter($value, static fn (mixed $item): bool => $item !== null),
+                ));
+
+                if ($values === []) {
+                    $qb->andWhere('1 = 0');
+                    continue;
+                }
+
+                $qb->andWhere(sprintf('%s.%s IN (:%s)', $table, $column, $placeholder))
+                    ->setParameter($placeholder, $values, \Doctrine\DBAL\ArrayParameterType::STRING);
+                continue;
+            }
+
             $qb->andWhere(sprintf('%s.%s = :%s', $table, $column, $placeholder))
                 ->setParameter($placeholder, $value);
         }
