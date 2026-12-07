@@ -1561,8 +1561,29 @@ document.addEventListener('DOMContentLoaded', function () {
         body.appendChild(all);
     }
 
+    var closingTimer = null;
+    var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
     function setOpen(open, focusToggle) {
-        panel.hidden = !open;
+        window.clearTimeout(closingTimer);
+        if (reducedMotion.matches) {
+            panel.hidden = !open;
+        } else if (open) {
+            // Se abre desplegando el ancho, de 0 al ancho del panel.
+            var wasHidden = panel.hidden;
+            panel.hidden = false;
+            if (wasHidden) {
+                panel.style.width = '0px';
+                void panel.offsetWidth;
+            }
+            panel.style.width = '';
+        } else if (!panel.hidden) {
+            panel.style.width = '0px';
+            closingTimer = window.setTimeout(function () {
+                panel.hidden = true;
+                panel.style.width = '';
+            }, 450);
+        }
         document.body.classList.toggle('xplaya-help-open', open);
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         try {
@@ -1578,13 +1599,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     toggle.addEventListener('click', function () {
-        setOpen(panel.hidden, false);
+        setOpen(panel.hidden || panel.style.width === '0px', false);
     });
     if (closeButton) {
         closeButton.addEventListener('click', function () { setOpen(false, true); });
     }
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && !panel.hidden) {
+        if (event.key === 'Escape' && !panel.hidden && panel.style.width !== '0px') {
             setOpen(false, true);
         }
     });
@@ -1614,13 +1635,23 @@ document.addEventListener('show.bs.dropdown', function (event) {
         }
         var toggle = group.querySelector('.dropdown-toggle');
         var menu = group.querySelector('.dropdown-menu');
+        if (!menu || !menu.classList.contains('show')) {
+            return;
+        }
+        // Cerrar por la vía normal de Bootstrap, para que el cierre se anime
+        // (efecto acordeón) en vez de desaparecer de golpe.
+        var instance = toggle && window.bootstrap && window.bootstrap.Dropdown
+            ? window.bootstrap.Dropdown.getInstance(toggle)
+            : null;
+        if (instance) {
+            instance.hide();
+            return;
+        }
         if (toggle) {
             toggle.classList.remove('show');
             toggle.setAttribute('aria-expanded', 'false');
         }
-        if (menu) {
-            menu.classList.remove('show');
-        }
+        menu.classList.remove('show');
     });
 });
 
@@ -1777,3 +1808,99 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 });
+
+// Efecto acordeón común: todo menú desplegable y las guías de la ayuda abren y
+// cierran animando la altura (sin fundidos). Con movimiento reducido, al instante.
+(function () {
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var DURATION = 440;
+
+    function clear(el) {
+        el.style.height = '';
+        el.style.overflow = '';
+        el.style.transition = '';
+    }
+
+    function expand(el) {
+        var full = el.scrollHeight;
+        el.style.overflow = 'hidden';
+        el.style.height = '0px';
+        void el.offsetHeight;
+        el.style.transition = 'height ' + DURATION + 'ms ease';
+        el.style.height = full + 'px';
+        window.setTimeout(function () { clear(el); }, DURATION + 20);
+    }
+
+    function collapse(el, done) {
+        el.style.overflow = 'hidden';
+        el.style.height = el.offsetHeight + 'px';
+        void el.offsetHeight;
+        el.style.transition = 'height ' + DURATION + 'ms ease';
+        el.style.height = '0px';
+        window.setTimeout(function () {
+            done();
+            clear(el);
+        }, DURATION);
+    }
+
+    function menuOf(toggle) {
+        var node = toggle.nextElementSibling;
+        while (node && !node.classList.contains('dropdown-menu')) {
+            node = node.nextElementSibling;
+        }
+        return node || (toggle.parentElement ? toggle.parentElement.querySelector('.dropdown-menu') : null);
+    }
+
+    // Bootstrap dispara estos eventos sobre el botón que abre el menú.
+    document.addEventListener('shown.bs.dropdown', function (event) {
+        var menu = menuOf(event.target);
+        if (menu && !reduced.matches) {
+            expand(menu);
+        }
+    });
+
+    document.addEventListener('hide.bs.dropdown', function (event) {
+        var menu = menuOf(event.target);
+        if (!menu || reduced.matches || menu.dataset.closing === '1' || !menu.classList.contains('show')) {
+            return;
+        }
+        event.preventDefault();
+        menu.dataset.closing = '1';
+        collapse(menu, function () {
+            var instance = window.bootstrap && window.bootstrap.Dropdown
+                ? window.bootstrap.Dropdown.getInstance(event.target)
+                : null;
+            if (instance) {
+                instance.hide();
+            } else {
+                menu.classList.remove('show');
+            }
+            delete menu.dataset.closing;
+        });
+    });
+
+    // Guías de la ayuda (<details>): el contenido se pliega y despliega igual.
+    document.addEventListener('click', function (event) {
+        var summary = event.target.closest ? event.target.closest('.xplaya-help-entry > summary') : null;
+        if (!summary || reduced.matches) {
+            return;
+        }
+        var details = summary.parentElement;
+        var content = details.querySelector('.xplaya-help-entry-body');
+        if (!content || details.dataset.animating === '1') {
+            return;
+        }
+        event.preventDefault();
+        details.dataset.animating = '1';
+        if (details.open) {
+            collapse(content, function () {
+                details.open = false;
+                delete details.dataset.animating;
+            });
+        } else {
+            details.open = true;
+            expand(content);
+            window.setTimeout(function () { delete details.dataset.animating; }, DURATION + 20);
+        }
+    });
+})();

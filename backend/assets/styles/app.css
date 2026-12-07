@@ -378,12 +378,9 @@ body .page-body a:not(.btn):not(.nav-link):not(.dropdown-item):not(.card-link):n
     .table-hover > tbody > tr > * {
         transition: background-color .12s ease;
     }
-    /* Entrada de pantalla y de menús desplegables. */
+    /* Entrada de pantalla. */
     .page-body > .container-xl {
         animation: xp-fade-up .22s ease-out backwards;
-    }
-    .dropdown-menu.show {
-        animation: xp-fade-in .14s ease-out backwards;
     }
     .alert {
         animation: xp-fade-down .2s ease-out backwards;
@@ -704,8 +701,16 @@ html[data-bs-theme="dark"] {
     z-index: 1;
 }
 .xplaya-help-heading { margin: 0; font-size: 1.05rem; color: var(--help-gold); letter-spacing: .02em; }
-.xplaya-help-panel .btn-close { filter: invert(1) grayscale(1) brightness(1.6); opacity: .8; }
-.xplaya-help-panel .btn-close:hover { opacity: 1; }
+/* Tabler dibuja la X con una máscara teñida con --tblr-btn-close-color: se fija
+   clara para que se vea igual en tema claro y oscuro sobre el fondo del panel. */
+.xplaya-help-panel .btn-close {
+    --tblr-btn-close-color: var(--help-text);
+    --tblr-btn-close-opacity: .85;
+    --tblr-btn-close-hover-opacity: 1;
+    color: var(--help-text);
+    filter: none;
+}
+.xplaya-help-panel .btn-close:hover { color: var(--help-gold); background-color: var(--help-gold); }
 .xplaya-help-body { padding: 1.25rem; }
 .xplaya-help-entry {
     margin-bottom: 1rem;
@@ -905,4 +910,17 @@ html[data-bs-theme="dark"] {
         grid-row: auto;
         min-height: calc(var(--h) * 80px);
     }
+}
+
+/* Panel de ayuda como acordeón horizontal: el ancho se anima (el JS lo lleva a 0 y
+   lo suelta), y el contenido de la página se corre con el mismo ritmo. El contenido
+   interno conserva su ancho para no reacomodarse mientras se abre. */
+.xplaya-help-panel {
+    transition: width .44s ease;
+    overflow-x: hidden;
+}
+.xplaya-help-panel > * { min-width: min(24rem, 100vw); }
+.page-wrapper { transition: margin-right .44s ease; }
+@media (prefers-reduced-motion: reduce) {
+    .xplaya-help-panel, .page-wrapper { transition: none; }
 }
