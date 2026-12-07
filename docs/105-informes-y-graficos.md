@@ -333,6 +333,42 @@ con un botón propio (`POST /admin/dashboards/{id}/layout`, JSON).
 - Los botones de acción y paneles de otros tipos (cuadros de acceso directo)
   entran como nuevos `PanelKind` y heredan esta misma distribución.
 
+## Fase 5 implementada: informes dentro de un registro y sobre un listado
+
+Un informe puede atarse a un registro y mostrarse donde ese registro se mira.
+Sin cambios de esquema: la tabla `xplaya_report_placement` ya existía desde la
+fase 2 y el contexto viaja dentro del JSON de la definición.
+
+- **Contexto:** `ReportDefinition::$contextField` es el campo de una relación
+  `BelongsTo` del informe (`clienteId` de un informe sobre Venta). En el
+  formulario del informe se elige en «Atar a un registro (opcional)», que solo
+  ofrece las relaciones de esa entidad. `ReportAdministrator` rechaza un campo
+  que no sea la llave de una relación (`contextTarget()` dice a qué entidad
+  apunta). Al correr el informe con un registro (`ReportRunner::run(..., $contextId)`)
+  se agrega un filtro `contextField = id` a las medidas y a los listados; sin
+  registro (por ejemplo en un tablero) cuenta todo.
+- **Franjas sobre detalle y listado:** `ReportPlacement` (`aboveDetail` /
+  `aboveList`), `ReportPlacementAdministrator` y la tarjeta «Dónde se muestra» del
+  formulario del informe. Sobre un detalle solo se acepta un informe cuyo
+  contexto apunta a esa entidad; sobre un listado, uno sin contexto; la misma
+  colocación no se repite. `Http/ReportStrips` arma las tarjetas y
+  `entity/_report_strip.html.twig` las pinta arriba de `detail` y `list`.
+- **Celda `report` del layout de detalle:** un cuarto tipo de celda
+  (`DetailLayoutCell::report()`, su `name` es el id del informe). El editor de
+  layout de detalle lista los «informes disponibles» (los atados a esa entidad y
+  todavía no puestos) junto a los campos; se arrastran o se agregan con «+» y se
+  pueden quitar. Solo el detalle la pinta: los formularios la ignoran.
+- **Datos:** dos endpoints nuevos. `GET /report-placements/{id}/data?recordId=`
+  sirve una franja y `GET /entities/{type}/{id}/report-cells/{reportId}/data`
+  sirve una celda. En los dos el servidor confirma que existe la colocación (o la
+  celda en el layout), lee el registro con los permisos de quien mira (`find()`)
+  y es él quien ata el informe: el navegador nunca manda un filtro propio.
+- **Pruebas:** `ReportingConfigTest` (6 nuevas, con base).
+
+Quedan fuera: el desglose (fase 6) y la franja sobre un listado que respete la
+búsqueda activa; Setup IA tampoco conoce todavía la celda `report` (su
+validador la rechaza como tipo desconocido).
+
 ## Fases
 
 Cada fase se prueba y se confirma antes de la siguiente.

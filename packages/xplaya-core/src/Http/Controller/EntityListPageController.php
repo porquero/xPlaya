@@ -15,6 +15,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Dashboard\ReportPlacement;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\GlobalPermissionResolver;
 use Xplaya\Core\Access\Meta\DateDisplayFormat;
@@ -32,6 +33,7 @@ use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Http\RecordLockAccess;
+use Xplaya\Core\Http\ReportStrips;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -60,6 +62,7 @@ final class EntityListPageController
         private readonly SystemSettingsAdministrator $systemSettings,
         private readonly GlobalPermissionResolver $globalPermissions,
         private readonly RecordLockAccess $lockAccess,
+        private readonly ReportStrips $reportStrips,
     ) {
     }
 
@@ -93,6 +96,7 @@ final class EntityListPageController
 
         $response = new Response($this->twig->render('@XplayaCore/entity/list.html.twig', [
             'type' => $type,
+            'reportStrips' => $this->reportStrips->for($type, ReportPlacement::ABOVE_LIST),
             'columns' => $meta->layout->listFields,
             // Pedido de Cristian, con capturas: ancho explícito por
             // columna en % o px, configurable en layout/list (ver el

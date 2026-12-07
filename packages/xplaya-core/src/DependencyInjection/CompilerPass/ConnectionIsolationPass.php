@@ -258,6 +258,8 @@ final class ConnectionIsolationPass implements CompilerPassInterface
             => 'report definitions reads/writes',
         'Xplaya\Core\Infrastructure\Persistence\PdoDashboardGateway'
             => 'dashboards, their roles and panels reads/writes',
+        'Xplaya\Core\Infrastructure\Persistence\PdoReportPlacementGateway'
+            => 'places where a report is shown outside a dashboard reads/writes',
         'Xplaya\Core\Infrastructure\Persistence\PdoHelpGateway'
             => 'contextual help reads/writes',
     ];

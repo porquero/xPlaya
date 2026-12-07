@@ -151,6 +151,12 @@ services:
     test.xplaya.dashboard_administrator:
         alias: Xplaya\Core\Admin\DashboardAdministrator
         public: true
+    test.xplaya.report_placement_administrator:
+        alias: Xplaya\Core\Admin\ReportPlacementAdministrator
+        public: true
+    test.xplaya.report_strips:
+        alias: Xplaya\Core\Http\ReportStrips
+        public: true
     test.xplaya.report_runner:
         alias: Xplaya\Core\Access\Dashboard\ReportRunner
         public: true

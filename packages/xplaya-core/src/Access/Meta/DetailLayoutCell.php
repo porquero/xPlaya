@@ -11,6 +11,9 @@ namespace Xplaya\Core\Access\Meta;
  * un checkbox angosto y un campo de texto ancho puedan convivir en la
  * misma fila sin quedar forzados al mismo tamaño.
  *
+ * Una celda de informe dibuja un informe atado al registro (su $name es el
+ * id del informe, no un campo): solo la pantalla de detalle la pinta.
+ *
  * Un espaciador no tiene ningún contenido, ni siquiera la línea visual del
  * separador - existe solo para que un campo pueda empezar más allá de la
  * columna 0 (por ejemplo, quedar alineado a la derecha de la fila) sin que
@@ -47,6 +50,20 @@ final class DetailLayoutCell
     public static function spacer(int $width): self
     {
         return new self('spacer', null, $width);
+    }
+
+    /**
+     * A report drawn inside the record. $reportId goes in $name, so that a
+     * cell that names something keeps being the only kind that has a name.
+     */
+    public static function report(string $reportId, int $width): self
+    {
+        return new self('report', $reportId, $width);
+    }
+
+    public function isReport(): bool
+    {
+        return $this->type === 'report';
     }
 
     public function isSeparator(): bool

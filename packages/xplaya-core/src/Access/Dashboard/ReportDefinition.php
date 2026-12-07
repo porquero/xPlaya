@@ -26,6 +26,8 @@ final class ReportDefinition
      * @param int $limit Groups kept before "others"; for a list, the rows shown.
      * @param string $format How a measure is written when it has no format of its own: number, currency (base currency) or percent.
      * @param array<string, string> $measureFormats Alias of a measure => its own format.
+     * @param ?string $contextField The field (`{relation}Id` of a BelongsTo relation) that points to the record being looked at;
+     *        shown in a record, the report counts only what belongs to it.
      */
     public function __construct(
         public readonly ChartType $chart,
@@ -39,6 +41,7 @@ final class ReportDefinition
         public readonly int $limit = 12,
         public readonly string $format = 'number',
         public readonly array $measureFormats = [],
+        public readonly ?string $contextField = null,
     ) {
     }
 
@@ -69,6 +72,7 @@ final class ReportDefinition
             'limit' => $this->limit,
             'format' => $this->format,
             'measureFormats' => $this->measureFormats,
+            'contextField' => $this->contextField,
         ];
     }
 
@@ -108,11 +112,12 @@ final class ReportDefinition
             (int) ($data['limit'] ?? 12),
             (string) ($data['format'] ?? 'number'),
             array_map('strval', (array) ($data['measureFormats'] ?? [])),
+            self::textOrNull($data['contextField'] ?? null),
         );
     }
 
     /** The aggregate this report asks for, for a period (both ends included, 'Y-m-d'). */
-    public function toAggregateCriteria(?string $periodFrom = null, ?string $periodTo = null): AggregateCriteria
+    public function toAggregateCriteria(?string $periodFrom = null, ?string $periodTo = null, ?string $contextId = null): AggregateCriteria
     {
         return new AggregateCriteria(
             measures: $this->measures,
@@ -120,12 +125,28 @@ final class ReportDefinition
             groupGranularity: $this->groupGranularity,
             seriesBy: $this->seriesBy,
             seriesGranularity: $this->seriesGranularity,
-            filters: $this->filters,
+            filters: $this->filtersFor($contextId),
             periodField: $this->periodField,
             periodFrom: $periodFrom,
             periodTo: $periodTo,
             maxGroups: $this->limit,
         );
+    }
+
+    /**
+     * The report's filters plus, when it is shown inside a record, the one that
+     * limits it to what belongs to that record. The context is a value the server
+     * resolved, never something the browser sends as a filter.
+     *
+     * @return array<string, mixed>
+     */
+    public function filtersFor(?string $contextId): array
+    {
+        if ($contextId === null || $this->contextField === null) {
+            return $this->filters;
+        }
+
+        return [...$this->filters, $this->contextField => $contextId];
     }
 
     private static function textOrNull(mixed $value): ?string

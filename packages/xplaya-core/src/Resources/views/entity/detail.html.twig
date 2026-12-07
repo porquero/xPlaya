@@ -49,6 +49,7 @@
 {% endblock %}
 
 {% block content %}
+    {% include '@XplayaCore/entity/_report_strip.html.twig' with { strips: reportStrips } only %}
     {% if locked %}
         <div class="alert alert-warning py-2" role="status"><i class="ti ti-lock me-1"></i>Este registro está bloqueado: no se puede modificar ni eliminar hasta que se desbloquee.</div>
     {% endif %}
@@ -234,7 +235,7 @@
             {% for layoutRow in layoutRows %}
                 {% set rowHasVisibleCell = false %}
                 {% for cell in layoutRow.cells %}
-                    {% if cell.type == 'separator' or (cell.type == 'field' and row[cell.name] is defined and cell.name not in (hiddenFields ?? [])) %}
+                    {% if cell.type == 'separator' or (cell.type == 'report' and reportCells[cell.name] is defined) or (cell.type == 'field' and row[cell.name] is defined and cell.name not in (hiddenFields ?? [])) %}
                         {% set rowHasVisibleCell = true %}
                     {% endif %}
                 {% endfor %}
@@ -248,6 +249,13 @@
                                    celda siguiente (por ejemplo, un campo alineado a la
                                    derecha de la fila), nunca se pinta nada adentro. #}
                                 <div class="col-{{ cell.width }}"></div>
+                            {% elseif cell.type == 'report' %}
+                                {# Un informe dentro del registro: pide sus datos solo, atado a este registro. #}
+                                {% if reportCells[cell.name] is defined %}
+                                    <div class="col-{{ cell.width }}">
+                                        {% include '@XplayaCore/dashboard/_report_widget.html.twig' with { name: reportCells[cell.name].name, url: reportCells[cell.name].url } only %}
+                                    </div>
+                                {% endif %}
                             {% elseif row[cell.name] is defined and cell.name not in (hiddenFields ?? []) %}
                                 <div class="col-{{ cell.width }}">
                                     <div class="datagrid-item">

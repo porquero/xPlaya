@@ -265,7 +265,7 @@ final class EntityFormFields
         $names = [];
         foreach ($meta->detailLayout->rows as $row) {
             foreach ($row->cells as $cell) {
-                if ($cell->name !== null) {
+                if ($cell->name !== null && !$cell->isReport()) {
                     $names[] = $cell->name;
                 }
             }

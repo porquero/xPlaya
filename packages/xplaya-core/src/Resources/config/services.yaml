@@ -437,6 +437,12 @@ services:
             $pdo: '@xplaya.pdo'
     Xplaya\Core\Access\Contract\DashboardGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoDashboardGateway
+    Xplaya\Core\Infrastructure\Persistence\PdoReportPlacementGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ReportPlacementGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoReportPlacementGateway
+    Xplaya\Core\Admin\ReportPlacementAdministrator: ~
     Xplaya\Core\Access\Dashboard\ReportRunner: ~
     Xplaya\Core\Access\Dashboard\ReportPanelKind: ~
     Xplaya\Core\Access\Dashboard\PanelKindRegistry:
@@ -456,6 +462,15 @@ services:
     Xplaya\Core\Http\Controller\DashboardPanelMoveController: ~
     Xplaya\Core\Http\Controller\DashboardLayoutSaveController: ~
     Xplaya\Core\Http\Controller\PanelDataController: ~
+    Xplaya\Core\Http\Controller\ReportPlacementDataController: ~
+    Xplaya\Core\Http\Controller\ReportCellDataController: ~
+    Xplaya\Core\Http\Controller\ReportPlacementAddController: ~
+    Xplaya\Core\Http\Controller\ReportPlacementDeleteController: ~
+    Xplaya\Core\Http\ReportStrips: ~
+    Xplaya\Core\Http\Controller\ReportPlacementDataController: ~
+    Xplaya\Core\Http\Controller\ReportPlacementAddController: ~
+    Xplaya\Core\Http\Controller\ReportPlacementDeleteController: ~
+    Xplaya\Core\Http\ReportStrips: ~
     Xplaya\Core\Http\ReportResultPresenter: ~
 
     # Ayuda contextual: guias breves por pantalla en un panel lateral. El

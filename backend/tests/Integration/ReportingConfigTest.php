@@ -25,7 +25,12 @@ use Xplaya\Core\Access\Query\DateGranularity;
 use Xplaya\Core\Access\Query\MeasureFunction;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\DashboardAdministrator;
+use Xplaya\Core\Access\Dashboard\ReportPlacement;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Admin\ReportAdministrator;
+use Xplaya\Core\Admin\SchemaSynchronizer;
+use Xplaya\Core\Http\ReportStrips;
+use Xplaya\Core\Admin\ReportPlacementAdministrator;
 use Xplaya\Core\Http\Controller\DashboardController;
 use Xplaya\Core\Http\ReportResultPresenter;
 use Xplaya\Core\Security\Human\XplayaUser;
@@ -40,6 +45,10 @@ final class ReportingConfigTest extends KernelTestCase
     private Connection $connection;
     private ReportAdministrator $reports;
     private DashboardAdministrator $dashboards;
+    private ReportPlacementAdministrator $placements;
+    private ReportStrips $strips;
+    private SchemaSynchronizer $schema;
+    private EntityMetaProviderInterface $entityMetas;
     private ReportRunner $runner;
     private ReportResultPresenter $presenter;
     private PanelKindRegistry $kinds;
@@ -54,6 +63,10 @@ final class ReportingConfigTest extends KernelTestCase
         $this->connection = $container->get('test.xplaya.connection');
         $this->reports = $container->get('test.xplaya.report_administrator');
         $this->dashboards = $container->get('test.xplaya.dashboard_administrator');
+        $this->placements = $container->get('test.xplaya.report_placement_administrator');
+        $this->strips = $container->get('test.xplaya.report_strips');
+        $this->schema = $container->get('test.xplaya.schema_synchronizer');
+        $this->entityMetas = $container->get('test.xplaya.entity_meta_provider');
         $this->runner = $container->get('test.xplaya.report_runner');
         $this->kinds = $container->get('test.xplaya.panel_kind_registry');
         $this->presenter = $container->get('test.xplaya.report_result_presenter');
@@ -311,6 +324,104 @@ final class ReportingConfigTest extends KernelTestCase
 
         $this->dashboards->saveLayout($dashboard, [['id' => $a, 'x' => 0, 'y' => 0, 'w' => 6, 'h' => 4, 'drillDown' => false]]);
         self::assertFalse($this->dashboards->findPanel($a)->config['drillDown']);
+    }
+
+    private function contactsOfAnAccount(?string $context = 'accountId'): ReportDefinition
+    {
+        return new ReportDefinition(ChartType::Kpi, [new AggregateMeasure('n', MeasureFunction::Count)], contextField: $context);
+    }
+
+    public function test_a_report_tied_to_a_record_counts_only_what_belongs_to_it(): void
+    {
+        $id = $this->reports->create('Contactos de la cuenta', 'Contact', $this->contactsOfAnAccount());
+        $report = $this->reports->find($id);
+        self::assertSame('accountId', $report->definition->contextField, 'the context survives being saved');
+
+        $all = $this->runner->run($report, $this->camila);
+        $mine = $this->runner->run($report, $this->camila, null, null, 'acct-andes-sur');
+
+        self::assertSame(1, (int) $mine['totals']['n']);
+        self::assertGreaterThan((int) $mine['totals']['n'], (int) $all['totals']['n'], 'without a record it counts everything');
+    }
+
+    public function test_a_context_field_must_be_the_key_of_a_relation(): void
+    {
+        $issues = implode(' ', $this->issuesOf(fn () => $this->reports->create('Mal', 'Contact', $this->contactsOfAnAccount('firstName'))));
+        self::assertStringContainsString('Registro de contexto', $issues);
+    }
+
+    public function test_a_report_is_placed_above_the_detail_of_the_entity_its_context_points_to(): void
+    {
+        $tied = $this->reports->create('Contactos de la cuenta', 'Contact', $this->contactsOfAnAccount());
+        $free = $this->reports->create('Cuentas por rubro', 'Account', $this->byIndustry());
+
+        $placement = $this->placements->add($tied, ReportPlacement::ABOVE_DETAIL, 'Account');
+        $this->placements->add($free, ReportPlacement::ABOVE_LIST, 'Account');
+
+        self::assertSame([$placement], array_map(static fn ($p) => $p->id, $this->placements->forEntity('Account', ReportPlacement::ABOVE_DETAIL)));
+        self::assertCount(1, $this->placements->forEntity('Account', ReportPlacement::ABOVE_LIST));
+        self::assertCount(1, $this->placements->forReport($tied));
+
+        $this->placements->delete($placement);
+        self::assertSame([], $this->placements->forEntity('Account', ReportPlacement::ABOVE_DETAIL));
+    }
+
+    public function test_a_report_cell_in_the_detail_layout_is_kept_and_resolved_for_the_record(): void
+    {
+        $tied = $this->reports->create('Contactos de la cuenta', 'Contact', $this->contactsOfAnAccount());
+        $free = $this->reports->create('Cuentas por rubro', 'Account', $this->byIndustry());
+
+        $this->schema->setDetailLayout('Account', [
+            ['cells' => [['type' => 'field', 'name' => 'name', 'width' => 6], ['type' => 'report', 'name' => $tied, 'width' => 6]]],
+            ['cells' => [['type' => 'report', 'name' => $free, 'width' => 12]]],
+        ]);
+
+        $meta = $this->entityMetas->get('Account');
+        $cell = $meta->detailLayout->rows[0]->cells[1];
+        self::assertTrue($cell->isReport());
+        self::assertSame($tied, $cell->name);
+
+        $cells = $this->strips->cells($meta, 'acct-andes-sur');
+        self::assertSame([$tied], array_keys($cells), 'only the report tied to this entity is drawn');
+        self::assertSame('Contactos de la cuenta', $cells[$tied]['name']);
+        self::assertStringContainsString('/entities/Account/acct-andes-sur/report-cells/' . $tied . '/data', $cells[$tied]['url']);
+    }
+
+    public function test_a_report_cell_must_name_a_report_and_only_once(): void
+    {
+        $tied = $this->reports->create('Contactos de la cuenta', 'Contact', $this->contactsOfAnAccount());
+
+        foreach ([
+            'sin id' => [[['cells' => [['type' => 'report', 'name' => '', 'width' => 6]]]], 'necesita el id'],
+            'repetido' => [[['cells' => [['type' => 'report', 'name' => $tied, 'width' => 6], ['type' => 'report', 'name' => $tied, 'width' => 6]]]], 'más de una vez'],
+        ] as $label => [$rows, $mention]) {
+            try {
+                $this->schema->setDetailLayout('Account', $rows);
+                self::fail($label . ': debia rechazarse');
+            } catch (\LogicException $e) {
+                self::assertStringContainsString($mention, $e->getMessage(), $label);
+            }
+        }
+    }
+
+    public function test_a_placement_that_cannot_work_is_refused(): void
+    {
+        $tied = $this->reports->create('Contactos de la cuenta', 'Contact', $this->contactsOfAnAccount());
+        $free = $this->reports->create('Cuentas por rubro', 'Account', $this->byIndustry());
+
+        $cases = [
+            'sobre un detalle sin contexto' => [fn () => $this->placements->add($free, ReportPlacement::ABOVE_DETAIL, 'Account'), 'registro de contexto'],
+            'contexto de otra entidad' => [fn () => $this->placements->add($tied, ReportPlacement::ABOVE_DETAIL, 'Task'), 'no apunta'],
+            'listado con contexto' => [fn () => $this->placements->add($tied, ReportPlacement::ABOVE_LIST, 'Contact'), 'sobre un listado'],
+            'lugar desconocido' => [fn () => $this->placements->add($free, 'abajo', 'Account'), 'Lugar'],
+            'entidad inexistente' => [fn () => $this->placements->add($free, ReportPlacement::ABOVE_LIST, 'Nada'), 'no existe'],
+        ];
+        foreach ($cases as $label => [$add, $mention]) {
+            self::assertStringContainsStringIgnoringCase($mention, implode(' ', $this->issuesOf($add)), "case: {$label}");
+        }
+
+        $this->placements->add($free, ReportPlacement::ABOVE_LIST, 'Account');
+        self::assertStringContainsString('ya se muestra', implode(' ', $this->issuesOf(fn () => $this->placements->add($free, ReportPlacement::ABOVE_LIST, 'Account'))));
     }
 
     public function test_a_layout_that_does_not_fit_the_grid_is_refused_as_a_whole(): void

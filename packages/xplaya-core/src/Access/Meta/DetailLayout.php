@@ -108,6 +108,7 @@ final class DetailLayout
                 $cells[] = match ($cell['type'] ?? null) {
                     'separator' => DetailLayoutCell::separator($width),
                     'spacer' => DetailLayoutCell::spacer($width),
+                    'report' => DetailLayoutCell::report((string) ($cell['name'] ?? ''), $width),
                     default => DetailLayoutCell::field((string) ($cell['name'] ?? ''), $width),
                 };
             }

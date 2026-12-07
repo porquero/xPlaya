@@ -116,6 +116,7 @@
 {% endblock %}
 
 {% block content %}
+    {% include '@XplayaCore/entity/_report_strip.html.twig' with { strips: reportStrips } only %}
     {% if rows is empty %}
         <div class="card">
             <div class="empty">

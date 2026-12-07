@@ -14,6 +14,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Dashboard\ReportPlacement;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\DateDisplayFormat;
 use Xplaya\Core\Access\Meta\DatePrecision;
@@ -39,6 +40,7 @@ use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Http\RelatedBlocks;
 use Xplaya\Core\Http\RecordLockAccess;
+use Xplaya\Core\Http\ReportStrips;
 use Xplaya\Core\Security\UserContextFactory;
 
 /**
@@ -73,6 +75,7 @@ final class EntityDetailPageController
         private readonly ActivityFeed $activityFeed,
         private readonly PrintMenu $printMenu,
         private readonly RecordLockAccess $lockAccess,
+        private readonly ReportStrips $reportStrips,
     ) {
     }
 
@@ -105,6 +108,8 @@ final class EntityDetailPageController
         return new Response($this->twig->render('@XplayaCore/entity/detail.html.twig', [
             'type' => $type,
             'id' => $id,
+            'reportStrips' => $this->reportStrips->for($type, ReportPlacement::ABOVE_DETAIL, $id),
+            'reportCells' => $this->reportStrips->cells($meta, $id),
             'layoutRows' => $meta->detailLayout->rows,
             'row' => $row,
             'recordLabel' => RecordLabel::of($meta, $row, $id),

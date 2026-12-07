@@ -83,6 +83,7 @@ final class ReportFormParser
             self::intOr($form['limit'] ?? null, $chart === ChartType::List ? 10 : 12),
             'number',
             $formats,
+            self::textOrNull($form['contextField'] ?? null),
         );
     }
 
@@ -127,6 +128,7 @@ final class ReportFormParser
             'seriesGranularity' => $definition?->seriesGranularity?->value ?? '',
             'filters' => self::atLeastOne($filters, ['field' => '', 'value' => ''], self::FILTER_SLOTS),
             'periodField' => (string) ($definition->periodField ?? ''),
+            'contextField' => (string) ($definition->contextField ?? ''),
             'limit' => (string) ($definition->limit ?? 12),
         ];
     }
@@ -154,6 +156,7 @@ final class ReportFormParser
             'seriesGranularity' => (string) ($posted['seriesGranularity'] ?? ''),
             'filters' => self::atLeastOne($filters, ['field' => '', 'value' => ''], self::FILTER_SLOTS),
             'periodField' => (string) ($posted['periodField'] ?? ''),
+            'contextField' => (string) ($posted['contextField'] ?? ''),
             'limit' => (string) ($posted['limit'] ?? ''),
         ];
     }

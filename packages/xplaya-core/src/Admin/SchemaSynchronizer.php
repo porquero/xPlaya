@@ -2585,6 +2585,7 @@ final class SchemaSynchronizer
             $meta->fields,
         );
         $seenFieldNames = [];
+        $seenReportIds = [];
 
         foreach ($rows as $row) {
             if (!is_array($row) || !isset($row['cells']) || !is_array($row['cells']) || $row['cells'] === []) {
@@ -2609,6 +2610,21 @@ final class SchemaSynchronizer
                 // de la columna 0 (por ejemplo, un campo alineado a la
                 // derecha de la fila) sin perder esa posición al guardar.
                 if ($cell['type'] === 'separator' || $cell['type'] === 'spacer') {
+                    continue;
+                }
+
+                // Una celda de informe nombra un informe, no un campo: aca solo
+                // se exige un id; si el informe ya no existe o no apunta a
+                // esta entidad, la pantalla de detalle simplemente no lo pinta.
+                if ($cell['type'] === 'report') {
+                    $reportId = $cell['name'] ?? null;
+                    if (!is_string($reportId) || $reportId === '') {
+                        throw new \LogicException('Una celda de informe necesita el id del informe.');
+                    }
+                    if (isset($seenReportIds[$reportId])) {
+                        throw new \LogicException('Un informe aparece más de una vez en el layout.');
+                    }
+                    $seenReportIds[$reportId] = true;
                     continue;
                 }
 

@@ -29,7 +29,7 @@
     {% set placedItemsWithLabels = [] %}
     {% for item in placedItems %}
         {% set placedItemsWithLabels = placedItemsWithLabels|merge([item|merge({
-            'label': item.type == 'separator' ? 'Separador' : label(meta.name ~ '.' ~ item.name),
+            'label': item.type == 'separator' ? 'Separador' : (item.type == 'report' ? item.reportName : label(meta.name ~ '.' ~ item.name)),
         })]) %}
     {% endfor %}
 
@@ -56,7 +56,7 @@
                         - más cómodo cuando hay muchos y el que buscas quedó
                         lejos de la grilla.
                     </p>
-                    {% if availableFieldsWithLabels|length > 0 %}
+                    {% if availableFieldsWithLabels|length > 0 or availableReports|length > 0 %}
                         <input
                             type="text"
                             id="layout-available-fields-filter"
@@ -77,9 +77,22 @@
                                     <i class="ti ti-plus"></i>
                                 </button>
                             </div>
-                        {% else %}
-                            <p class="text-secondary mb-0">Todos los campos ya están en el layout.</p>
                         {% endfor %}
+                        {% for r in availableReports %}
+                            <div class="list-group-item layout-available-field d-flex align-items-center gap-2" data-cell-type="report" data-field-name="{{ r.id }}" data-field-label="{{ r.name|e('html_attr') }}">
+                                <i class="ti ti-chart-bar text-secondary"></i>
+                                <span class="layout-available-field-label" title="{{ ('Informe: ' ~ r.name)|e('html_attr') }}">
+                                    {{ r.name }}
+                                    <span class="badge bg-blue-lt ms-1">Informe</span>
+                                </span>
+                                <button type="button" class="btn btn-icon btn-sm layout-available-field-add" title="Agregar a la grilla">
+                                    <i class="ti ti-plus"></i>
+                                </button>
+                            </div>
+                        {% endfor %}
+                        {% if availableFieldsWithLabels is empty and availableReports is empty %}
+                            <p class="text-secondary mb-0">Todos los campos ya están en el layout.</p>
+                        {% endif %}
                         <p id="layout-available-fields-empty" class="text-secondary mb-0 d-none">Ningún campo coincide con el filtro.</p>
                     </div>
                 </div>

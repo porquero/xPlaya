@@ -13,6 +13,7 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Admin\ReportAdministrator;
 
 /**
  * GET /admin/schema/entities/{entity}/layout/detail - la pantalla
@@ -38,6 +39,7 @@ final class SchemaEntityLayoutDetailPageController
     public function __construct(
         private readonly EntityMetaProviderInterface $entities,
         private readonly Environment $twig,
+        private readonly ReportAdministrator $reports,
     ) {
     }
 
@@ -55,6 +57,7 @@ final class SchemaEntityLayoutDetailPageController
             'meta' => $meta,
             'placedItems' => $this->placedItems($meta),
             'availableFields' => $this->availableFields($meta),
+            'availableReports' => $this->availableReports($meta),
         ]));
     }
 
@@ -84,13 +87,50 @@ final class SchemaEntityLayoutDetailPageController
                         'w' => $cell->width,
                         'type' => $cell->type,
                         'name' => $cell->name,
-                    ];
+                    ] + ($cell->isReport() ? ['reportName' => $this->reportName((string) $cell->name)] : []);
                 }
                 $x += $cell->width;
             }
         }
 
         return $items;
+    }
+
+    /** El nombre de un informe ya colocado; si ya no existe, un texto que lo avisa. */
+    private function reportName(string $reportId): string
+    {
+        try {
+            return $this->reports->find($reportId)->name;
+        } catch (\LogicException) {
+            return '(informe borrado)';
+        }
+    }
+
+    /**
+     * Informes que se pueden dibujar dentro de un registro de esta entidad (los
+     * atados a ella por su campo de contexto) y todavía no están en el árbol.
+     *
+     * @return array<int, array{id: string, name: string}>
+     */
+    private function availableReports(EntityMeta $meta): array
+    {
+        $placed = [];
+        foreach ($meta->detailLayout->rows as $row) {
+            foreach ($row->cells as $cell) {
+                if ($cell->isReport() && $cell->name !== null) {
+                    $placed[$cell->name] = true;
+                }
+            }
+        }
+
+        $available = [];
+        foreach ($this->reports->all() as $report) {
+            if (!isset($placed[$report->id]) && $this->reports->contextTargetOf($report) === $meta->name) {
+                $available[] = ['id' => $report->id, 'name' => $report->name];
+            }
+        }
+
+        return $available;
     }
 
     /**

@@ -860,7 +860,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         return (
             '<div class="layout-grid-item-content' + (isSeparator ? ' layout-grid-item-separator' : '') + '">'
-            + '<span class="layout-grid-item-label">' + (isSeparator ? '<i class="ti ti-separator-horizontal"></i> ' : '') + text + '</span>'
+            + '<span class="layout-grid-item-label">' + (isSeparator ? '<i class="ti ti-separator-horizontal"></i> ' : (cellType === 'report' ? '<i class="ti ti-chart-bar"></i> ' : '')) + text + '</span>'
             + '<button type="button" class="btn btn-icon btn-sm layout-grid-item-remove" title="Quitar"><i class="ti ti-x"></i></button>'
             + '</div>'
         );
@@ -944,7 +944,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var fieldName = widgetEl.getAttribute('data-field-name');
         var fieldLabel = widgetEl.querySelector('.layout-grid-item-label');
         if (fieldName && availableFieldsList) {
-            var restoredLabel = fieldLabel ? fieldLabel.textContent : fieldName;
+            var restoredLabel = fieldLabel ? fieldLabel.textContent.trim() : fieldName;
             var restored = document.createElement('div');
             // Mismo markup que entity_layout_detail.html.twig arma en el
             // servidor para cada fila inicial - si difieren, un campo
@@ -953,6 +953,10 @@ document.addEventListener('DOMContentLoaded', function () {
             restored.className = 'list-group-item layout-available-field d-flex align-items-center gap-2';
             restored.setAttribute('data-field-name', fieldName);
             restored.setAttribute('data-field-label', restoredLabel);
+            // Un informe vuelve a la lista como informe, no como campo.
+            if (widgetEl.getAttribute('data-cell-type') === 'report') {
+                restored.setAttribute('data-cell-type', 'report');
+            }
             var restoredTitle = restoredLabel + ' (' + fieldName + ')';
             restored.innerHTML = '<i class="ti ti-grip-vertical text-secondary"></i>'
                 // Misma clase que entity_layout_detail.html.twig arma en el
@@ -978,8 +982,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // así que crece con la página entera - no siempre se puede "alcanzar"
     // arrastrando. El botón resuelve el caso sin arrastre; el filtro de
     // abajo lo complementa acortando la lista visible).
-    function placeAvailableField(fieldName, fieldLabel, position) {
-        addLayoutWidget(grid, position, 'field', fieldName, fieldLabel);
+    function placeAvailableField(fieldName, fieldLabel, position, cellType) {
+        addLayoutWidget(grid, position, cellType || 'field', fieldName, fieldLabel);
 
         var sourceListItem = availableFieldsList
             ? availableFieldsList.querySelector('.layout-available-field[data-field-name="' + fieldName + '"]')
@@ -995,6 +999,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var sourceEl = newWidget.el;
         var fieldName = sourceEl.getAttribute('data-field-name');
         var fieldLabel = sourceEl.getAttribute('data-field-label');
+        var droppedType = sourceEl.getAttribute('data-cell-type') || 'field';
         if (!fieldName) {
             return;
         }
@@ -1003,7 +1008,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // lista de disponibles, sin el contenido de celda real todavía -
         // se reemplaza por un widget propio.
         grid.removeWidget(sourceEl, true);
-        placeAvailableField(fieldName, fieldLabel, { x: newWidget.x, y: newWidget.y, w: newWidget.w || 6 });
+        placeAvailableField(fieldName, fieldLabel, { x: newWidget.x, y: newWidget.y, w: newWidget.w || 6 }, droppedType);
     });
 
     // Agregar un campo "disponible" con un click, sin arrastrar - mismo
@@ -1029,7 +1034,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            placeAvailableField(fieldName, fieldLabel, { x: 0, y: grid.getRow(), w: 6 });
+            placeAvailableField(fieldName, fieldLabel, { x: 0, y: grid.getRow(), w: 6 }, item.getAttribute('data-cell-type') || 'field');
         });
     }
 
@@ -1081,7 +1086,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     y: node.y || 0,
                     cell: cellType === 'separator'
                         ? { type: 'separator', width: node.w || 12 }
-                        : { type: 'field', name: el.getAttribute('data-field-name'), width: node.w || 12 },
+                        : { type: cellType === 'report' ? 'report' : 'field', name: el.getAttribute('data-field-name'), width: node.w || 12 },
                 };
             });
 

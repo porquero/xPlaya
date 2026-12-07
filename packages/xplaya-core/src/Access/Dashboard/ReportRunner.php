@@ -27,17 +27,18 @@ final class ReportRunner
      * @return array<string, mixed> `chart`, `format` and, for a chart, `measures` (aliases),
      *         `groups` (group, series, isOthers, values) and `totals`; for a list, `columns`,
      *         `rows` and `total`. A list ignores the period: the record query has no date range.
+     * @param ?string $contextId The id of the record the report is shown in, when it has a context field.
      * @throws \Xplaya\Core\Access\Exception\AccessException When the actor may not read what the report uses.
      */
-    public function run(Report $report, UserContext $actor, ?string $periodFrom = null, ?string $periodTo = null): array
+    public function run(Report $report, UserContext $actor, ?string $periodFrom = null, ?string $periodTo = null, ?string $contextId = null): array
     {
         $definition = $report->definition;
 
         if ($definition->chart === ChartType::List) {
-            return $this->runList($report, $actor);
+            return $this->runList($report, $actor, $contextId);
         }
 
-        $result = $this->dataAccess->aggregate($report->entityName, $definition->toAggregateCriteria($periodFrom, $periodTo), $actor);
+        $result = $this->dataAccess->aggregate($report->entityName, $definition->toAggregateCriteria($periodFrom, $periodTo, $contextId), $actor);
 
         return [
             'chart' => $definition->chart->value,
@@ -61,11 +62,11 @@ final class ReportRunner
     }
 
     /** @return array<string, mixed> */
-    private function runList(Report $report, UserContext $actor): array
+    private function runList(Report $report, UserContext $actor, ?string $contextId): array
     {
         $definition = $report->definition;
         $meta = $this->entities->get($report->entityName);
-        $result = $this->dataAccess->list($report->entityName, new QueryCriteria(filters: $definition->filters, limit: max(1, $definition->limit)), $actor);
+        $result = $this->dataAccess->list($report->entityName, new QueryCriteria(filters: $definition->filtersFor($contextId), limit: max(1, $definition->limit)), $actor);
 
         $columns = [];
         foreach ($meta->layout->listFields as $name) {

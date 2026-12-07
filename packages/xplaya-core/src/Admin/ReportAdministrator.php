@@ -15,6 +15,7 @@ use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\DateGranularity;
 use Xplaya\Core\Access\Query\MeasureFunction;
 
@@ -252,6 +253,10 @@ final class ReportAdministrator
         array_push($issues, ...$this->dimensionIssues($meta, 'Agrupar por', $definition->groupBy, $definition->groupGranularity));
         array_push($issues, ...$this->dimensionIssues($meta, 'Serie', $definition->seriesBy, $definition->seriesGranularity));
 
+        if ($definition->contextField !== null && $this->contextTarget($meta, $definition->contextField) === null) {
+            $issues[] = sprintf('Registro de contexto: "%s" no es el campo de una relación hacia otra entidad.', $definition->contextField);
+        }
+
         if ($definition->periodField !== null) {
             $period = $this->field($meta, $definition->periodField);
             if ($period === null) {
@@ -262,6 +267,33 @@ final class ReportAdministrator
         }
 
         return $issues;
+    }
+
+    /** The entity a report's context field points to, or null when it has none (or it is not valid). */
+    public function contextTargetOf(Report $report): ?string
+    {
+        $field = $report->definition->contextField;
+        if ($field === null || !$this->entities->has($report->entityName)) {
+            return null;
+        }
+
+        return $this->contextTarget($this->entities->get($report->entityName), $field);
+    }
+
+    /**
+     * The entity a context field points to: `clienteId` of an entity with a
+     * BelongsTo relation `cliente` to Cliente gives "Cliente"; null when the
+     * field is not the key of such a relation.
+     */
+    public function contextTarget(EntityMeta $meta, string $contextField): ?string
+    {
+        foreach ($meta->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo && $relation->name . 'Id' === $contextField) {
+                return $relation->targetEntity;
+            }
+        }
+
+        return null;
     }
 
     /**

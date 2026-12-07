@@ -1,0 +1,13 @@
+{#
+   Franja de informes sobre un detalle o un listado. Recibe `strips`: la lista
+   de {name, url} que arma Http\ReportStrips. Cada tarjeta pide sus datos sola.
+#}
+{% if strips|default([]) %}
+    <div class="row g-3 mb-3">
+        {% for strip in strips %}
+            <div class="col-md-6 col-xl-4">
+                {% include '@XplayaCore/dashboard/_report_widget.html.twig' with { name: strip.name, url: strip.url } only %}
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
