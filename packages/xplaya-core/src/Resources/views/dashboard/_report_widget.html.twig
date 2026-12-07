@@ -1,5 +1,5 @@
 {#
-   Tarjeta de un informe. Recibe `name` y una de dos fuentes de datos:
+   Tarjeta de un informe. Recibe `name` (opcional: si falta, el titulo lo pone el propio informe al responder) y una de dos fuentes de datos:
    - `url`: el endpoint de datos del panel; la tarjeta lo pide sola y una consulta
      lenta o que falla solo afecta a esta tarjeta.
    - `result`: los datos ya calculados (la vista previa del administrador).
@@ -8,7 +8,7 @@
 #}
 <div class="card h-100" data-report-widget{% if url|default(null) %} data-url="{{ url }}"{% endif %}>
     <div class="card-header">
-        <h3 class="card-title">{{ name }}</h3>
+        <h3 class="card-title">{{ name|default('') }}</h3>
     </div>
     <div class="card-body">
         <div class="report-widget-body text-secondary">Cargando…</div>

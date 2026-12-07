@@ -24,7 +24,8 @@ final class ReportDefinition
      * @param list<AggregateMeasure> $measures Empty for a list.
      * @param array<string, mixed> $filters Field => value (list = one of).
      * @param int $limit Groups kept before "others"; for a list, the rows shown.
-     * @param string $format How a measure is written: number, currency (base currency) or percent.
+     * @param string $format How a measure is written when it has no format of its own: number, currency (base currency) or percent.
+     * @param array<string, string> $measureFormats Alias of a measure => its own format.
      */
     public function __construct(
         public readonly ChartType $chart,
@@ -37,7 +38,14 @@ final class ReportDefinition
         public readonly ?string $periodField = null,
         public readonly int $limit = 12,
         public readonly string $format = 'number',
+        public readonly array $measureFormats = [],
     ) {
+    }
+
+    /** How the measure with this alias is written. */
+    public function formatOf(string $alias): string
+    {
+        return $this->measureFormats[$alias] ?? $this->format;
     }
 
     /** @return array<string, mixed> */
@@ -60,6 +68,7 @@ final class ReportDefinition
             'periodField' => $this->periodField,
             'limit' => $this->limit,
             'format' => $this->format,
+            'measureFormats' => $this->measureFormats,
         ];
     }
 
@@ -98,6 +107,7 @@ final class ReportDefinition
             self::textOrNull($data['periodField'] ?? null),
             (int) ($data['limit'] ?? 12),
             (string) ($data['format'] ?? 'number'),
+            array_map('strval', (array) ($data['measureFormats'] ?? [])),
         );
     }
 

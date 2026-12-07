@@ -45,6 +45,10 @@ final class ReportRunner
             'groupField' => $definition->groupBy,
             'seriesField' => $definition->seriesBy,
             'format' => $definition->format,
+            'formats' => array_combine(
+                array_map(static fn ($m): string => $m->alias, $definition->measures),
+                array_map(static fn ($m): string => $definition->formatOf($m->alias), $definition->measures),
+            ),
             'measures' => array_map(static fn ($m): string => $m->alias, $definition->measures),
             'groups' => array_map(static fn (AggregateRow $row): array => [
                 'group' => $row->group,

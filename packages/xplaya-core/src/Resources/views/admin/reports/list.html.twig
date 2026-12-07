@@ -41,8 +41,8 @@
                             <td><a href="{{ path('xplaya_admin_report_edit', { id: report.id }) }}"><strong>{{ report.name }}</strong></a></td>
                             <td>{{ label(report.entityName) }} <code>{{ report.entityName }}</code></td>
                             <td>{{ {
-                                kpi: 'Contador', bar: 'Barras', stackedBar: 'Barras apiladas', line: 'Líneas',
-                                pie: 'Torta', radar: 'Radar', list: 'Listado'
+                                kpi: 'Indicador', bar: 'Barras', stackedBar: 'Barras apiladas', line: 'Líneas',
+                                pie: 'Circular', radar: 'Radar', list: 'Tabla'
                             }[report.definition.chart.value] }}</td>
                             <td class="text-end">
                                 <a href="{{ path('xplaya_admin_report_edit', { id: report.id }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>

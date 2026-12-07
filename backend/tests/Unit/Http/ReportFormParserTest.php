@@ -22,12 +22,12 @@ final class ReportFormParserTest extends TestCase
         self::assertNull(ReportFormParser::valuesFrom(' , '));
     }
 
-    public function test_the_form_always_offers_every_slot(): void
+    public function test_a_new_form_starts_with_one_measure_and_every_filter_slot(): void
     {
         $form = ReportFormParser::formFrom(null);
 
-        self::assertCount(ReportFormParser::MEASURE_SLOTS, $form['measures']);
-        self::assertCount(ReportFormParser::FILTER_SLOTS, $form['filters']);
+        self::assertCount(1, $form['measures']);
+        self::assertCount(1, $form['filters']);
         self::assertSame('', $form['measures'][0]['function']);
     }
 
@@ -76,7 +76,25 @@ final class ReportFormParserTest extends TestCase
         self::assertSame('sum', $form['measures'][0]['function']);
         self::assertSame('amount', $form['measures'][0]['field']);
         self::assertSame('a, b', $form['filters'][0]['value']);
-        self::assertCount(ReportFormParser::MEASURE_SLOTS, $form['measures']);
+        self::assertCount(1, $form['measures']);
+    }
+
+    public function test_each_measure_keeps_its_own_format(): void
+    {
+        $definition = ReportFormParser::definitionFrom([
+            'chart' => 'kpi',
+            'measures' => [
+                ['function' => 'count', 'alias' => 'Total', 'format' => 'number'],
+                ['function' => 'ratio', 'alias' => 'Avance', 'format' => 'percent'],
+            ],
+        ], $this->meta());
+
+        self::assertSame('number', $definition->formatOf('Total'));
+        self::assertSame('percent', $definition->formatOf('Avance'));
+
+        $form = ReportFormParser::formFrom(new \Xplaya\Core\Access\Dashboard\Report('r', 'X', 'Ent', $definition));
+        self::assertCount(2, $form['measures']);
+        self::assertSame('percent', $form['measures'][1]['format']);
     }
 
     private function meta(): EntityMeta

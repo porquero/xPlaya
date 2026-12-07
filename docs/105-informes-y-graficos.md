@@ -290,6 +290,27 @@ igual. Cubierto en `DataAccessTest`.
   endpoint y la vista previa reales con la base local no se probaron en el
   navegador.
 
+## Fase 4 implementada: tablero de inicio
+
+- **Pestañas:** `DashboardController` ofrece un tab por tablero visible
+  (`Dashboard::isVisibleTo()`: administrador, o rol asignado; la unión de los roles
+  de la persona), el primero por defecto o el de `?tablero=`. Solo se dibujan los
+  paneles de la pestaña abierta, cada uno con su propia petición de datos. Con
+  ningún tablero visible, la página conserva los accesos directos de antes.
+- **Período:** `DashboardPeriod` (sin límite, este mes, mes anterior, últimos 30
+  días, este año) se elige en un selector y viaja como `?periodo=`. El controlador
+  lo convierte en `from`/`to` y los agrega a la URL de datos de cada panel; los
+  informes con campo de período lo aplican y el resto lo ignora (un listado no
+  tiene rango de fechas). Por defecto no hay límite. Un valor desconocido se trata
+  como sin límite.
+- **Paneles:** el ancho (de 12) del panel se aplica en pantallas grandes; en
+  pantallas chicas se apilan. La tarjeta toma su título del informe cuando la
+  respuesta llega.
+- **Pruebas:** `DashboardPeriodTest` (puro) y 3 pruebas nuevas en
+  `ReportingConfigTest`: tabs según rol, período en cada panel, y accesos
+  directos sin tablero.
+- **Sin hacer:** recordar la pestaña o el período de cada persona entre visitas.
+
 ## Fases
 
 Cada fase se prueba y se confirma antes de la siguiente.

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Xplaya\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Dashboard\ChartType;
@@ -21,7 +24,9 @@ use Xplaya\Core\Access\Query\MeasureFunction;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\DashboardAdministrator;
 use Xplaya\Core\Admin\ReportAdministrator;
+use Xplaya\Core\Http\Controller\DashboardController;
 use Xplaya\Core\Http\ReportResultPresenter;
+use Xplaya\Core\Security\Human\XplayaUser;
 
 /**
  * Reports, dashboards and panels end to end against a real database: what is
@@ -395,5 +400,52 @@ final class ReportingConfigTest extends KernelTestCase
         $noRoles = $this->dashboards->find($this->dashboards->create('Interno', []));
         self::assertFalse($noRoles->isVisibleTo($this->matias));
         self::assertTrue($noRoles->isVisibleTo($admin));
+    }
+
+    private function homeAs(array $roles, string $query = ''): string
+    {
+        $user = new XplayaUser('user-x', 'X', 'x@example.com', null, $roles, [], false);
+        self::getContainer()->get(TokenStorageInterface::class)->setToken(new UsernamePasswordToken($user, 'main', $user->getRoles()));
+
+        return (string) self::getContainer()->get(DashboardController::class)(Request::create('/' . $query))->getContent();
+    }
+
+    public function test_the_home_shows_the_tabs_of_the_viewers_roles_with_their_panels(): void
+    {
+        $reportId = $this->reports->create('Cuentas', 'Account', new ReportDefinition(ChartType::Kpi, [new AggregateMeasure('n', MeasureFunction::Count)]));
+        $comercial = $this->dashboards->create('Comercial', ['role-sales-rep']);
+        $this->dashboards->create('Directorio', ['role-admin']);
+        $panelId = $this->dashboards->addPanel($comercial, 'report', ['reportId' => $reportId], 6);
+
+        $html = $this->homeAs(['role-sales-rep']);
+
+        self::assertStringContainsString('Comercial', $html);
+        self::assertStringNotContainsString('Directorio', $html, 'a dashboard of another role is not offered');
+        self::assertStringContainsString('/panels/' . $panelId . '/data', $html);
+        self::assertStringContainsString('col-lg-6', $html);
+        self::assertStringNotContainsString('from=', $html, 'no period limit by default');
+    }
+
+    public function test_the_chosen_period_travels_to_every_panel_and_an_unknown_one_is_ignored(): void
+    {
+        $reportId = $this->reports->create('Cuentas', 'Account', new ReportDefinition(ChartType::Kpi, [new AggregateMeasure('n', MeasureFunction::Count)], periodField: 'createdAt'));
+        $comercial = $this->dashboards->create('Comercial', ['role-sales-rep']);
+        $this->dashboards->addPanel($comercial, 'report', ['reportId' => $reportId], 12);
+
+        $html = $this->homeAs(['role-sales-rep'], '?periodo=thisYear');
+        self::assertMatchesRegularExpression('/from=' . date('Y') . '-01-01/', $html);
+        self::assertStringContainsString('value="thisYear" selected', $html);
+
+        self::assertStringNotContainsString('from=', $this->homeAs(['role-sales-rep'], '?periodo=nonsense'));
+    }
+
+    public function test_someone_without_a_dashboard_keeps_the_shortcuts(): void
+    {
+        $this->dashboards->create('Directorio', ['role-admin']);
+
+        $html = $this->homeAs(['role-sales-rep']);
+
+        self::assertStringNotContainsString('Directorio', $html);
+        self::assertStringContainsString('Ver listado', $html);
     }
 }

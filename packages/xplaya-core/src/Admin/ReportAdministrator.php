@@ -109,6 +109,11 @@ final class ReportAdministrator
         if (!in_array($definition->format, ReportDefinition::FORMATS, true)) {
             $issues[] = sprintf('Formato: debe ser uno de %s.', implode(', ', ReportDefinition::FORMATS));
         }
+        foreach ($definition->measureFormats as $alias => $format) {
+            if (!in_array($format, ReportDefinition::FORMATS, true)) {
+                $issues[] = sprintf('Formato de «%s»: debe ser uno de %s.', $alias, implode(', ', ReportDefinition::FORMATS));
+            }
+        }
         array_push($issues, ...$this->shapeIssues($definition));
         array_push($issues, ...$this->fieldIssues($this->entities->get($entityName), $definition));
 

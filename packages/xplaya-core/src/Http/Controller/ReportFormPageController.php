@@ -39,20 +39,20 @@ final class ReportFormPageController
 {
     /** The kinds of chart, in the order they are offered, with what each one is for. */
     public const CHART_LABELS = [
-        'kpi' => 'Contador (un solo número)',
+        'kpi' => 'Indicador (KPI)',
         'bar' => 'Barras',
         'stackedBar' => 'Barras apiladas',
         'line' => 'Líneas',
-        'pie' => 'Torta',
+        'pie' => 'Circular',
         'radar' => 'Radar',
-        'list' => 'Listado de registros',
+        'list' => 'Tabla de registros',
     ];
 
     public const FUNCTION_LABELS = [
-        'count' => 'Contar registros',
-        'sum' => 'Sumar un campo',
-        'avg' => 'Promediar un campo',
-        'ratio' => 'Razón (filtro sobre total)',
+        'count' => 'Conteo (COUNT)',
+        'sum' => 'Suma (SUM)',
+        'avg' => 'Promedio (AVG)',
+        'ratio' => 'Razón (numerador / denominador)',
     ];
 
     public const FORMAT_LABELS = [
@@ -144,6 +144,8 @@ final class ReportFormPageController
             'charts' => self::CHART_LABELS,
             'functions' => self::FUNCTION_LABELS,
             'formats' => self::FORMAT_LABELS,
+            'maxMeasures' => ReportFormParser::MEASURE_SLOTS,
+            'maxFilters' => ReportFormParser::FILTER_SLOTS,
             'granularities' => self::GRANULARITY_LABELS,
             'limits' => ['groups' => ReportAdministrator::MAX_GROUPS, 'rows' => ReportAdministrator::MAX_LIST_ROWS],
         ]), $status);

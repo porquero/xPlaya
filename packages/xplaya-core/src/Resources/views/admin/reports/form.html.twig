@@ -32,6 +32,82 @@
     {% endfor %}
 {% endmacro %}
 
+{% macro measure_row(slot, i, fields, functions, formats, removable) %}
+    {% macro filter_row(slot, i, fields) %}
+    {% import _self as m %}
+    <div class="row g-2 mb-2" data-filter-row>
+        <div class="col-md-5">
+            <label class="form-label">Condición: campo</label>
+            <select name="filters[{{ i }}][field]" class="form-select">
+                {{ m.field_options(fields, slot.field, 'any') }}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Valor (admite lista separada por comas)</label>
+            <input type="text" name="filters[{{ i }}][value]" class="form-control" value="{{ slot.value }}">
+        </div>
+        <div class="col-md-1 d-flex align-items-end">
+            <button type="button" class="btn btn-outline-danger" data-filter-remove title="Quitar condición" aria-label="Quitar condición"><i class="ti ti-trash"></i></button>
+        </div>
+    </div>
+{% endmacro %}
+
+{% import _self as m %}
+    <div class="row g-2 mb-3 pb-3 border-bottom" data-measure-row>
+        <div class="col-md-3">
+            <label class="form-label">Función de agregación</label>
+            <select name="measures[{{ i }}][function]" class="form-select">
+                {% for value, text in functions %}
+                    <option value="{{ value }}" {% if value == slot.function %}selected{% endif %}>{{ text }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Campo numérico (SUM / AVG)</label>
+            <select name="measures[{{ i }}][field]" class="form-select">
+                {{ m.field_options(fields, slot.field, 'numeric') }}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Identificador de la métrica</label>
+            <input type="text" name="measures[{{ i }}][alias]" class="form-control" maxlength="60" value="{{ slot.alias }}" placeholder="Ej. TotalVendido" pattern="[A-Za-z][A-Za-z0-9_]*" title="Empieza con letra; solo letras sin tilde, números y guion bajo">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Formato del valor</label>
+            <select name="measures[{{ i }}][format]" class="form-select">
+                {% for value, text in formats %}
+                    <option value="{{ value }}" {% if value == slot.format %}selected{% endif %}>{{ text }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1 d-flex align-items-end">
+            {% if removable %}
+                <button type="button" class="btn btn-outline-danger" data-measure-remove title="Quitar métrica" aria-label="Quitar métrica"><i class="ti ti-trash"></i></button>
+            {% endif %}
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Condición del numerador: campo</label>
+            <select name="measures[{{ i }}][filterField]" class="form-select">
+                {{ m.field_options(fields, slot.filterField, 'any') }}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Valor (admite lista separada por comas)</label>
+            <input type="text" name="measures[{{ i }}][filterValue]" class="form-control" value="{{ slot.filterValue }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Condición del denominador: campo</label>
+            <select name="measures[{{ i }}][totalField]" class="form-select">
+                {{ m.field_options(fields, slot.totalField, 'any') }}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Valor (admite lista separada por comas)</label>
+            <input type="text" name="measures[{{ i }}][totalValue]" class="form-control" value="{{ slot.totalValue }}">
+        </div>
+    </div>
+{% endmacro %}
+
 {% import _self as m %}
 
 {% block content %}
@@ -77,18 +153,10 @@
                             <small class="form-hint">No cambia: los campos de abajo son los de esta entidad.</small>
                         </div>
                         <div class="col-md-6">
-                            <label for="rp-chart" class="form-label required">Cómo se muestra</label>
+                            <label for="rp-chart" class="form-label required">Tipo de visualización</label>
                             <select id="rp-chart" name="chart" class="form-select">
                                 {% for value, text in charts %}
                                     <option value="{{ value }}" {% if value == form.chart %}selected{% endif %}>{{ text }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-6" data-chart-uses="aggregate">
-                            <label for="rp-format" class="form-label">Formato de los números</label>
-                            <select id="rp-format" name="format" class="form-select">
-                                {% for value, text in formats %}
-                                    <option value="{{ value }}" {% if value == form.format %}selected{% endif %}>{{ text }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -97,73 +165,40 @@
             </div>
 
             <div class="card mb-3" data-chart-uses="aggregate">
-                <div class="card-header"><h3 class="card-title">Qué se mide</h3></div>
+                <div class="card-header"><h3 class="card-title">Métricas</h3></div>
                 <div class="card-body">
                     <p class="text-secondary">
-                        Cada medida es un número. Si dejas la función vacía, esa fila no se usa. «Razón» divide los registros
-                        que cumplen el filtro entre el total (o entre los que cumplen el filtro del total). En los filtros,
-                        varios valores separados por coma significan «cualquiera de ellos».
+                        Cada métrica es un valor agregado sobre los registros del informe, con su propio formato.
+                        «Razón» calcula numerador / denominador: el numerador son los registros que cumplen su condición y el denominador
+                        los que cumplen la condición del total (o todos, si no la defines). En las condiciones, varios valores separados por coma equivalen a un operador «es uno de».
                     </p>
-                    {% for slot in form.measures %}
-                        {% set i = loop.index0 %}
-                        <div class="row g-2 mb-3 pb-3 border-bottom">
-                            <div class="col-md-3">
-                                <label class="form-label">Función</label>
-                                <select name="measures[{{ i }}][function]" class="form-select">
-                                    <option value="">—</option>
-                                    {% for value, text in functions %}
-                                        <option value="{{ value }}" {% if value == slot.function %}selected{% endif %}>{{ text }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Campo (para sumar o promediar)</label>
-                                <select name="measures[{{ i }}][field]" class="form-select">
-                                    {{ m.field_options(fields, slot.field, 'numeric') }}
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Nombre de la medida</label>
-                                <input type="text" name="measures[{{ i }}][alias]" class="form-control" maxlength="60" value="{{ slot.alias }}" placeholder="Ej. Total vendido">
-                            </div>
-                            <div class="col-md-3"></div>
-                            <div class="col-md-3">
-                                <label class="form-label">Solo los que cumplen: campo</label>
-                                <select name="measures[{{ i }}][filterField]" class="form-select">
-                                    {{ m.field_options(fields, slot.filterField, 'any') }}
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Valor(es)</label>
-                                <input type="text" name="measures[{{ i }}][filterValue]" class="form-control" value="{{ slot.filterValue }}">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Total (razón): campo</label>
-                                <select name="measures[{{ i }}][totalField]" class="form-select">
-                                    {{ m.field_options(fields, slot.totalField, 'any') }}
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Valor(es)</label>
-                                <input type="text" name="measures[{{ i }}][totalValue]" class="form-control" value="{{ slot.totalValue }}">
-                            </div>
-                        </div>
-                    {% endfor %}
+                    <div id="measure-rows">
+                        {% for slot in form.measures %}
+                            {{ m.measure_row(slot, loop.index0, fields, functions, formats, loop.length > 1) }}
+                        {% endfor %}
+                    </div>
+                    <template id="measure-template">
+                        {{ m.measure_row({ function: '', field: '', alias: '', format: 'number', filterField: '', filterValue: '', totalField: '', totalValue: '' }, '__i__', fields, functions, formats, true) }}
+                    </template>
+                    <button type="button" id="measure-add" class="btn btn-outline-secondary btn-sm" data-max="{{ maxMeasures }}">
+                        <i class="ti ti-plus"></i>
+                        Agregar métrica
+                    </button>
                 </div>
             </div>
 
             <div class="card mb-3" data-chart-uses="grouped">
-                <div class="card-header"><h3 class="card-title">Cómo se agrupa</h3></div>
+                <div class="card-header"><h3 class="card-title">Dimensiones</h3></div>
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label for="rp-group" class="form-label">Agrupar por</label>
+                            <label for="rp-group" class="form-label">Agrupar por (eje X)</label>
                             <select id="rp-group" name="groupBy" class="form-select">
                                 {{ m.field_options(fields, form.groupBy, 'any') }}
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <label for="rp-group-gran" class="form-label">Si es fecha, por</label>
+                            <label for="rp-group-gran" class="form-label">Granularidad (si es fecha)</label>
                             <select id="rp-group-gran" name="groupGranularity" class="form-select">
                                 <option value="">—</option>
                                 {% for value, text in granularities %}
@@ -172,13 +207,13 @@
                             </select>
                         </div>
                         <div class="col-md-4" data-chart-uses="series">
-                            <label for="rp-series" class="form-label">Dividir en series por</label>
+                            <label for="rp-series" class="form-label">Desglosar por (series)</label>
                             <select id="rp-series" name="seriesBy" class="form-select">
                                 {{ m.field_options(fields, form.seriesBy, 'any') }}
                             </select>
                         </div>
                         <div class="col-md-2" data-chart-uses="series">
-                            <label for="rp-series-gran" class="form-label">Si es fecha, por</label>
+                            <label for="rp-series-gran" class="form-label">Granularidad (si es fecha)</label>
                             <select id="rp-series-gran" name="seriesGranularity" class="form-select">
                                 <option value="">—</option>
                                 {% for value, text in granularities %}
@@ -191,38 +226,96 @@
             </div>
 
             <div class="card mb-3">
-                <div class="card-header"><h3 class="card-title">Qué registros entran</h3></div>
+                <div class="card-header"><h3 class="card-title">Filtros y alcance</h3></div>
                 <div class="card-body">
-                    <div class="row g-3">
+                    <div id="filter-rows">
                         {% for slot in form.filters %}
-                            <div class="col-md-4">
-                                <label class="form-label">Filtro {{ loop.index }}: campo</label>
-                                <select name="filters[{{ loop.index0 }}][field]" class="form-select">
-                                    {{ m.field_options(fields, slot.field, 'any') }}
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label">Valor(es)</label>
-                                <input type="text" name="filters[{{ loop.index0 }}][value]" class="form-control" value="{{ slot.value }}">
-                            </div>
+                            {{ m.filter_row(slot, loop.index0, fields) }}
                         {% endfor %}
+                    </div>
+                    <template id="filter-template">
+                        {{ m.filter_row({ field: '', value: '' }, '__i__', fields) }}
+                    </template>
+                    <button type="button" id="filter-add" class="btn btn-outline-secondary btn-sm mb-3" data-max="{{ maxFilters }}">
+                        <i class="ti ti-plus"></i>
+                        Agregar condición
+                    </button>
+                    <div class="row g-3">
                         <div class="col-md-4" data-chart-uses="aggregate">
-                            <label for="rp-period" class="form-label">Campo de fecha del período</label>
+                            <label for="rp-period" class="form-label">Campo de fecha para el período</label>
                             <select id="rp-period" name="periodField" class="form-select">
                                 {{ m.field_options(fields, form.periodField, 'date') }}
                             </select>
-                            <small class="form-hint">Si lo eliges, el tablero puede acotar el informe a un período.</small>
+                            <small class="form-hint">Permite que el tablero acote el informe a un período.</small>
                         </div>
-                        <div class="col-md-2">
-                            <label for="rp-limit" class="form-label" data-chart-uses="grouped">Máximo de grupos</label>
-                            <label for="rp-limit" class="form-label" data-chart-uses="list">Máximo de filas</label>
+                        <div class="col-md-2" data-chart-uses="grouped list">
+                            <label for="rp-limit" class="form-label" data-chart-uses="grouped">Límite de grupos</label>
+                            <label for="rp-limit" class="form-label" data-chart-uses="list">Límite de filas</label>
                             <input id="rp-limit" type="number" name="limit" class="form-control" min="1" max="{{ limits.rows }}" value="{{ form.limit }}">
-                            <small class="form-hint" data-chart-uses="grouped">El resto se junta en «Otros» (hasta {{ limits.groups }}).</small>
+                            <small class="form-hint" data-chart-uses="grouped">El excedente se agrupa en «Otros» (hasta {{ limits.groups }}).</small>
                         </div>
                     </div>
                 </div>
             </div>
         </form>
+
+        <script>
+            (function () {
+                var rows = document.getElementById('measure-rows');
+                var template = document.getElementById('measure-template');
+                var add = document.getElementById('measure-add');
+                var next = rows.querySelectorAll('[data-measure-row]').length;
+                function refresh() {
+                    var all = rows.querySelectorAll('[data-measure-row]');
+                    all.forEach(function (row) {
+                        var remove = row.querySelector('[data-measure-remove]');
+                        if (remove) { remove.style.display = all.length > 1 ? '' : 'none'; }
+                    });
+                    add.style.display = all.length >= parseInt(add.getAttribute('data-max'), 10) ? 'none' : '';
+                }
+                add.addEventListener('click', function () {
+                    var holder = document.createElement('div');
+                    holder.innerHTML = template.innerHTML.replace(/__i__/g, String(next++));
+                    rows.appendChild(holder.firstElementChild);
+                    refresh();
+                });
+                rows.addEventListener('click', function (event) {
+                    var button = event.target.closest('[data-measure-remove]');
+                    if (button) {
+                        button.closest('[data-measure-row]').remove();
+                        refresh();
+                    }
+                });
+                refresh();
+            })();
+        </script>
+
+        <script>
+            (function () {
+                var rows = document.getElementById('filter-rows');
+                var template = document.getElementById('filter-template');
+                var add = document.getElementById('filter-add');
+                var next = rows.querySelectorAll('[data-filter-row]').length;
+                function refresh() {
+                    var count = rows.querySelectorAll('[data-filter-row]').length;
+                    add.style.display = count >= parseInt(add.getAttribute('data-max'), 10) ? 'none' : '';
+                }
+                add.addEventListener('click', function () {
+                    var holder = document.createElement('div');
+                    holder.innerHTML = template.innerHTML.replace(/__i__/g, String(next++));
+                    rows.appendChild(holder.firstElementChild);
+                    refresh();
+                });
+                rows.addEventListener('click', function (event) {
+                    var button = event.target.closest('[data-filter-remove]');
+                    if (button) {
+                        button.closest('[data-filter-row]').remove();
+                        refresh();
+                    }
+                });
+                refresh();
+            })();
+        </script>
 
         <script>
             (function () {
@@ -239,7 +332,8 @@
                 function apply() {
                     var active = uses[select.value] || [];
                     document.querySelectorAll('[data-chart-uses]').forEach(function (el) {
-                        el.style.display = active.indexOf(el.getAttribute('data-chart-uses')) === -1 ? 'none' : '';
+                        var shown = el.getAttribute('data-chart-uses').split(' ').some(function (use) { return active.indexOf(use) !== -1; });
+                        el.style.display = shown ? '' : 'none';
                     });
                 }
                 select.addEventListener('change', apply);

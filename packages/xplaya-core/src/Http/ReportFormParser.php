@@ -25,9 +25,11 @@ use Xplaya\Core\Access\Query\MeasureFunction;
 final class ReportFormParser
 {
     /** How many measures, and how many general filters, the form offers. */
-    public const MEASURE_SLOTS = 3;
+    public const MEASURE_SLOTS = 8;
 
-    public const FILTER_SLOTS = 3;
+    public const FILTER_SLOTS = 10;
+
+    public const BLANK_MEASURE = ['function' => '', 'field' => '', 'alias' => '', 'format' => 'number', 'filterField' => '', 'filterValue' => '', 'totalField' => '', 'totalValue' => ''];
 
     /**
      * @param array<string, mixed> $form As posted: name, chart, format, measures[], groupBy, ...
@@ -37,6 +39,7 @@ final class ReportFormParser
         $chart = ChartType::tryFrom((string) ($form['chart'] ?? '')) ?? ChartType::Bar;
 
         $measures = [];
+        $formats = [];
         if ($chart->isAggregate()) {
             foreach (array_values((array) ($form['measures'] ?? [])) as $position => $slot) {
                 $slot = (array) $slot;
@@ -46,9 +49,11 @@ final class ReportFormParser
                 }
 
                 $alias = trim((string) ($slot['alias'] ?? ''));
+                $alias = $alias === '' ? 'medida' . ($position + 1) : $alias;
+                $formats[$alias] = (string) ($slot['format'] ?? 'number');
                 $field = trim((string) ($slot['field'] ?? ''));
                 $measures[] = new AggregateMeasure(
-                    $alias === '' ? 'medida' . ($position + 1) : $alias,
+                    $alias,
                     $function,
                     $field === '' ? null : $field,
                     self::filtersFrom([[$slot['filterField'] ?? '', $slot['filterValue'] ?? '']]),
@@ -76,7 +81,8 @@ final class ReportFormParser
             $filters,
             $chart->isAggregate() ? self::textOrNull($form['periodField'] ?? null) : null,
             self::intOr($form['limit'] ?? null, $chart === ChartType::List ? 10 : 12),
-            (string) ($form['format'] ?? 'number'),
+            'number',
+            $formats,
         );
     }
 
@@ -98,6 +104,7 @@ final class ReportFormParser
                 'function' => $measure->function->value,
                 'field' => (string) $measure->field,
                 'alias' => $measure->alias,
+                'format' => $definition->formatOf($measure->alias),
                 'filterField' => $filterField,
                 'filterValue' => $filterValue,
                 'totalField' => $totalField,
@@ -113,15 +120,12 @@ final class ReportFormParser
         return [
             'name' => $report->name ?? '',
             'chart' => $definition->chart->value ?? ChartType::Bar->value,
-            'format' => $definition->format ?? 'number',
-            'measures' => self::padded($measures, self::MEASURE_SLOTS, [
-                'function' => '', 'field' => '', 'alias' => '', 'filterField' => '', 'filterValue' => '', 'totalField' => '', 'totalValue' => '',
-            ]),
+            'measures' => self::atLeastOne($measures, self::BLANK_MEASURE, self::MEASURE_SLOTS),
             'groupBy' => (string) ($definition->groupBy ?? ''),
             'groupGranularity' => $definition?->groupGranularity?->value ?? '',
             'seriesBy' => (string) ($definition->seriesBy ?? ''),
             'seriesGranularity' => $definition?->seriesGranularity?->value ?? '',
-            'filters' => self::padded($filters, self::FILTER_SLOTS, ['field' => '', 'value' => '']),
+            'filters' => self::atLeastOne($filters, ['field' => '', 'value' => ''], self::FILTER_SLOTS),
             'periodField' => (string) ($definition->periodField ?? ''),
             'limit' => (string) ($definition->limit ?? 12),
         ];
@@ -136,20 +140,19 @@ final class ReportFormParser
      */
     public static function formFromPost(array $posted): array
     {
-        $blankMeasure = ['function' => '', 'field' => '', 'alias' => '', 'filterField' => '', 'filterValue' => '', 'totalField' => '', 'totalValue' => ''];
+        $blankMeasure = self::BLANK_MEASURE;
         $measures = array_map(static fn ($slot): array => [...$blankMeasure, ...array_map('strval', array_filter((array) $slot, 'is_scalar'))], array_values((array) ($posted['measures'] ?? [])));
         $filters = array_map(static fn ($slot): array => ['field' => (string) (((array) $slot)['field'] ?? ''), 'value' => (string) (((array) $slot)['value'] ?? '')], array_values((array) ($posted['filters'] ?? [])));
 
         return [
             'name' => (string) ($posted['name'] ?? ''),
             'chart' => (string) ($posted['chart'] ?? ChartType::Bar->value),
-            'format' => (string) ($posted['format'] ?? 'number'),
-            'measures' => self::padded($measures, self::MEASURE_SLOTS, $blankMeasure),
+            'measures' => self::atLeastOne($measures, $blankMeasure, self::MEASURE_SLOTS),
             'groupBy' => (string) ($posted['groupBy'] ?? ''),
             'groupGranularity' => (string) ($posted['groupGranularity'] ?? ''),
             'seriesBy' => (string) ($posted['seriesBy'] ?? ''),
             'seriesGranularity' => (string) ($posted['seriesGranularity'] ?? ''),
-            'filters' => self::padded($filters, self::FILTER_SLOTS, ['field' => '', 'value' => '']),
+            'filters' => self::atLeastOne($filters, ['field' => '', 'value' => ''], self::FILTER_SLOTS),
             'periodField' => (string) ($posted['periodField'] ?? ''),
             'limit' => (string) ($posted['limit'] ?? ''),
         ];
@@ -215,6 +218,26 @@ final class ReportFormParser
         }
 
         return DateGranularity::tryFrom((string) $posted);
+    }
+
+    /**
+     * @param list<array<string, string>> $rows
+     * @param array<string, string> $blank
+     * @return list<array<string, string>>
+     */
+    /**
+     * The rows the form shows: the ones there are, never fewer than one and never
+     * more than the form allows; the administrator adds the rest.
+     *
+     * @param list<array<string, string>> $rows
+     * @param array<string, string> $blank
+     * @return list<array<string, string>>
+     */
+    private static function atLeastOne(array $rows, array $blank, int $max): array
+    {
+        $rows = array_slice($rows, 0, $max);
+
+        return $rows === [] ? [$blank] : $rows;
     }
 
     /**

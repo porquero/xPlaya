@@ -7,6 +7,42 @@
 {% block content %}
     <p class="text-muted mb-4">Bienvenido{% if name %}, {{ name }}{% endif %}.</p>
 
+    {% if current %}
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+            <ul class="nav nav-tabs flex-grow-1 border-bottom-0">
+                {% for tab in tabs %}
+                    <li class="nav-item">
+                        <a class="nav-link {{ tab.id == current.id ? 'active' : '' }}" href="{{ path('xplaya_dashboard', { tablero: tab.id, periodo: period.value }) }}">{{ tab.name }}</a>
+                    </li>
+                {% endfor %}
+            </ul>
+            <form method="get" action="{{ path('xplaya_dashboard') }}" class="d-flex align-items-center gap-2">
+                <input type="hidden" name="tablero" value="{{ current.id }}">
+                <label for="dashboard-period" class="form-label mb-0 text-secondary">Período</label>
+                <select id="dashboard-period" name="periodo" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                    {% for option in periods %}
+                        <option value="{{ option.value }}" {% if option == period %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Aplicar</button></noscript>
+            </form>
+        </div>
+
+        {% if panels %}
+            <div class="row row-cards">
+                {% for panel in panels %}
+                    <div class="col-12 col-lg-{{ panel.width }}">
+                        {% include panel.template with { url: panel.url } only %}
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty">
+                <p class="empty-title">Este tablero todavía no tiene paneles</p>
+            </div>
+        {% endif %}
+    {% else %}
+
     <div class="row row-deck row-cards">
         <div class="col-sm-6 col-lg-4">
             <a href="{{ path('xplaya_entity_list', { type: 'Account' }) }}" class="card card-link">
@@ -42,4 +78,5 @@
             </a>
         </div>
     </div>
+    {% endif %}
 {% endblock %}

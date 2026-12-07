@@ -21,6 +21,11 @@ function seriesName(group) {
 }
 
 /** Short numbers for axes and tags: 1,2 M / 3,4 mil. Percent values are ratios (0.25 = 25 %). */
+/** The format of one measure: its own, or the report's general one. */
+function formatOf(result, alias) {
+    return (result.formats && result.formats[alias]) || result.format;
+}
+
 export function formatNumber(value, format, short) {
     if (value === null || value === undefined) {
         return '—';
@@ -57,7 +62,7 @@ function renderKpi(body, result) {
         const column = element('div', 'col');
         column.append(
             element('div', 'text-secondary small', alias),
-            element('div', 'h1 mb-0', formatNumber(result.totals[alias], result.format, false)),
+            element('div', 'h1 mb-0', formatNumber(result.totals[alias], formatOf(result, alias), false)),
         );
         row.append(column);
     });
@@ -102,6 +107,7 @@ function renderList(body, result) {
 export function seriesOf(result) {
     const categories = [];
     const bySeries = new Map();
+    const aliasOf = new Map();
     const several = result.measures.length > 1;
 
     result.groups.forEach(function (group) {
@@ -115,6 +121,7 @@ export function seriesOf(result) {
                 : (several ? seriesName(group) + ' · ' + alias : seriesName(group));
             if (!bySeries.has(name)) {
                 bySeries.set(name, new Map());
+                aliasOf.set(name, alias);
             }
             bySeries.get(name).set(category, group.values[alias]);
         });
@@ -123,7 +130,7 @@ export function seriesOf(result) {
     return {
         categories: categories,
         series: Array.from(bySeries, function ([name, values]) {
-            return { name: name, values: categories.map(function (category) { return values.has(category) ? values.get(category) : null; }) };
+            return { name: name, alias: aliasOf.get(name), values: categories.map(function (category) { return values.has(category) ? values.get(category) : null; }) };
         }),
     };
 }
@@ -140,8 +147,12 @@ function themeColors() {
 /** The ECharts option for an aggregate result. */
 export function buildOption(result, colors) {
     const { categories, series } = seriesOf(result);
-    const format = result.format;
+    const format = formatOf(result, result.measures[0]);
     const tooltipValue = function (value) { return formatNumber(value, format, false); };
+    const tooltipOf = function (alias) {
+        const own = formatOf(result, alias);
+        return { valueFormatter: function (value) { return formatNumber(value, own, false); } };
+    };
     const base = {
         color: PALETTE,
         textStyle: { color: colors.text },
@@ -203,7 +214,7 @@ export function buildOption(result, colors) {
             splitLine: { lineStyle: { color: colors.line } },
         },
         series: series.map(function (s) {
-            return Object.assign({ name: s.name, type: kind, data: s.values }, stacked ? { stack: 'total' } : {}, kind === 'line' ? { smooth: false, connectNulls: false } : {});
+            return Object.assign({ name: s.name, type: kind, data: s.values, tooltip: tooltipOf(s.alias) }, stacked ? { stack: 'total' } : {}, kind === 'line' ? { smooth: false, connectNulls: false } : {});
         }),
         legend: series.length > 1 ? base.legend : { show: false },
     });
@@ -223,9 +234,10 @@ function renderChart(body, result, card) {
 
     const holder = element('div');
     holder.style.height = '320px';
-    body.replaceChildren(holder);
+    body.textContent = 'Cargando gráfico…';
 
     return loadEcharts().then(function (echarts) {
+        body.replaceChildren(holder);
         const chart = echarts.init(holder);
         const draw = function () { chart.setOption(buildOption(result, themeColors()), true); };
         draw();
@@ -243,6 +255,10 @@ function render(card, result) {
         body.replaceChildren(element('div', 'text-secondary', 'El informe de este panel ya no existe.'));
         return Promise.resolve();
     }
+    const title = card.querySelector('.card-title');
+    if (title && !title.textContent && result.name) {
+        title.textContent = result.name;
+    }
     const data = result.result || result;
     if (data.chart === 'kpi') {
         renderKpi(body, data);
@@ -256,9 +272,8 @@ function render(card, result) {
 }
 
 function fail(card, message) {
-    const body = card.querySelector('.report-widget-body');
-    body.className = 'report-widget-body text-danger';
-    body.textContent = message;
+    // The body may have been replaced by a chart that never drew: rebuild it.
+    card.querySelector('.card-body').replaceChildren(element('div', 'report-widget-body text-danger', message));
 }
 
 function load(card) {

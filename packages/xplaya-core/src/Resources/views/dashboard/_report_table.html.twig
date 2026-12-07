@@ -56,7 +56,7 @@
                 {% for alias in result.measures %}
                     <div class="col">
                         <div class="text-secondary small">{{ alias }}</div>
-                        <div class="h1 mb-0">{{ report.number(result.totals[alias], result.format) }}</div>
+                        <div class="h1 mb-0">{{ report.number(result.totals[alias], (result.formats[alias] ?? result.format)) }}</div>
                     </div>
                 {% endfor %}
             </div>
@@ -87,7 +87,7 @@
                                 <td>{% if group.series == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.seriesLabel ?? group.series }}{% endif %}</td>
                             {% endif %}
                             {% for alias in result.measures %}
-                                <td class="text-end">{{ report.number(group.values[alias], result.format) }}</td>
+                                <td class="text-end">{{ report.number(group.values[alias], (result.formats[alias] ?? result.format)) }}</td>
                             {% endfor %}
                         </tr>
                     {% else %}
@@ -99,7 +99,7 @@
                         <th>Total</th>
                         {% if hasSeries %}<th></th>{% endif %}
                         {% for alias in result.measures %}
-                            <th class="text-end">{{ report.number(result.totals[alias], result.format) }}</th>
+                            <th class="text-end">{{ report.number(result.totals[alias], (result.formats[alias] ?? result.format)) }}</th>
                         {% endfor %}
                     </tr>
                 </tfoot>
