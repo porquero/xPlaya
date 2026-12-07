@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Dashboard;
+
+use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Query\AggregateRow;
+use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\UserContext;
+
+/**
+ * Runs a report for an actor and returns plain data a template or a JSON
+ * endpoint can use. Everything is read through DataAccess with the actor's own
+ * permissions, so two people running the same report see their own numbers.
+ */
+final class ReportRunner
+{
+    public function __construct(
+        private readonly DataAccessInterface $dataAccess,
+        private readonly EntityMetaProviderInterface $entities,
+    ) {
+    }
+
+    /**
+     * @return array<string, mixed> `chart`, `format` and, for a chart, `measures` (aliases),
+     *         `groups` (group, series, isOthers, values) and `totals`; for a list, `columns`,
+     *         `rows` and `total`. A list ignores the period: the record query has no date range.
+     * @throws \Xplaya\Core\Access\Exception\AccessException When the actor may not read what the report uses.
+     */
+    public function run(Report $report, UserContext $actor, ?string $periodFrom = null, ?string $periodTo = null): array
+    {
+        $definition = $report->definition;
+
+        if ($definition->chart === ChartType::List) {
+            return $this->runList($report, $actor);
+        }
+
+        $result = $this->dataAccess->aggregate($report->entityName, $definition->toAggregateCriteria($periodFrom, $periodTo), $actor);
+
+        return [
+            'chart' => $definition->chart->value,
+            'format' => $definition->format,
+            'measures' => array_map(static fn ($m): string => $m->alias, $definition->measures),
+            'groups' => array_map(static fn (AggregateRow $row): array => [
+                'group' => $row->group,
+                'series' => $row->series,
+                'isOthers' => $row->isOthers,
+                'values' => $row->values,
+            ], $result->rows),
+            'totals' => $result->totals,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function runList(Report $report, UserContext $actor): array
+    {
+        $definition = $report->definition;
+        $meta = $this->entities->get($report->entityName);
+        $result = $this->dataAccess->list($report->entityName, new QueryCriteria(filters: $definition->filters, limit: max(1, $definition->limit)), $actor);
+
+        $columns = [];
+        foreach ($meta->layout->listFields as $name) {
+            if ($result->rows === [] || array_key_exists($name, $result->rows[0])) {
+                $columns[] = $name;
+            }
+        }
+
+        return [
+            'chart' => ChartType::List->value,
+            'format' => $definition->format,
+            'columns' => $columns,
+            'rows' => $result->rows,
+            'total' => $result->total,
+        ];
+    }
+}

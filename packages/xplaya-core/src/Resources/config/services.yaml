@@ -423,6 +423,38 @@ services:
     Xplaya\Core\Http\Controller\PrintTemplatePreviewController: ~
     Xplaya\Core\Http\Controller\EntityPrintController: ~
 
+    # Informes y tableros: un informe es una definicion guardada; un tablero
+    # agrupa paneles de cualquier PanelKind (hoy solo "report"). Un tipo de
+    # panel nuevo se agrega registrando otra clase PanelKind: autoconfigure la
+    # etiqueta y el registro la recibe sin tocar nada mas.
+    Xplaya\Core\Infrastructure\Persistence\PdoReportGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ReportGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoReportGateway
+    Xplaya\Core\Infrastructure\Persistence\PdoDashboardGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\DashboardGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoDashboardGateway
+    Xplaya\Core\Access\Dashboard\ReportRunner: ~
+    Xplaya\Core\Access\Dashboard\ReportPanelKind: ~
+    Xplaya\Core\Access\Dashboard\PanelKindRegistry:
+        arguments:
+            $kinds: !tagged_iterator xplaya.panel_kind
+    Xplaya\Core\Admin\ReportAdministrator: ~
+    Xplaya\Core\Admin\DashboardAdministrator: ~
+    Xplaya\Core\Http\Controller\ReportListPageController: ~
+    Xplaya\Core\Http\Controller\ReportFormPageController: ~
+    Xplaya\Core\Http\Controller\ReportDeleteController: ~
+    Xplaya\Core\Http\Controller\ReportPreviewController: ~
+    Xplaya\Core\Http\Controller\DashboardListPageController: ~
+    Xplaya\Core\Http\Controller\DashboardFormPageController: ~
+    Xplaya\Core\Http\Controller\DashboardDeleteController: ~
+    Xplaya\Core\Http\Controller\DashboardPanelAddController: ~
+    Xplaya\Core\Http\Controller\DashboardPanelDeleteController: ~
+    Xplaya\Core\Http\Controller\DashboardPanelMoveController: ~
+
     # Ayuda contextual: guias breves por pantalla en un panel lateral. El
     # contenido vive en xplaya_help; la libreria YAML queda en Infrastructure.
     Xplaya\Core\Infrastructure\Persistence\PdoHelpGateway:

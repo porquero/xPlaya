@@ -145,6 +145,18 @@ services:
     test.xplaya.record_printer:
         alias: Xplaya\Core\Access\Print\RecordPrinter
         public: true
+    test.xplaya.report_administrator:
+        alias: Xplaya\Core\Admin\ReportAdministrator
+        public: true
+    test.xplaya.dashboard_administrator:
+        alias: Xplaya\Core\Admin\DashboardAdministrator
+        public: true
+    test.xplaya.report_runner:
+        alias: Xplaya\Core\Access\Dashboard\ReportRunner
+        public: true
+    test.xplaya.panel_kind_registry:
+        alias: Xplaya\Core\Access\Dashboard\PanelKindRegistry
+        public: true
     test.xplaya.print_template_renderer:
         alias: Xplaya\Core\Access\Contract\PrintTemplateRendererInterface
         public: true

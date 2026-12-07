@@ -1,0 +1,70 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Informes · Administración — xPlaya{% endblock %}
+
+{% block page_title %}Informes{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_report_new') }}" class="btn btn-primary">
+        <i class="ti ti-plus"></i>
+        Nuevo informe
+    </a>
+{% endblock %}
+
+{% block toolbar_search %}
+    {% include '@XplayaCore/_table_filter.html.twig' with { target: '#reports-table', placeholder: 'Filtrar informes…' } only %}
+{% endblock %}
+
+{% block content %}
+    <div class="alert alert-info" role="alert">
+        <div>
+            Un informe cuenta, suma o promedia los registros de una entidad y los muestra como contador, gráfico o
+            listado. Cada persona ve solo lo que sus permisos le dejan leer. Para mostrarlos en el inicio, agrégalos
+            como panel en un <a href="{{ path('xplaya_admin_dashboards') }}">tablero</a>.
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table" id="reports-table">
+                <thead>
+                    <tr>
+                        <th>Informe</th>
+                        <th>Entidad</th>
+                        <th>Gráfico</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for report in reports %}
+                        <tr>
+                            <td><a href="{{ path('xplaya_admin_report_edit', { id: report.id }) }}"><strong>{{ report.name }}</strong></a></td>
+                            <td>{{ label(report.entityName) }} <code>{{ report.entityName }}</code></td>
+                            <td>{{ {
+                                kpi: 'Contador', bar: 'Barras', stackedBar: 'Barras apiladas', line: 'Líneas',
+                                pie: 'Torta', radar: 'Radar', list: 'Listado'
+                            }[report.definition.chart.value] }}</td>
+                            <td class="text-end">
+                                <a href="{{ path('xplaya_admin_report_edit', { id: report.id }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
+                                <form method="post" action="{{ path('xplaya_admin_report_delete', { id: report.id }) }}" class="d-inline"
+                                      onsubmit="return confirm('¿Borrar el informe «{{ report.name|e('js') }}»? Los paneles que lo muestran quedarán vacíos.');">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_report_delete') }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty">
+                                    <p class="empty-title">Todavía no hay informes</p>
+                                    <p class="empty-subtitle text-secondary">Crea el primero: eliges la entidad y qué quieres medir.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

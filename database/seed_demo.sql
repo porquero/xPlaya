@@ -413,3 +413,11 @@ INSERT INTO xplaya_menu_item
     (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
 VALUES
     ('menu-admin-help', 'menu-admin', 'route', NULL, 'xplaya_admin_help', 'xplaya_admin_help', 'Admin.help', 'Ayuda', 'help-circle', 1, 1, 9);
+
+-- Informes y tableros: solo un administrador los crea. active_route_prefix
+-- cubre todas sus rutas.
+INSERT INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
+VALUES
+    ('menu-admin-reports', 'menu-admin', 'route', NULL, 'xplaya_admin_reports', 'xplaya_admin_report', 'Admin.reports', 'Informes', 'chart-bar', 1, 1, 10),
+    ('menu-admin-dashboards', 'menu-admin', 'route', NULL, 'xplaya_admin_dashboards', 'xplaya_admin_dashboard', 'Admin.dashboards', 'Tableros', 'layout-dashboard', 1, 1, 11);

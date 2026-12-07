@@ -234,6 +234,34 @@ igual. Cubierto en `DataAccessTest`.
   propio de la medida, mes con serie en orden, periodo inclusivo, "Otros" y
   criterios mal formados).
 
+## Fase 2 implementada: informes, tableros y paneles
+
+- **Modelo** (`Access/Dashboard/`): `Report` (nombre, entidad y una
+  `ReportDefinition` guardada como JSON: gráfico, medidas, agrupación y serie con
+  granularidad, filtros, campo de período, límite y formato), `Dashboard`
+  (nombre, orden y roles que lo ven; sin roles lo ven solo los administradores) y
+  `DashboardPanel` (tablero, tipo, `config`, orden y ancho 1 a 12).
+- **Paneles extensibles:** `PanelKind` (tipo, etiqueta, validación de su
+  `config`, resolución para un actor y plantilla) y `PanelKindRegistry`, que
+  reúne los servicios con la etiqueta `xplaya.panel_kind` (autoconfigurada).
+  Hoy existe `ReportPanelKind` (`reportId`, `drillDown`); un panel futuro (acciones
+  rápidas, listas del escritorio operativo) es una clase nueva, sin tocar el resto.
+- **Ejecución:** `ReportRunner` corre la definición con el actor que mira, así que
+  cada persona ve solo lo que sus permisos le dejan leer. El listado usa `list()`
+  y no aplica período.
+- **Administración** (solo `ROLE_ADMIN`): rutas `/admin/reports` y
+  `/admin/dashboards`. Un informe nuevo
+  empieza eligiendo la entidad; el formulario se adapta al tipo de gráfico y
+  descarta en silencio lo que ese gráfico no usa. Los problemas se muestran todos
+  juntos y el formulario conserva lo escrito. "Vista previa" ejecuta la definición
+  sin guardarla, en otra pestaña.
+- **Vista previa en esta fase:** una tabla de datos. El dibujo con ECharts llega
+  en la fase 3 sobre los mismos datos (`dashboard/_panel_report.html.twig`).
+- **Esquema:** migración `database/migraciones/105-informes-y-graficos.sql` y
+  `database/schema.sql` (informes, tableros, roles de tablero, paneles).
+- **Pruebas:** `ReportingConfigTest` (14, con base) y `ReportFormParserTest` (5,
+  PHP puro). Sin cambios de comportamiento en el resto del motor.
+
 ## Fases
 
 Cada fase se prueba y se confirma antes de la siguiente.

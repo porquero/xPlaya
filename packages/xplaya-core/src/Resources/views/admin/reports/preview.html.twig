@@ -1,0 +1,27 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Vista previa · Informes — xPlaya{% endblock %}
+
+{% block page_title %}Vista previa: {{ name }}{% endblock %}
+
+{% block content %}
+    <p class="text-secondary">
+        Así ve este informe una persona con tus mismos permisos, sobre los datos de {{ label(entityName) }}.
+        No se guardó nada. Cierra esta pestaña para volver al formulario.
+    </p>
+
+    {% if issues %}
+        <div class="alert alert-danger" role="alert">
+            <strong>El informe todavía no puede ejecutarse:</strong>
+            <ul class="mb-0">
+                {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% elseif error %}
+        <div class="alert alert-warning" role="alert">{{ error }}</div>
+    {% else %}
+        {% include '@XplayaCore/dashboard/_panel_report.html.twig' with { panel: panel } only %}
+    {% endif %}
+{% endblock %}

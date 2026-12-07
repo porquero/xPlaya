@@ -8,6 +8,7 @@ use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Xplaya\Core\Access\Dashboard\PanelKind;
 use Xplaya\Core\Schema\EntityDefinition;
 use Xplaya\Core\Schema\EntityRegistry;
 
@@ -29,6 +30,10 @@ final class XplayaCoreExtension extends Extension
         // core file is edited, no tag is written by hand.
         $container->registerForAutoconfiguration(EntityDefinition::class)
             ->addTag('xplaya.entity');
+
+        // Same idea for the kinds of dashboard panel: one class, no tag by hand.
+        $container->registerForAutoconfiguration(PanelKind::class)
+            ->addTag('xplaya.panel_kind');
     }
 
     public function getAlias(): string

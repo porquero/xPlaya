@@ -1,0 +1,145 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ existing ? 'Editar tablero' : 'Nuevo tablero' }} · Tableros — xPlaya{% endblock %}
+
+{% block page_title %}{{ existing ? 'Editar tablero' : 'Nuevo tablero' }}{% endblock %}
+
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions_left %}
+    <a href="{{ path('xplaya_admin_dashboards') }}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left"></i>
+        Volver
+    </a>
+{% endblock %}
+
+{% block page_actions %}
+    <button type="submit" form="dashboard-form" class="btn btn-primary">Guardar</button>
+{% endblock %}
+
+{% block content %}
+    {% if issues %}
+        <div class="alert alert-danger" role="alert">
+            <strong>El tablero no se guardó:</strong>
+            <ul class="mb-0">
+                {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <form id="dashboard-form" method="post" action="{{ existing ? path('xplaya_admin_dashboard_edit', { id: existing.id }) : path('xplaya_admin_dashboard_new') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_dashboard_form') }}">
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="db-name" class="form-label required">Nombre</label>
+                        <input id="db-name" type="text" name="name" class="form-control" maxlength="150" value="{{ form.name }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Quién lo ve</label>
+                        {% for role in roles %}
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="roleIds[]" value="{{ role.id }}" {% if role.id in form.roleIds %}checked{% endif %}>
+                                <span class="form-check-label">{{ role.name }}</span>
+                            </label>
+                        {% else %}
+                            <div class="text-secondary">Todavía no hay roles.</div>
+                        {% endfor %}
+                        <small class="form-hint">Sin ninguno marcado, solo lo ven los administradores.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    {% if existing %}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Paneles</h3></div>
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead>
+                        <tr>
+                            <th>Panel</th>
+                            <th>Tipo</th>
+                            <th>Ancho (de {{ maxWidth }})</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in panels %}
+                            <tr>
+                                <td>{{ item.title }}</td>
+                                <td>{{ item.kindLabel }}</td>
+                                <td>{{ item.panel.width }}</td>
+                                <td class="text-end">
+                                    <form method="post" action="{{ path('xplaya_admin_dashboard_panel_move', { panelId: item.panel.id }) }}" class="d-inline">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_dashboard_panel_move') }}">
+                                        <button type="submit" name="direction" value="up" class="btn btn-outline-secondary btn-sm" title="Subir" {% if loop.first %}disabled{% endif %}><i class="ti ti-arrow-up"></i></button>
+                                        <button type="submit" name="direction" value="down" class="btn btn-outline-secondary btn-sm" title="Bajar" {% if loop.last %}disabled{% endif %}><i class="ti ti-arrow-down"></i></button>
+                                    </form>
+                                    <form method="post" action="{{ path('xplaya_admin_dashboard_panel_delete', { panelId: item.panel.id }) }}" class="d-inline"
+                                          onsubmit="return confirm('¿Quitar este panel del tablero?');">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_dashboard_panel_delete') }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-secondary">Este tablero todavía no tiene paneles.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">Agregar un panel</h3></div>
+            <div class="card-body">
+                {% if reports %}
+                    <form method="post" action="{{ path('xplaya_admin_dashboard_panel_add', { id: existing.id }) }}" class="row g-3 align-items-end">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_dashboard_panel_add') }}">
+                        <div class="col-md-3">
+                            <label class="form-label">Tipo de panel</label>
+                            <select name="kind" class="form-select">
+                                {% for kind in kinds %}
+                                    <option value="{{ kind.kind }}">{{ kind.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Informe</label>
+                            <select name="reportId" class="form-select" required>
+                                {% for report in reports %}
+                                    <option value="{{ report.id }}">{{ report.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Ancho (de {{ maxWidth }})</label>
+                            <input type="number" name="width" class="form-control" min="{{ minWidth }}" max="{{ maxWidth }}" value="6">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="drillDown" value="1">
+                                <span class="form-check-label">Permitir ver el detalle</span>
+                            </label>
+                        </div>
+                        <div class="col-md-1">
+                            <button type="submit" class="btn btn-primary w-100">Agregar</button>
+                        </div>
+                    </form>
+                {% else %}
+                    <div class="text-secondary">
+                        Primero crea un <a href="{{ path('xplaya_admin_report_new') }}">informe</a> para poder mostrarlo aquí.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <div class="text-secondary">Guarda el tablero para poder agregarle paneles.</div>
+    {% endif %}
+{% endblock %}

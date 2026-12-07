@@ -1300,6 +1300,75 @@ CREATE TABLE xplaya_print_template (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- Informes y tableros. Un informe es una definicion (entidad, tipo de grafico,
+-- medidas, agrupacion, filtros) guardada como JSON porque siempre se lee y se
+-- escribe entera. Un tablero es una pestana del inicio, asignada a roles, que
+-- agrupa paneles; un panel tiene un "kind" (hoy solo "report") y una
+-- configuracion JSON propia de ese tipo, asi que el mismo contenedor sirve a
+-- otros tipos de panel. "report_placement" guarda donde se muestra un informe
+-- fuera de un tablero (sobre un detalle o sobre un listado). Solo los edita un
+-- administrador; no son entidades del motor (sin ACL por fila). Sin FK (regla 8).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_report (
+    id          VARCHAR(24)  NOT NULL,
+    name        VARCHAR(150) NOT NULL,
+    entity_name VARCHAR(100) NOT NULL,
+    definition  MEDIUMTEXT   NOT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted     TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_report_entity (entity_name, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_dashboard (
+    id          VARCHAR(24)  NOT NULL,
+    name        VARCHAR(150) NOT NULL,
+    sort_order  INT          NOT NULL DEFAULT 0,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted     TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_dashboard_order (deleted, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_dashboard_role (
+    dashboard_id VARCHAR(24) NOT NULL,
+    role_id      VARCHAR(24) NOT NULL,
+    deleted      TINYINT(1)  NOT NULL DEFAULT 0,
+    PRIMARY KEY (dashboard_id, role_id),
+    KEY idx_dashboard_role_role (role_id, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_dashboard_panel (
+    id           VARCHAR(24)  NOT NULL,
+    dashboard_id VARCHAR(24)  NOT NULL,
+    kind         VARCHAR(30)  NOT NULL,
+    config       MEDIUMTEXT   NOT NULL,
+    sort_order   INT          NOT NULL DEFAULT 0,
+    width        INT          NOT NULL DEFAULT 6,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted      TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_dashboard_panel_dashboard (dashboard_id, deleted, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_report_placement (
+    id          VARCHAR(24)  NOT NULL,
+    report_id   VARCHAR(24)  NOT NULL,
+    destination VARCHAR(20)  NOT NULL,
+    entity_name VARCHAR(100) NOT NULL,
+    sort_order  INT          NOT NULL DEFAULT 0,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted     TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_report_placement_lookup (entity_name, destination, deleted, sort_order),
+    KEY idx_report_placement_report (report_id, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- Ayuda contextual: guias breves por pantalla que el usuario abre en un panel
 -- lateral. Una fila por ayuda; "help_key" es su identidad (slug, unica). Los
 -- pasos y los roles viajan como JSON porque siempre se leen y escriben enteros.

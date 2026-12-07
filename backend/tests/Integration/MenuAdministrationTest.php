@@ -83,7 +83,7 @@ final class MenuAdministrationTest extends KernelTestCase
 
         $admin = $tree[4];
         self::assertSame(
-            ['Entidades', 'Roles', 'Etiquetas', 'Menú', 'Permisos', 'Configuración general', 'Setup IA', 'Reglas automáticas', 'Plantillas de impresión', 'Ayuda'],
+            ['Entidades', 'Roles', 'Etiquetas', 'Menú', 'Permisos', 'Configuración general', 'Setup IA', 'Reglas automáticas', 'Plantillas de impresión', 'Ayuda', 'Informes', 'Tableros'],
             array_column($admin['children'], 'labelDefault'),
         );
     }
@@ -118,7 +118,7 @@ final class MenuAdministrationTest extends KernelTestCase
         // reorder(null, ...) solo toco parent_id IS NULL.
         $admin = $tree[4];
         self::assertSame(
-            ['Entidades', 'Roles', 'Etiquetas', 'Menú', 'Permisos', 'Configuración general', 'Setup IA', 'Reglas automáticas', 'Plantillas de impresión', 'Ayuda'],
+            ['Entidades', 'Roles', 'Etiquetas', 'Menú', 'Permisos', 'Configuración general', 'Setup IA', 'Reglas automáticas', 'Plantillas de impresión', 'Ayuda', 'Informes', 'Tableros'],
             array_column($admin['children'], 'labelDefault'),
         );
     }
@@ -135,7 +135,7 @@ final class MenuAdministrationTest extends KernelTestCase
 
         $admin = $tree[4];
         self::assertSame(
-            ['Etiquetas', 'Menú', 'Entidades', 'Roles', 'Permisos', 'Configuración general', 'Setup IA', 'Reglas automáticas', 'Plantillas de impresión', 'Ayuda'],
+            ['Etiquetas', 'Menú', 'Entidades', 'Roles', 'Permisos', 'Configuración general', 'Setup IA', 'Reglas automáticas', 'Plantillas de impresión', 'Ayuda', 'Informes', 'Tableros'],
             array_column($admin['children'], 'labelDefault'),
         );
     }
@@ -265,12 +265,12 @@ final class MenuAdministrationTest extends KernelTestCase
 
         $moved = $this->menu->findById('menu-task');
         self::assertSame('menu-admin', $moved['parentId']);
-        self::assertSame(10, $moved['sortOrder']);
+        self::assertSame(12, $moved['sortOrder']);
 
         $tree = $this->menu->findTree(includeHidden: true);
         $admin = array_values(array_filter($tree, static fn (array $row): bool => $row['id'] === 'menu-admin'))[0];
         self::assertSame(
-            ['Entidades', 'Roles', 'Etiquetas', 'Menú', 'Permisos', 'Configuración general', 'Setup IA', 'Reglas automáticas', 'Plantillas de impresión', 'Ayuda', 'Tareas'],
+            ['Entidades', 'Roles', 'Etiquetas', 'Menú', 'Permisos', 'Configuración general', 'Setup IA', 'Reglas automáticas', 'Plantillas de impresión', 'Ayuda', 'Informes', 'Tableros', 'Tareas'],
             array_column($admin['children'], 'labelDefault'),
         );
 

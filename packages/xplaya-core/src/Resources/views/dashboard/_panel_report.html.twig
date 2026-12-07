@@ -1,0 +1,109 @@
+{#
+   Un informe como datos: contador, tabla de grupos o listado. Recibe `panel` con
+   `name` y `result` (lo que devuelve el ejecutor de informes). Es la salida de
+   texto de un informe; el dibujo del grafico se agrega encima de estos mismos datos.
+#}
+{% macro number(value, format) %}
+    {%- if value is null -%}
+        —
+    {%- elseif format == 'percent' -%}
+        {{ (value * 100)|number_format(1, ',', '.') }} %
+    {%- elseif format == 'currency' -%}
+        $ {{ value|number_format(0, ',', '.') }}
+    {%- else -%}
+        {{ value == value|round ? value|number_format(0, ',', '.') : value|number_format(2, ',', '.') }}
+    {%- endif -%}
+{% endmacro %}
+
+{% import _self as report %}
+
+{% set result = panel.result %}
+
+<div class="card h-100">
+    <div class="card-header">
+        <h3 class="card-title">{{ panel.name }}</h3>
+    </div>
+
+    {% if result.chart == 'list' %}
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-sm">
+                <thead>
+                    <tr>
+                        {% for column in result.columns %}
+                            <th>{{ column }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in result.rows %}
+                        <tr>
+                            {% for column in result.columns %}
+                                <td>{{ row[column] is defined ? row[column] : '' }}</td>
+                            {% endfor %}
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="{{ result.columns|length ?: 1 }}" class="text-secondary">Sin registros.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if result.total > result.rows|length %}
+            <div class="card-footer text-secondary small">Mostrando {{ result.rows|length }} de {{ result.total }}.</div>
+        {% endif %}
+    {% elseif result.chart == 'kpi' %}
+        <div class="card-body">
+            <div class="row g-3">
+                {% for alias in result.measures %}
+                    <div class="col">
+                        <div class="text-secondary small">{{ alias }}</div>
+                        <div class="h1 mb-0">{{ report.number(result.totals[alias], result.format) }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% else %}
+        {% set hasSeries = false %}
+        {% for group in result.groups %}
+            {% if group.series is not null %}{% set hasSeries = true %}{% endif %}
+        {% endfor %}
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-sm">
+                <thead>
+                    <tr>
+                        <th>Grupo</th>
+                        {% if hasSeries %}<th>Serie</th>{% endif %}
+                        {% for alias in result.measures %}
+                            <th class="text-end">{{ alias }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for group in result.groups %}
+                        <tr>
+                            <td>
+                                {% if group.isOthers %}<em>Otros</em>{% elseif group.group == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.group }}{% endif %}
+                            </td>
+                            {% if hasSeries %}
+                                <td>{% if group.series == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.series }}{% endif %}</td>
+                            {% endif %}
+                            {% for alias in result.measures %}
+                                <td class="text-end">{{ report.number(group.values[alias], result.format) }}</td>
+                            {% endfor %}
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="{{ result.measures|length + (hasSeries ? 2 : 1) }}" class="text-secondary">Sin datos.</td></tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th>Total</th>
+                        {% if hasSeries %}<th></th>{% endif %}
+                        {% for alias in result.measures %}
+                            <th class="text-end">{{ report.number(result.totals[alias], result.format) }}</th>
+                        {% endfor %}
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    {% endif %}
+</div>

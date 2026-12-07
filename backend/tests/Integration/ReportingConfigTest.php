@@ -1,0 +1,355 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Tests\Integration;
+
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Dashboard\ChartType;
+use Xplaya\Core\Access\Dashboard\InvalidReportingConfigException;
+use Xplaya\Core\Access\Dashboard\PanelKindRegistry;
+use Xplaya\Core\Access\Dashboard\PanelRequest;
+use Xplaya\Core\Access\Dashboard\ReportDefinition;
+use Xplaya\Core\Access\Dashboard\ReportPanelKind;
+use Xplaya\Core\Access\Dashboard\ReportRunner;
+use Xplaya\Core\Access\Permission\UserType;
+use Xplaya\Core\Access\Query\AggregateMeasure;
+use Xplaya\Core\Access\Query\DateGranularity;
+use Xplaya\Core\Access\Query\MeasureFunction;
+use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Admin\DashboardAdministrator;
+use Xplaya\Core\Admin\ReportAdministrator;
+
+/**
+ * Reports, dashboards and panels end to end against a real database: what is
+ * saved, what is refused and why, and that a panel resolves its report for
+ * the person looking at it. Reports run over the seeded Account entity.
+ */
+final class ReportingConfigTest extends KernelTestCase
+{
+    private Connection $connection;
+    private ReportAdministrator $reports;
+    private DashboardAdministrator $dashboards;
+    private ReportRunner $runner;
+    private PanelKindRegistry $kinds;
+    private UserContext $camila;
+    private UserContext $matias;
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+
+        $this->connection = $container->get('test.xplaya.connection');
+        $this->reports = $container->get('test.xplaya.report_administrator');
+        $this->dashboards = $container->get('test.xplaya.dashboard_administrator');
+        $this->runner = $container->get('test.xplaya.report_runner');
+        $this->kinds = $container->get('test.xplaya.panel_kind_registry');
+
+        $this->reloadFixtures();
+
+        $this->camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $this->matias = new UserContext('user-matias', ['role-sales-rep'], ['team-sales'], UserType::Regular);
+    }
+
+    private function reloadFixtures(): void
+    {
+        $database = dirname(__DIR__, 3) . '/database';
+
+        foreach (['schema.sql', 'seed_demo.sql'] as $file) {
+            $sql = file_get_contents($database . '/' . $file);
+            self::assertIsString($sql, "cannot read {$file}");
+
+            if ($file === 'schema.sql') {
+                foreach ($this->connection->fetchFirstColumn('SHOW TABLES') as $table) {
+                    $this->connection->executeStatement("DROP TABLE IF EXISTS `{$table}`");
+                }
+            }
+
+            $sql = preg_replace('/--.*$/m', '', $sql) ?? '';
+            foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+                $this->connection->executeStatement($statement);
+            }
+        }
+    }
+
+    private function byIndustry(): ReportDefinition
+    {
+        return new ReportDefinition(
+            ChartType::Bar,
+            [new AggregateMeasure('n', MeasureFunction::Count)],
+            groupBy: 'industry',
+        );
+    }
+
+    /** @return list<string> */
+    private function issuesOf(callable $save): array
+    {
+        try {
+            $save();
+        } catch (InvalidReportingConfigException $e) {
+            return $e->issues;
+        }
+
+        self::fail('Expected the configuration to be refused.');
+    }
+
+    public function test_a_report_is_saved_and_read_back_with_its_whole_definition(): void
+    {
+        $definition = new ReportDefinition(
+            ChartType::Line,
+            [
+                new AggregateMeasure('total', MeasureFunction::Sum, 'creditLimit'),
+                new AggregateMeasure('retail', MeasureFunction::Ratio, filters: ['industry' => ['Retail', 'Banca']], denominatorFilters: ['name' => 'x']),
+            ],
+            groupBy: 'createdAt',
+            groupGranularity: DateGranularity::Month,
+            seriesBy: 'industry',
+            filters: ['industry' => 'Retail'],
+            periodField: 'createdAt',
+            limit: 20,
+            format: 'currency',
+        );
+
+        $id = $this->reports->create('  Ventas por mes ', 'Account', $definition);
+        $found = $this->reports->find($id);
+
+        self::assertSame('Ventas por mes', $found->name);
+        self::assertSame('Account', $found->entityName);
+        self::assertEquals($definition, $found->definition);
+        self::assertCount(1, $this->reports->all());
+    }
+
+    public function test_a_report_runs_for_the_person_looking_at_it(): void
+    {
+        $id = $this->reports->create('Cuentas por rubro', 'Account', $this->byIndustry());
+        $report = $this->reports->find($id);
+
+        $result = $this->runner->run($report, $this->camila);
+
+        self::assertSame('bar', $result['chart']);
+        self::assertSame(['n'], $result['measures']);
+        self::assertSame(2.0, $result['totals']['n']);
+        self::assertSame(['Construction', 'Retail'], array_column($result['groups'], 'group'), 'ties keep the group order');
+    }
+
+    public function test_a_list_report_returns_records_the_viewer_can_read(): void
+    {
+        $id = $this->reports->create('Cuentas', 'Account', new ReportDefinition(ChartType::List, filters: ['industry' => 'Retail'], limit: 10));
+
+        $result = $this->runner->run($this->reports->find($id), $this->camila);
+
+        self::assertSame('list', $result['chart']);
+        self::assertSame(1, $result['total']);
+        self::assertSame('Ferreteria El Pilar Ltda.', $result['rows'][0]['name']);
+        self::assertContains('name', $result['columns']);
+    }
+
+    public function test_a_report_is_refused_when_it_cannot_work(): void
+    {
+        $measure = [new AggregateMeasure('n', MeasureFunction::Count)];
+
+        $cases = [
+            'sin medidas' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Bar, [], groupBy: 'industry')), 'Medidas'],
+            'barras sin grupo' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Bar, $measure)), 'Agrupar por'],
+            'contador agrupado' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Kpi, $measure, groupBy: 'industry')), 'contador'],
+            'suma sobre texto' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Kpi, [new AggregateMeasure('s', MeasureFunction::Sum, 'name')])), 'numérico'],
+            'suma sin campo' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Kpi, [new AggregateMeasure('s', MeasureFunction::Sum)])), 'numérico'],
+            'fecha sin granularidad' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Bar, $measure, groupBy: 'createdAt')), 'fecha'],
+            'granularidad sin fecha' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Bar, $measure, groupBy: 'industry', groupGranularity: DateGranularity::Month)), 'granularidad'],
+            'apiladas sin serie' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::StackedBar, $measure, groupBy: 'industry')), 'apiladas'],
+            'torta con dos medidas' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Pie, [...$measure, new AggregateMeasure('m', MeasureFunction::Count)], groupBy: 'industry')), 'torta'],
+            'campo que no existe' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Bar, $measure, groupBy: 'noExiste')), 'noExiste'],
+            'filtro por campo que no existe' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Kpi, $measure, filters: ['noExiste' => 1])), 'noExiste'],
+            'periodo sobre un campo que no es fecha' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Kpi, $measure, periodField: 'name')), 'fecha'],
+            'nombre de medida invalido' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Kpi, [new AggregateMeasure('1 mal', MeasureFunction::Count)])), 'nombre'],
+            'medida repetida' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Bar, [...$measure, ...$measure], groupBy: 'industry')), 'repetido'],
+            'tope fuera de rango' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Bar, $measure, groupBy: 'industry', limit: 500)), 'grupos'],
+            'listado con medidas' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::List, $measure)), 'listado'],
+            'formato desconocido' => [fn () => $this->reports->create('A', 'Account', new ReportDefinition(ChartType::Kpi, $measure, format: 'euros')), 'Formato'],
+            'entidad que no existe' => [fn () => $this->reports->create('A', 'Nada', new ReportDefinition(ChartType::Kpi, $measure)), 'Entidad'],
+            'sin nombre' => [fn () => $this->reports->create('  ', 'Account', new ReportDefinition(ChartType::Kpi, $measure)), 'Nombre'],
+        ];
+
+        foreach ($cases as $label => [$save, $mention]) {
+            $issues = $this->issuesOf($save);
+            self::assertStringContainsString($mention, implode(' ', $issues), "case: {$label}");
+        }
+
+        self::assertSame([], $this->reports->all(), 'nothing is saved when a report is refused');
+    }
+
+    public function test_every_problem_of_a_report_is_listed_at_once(): void
+    {
+        $issues = $this->issuesOf(fn () => $this->reports->create('', 'Account', new ReportDefinition(ChartType::Bar, [], format: 'euros')));
+
+        self::assertGreaterThanOrEqual(3, count($issues));
+    }
+
+    public function test_two_reports_cannot_share_a_name_but_a_report_can_keep_its_own(): void
+    {
+        $id = $this->reports->create('Cuentas', 'Account', $this->byIndustry());
+
+        $issues = $this->issuesOf(fn () => $this->reports->create('cuentas', 'Account', $this->byIndustry()));
+        self::assertStringContainsString('ya hay otro informe', implode(' ', $issues));
+
+        $this->reports->update($id, 'Cuentas', $this->byIndustry());
+        $this->reports->update($id, 'Cuentas por rubro', $this->byIndustry());
+        self::assertSame('Cuentas por rubro', $this->reports->find($id)->name);
+        self::assertSame('Account', $this->reports->find($id)->entityName, 'the entity never changes');
+    }
+
+    public function test_deleting_a_report_hides_it(): void
+    {
+        $id = $this->reports->create('Cuentas', 'Account', $this->byIndustry());
+        $this->reports->delete($id);
+
+        self::assertSame([], $this->reports->all());
+        $this->expectException(\LogicException::class);
+        $this->reports->find($id);
+    }
+
+    public function test_a_dashboard_keeps_its_roles_and_replaces_them_on_save(): void
+    {
+        $id = $this->dashboards->create(' Comercial ', ['role-sales-rep', 'role-sales-rep', ' ', 'role-finance']);
+
+        self::assertSame('Comercial', $this->dashboards->find($id)->name);
+        self::assertSame(['role-finance', 'role-sales-rep'], $this->dashboards->find($id)->roleIds);
+
+        $this->dashboards->update($id, 'Comercial', ['role-acct-mgr']);
+        self::assertSame(['role-acct-mgr'], $this->dashboards->find($id)->roleIds);
+
+        // A role taken off and put back again must not collide with its old row.
+        $this->dashboards->update($id, 'Comercial', ['role-acct-mgr', 'role-finance']);
+        self::assertSame(['role-acct-mgr', 'role-finance'], $this->dashboards->find($id)->roleIds);
+    }
+
+    public function test_dashboards_are_ordered_by_creation_and_refuse_a_repeated_name_or_an_unknown_role(): void
+    {
+        $first = $this->dashboards->create('Comercial', []);
+        $second = $this->dashboards->create('Financiero', []);
+
+        self::assertSame([$first, $second], array_map(static fn ($d) => $d->id, $this->dashboards->all()));
+
+        $issues = $this->issuesOf(fn () => $this->dashboards->create('comercial', []));
+        self::assertStringContainsString('ya hay otro tablero', implode(' ', $issues));
+
+        $issues = $this->issuesOf(fn () => $this->dashboards->create('Operativo', ['role-que-no-existe']));
+        self::assertStringContainsString('role-que-no-existe', implode(' ', $issues));
+    }
+
+    public function test_a_panel_is_checked_by_its_own_kind(): void
+    {
+        $dashboard = $this->dashboards->create('Comercial', []);
+        $reportId = $this->reports->create('Cuentas', 'Account', $this->byIndustry());
+
+        self::assertTrue($this->kinds->has(ReportPanelKind::KIND));
+
+        $panelId = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId, 'drillDown' => true], 6);
+        $panel = $this->dashboards->findPanel($panelId);
+        self::assertSame(['reportId' => $reportId, 'drillDown' => true], $panel->config);
+        self::assertSame(6, $panel->width);
+
+        $bad = [
+            'tipo desconocido' => [fn () => $this->dashboards->addPanel($dashboard, 'cohete', [], 6), 'cohete'],
+            'sin informe' => [fn () => $this->dashboards->addPanel($dashboard, 'report', [], 6), 'Informe'],
+            'informe que no existe' => [fn () => $this->dashboards->addPanel($dashboard, 'report', ['reportId' => 'nada'], 6), 'ya no existe'],
+            'ancho de cero' => [fn () => $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 0), 'Ancho'],
+            'ancho de trece' => [fn () => $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 13), 'Ancho'],
+        ];
+        foreach ($bad as $label => [$save, $mention]) {
+            self::assertStringContainsString($mention, implode(' ', $this->issuesOf($save)), "case: {$label}");
+        }
+
+        self::assertCount(1, $this->dashboards->panels($dashboard));
+    }
+
+    public function test_panels_keep_an_order_that_can_be_moved(): void
+    {
+        $dashboard = $this->dashboards->create('Comercial', []);
+        $reportId = $this->reports->create('Cuentas', 'Account', $this->byIndustry());
+        $a = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 6);
+        $b = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 6);
+        $c = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 12);
+
+        $order = fn (): array => array_map(static fn ($p) => $p->id, $this->dashboards->panels($dashboard));
+        self::assertSame([$a, $b, $c], $order());
+
+        $this->dashboards->movePanel($c, up: true);
+        self::assertSame([$a, $c, $b], $order());
+
+        $this->dashboards->movePanel($a, up: true);
+        self::assertSame([$a, $c, $b], $order(), 'the first panel cannot go further up');
+
+        $this->dashboards->movePanel($b, up: false);
+        self::assertSame([$a, $c, $b], $order(), 'the last panel cannot go further down');
+
+        $this->dashboards->deletePanel($c);
+        self::assertSame([$a, $b], $order());
+
+        $this->dashboards->updatePanel($a, ['reportId' => $reportId, 'drillDown' => false], 4);
+        self::assertSame(4, $this->dashboards->findPanel($a)->width);
+    }
+
+    public function test_deleting_a_dashboard_takes_its_panels_with_it(): void
+    {
+        $dashboard = $this->dashboards->create('Comercial', ['role-sales-rep']);
+        $reportId = $this->reports->create('Cuentas', 'Account', $this->byIndustry());
+        $panel = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 6);
+
+        $this->dashboards->delete($dashboard);
+
+        self::assertSame([], $this->dashboards->all());
+        self::assertSame([], $this->dashboards->panels($dashboard));
+        $this->expectException(\LogicException::class);
+        $this->dashboards->findPanel($panel);
+    }
+
+    public function test_a_report_panel_resolves_its_report_for_each_viewer(): void
+    {
+        $reportId = $this->reports->create('Cuentas', 'Account', new ReportDefinition(
+            ChartType::Kpi,
+            [new AggregateMeasure('n', MeasureFunction::Count)],
+        ));
+        $kind = $this->kinds->get('report');
+
+        $forCamila = $kind->resolve(['reportId' => $reportId, 'drillDown' => true], $this->camila, new PanelRequest());
+        self::assertSame($reportId, $forCamila['reportId']);
+        self::assertTrue($forCamila['drillDown']);
+        self::assertSame(2.0, $forCamila['result']['totals']['n']);
+
+        // Another team's record is outside matias's scope.
+        $this->connection->executeStatement(
+            "INSERT INTO xplaya_account (id, name, industry, created_by_id) VALUES ('acct-otro', 'Otra', 'Retail', 'user-camila')",
+        );
+        $forMatias = $kind->resolve(['reportId' => $reportId], $this->matias, new PanelRequest());
+        self::assertSame(2.0, $forMatias['result']['totals']['n']);
+        self::assertSame(3.0, $kind->resolve(['reportId' => $reportId], $this->camila, new PanelRequest())['result']['totals']['n']);
+
+        self::assertSame('@XplayaCore/dashboard/_panel_report.html.twig', $kind->template());
+
+        $this->reports->delete($reportId);
+        self::assertSame(['missing' => true], $kind->resolve(['reportId' => $reportId], $this->camila, new PanelRequest()));
+    }
+
+    public function test_a_report_panel_applies_the_period_it_is_asked_for(): void
+    {
+        $this->connection->executeStatement("UPDATE xplaya_account SET created_at = '2026-01-15 10:00:00' WHERE id = 'acct-andes-sur'");
+        $this->connection->executeStatement("UPDATE xplaya_account SET created_at = '2026-02-15 10:00:00' WHERE id = 'acct-el-pilar'");
+
+        $reportId = $this->reports->create('Cuentas nuevas', 'Account', new ReportDefinition(
+            ChartType::Kpi,
+            [new AggregateMeasure('n', MeasureFunction::Count)],
+            periodField: 'createdAt',
+        ));
+        $kind = $this->kinds->get('report');
+
+        $january = $kind->resolve(['reportId' => $reportId], $this->camila, new PanelRequest('2026-01-01', '2026-01-31'));
+        self::assertSame(1.0, $january['result']['totals']['n']);
+
+        $both = $kind->resolve(['reportId' => $reportId], $this->camila, new PanelRequest());
+        self::assertSame(2.0, $both['result']['totals']['n']);
+    }
+}

@@ -254,6 +254,10 @@ final class ConnectionIsolationPass implements CompilerPassInterface
             => 'automation run log reads/writes',
         'Xplaya\Core\Infrastructure\Persistence\PdoPrintTemplateGateway'
             => 'print templates reads/writes',
+        'Xplaya\Core\Infrastructure\Persistence\PdoReportGateway'
+            => 'report definitions reads/writes',
+        'Xplaya\Core\Infrastructure\Persistence\PdoDashboardGateway'
+            => 'dashboards, their roles and panels reads/writes',
         'Xplaya\Core\Infrastructure\Persistence\PdoHelpGateway'
             => 'contextual help reads/writes',
     ];

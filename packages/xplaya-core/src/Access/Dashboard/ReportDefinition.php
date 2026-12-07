@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Xplaya\Core\Access\Dashboard;
+
+use Xplaya\Core\Access\Query\AggregateCriteria;
+use Xplaya\Core\Access\Query\AggregateMeasure;
+use Xplaya\Core\Access\Query\DateGranularity;
+use Xplaya\Core\Access\Query\MeasureFunction;
+
+/**
+ * What a report shows, stored as JSON. Names are logical (camelCase) field
+ * names of the report's entity. It only describes: whether the actor may read
+ * those fields is decided when the report runs.
+ *
+ * @api
+ */
+final class ReportDefinition
+{
+    public const FORMATS = ['number', 'currency', 'percent'];
+
+    /**
+     * @param list<AggregateMeasure> $measures Empty for a list.
+     * @param array<string, mixed> $filters Field => value (list = one of).
+     * @param int $limit Groups kept before "others"; for a list, the rows shown.
+     * @param string $format How a measure is written: number, currency (base currency) or percent.
+     */
+    public function __construct(
+        public readonly ChartType $chart,
+        public readonly array $measures = [],
+        public readonly ?string $groupBy = null,
+        public readonly ?DateGranularity $groupGranularity = null,
+        public readonly ?string $seriesBy = null,
+        public readonly ?DateGranularity $seriesGranularity = null,
+        public readonly array $filters = [],
+        public readonly ?string $periodField = null,
+        public readonly int $limit = 12,
+        public readonly string $format = 'number',
+    ) {
+    }
+
+    /** @return array<string, mixed> */
+    public function toArray(): array
+    {
+        return [
+            'chart' => $this->chart->value,
+            'measures' => array_map(static fn (AggregateMeasure $m): array => [
+                'alias' => $m->alias,
+                'function' => $m->function->value,
+                'field' => $m->field,
+                'filters' => $m->filters,
+                'denominatorFilters' => $m->denominatorFilters,
+            ], $this->measures),
+            'groupBy' => $this->groupBy,
+            'groupGranularity' => $this->groupGranularity?->value,
+            'seriesBy' => $this->seriesBy,
+            'seriesGranularity' => $this->seriesGranularity?->value,
+            'filters' => $this->filters,
+            'periodField' => $this->periodField,
+            'limit' => $this->limit,
+            'format' => $this->format,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $data As produced by toArray(), or as a form posts it.
+     * @throws \InvalidArgumentException When the chart or a function is not one of the known ones.
+     */
+    public static function fromArray(array $data): self
+    {
+        $chart = ChartType::tryFrom((string) ($data['chart'] ?? ''))
+            ?? throw new \InvalidArgumentException(sprintf('Tipo de gráfico desconocido: "%s".', (string) ($data['chart'] ?? '')));
+
+        $measures = [];
+        foreach ((array) ($data['measures'] ?? []) as $measure) {
+            $measure = (array) $measure;
+            $function = MeasureFunction::tryFrom((string) ($measure['function'] ?? ''))
+                ?? throw new \InvalidArgumentException(sprintf('Función de medida desconocida: "%s".', (string) ($measure['function'] ?? '')));
+            $field = $measure['field'] ?? null;
+            $measures[] = new AggregateMeasure(
+                (string) ($measure['alias'] ?? ''),
+                $function,
+                $field === null || $field === '' ? null : (string) $field,
+                (array) ($measure['filters'] ?? []),
+                (array) ($measure['denominatorFilters'] ?? []),
+            );
+        }
+
+        return new self(
+            $chart,
+            $measures,
+            self::textOrNull($data['groupBy'] ?? null),
+            DateGranularity::tryFrom((string) ($data['groupGranularity'] ?? '')),
+            self::textOrNull($data['seriesBy'] ?? null),
+            DateGranularity::tryFrom((string) ($data['seriesGranularity'] ?? '')),
+            (array) ($data['filters'] ?? []),
+            self::textOrNull($data['periodField'] ?? null),
+            (int) ($data['limit'] ?? 12),
+            (string) ($data['format'] ?? 'number'),
+        );
+    }
+
+    /** The aggregate this report asks for, for a period (both ends included, 'Y-m-d'). */
+    public function toAggregateCriteria(?string $periodFrom = null, ?string $periodTo = null): AggregateCriteria
+    {
+        return new AggregateCriteria(
+            measures: $this->measures,
+            groupBy: $this->groupBy,
+            groupGranularity: $this->groupGranularity,
+            seriesBy: $this->seriesBy,
+            seriesGranularity: $this->seriesGranularity,
+            filters: $this->filters,
+            periodField: $this->periodField,
+            periodFrom: $periodFrom,
+            periodTo: $periodTo,
+            maxGroups: $this->limit,
+        );
+    }
+
+    private static function textOrNull(mixed $value): ?string
+    {
+        return $value === null || trim((string) $value) === '' ? null : trim((string) $value);
+    }
+}

@@ -1,0 +1,250 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ existing ? 'Editar informe' : 'Nuevo informe' }} · Informes — xPlaya{% endblock %}
+
+{% block page_title %}{{ existing ? 'Editar informe' : 'Nuevo informe' }}{% endblock %}
+
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions_left %}
+    <a href="{{ path('xplaya_admin_reports') }}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left"></i>
+        Volver
+    </a>
+{% endblock %}
+
+{% block page_actions %}
+    {% if entityName != '' %}
+        <button type="submit" form="report-form" formaction="{{ path('xplaya_admin_report_preview') }}" formtarget="_blank" class="btn btn-outline-secondary">
+            <i class="ti ti-eye"></i>
+            Vista previa
+        </button>
+        <button type="submit" form="report-form" class="btn btn-primary">Guardar</button>
+    {% endif %}
+{% endblock %}
+
+{% macro field_options(fields, selected, kind) %}
+    <option value="">—</option>
+    {% for field in fields %}
+        {% if kind == 'any' or (kind == 'numeric' and field.numeric) or (kind == 'date' and field.date) %}
+            <option value="{{ field.name }}" {% if field.name == selected %}selected{% endif %}>{{ field.label }}</option>
+        {% endif %}
+    {% endfor %}
+{% endmacro %}
+
+{% import _self as m %}
+
+{% block content %}
+    {% if entityName == '' %}
+        <div class="card">
+            <div class="card-body">
+                <label for="report-entity" class="form-label">¿Sobre qué entidad quieres el informe?</label>
+                <select id="report-entity" class="form-select" onchange="if (this.value) { window.location = '{{ path('xplaya_admin_report_new') }}?entity=' + encodeURIComponent(this.value); }">
+                    <option value="">— Elige una entidad —</option>
+                    {% for entity in entities %}
+                        <option value="{{ entity.name }}">{{ entity.label }} ({{ entity.name }})</option>
+                    {% endfor %}
+                </select>
+                <small class="form-hint">Los campos del informe son los de esa entidad, así que se elige primero.</small>
+            </div>
+        </div>
+    {% else %}
+        {% if issues %}
+            <div class="alert alert-danger" role="alert">
+                <strong>El informe no se guardó:</strong>
+                <ul class="mb-0">
+                    {% for issue in issues %}
+                        <li>{{ issue }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <form id="report-form" method="post" action="{{ existing ? path('xplaya_admin_report_edit', { id: existing.id }) : path('xplaya_admin_report_new') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_report_form') }}">
+            <input type="hidden" name="entityName" value="{{ entityName }}">
+
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="rp-name" class="form-label required">Nombre</label>
+                            <input id="rp-name" type="text" name="name" class="form-control" maxlength="150" value="{{ form.name }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Entidad</label>
+                            <input type="text" class="form-control" value="{{ label(entityName) }} ({{ entityName }})" disabled>
+                            <small class="form-hint">No cambia: los campos de abajo son los de esta entidad.</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="rp-chart" class="form-label required">Cómo se muestra</label>
+                            <select id="rp-chart" name="chart" class="form-select">
+                                {% for value, text in charts %}
+                                    <option value="{{ value }}" {% if value == form.chart %}selected{% endif %}>{{ text }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6" data-chart-uses="aggregate">
+                            <label for="rp-format" class="form-label">Formato de los números</label>
+                            <select id="rp-format" name="format" class="form-select">
+                                {% for value, text in formats %}
+                                    <option value="{{ value }}" {% if value == form.format %}selected{% endif %}>{{ text }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3" data-chart-uses="aggregate">
+                <div class="card-header"><h3 class="card-title">Qué se mide</h3></div>
+                <div class="card-body">
+                    <p class="text-secondary">
+                        Cada medida es un número. Si dejas la función vacía, esa fila no se usa. «Razón» divide los registros
+                        que cumplen el filtro entre el total (o entre los que cumplen el filtro del total). En los filtros,
+                        varios valores separados por coma significan «cualquiera de ellos».
+                    </p>
+                    {% for slot in form.measures %}
+                        {% set i = loop.index0 %}
+                        <div class="row g-2 mb-3 pb-3 border-bottom">
+                            <div class="col-md-3">
+                                <label class="form-label">Función</label>
+                                <select name="measures[{{ i }}][function]" class="form-select">
+                                    <option value="">—</option>
+                                    {% for value, text in functions %}
+                                        <option value="{{ value }}" {% if value == slot.function %}selected{% endif %}>{{ text }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Campo (para sumar o promediar)</label>
+                                <select name="measures[{{ i }}][field]" class="form-select">
+                                    {{ m.field_options(fields, slot.field, 'numeric') }}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Nombre de la medida</label>
+                                <input type="text" name="measures[{{ i }}][alias]" class="form-control" maxlength="60" value="{{ slot.alias }}" placeholder="Ej. Total vendido">
+                            </div>
+                            <div class="col-md-3"></div>
+                            <div class="col-md-3">
+                                <label class="form-label">Solo los que cumplen: campo</label>
+                                <select name="measures[{{ i }}][filterField]" class="form-select">
+                                    {{ m.field_options(fields, slot.filterField, 'any') }}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Valor(es)</label>
+                                <input type="text" name="measures[{{ i }}][filterValue]" class="form-control" value="{{ slot.filterValue }}">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Total (razón): campo</label>
+                                <select name="measures[{{ i }}][totalField]" class="form-select">
+                                    {{ m.field_options(fields, slot.totalField, 'any') }}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Valor(es)</label>
+                                <input type="text" name="measures[{{ i }}][totalValue]" class="form-control" value="{{ slot.totalValue }}">
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="card mb-3" data-chart-uses="grouped">
+                <div class="card-header"><h3 class="card-title">Cómo se agrupa</h3></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label for="rp-group" class="form-label">Agrupar por</label>
+                            <select id="rp-group" name="groupBy" class="form-select">
+                                {{ m.field_options(fields, form.groupBy, 'any') }}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="rp-group-gran" class="form-label">Si es fecha, por</label>
+                            <select id="rp-group-gran" name="groupGranularity" class="form-select">
+                                <option value="">—</option>
+                                {% for value, text in granularities %}
+                                    <option value="{{ value }}" {% if value == form.groupGranularity %}selected{% endif %}>{{ text }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4" data-chart-uses="series">
+                            <label for="rp-series" class="form-label">Dividir en series por</label>
+                            <select id="rp-series" name="seriesBy" class="form-select">
+                                {{ m.field_options(fields, form.seriesBy, 'any') }}
+                            </select>
+                        </div>
+                        <div class="col-md-2" data-chart-uses="series">
+                            <label for="rp-series-gran" class="form-label">Si es fecha, por</label>
+                            <select id="rp-series-gran" name="seriesGranularity" class="form-select">
+                                <option value="">—</option>
+                                {% for value, text in granularities %}
+                                    <option value="{{ value }}" {% if value == form.seriesGranularity %}selected{% endif %}>{{ text }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header"><h3 class="card-title">Qué registros entran</h3></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        {% for slot in form.filters %}
+                            <div class="col-md-4">
+                                <label class="form-label">Filtro {{ loop.index }}: campo</label>
+                                <select name="filters[{{ loop.index0 }}][field]" class="form-select">
+                                    {{ m.field_options(fields, slot.field, 'any') }}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Valor(es)</label>
+                                <input type="text" name="filters[{{ loop.index0 }}][value]" class="form-control" value="{{ slot.value }}">
+                            </div>
+                        {% endfor %}
+                        <div class="col-md-4" data-chart-uses="aggregate">
+                            <label for="rp-period" class="form-label">Campo de fecha del período</label>
+                            <select id="rp-period" name="periodField" class="form-select">
+                                {{ m.field_options(fields, form.periodField, 'date') }}
+                            </select>
+                            <small class="form-hint">Si lo eliges, el tablero puede acotar el informe a un período.</small>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="rp-limit" class="form-label" data-chart-uses="grouped">Máximo de grupos</label>
+                            <label for="rp-limit" class="form-label" data-chart-uses="list">Máximo de filas</label>
+                            <input id="rp-limit" type="number" name="limit" class="form-control" min="1" max="{{ limits.rows }}" value="{{ form.limit }}">
+                            <small class="form-hint" data-chart-uses="grouped">El resto se junta en «Otros» (hasta {{ limits.groups }}).</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <script>
+            (function () {
+                var select = document.getElementById('rp-chart');
+                var uses = {
+                    kpi: ['aggregate'],
+                    bar: ['aggregate', 'grouped', 'series'],
+                    stackedBar: ['aggregate', 'grouped', 'series'],
+                    line: ['aggregate', 'grouped', 'series'],
+                    pie: ['aggregate', 'grouped'],
+                    radar: ['aggregate', 'grouped', 'series'],
+                    list: ['list']
+                };
+                function apply() {
+                    var active = uses[select.value] || [];
+                    document.querySelectorAll('[data-chart-uses]').forEach(function (el) {
+                        el.style.display = active.indexOf(el.getAttribute('data-chart-uses')) === -1 ? 'none' : '';
+                    });
+                }
+                select.addEventListener('change', apply);
+                apply();
+            })();
+        </script>
+    {% endif %}
+{% endblock %}
