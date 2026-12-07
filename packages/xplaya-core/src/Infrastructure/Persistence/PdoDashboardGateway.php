@@ -17,7 +17,7 @@ use Xplaya\Core\Access\Meta\TableNaming;
  */
 final class PdoDashboardGateway implements DashboardGatewayInterface
 {
-    private const PANEL_COLUMNS = 'id, dashboard_id, kind, config, sort_order, width';
+    private const PANEL_COLUMNS = 'id, dashboard_id, kind, config, sort_order, width, height, grid_x, grid_y';
 
     public function __construct(
         private readonly PDO $pdo,
@@ -74,8 +74,8 @@ final class PdoDashboardGateway implements DashboardGatewayInterface
     public function insertPanel(DashboardPanel $panel): void
     {
         $stmt = $this->pdo->prepare(
-            "INSERT INTO {$this->table('dashboard_panel')} (id, dashboard_id, kind, config, sort_order, width, created_at, modified_at, deleted)
-             VALUES (:id, :dashboardId, :kind, :config, :sortOrder, :width, NOW(), NOW(), 0)"
+            "INSERT INTO {$this->table('dashboard_panel')} (id, dashboard_id, kind, config, sort_order, width, height, grid_x, grid_y, created_at, modified_at, deleted)
+             VALUES (:id, :dashboardId, :kind, :config, :sortOrder, :width, :height, :x, :y, NOW(), NOW(), 0)"
         );
         $stmt->execute([
             'id' => $panel->id,
@@ -84,15 +84,18 @@ final class PdoDashboardGateway implements DashboardGatewayInterface
             'config' => $this->encode($panel->config),
             'sortOrder' => $panel->sortOrder,
             'width' => $panel->width,
+            'height' => $panel->height,
+            'x' => $panel->x,
+            'y' => $panel->y,
         ]);
     }
 
     public function updatePanel(DashboardPanel $panel): void
     {
         $stmt = $this->pdo->prepare(
-            "UPDATE {$this->table('dashboard_panel')} SET config = :config, width = :width, modified_at = NOW() WHERE id = :id AND deleted = 0"
+            "UPDATE {$this->table('dashboard_panel')} SET config = :config, width = :width, height = :height, modified_at = NOW() WHERE id = :id AND deleted = 0"
         );
-        $stmt->execute(['id' => $panel->id, 'config' => $this->encode($panel->config), 'width' => $panel->width]);
+        $stmt->execute(['id' => $panel->id, 'config' => $this->encode($panel->config), 'width' => $panel->width, 'height' => $panel->height]);
     }
 
     public function deletePanel(string $id): void
@@ -117,6 +120,18 @@ final class PdoDashboardGateway implements DashboardGatewayInterface
         $stmt->execute(['dashboardId' => $dashboardId]);
 
         return array_map($this->hydratePanel(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    public function savePanelLayout(string $dashboardId, array $cells): void
+    {
+        usort($cells, static fn (array $a, array $b): int => [$a['y'], $a['x']] <=> [$b['y'], $b['x']]);
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->table('dashboard_panel')} SET grid_x = :x, grid_y = :y, width = :w, height = :h, sort_order = :sortOrder, modified_at = NOW()
+             WHERE id = :id AND dashboard_id = :dashboardId AND deleted = 0"
+        );
+        foreach ($cells as $index => $cell) {
+            $stmt->execute(['x' => $cell['x'], 'y' => $cell['y'], 'w' => $cell['w'], 'h' => $cell['h'], 'sortOrder' => $index + 1, 'id' => $cell['id'], 'dashboardId' => $dashboardId]);
+        }
     }
 
     public function reorderPanels(string $dashboardId, array $orderedPanelIds): void
@@ -191,6 +206,9 @@ final class PdoDashboardGateway implements DashboardGatewayInterface
             (array) json_decode((string) $row['config'], true, 512, JSON_THROW_ON_ERROR),
             (int) $row['sort_order'],
             (int) $row['width'],
+            (int) $row['height'],
+            $row['grid_x'] === null ? null : (int) $row['grid_x'],
+            $row['grid_y'] === null ? null : (int) $row['grid_y'],
         );
     }
 

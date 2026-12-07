@@ -57,16 +57,22 @@ function element(tag, className, content) {
 }
 
 function renderKpi(body, result) {
-    const row = element('div', 'row g-3');
+    // Centered, and as big as the panel allows (the sizes come from the container units in the stylesheet).
+    const row = element('div', 'report-kpi-row');
+    row.style.setProperty('--kpi-count', String(Math.max(1, result.measures.length)));
     result.measures.forEach(function (alias) {
-        const column = element('div', 'col');
+        const column = element('div', 'report-kpi-item');
         column.append(
-            element('div', 'text-secondary small', alias),
-            element('div', 'h1 mb-0', formatNumber(result.totals[alias], formatOf(result, alias), false)),
+            element('div', 'report-kpi-label text-secondary', alias),
+            element('div', 'report-kpi-value', formatNumber(result.totals[alias], formatOf(result, alias), false)),
         );
         row.append(column);
     });
     body.replaceChildren(row);
+    const card = body.closest('.card');
+    if (card) {
+        card.classList.add('report-kpi');
+    }
 }
 
 function renderList(body, result) {
@@ -233,7 +239,8 @@ function renderChart(body, result, card) {
     }
 
     const holder = element('div');
-    holder.style.height = '320px';
+    // Inside a dashboard cell the chart takes the height of its panel.
+    holder.style.height = card.closest('.dashboard-cell') ? '100%' : '320px';
     body.textContent = 'Cargando gráfico…';
 
     return loadEcharts().then(function (echarts) {

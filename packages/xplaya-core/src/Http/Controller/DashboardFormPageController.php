@@ -18,6 +18,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\RolePermissionAdminGatewayInterface;
 use Xplaya\Core\Access\Dashboard\Dashboard;
+use Xplaya\Core\Access\Dashboard\DashboardLayout;
 use Xplaya\Core\Access\Dashboard\DashboardPanel;
 use Xplaya\Core\Access\Dashboard\InvalidReportingConfigException;
 use Xplaya\Core\Access\Dashboard\PanelKindRegistry;
@@ -100,8 +101,14 @@ final class DashboardFormPageController
         }
 
         $panels = [];
+        $cells = [];
         if ($existing !== null) {
-            foreach ($this->dashboards->panels($existing->id) as $panel) {
+            $all = $this->dashboards->panels($existing->id);
+            foreach (DashboardLayout::resolve($all) as $placed) {
+                $title = $this->titleOf($placed['panel'], $reportNames);
+                $cells[] = ['id' => $placed['panel']->id, 'title' => $title, 'x' => $placed['x'], 'y' => $placed['y'], 'w' => $placed['panel']->width, 'h' => $placed['panel']->height, 'report' => $placed['panel']->kind === 'report', 'drillDown' => (bool) ($placed['panel']->config['drillDown'] ?? false), 'deleteUrl' => $this->router->generate('xplaya_admin_dashboard_panel_delete', ['panelId' => $placed['panel']->id])];
+            }
+            foreach ($all as $panel) {
                 $panels[] = [
                     'panel' => $panel,
                     'title' => $this->titleOf($panel, $reportNames),
@@ -116,6 +123,10 @@ final class DashboardFormPageController
             'existing' => $existing,
             'roles' => $this->roles->listRoles(),
             'panels' => $panels,
+            'cells' => $cells,
+            'layoutToken' => $this->csrfTokenManager->getToken('xplaya_admin_dashboard_layout')->getValue(),
+            'maxHeight' => DashboardPanel::MAX_HEIGHT,
+            'defaultHeight' => DashboardPanel::DEFAULT_HEIGHT,
             'kinds' => array_map(static fn ($kind): array => ['kind' => $kind->kind(), 'label' => $kind->label()], array_values($this->kinds->all())),
             'reports' => $this->reports->all(),
             'minWidth' => DashboardPanel::MIN_WIDTH,

@@ -704,3 +704,145 @@ html[data-bs-theme="dark"] {
 @media (max-width: 767.98px) {
     .xplaya-help-panel { width: 100%; z-index: 1050; }
 }
+
+/* Editor de distribución del tablero: la misma grilla a escala (aprox. 55 %) para ver el conjunto de una vez. */
+#dashboard-layout-grid {
+    max-width: 720px;
+}
+
+/* Todo el panel es el asa de arrastre: sin esto, empezar a arrastrar sobre el texto selecciona el texto o desplaza la página. */
+#dashboard-layout-grid .grid-stack-item,
+#dashboard-layout-grid .grid-stack-item-content,
+#dashboard-layout-grid .layout-grid-item-content {
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    cursor: move;
+}
+
+#dashboard-layout-grid .layout-grid-item-content * {
+    pointer-events: none;
+}
+
+/* Al pasar el mouse sobre un panel aparecen «Ver detalle» (informes) y «Quitar». */
+#dashboard-layout-grid .layout-grid-item-content {
+    position: relative;
+}
+
+#dashboard-layout-grid .dashboard-layout-controls {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: none;
+    align-items: center;
+    gap: .5rem;
+    padding: 2px 6px;
+    background: var(--tblr-bg-surface, #fff);
+    border: 1px solid var(--tblr-border-color, #e6e7e9);
+    border-radius: 4px;
+}
+
+#dashboard-layout-grid .grid-stack-item:hover .dashboard-layout-controls {
+    display: flex;
+}
+
+#dashboard-layout-grid .dashboard-layout-controls,
+#dashboard-layout-grid .dashboard-layout-controls * {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.dashboard-layout-size {
+    margin-left: .5rem;
+    white-space: nowrap;
+}
+
+/* Tablero del inicio: grilla de 12 columnas; cada panel declara su columna (--x),
+   fila (--y), ancho (--w) y alto (--h, en filas de 80px). En pantallas angostas los
+   paneles se apilan y conservan su alto. */
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: 80px;
+    gap: 1rem;
+}
+
+.dashboard-cell {
+    grid-column: calc(var(--x) + 1) / span var(--w);
+    grid-row: calc(var(--y) + 1) / span var(--h);
+    min-width: 0;
+    min-height: 0;
+}
+
+.dashboard-cell > .card {
+    height: 100%;
+}
+
+.dashboard-cell .card-body {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.dashboard-cell .report-widget-body {
+    position: absolute;
+    inset: 1rem;
+    overflow: auto;
+}
+
+/* Panel de cifras: centrado y con la cifra proporcional al cuadro (unidades del contenedor). */
+.dashboard-cell .report-kpi .card-header {
+    min-height: 0;
+    padding: .4rem 1rem;
+}
+
+.dashboard-cell .report-kpi .card-title {
+    font-size: .9rem;
+}
+
+.dashboard-cell .report-kpi .report-widget-body {
+    inset: .25rem .75rem;
+    container-type: size;
+}
+
+.report-kpi-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 2rem;
+    height: 100%;
+    text-align: center;
+}
+
+.report-kpi-value {
+    font-weight: 600;
+    line-height: 1.1;
+    font-size: 2rem;
+}
+
+.report-kpi-label {
+    font-size: .8rem;
+}
+
+@container (min-width: 1px) {
+    .report-kpi-value {
+        font-size: clamp(1.1rem, min(38cqh, calc(26cqw / var(--kpi-count, 1))), 4.5rem);
+    }
+
+    .report-kpi-label {
+        font-size: clamp(.7rem, min(14cqh, calc(9cqw / var(--kpi-count, 1))), 1.1rem);
+    }
+}
+
+@media (max-width: 991.98px) {
+    .dashboard-grid {
+        grid-auto-rows: auto;
+    }
+
+    .dashboard-cell {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        min-height: calc(var(--h) * 80px);
+    }
+}

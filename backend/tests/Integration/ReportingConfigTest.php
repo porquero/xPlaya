@@ -11,6 +11,8 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Dashboard\ChartType;
+use Xplaya\Core\Access\Dashboard\DashboardLayout;
+use Xplaya\Core\Access\Dashboard\DashboardPanel;
 use Xplaya\Core\Access\Dashboard\InvalidReportingConfigException;
 use Xplaya\Core\Access\Dashboard\PanelKindRegistry;
 use Xplaya\Core\Access\Dashboard\PanelRequest;
@@ -274,6 +276,85 @@ final class ReportingConfigTest extends KernelTestCase
         self::assertCount(1, $this->dashboards->panels($dashboard));
     }
 
+    public function test_the_layout_of_a_dashboard_is_saved_and_decides_the_order(): void
+    {
+        $dashboard = $this->dashboards->create('Comercial', []);
+        $reportId = $this->reports->create('Cuentas', 'Account', $this->byIndustry());
+        $a = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 6, 3);
+        $b = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 6);
+        self::assertSame(3, $this->dashboards->findPanel($a)->height);
+        self::assertSame(DashboardPanel::DEFAULT_HEIGHT, $this->dashboards->findPanel($b)->height);
+        self::assertNull($this->dashboards->findPanel($a)->x, 'a panel nobody placed has no position yet');
+
+        $this->dashboards->saveLayout($dashboard, [
+            ['id' => $a, 'x' => 0, 'y' => 4, 'w' => 12, 'h' => 5],
+            ['id' => $b, 'x' => 3, 'y' => 0, 'w' => 6, 'h' => 4],
+        ]);
+
+        $saved = $this->dashboards->findPanel($a);
+        self::assertSame([0, 4, 12, 5], [$saved->x, $saved->y, $saved->width, $saved->height]);
+        self::assertSame([$b, $a], array_map(static fn ($p) => $p->id, $this->dashboards->panels($dashboard)), 'top to bottom');
+    }
+
+    public function test_the_layout_also_sets_whether_a_report_panel_allows_drill_down(): void
+    {
+        $dashboard = $this->dashboards->create('Comercial', []);
+        $reportId = $this->reports->create('Cuentas', 'Account', $this->byIndustry());
+        $a = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 6);
+
+        $this->dashboards->saveLayout($dashboard, [['id' => $a, 'x' => 0, 'y' => 0, 'w' => 6, 'h' => 4, 'drillDown' => true]]);
+        self::assertTrue($this->dashboards->findPanel($a)->config['drillDown']);
+        self::assertSame($reportId, $this->dashboards->findPanel($a)->config['reportId']);
+
+        $this->dashboards->saveLayout($dashboard, [['id' => $a, 'x' => 0, 'y' => 0, 'w' => 6, 'h' => 4]]);
+        self::assertTrue($this->dashboards->findPanel($a)->config['drillDown'], 'a layout that says nothing leaves it as it was');
+
+        $this->dashboards->saveLayout($dashboard, [['id' => $a, 'x' => 0, 'y' => 0, 'w' => 6, 'h' => 4, 'drillDown' => false]]);
+        self::assertFalse($this->dashboards->findPanel($a)->config['drillDown']);
+    }
+
+    public function test_a_layout_that_does_not_fit_the_grid_is_refused_as_a_whole(): void
+    {
+        $dashboard = $this->dashboards->create('Comercial', []);
+        $other = $this->dashboards->create('Otro', []);
+        $reportId = $this->reports->create('Cuentas', 'Account', $this->byIndustry());
+        $a = $this->dashboards->addPanel($dashboard, 'report', ['reportId' => $reportId], 6);
+        $foreign = $this->dashboards->addPanel($other, 'report', ['reportId' => $reportId], 6);
+
+        $cases = [
+            'se sale por la derecha' => [['id' => $a, 'x' => 8, 'y' => 0, 'w' => 6, 'h' => 4], 'columnas'],
+            'alto de cero' => [['id' => $a, 'x' => 0, 'y' => 0, 'w' => 6, 'h' => 0], 'alto'],
+            'alto de trece' => [['id' => $a, 'x' => 0, 'y' => 0, 'w' => 6, 'h' => 13], 'alto'],
+            'panel de otro tablero' => [['id' => $foreign, 'x' => 0, 'y' => 0, 'w' => 6, 'h' => 4], 'no es de este tablero'],
+        ];
+        foreach ($cases as $name => [$cell, $message]) {
+            try {
+                $this->dashboards->saveLayout($dashboard, [$cell]);
+                self::fail($name . ': debia rechazarse');
+            } catch (InvalidReportingConfigException $e) {
+                self::assertStringContainsString($message, implode(' ', $e->issues), $name);
+            }
+        }
+        self::assertNull($this->dashboards->findPanel($a)->x, 'nothing was written');
+        self::assertNull($this->dashboards->findPanel($foreign)->x);
+    }
+
+    public function test_panels_without_a_position_flow_left_to_right_after_the_placed_ones(): void
+    {
+        $panel = static fn (string $id, int $w, int $h, ?int $x = null, ?int $y = null): DashboardPanel => new DashboardPanel($id, 'd', 'report', [], 1, $w, $h, $x, $y);
+        $resolved = DashboardLayout::resolve([
+            $panel('placed', 12, 2, 0, 0),
+            $panel('a', 6, 3),
+            $panel('b', 6, 4),
+            $panel('c', 6, 2),
+        ]);
+
+        self::assertSame(
+            [['placed', 0, 0], ['a', 0, 2], ['b', 6, 2], ['c', 0, 6]],
+            array_map(static fn (array $r): array => [$r['panel']->id, $r['x'], $r['y']], $resolved),
+        );
+    }
+
     public function test_panels_keep_an_order_that_can_be_moved(): void
     {
         $dashboard = $this->dashboards->create('Comercial', []);
@@ -422,7 +503,7 @@ final class ReportingConfigTest extends KernelTestCase
         self::assertStringContainsString('Comercial', $html);
         self::assertStringNotContainsString('Directorio', $html, 'a dashboard of another role is not offered');
         self::assertStringContainsString('/panels/' . $panelId . '/data', $html);
-        self::assertStringContainsString('col-lg-6', $html);
+        self::assertStringContainsString('--w: 6; --h: 4', $html);
         self::assertStringNotContainsString('from=', $html, 'no period limit by default');
     }
 

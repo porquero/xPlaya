@@ -13,6 +13,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Dashboard\Dashboard;
+use Xplaya\Core\Access\Dashboard\DashboardLayout;
 use Xplaya\Core\Access\Dashboard\DashboardPeriod;
 use Xplaya\Core\Access\Dashboard\PanelKindRegistry;
 use Xplaya\Core\Admin\DashboardAdministrator;
@@ -62,13 +63,17 @@ final class DashboardController
         [$from, $to] = $period->range(new \DateTimeImmutable('today'));
 
         $panels = [];
-        foreach ($current !== null ? $this->dashboards->panels($current->id) : [] as $panel) {
+        foreach (DashboardLayout::resolve($current !== null ? $this->dashboards->panels($current->id) : []) as $placed) {
+            $panel = $placed['panel'];
             if (!$this->kinds->has($panel->kind)) {
                 continue;
             }
 
             $panels[] = [
+                'x' => $placed['x'],
+                'y' => $placed['y'],
                 'width' => $panel->width,
+                'height' => $panel->height,
                 'template' => $this->kinds->get($panel->kind)->template(),
                 'url' => $this->router->generate('xplaya_panel_data', ['id' => $panel->id] + array_filter(['from' => $from, 'to' => $to])),
             ];

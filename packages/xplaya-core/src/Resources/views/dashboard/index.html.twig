@@ -29,9 +29,9 @@
         </div>
 
         {% if panels %}
-            <div class="row row-cards">
+            <div class="dashboard-grid">
                 {% for panel in panels %}
-                    <div class="col-12 col-lg-{{ panel.width }}">
+                    <div class="dashboard-cell" style="--x: {{ panel.x }}; --y: {{ panel.y }}; --w: {{ panel.width }}; --h: {{ panel.height }}">
                         {% include panel.template with { url: panel.url } only %}
                     </div>
                 {% endfor %}

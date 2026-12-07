@@ -311,6 +311,28 @@ igual. Cubierto en `DataAccessTest`.
   directos sin tablero.
 - **Sin hacer:** recordar la pestaña o el período de cada persona entre visitas.
 
+## Fase 4b implementada: distribución del tablero con ancho y alto
+
+El orden por flechas y el ancho suelto de cada panel se reemplazan por la misma
+grilla de 12 columnas del layout de detalle de entidades (GridStack): en la
+pantalla de edición del tablero, «Distribución» deja arrastrar cada panel y
+cambiar su ancho (1–12 columnas) y su alto (1–12 filas de 80 px), y se guarda
+con un botón propio (`POST /admin/dashboards/{id}/layout`, JSON).
+
+- `xplaya_dashboard_panel` gana `height`, `grid_x` y `grid_y`
+  (`database/migraciones/105-tablero-posicion-y-alto-de-paneles.sql`). Un panel
+  sin posición (`NULL`) se acomoda solo, de izquierda a derecha según su orden
+  y después de los ya ubicados (`Access/Dashboard/DashboardLayout`): los
+  tableros que ya existían se ven igual hasta que se guarde su distribución.
+- `sort_order` sigue existiendo y se recalcula al guardar (arriba hacia abajo,
+  izquierda a derecha); `DashboardAdministrator::saveLayout()` rechaza todo el
+  lote si una celda no cabe en la grilla o no es del tablero.
+- El inicio pinta una grilla CSS (`.dashboard-grid`, `.dashboard-cell`); en
+  pantallas angostas los paneles se apilan y conservan su alto. El gráfico llena
+  el alto de su panel.
+- Los botones de acción y paneles de otros tipos (cuadros de acceso directo)
+  entran como nuevos `PanelKind` y heredan esta misma distribución.
+
 ## Fases
 
 Cada fase se prueba y se confirma antes de la siguiente.

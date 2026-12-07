@@ -89,13 +89,13 @@ final class DashboardAdministrator
      * @throws \LogicException When the dashboard does not exist.
      * @throws InvalidReportingConfigException
      */
-    public function addPanel(string $dashboardId, string $kind, array $config, int $width): string
+    public function addPanel(string $dashboardId, string $kind, array $config, int $width, int $height = DashboardPanel::DEFAULT_HEIGHT): string
     {
         $this->find($dashboardId);
 
         $panels = $this->dashboards->findPanels($dashboardId);
         $order = $panels === [] ? 1 : max(array_map(static fn (DashboardPanel $p): int => $p->sortOrder, $panels)) + 1;
-        $panel = new DashboardPanel($this->ids->generate(), $dashboardId, $kind, $config, $order, $width);
+        $panel = new DashboardPanel($this->ids->generate(), $dashboardId, $kind, $config, $order, $width, $height);
         $this->assertPanelValid($panel);
         $this->dashboards->insertPanel($panel);
 
@@ -103,18 +103,64 @@ final class DashboardAdministrator
     }
 
     /**
-     * Changes the configuration and the width; the kind of a panel never changes.
+     * Changes the configuration and the size; the kind of a panel never changes.
      *
      * @param array<string, mixed> $config
      * @throws \LogicException When there is no such panel.
      * @throws InvalidReportingConfigException
      */
-    public function updatePanel(string $panelId, array $config, int $width): void
+    public function updatePanel(string $panelId, array $config, int $width, ?int $height = null): void
     {
         $existing = $this->findPanel($panelId);
-        $panel = new DashboardPanel($panelId, $existing->dashboardId, $existing->kind, $config, $existing->sortOrder, $width);
+        $panel = new DashboardPanel($panelId, $existing->dashboardId, $existing->kind, $config, $existing->sortOrder, $width, $height ?? $existing->height, $existing->x, $existing->y);
         $this->assertPanelValid($panel);
         $this->dashboards->updatePanel($panel);
+    }
+
+    /**
+     * Saves the arrangement of the panels of a dashboard: each one's column, row, width and height.
+     *
+     * @param list<array{id: string, x: int, y: int, w: int, h: int, drillDown?: ?bool}> $cells
+     * @throws \LogicException When there is no such dashboard.
+     * @throws InvalidReportingConfigException When a cell does not fit the grid or is not a panel of the dashboard.
+     */
+    public function saveLayout(string $dashboardId, array $cells): void
+    {
+        $this->find($dashboardId);
+        $known = array_map(static fn (DashboardPanel $p): string => $p->id, $this->dashboards->findPanels($dashboardId));
+
+        $issues = [];
+        foreach ($cells as $cell) {
+            if (!in_array($cell['id'], $known, true)) {
+                $issues[] = sprintf('Panel «%s»: no es de este tablero.', $cell['id']);
+            } elseif ($cell['x'] < 0 || $cell['y'] < 0 || $cell['w'] < DashboardPanel::MIN_WIDTH || $cell['x'] + $cell['w'] > DashboardPanel::MAX_WIDTH) {
+                $issues[] = sprintf('Panel «%s»: no cabe en las %d columnas.', $cell['id'], DashboardPanel::MAX_WIDTH);
+            } elseif ($cell['h'] < DashboardPanel::MIN_HEIGHT || $cell['h'] > DashboardPanel::MAX_HEIGHT) {
+                $issues[] = sprintf('Panel «%s»: el alto debe estar entre %d y %d.', $cell['id'], DashboardPanel::MIN_HEIGHT, DashboardPanel::MAX_HEIGHT);
+            }
+        }
+        if ($issues !== []) {
+            throw new InvalidReportingConfigException($issues);
+        }
+
+        $this->dashboards->savePanelLayout($dashboardId, $cells);
+
+        // «Permitir ver el detalle» is set from the layout, only for report panels.
+        $panelsById = [];
+        foreach ($this->dashboards->findPanels($dashboardId) as $panel) {
+            $panelsById[$panel->id] = $panel;
+        }
+        foreach ($cells as $cell) {
+            $panel = $panelsById[$cell['id']] ?? null;
+            $wanted = $cell['drillDown'] ?? null;
+            if ($panel === null || $panel->kind !== 'report' || $wanted === null || (bool) ($panel->config['drillDown'] ?? false) === $wanted) {
+                continue;
+            }
+            $this->dashboards->updatePanel(new DashboardPanel(
+                $panel->id, $panel->dashboardId, $panel->kind, ['drillDown' => $wanted] + $panel->config,
+                $panel->sortOrder, $panel->width, $panel->height, $panel->x, $panel->y,
+            ));
+        }
     }
 
     /** @throws \LogicException */
@@ -189,6 +235,9 @@ final class DashboardAdministrator
         }
 
         $issues = [];
+        if ($panel->height < DashboardPanel::MIN_HEIGHT || $panel->height > DashboardPanel::MAX_HEIGHT) {
+            $issues[] = sprintf('Alto: debe estar entre %d y %d.', DashboardPanel::MIN_HEIGHT, DashboardPanel::MAX_HEIGHT);
+        }
         if ($panel->width < DashboardPanel::MIN_WIDTH || $panel->width > DashboardPanel::MAX_WIDTH) {
             $issues[] = sprintf('Ancho: debe estar entre %d y %d.', DashboardPanel::MIN_WIDTH, DashboardPanel::MAX_WIDTH);
         }

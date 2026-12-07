@@ -1623,3 +1623,152 @@ document.addEventListener('show.bs.dropdown', function (event) {
 if (document.querySelector('[data-report-widget]')) {
     import('report_widget').then(function (module) { module.initReportWidgets(document); });
 }
+
+// Distribución de los paneles de un tablero (admin/dashboards/form.html.twig):
+// la misma grilla de 12 columnas que el layout de detalle, ahora con alto. Cada
+// panel es un widget (x, y, w, h); guardar lee el estado de GridStack.
+document.addEventListener('DOMContentLoaded', function () {
+    var gridEl = document.getElementById('dashboard-layout-grid');
+    var root = document.getElementById('dashboard-layout-root');
+    if (!gridEl || !root) {
+        return;
+    }
+
+    var cells = JSON.parse(document.getElementById('dashboard-layout-cells').textContent);
+    var maxHeight = parseInt(root.getAttribute('data-max-height'), 10) || 12;
+    var feedback = document.getElementById('dashboard-layout-feedback');
+    var saveButton = document.getElementById('dashboard-layout-save');
+
+    // «Quitar» posts to the panel's delete route through a throwaway form.
+    gridEl.addEventListener('click', function (event) {
+        var button = event.target.closest('.dashboard-layout-remove');
+        if (!button) {
+            return;
+        }
+        if (!window.confirm('¿Quitar este panel del tablero? Los cambios de distribución sin guardar se pierden.')) {
+            return;
+        }
+        var item = button.closest('.grid-stack-item');
+        var form = document.createElement('form');
+        form.method = 'post';
+        form.action = item.getAttribute('data-delete-url');
+        var token = document.createElement('input');
+        token.type = 'hidden';
+        token.name = '_csrf_token';
+        token.value = root.getAttribute('data-delete-token');
+        form.appendChild(token);
+        document.body.appendChild(form);
+        form.submit();
+    });
+
+    GridStack.renderCB = function (el, w) {
+        el.innerHTML = w.content;
+    };
+
+    function escapeHtml(text) {
+        return String(text).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    var grid = GridStack.init({ column: 12, cellHeight: 44, margin: 4, float: true, maxRow: 0 }, gridEl);
+    cells.forEach(function (cell) {
+        var el = grid.addWidget({
+            x: cell.x, y: cell.y, w: cell.w, h: cell.h, maxH: maxHeight,
+            content: '<div class="layout-grid-item-content"><span class="layout-grid-item-label">' + escapeHtml(cell.title) + '</span><small class="text-secondary dashboard-layout-size"></small>'
+                + '<div class="dashboard-layout-controls">'
+                + (cell.report ? '<label class="form-check mb-0" title="Permite ver los registros detrás de cada cifra"><input class="form-check-input dashboard-layout-drill" type="checkbox"' + (cell.drillDown ? ' checked' : '') + '><span class="form-check-label">Ver detalle</span></label>' : '')
+                + '<button type="button" class="btn btn-sm btn-outline-danger dashboard-layout-remove" title="Quitar del tablero"><i class="ti ti-trash"></i></button>'
+                + '</div></div>',
+        });
+        el.setAttribute('data-panel-id', cell.id);
+        el.setAttribute('data-delete-url', cell.deleteUrl);
+        el.setAttribute('data-report', cell.report ? '1' : '0');
+    });
+
+    // Each panel shows its size (columns × rows) while it is moved or resized.
+    function showSizes() {
+        gridEl.querySelectorAll('.grid-stack-item').forEach(function (item) {
+            var label = item.querySelector('.dashboard-layout-size');
+            if (label && item.gridstackNode) {
+                label.textContent = item.gridstackNode.w + ' × ' + item.gridstackNode.h;
+            }
+        });
+    }
+    grid.on('change', showSizes);
+    showSizes();
+
+    // While a panel is moved or resized the page must not scroll: neither the
+    // wheel, nor touch, nor GridStack's own auto-scroll near the screen edge.
+    var lockedScroll = null;
+    function keepScroll() {
+        var scroller = document.scrollingElement || document.documentElement;
+        if (lockedScroll && scroller.scrollTop !== lockedScroll.top) {
+            scroller.scrollTop = lockedScroll.top;
+        }
+    }
+    function stopWheel(event) {
+        event.preventDefault();
+    }
+    function lockScroll() {
+        if (lockedScroll) {
+            return;
+        }
+        lockedScroll = { top: (document.scrollingElement || document.documentElement).scrollTop };
+        window.addEventListener('scroll', keepScroll, true);
+        window.addEventListener('wheel', stopWheel, { passive: false });
+        window.addEventListener('touchmove', stopWheel, { passive: false });
+    }
+    function unlockScroll() {
+        lockedScroll = null;
+        window.removeEventListener('scroll', keepScroll, true);
+        window.removeEventListener('wheel', stopWheel);
+        window.removeEventListener('touchmove', stopWheel);
+    }
+    grid.on('dragstart', lockScroll);
+    grid.on('resizestart', lockScroll);
+    grid.on('dragstop', unlockScroll);
+    grid.on('resizestop', unlockScroll);
+    // A drag released outside the grid may not report its stop.
+    window.addEventListener('mouseup', function () { window.setTimeout(unlockScroll, 0); });
+
+    function show(message, kind) {
+        feedback.className = 'alert alert-' + kind;
+        feedback.textContent = message;
+    }
+
+    saveButton.addEventListener('click', function () {
+        var items = gridEl.querySelectorAll('.grid-stack-item');
+        var body = {
+            _csrf_token: root.getAttribute('data-csrf'),
+            cells: Array.prototype.map.call(items, function (item) {
+                var node = item.gridstackNode;
+                var cell = { id: item.getAttribute('data-panel-id'), x: node.x, y: node.y, w: node.w, h: node.h };
+                var drill = item.querySelector('.dashboard-layout-drill');
+                if (drill) {
+                    cell.drillDown = drill.checked;
+                }
+                return cell;
+            }),
+        };
+
+        saveButton.disabled = true;
+        fetch(root.getAttribute('data-save-url'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(body),
+        }).then(function (response) {
+            return response.json().then(function (json) {
+                if (!response.ok) {
+                    throw new Error(json.error || 'No se pudo guardar la distribución.');
+                }
+                show('Distribución guardada.', 'success');
+            });
+        }).catch(function (error) {
+            show(error.message || 'No se pudo guardar la distribución.', 'danger');
+        }).then(function () {
+            saveButton.disabled = false;
+        });
+    });
+});

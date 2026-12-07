@@ -454,6 +454,7 @@ services:
     Xplaya\Core\Http\Controller\DashboardPanelAddController: ~
     Xplaya\Core\Http\Controller\DashboardPanelDeleteController: ~
     Xplaya\Core\Http\Controller\DashboardPanelMoveController: ~
+    Xplaya\Core\Http\Controller\DashboardLayoutSaveController: ~
     Xplaya\Core\Http\Controller\PanelDataController: ~
     Xplaya\Core\Http\ReportResultPresenter: ~
 

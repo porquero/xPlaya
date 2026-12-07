@@ -15,6 +15,7 @@ use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Xplaya\Core\Access\Dashboard\DashboardPanel;
 use Xplaya\Core\Access\Dashboard\InvalidReportingConfigException;
 use Xplaya\Core\Admin\DashboardAdministrator;
 
@@ -52,7 +53,7 @@ final class DashboardPanelAddController
 
         $flash = $request->getSession()->getFlashBag();
         try {
-            $this->dashboards->addPanel($id, $kind, $config, (int) $request->request->get('width', 6));
+            $this->dashboards->addPanel($id, $kind, $config, DashboardPanel::DEFAULT_WIDTH, DashboardPanel::DEFAULT_HEIGHT);
             $flash->add('success', 'Panel agregado.');
         } catch (InvalidReportingConfigException $e) {
             $flash->add('error', 'El panel no se agregó: ' . implode(' ', $e->issues));

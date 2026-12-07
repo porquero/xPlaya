@@ -42,6 +42,14 @@ interface DashboardGatewayInterface
     public function findPanels(string $dashboardId): array;
 
     /**
+     * Saves where each panel sits (column, row, width, height) and, with it, their order:
+     * top to bottom, left to right. Ids that are not panels of that dashboard are ignored.
+     *
+     * @param list<array{id: string, x: int, y: int, w: int, h: int}> $cells
+     */
+    public function savePanelLayout(string $dashboardId, array $cells): void;
+
+    /**
      * Sets the order of the panels of a dashboard: the first id gets 1, the
      * next 2, and so on. Ids that are not panels of that dashboard are ignored.
      *
