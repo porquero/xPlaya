@@ -273,6 +273,59 @@ final class SetupPlanExecutorTest extends KernelTestCase
         self::assertTrue($templates[0]->isActive);
     }
 
+    public function test_a_plan_can_create_a_report_a_dashboard_and_place_the_report_inside_a_record(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Cliente', 'table' => 'cliente']],
+            ['op2', 'createEntity', ['name' => 'Venta', 'table' => 'venta']],
+            ['op3', 'addField', ['entity' => 'Venta', 'name' => 'monto', 'column' => 'monto', 'type' => 'decimal']],
+            ['op4', 'createRelation', ['manyEntity' => 'Venta', 'oneEntity' => 'Cliente', 'belongsToName' => 'cliente', 'hasManyName' => 'ventas', 'fkColumn' => 'cliente_id']],
+            ['op5', 'defineReport', [
+                'entity' => 'Venta',
+                'name' => 'Ventas por mes',
+                'chart' => 'bar',
+                'measures' => [['alias' => 'total', 'function' => 'sum', 'field' => 'monto']],
+                'groupBy' => 'createdAt',
+                'groupGranularity' => 'month',
+                'levels' => [['field' => 'name']],
+            ]],
+            ['op6', 'defineDashboard', ['name' => 'Comercial', 'roles' => ['Administrator'], 'panels' => [['report' => 'Ventas por mes', 'width' => 6, 'drillDown' => true]]]],
+            ['op7', 'placeReport', ['report' => 'Ventas por mes', 'entity' => 'Cliente', 'destination' => 'rightOfDetail']],
+        ])));
+
+        self::assertNull($run->failure()?->message);
+        self::assertTrue($run->isFinished());
+
+        $container = self::getContainer();
+        $reports = $container->get('test.xplaya.report_administrator')->all();
+        self::assertCount(1, $reports);
+        self::assertSame('Venta', $reports[0]->entityName);
+        self::assertCount(1, $reports[0]->definition->levels);
+
+        $dashboards = $container->get('test.xplaya.dashboard_administrator');
+        $all = $dashboards->all();
+        self::assertCount(1, $all);
+        $panels = $dashboards->panels($all[0]->id);
+        self::assertCount(1, $panels);
+        self::assertSame($reports[0]->id, $panels[0]->config['reportId']);
+        self::assertTrue($panels[0]->config['drillDown']);
+
+        self::assertCount(1, $container->get('test.xplaya.report_placement_administrator')->forEntity('Cliente', 'rightOfDetail'));
+    }
+
+    public function test_a_dashboard_for_a_role_that_does_not_exist_fails_and_creates_nothing(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Venta', 'table' => 'venta']],
+            ['op2', 'defineReport', ['entity' => 'Venta', 'name' => 'Cuántas', 'chart' => 'kpi', 'measures' => [['alias' => 'n', 'function' => 'count']]]],
+            ['op3', 'defineDashboard', ['name' => 'Comercial', 'roles' => ['Fantasma'], 'panels' => [['report' => 'Cuántas', 'width' => 6]]]],
+        ])));
+
+        self::assertSame('op3', $run->failure()?->operationId);
+        self::assertStringContainsString('Fantasma', (string) $run->failure()?->message);
+        self::assertCount(0, self::getContainer()->get('test.xplaya.dashboard_administrator')->all());
+    }
+
     public function test_a_print_template_the_sandbox_refuses_fails_its_operation_and_saves_nothing(): void
     {
         $run = $this->runToEnd(new PlanRun($this->plan([

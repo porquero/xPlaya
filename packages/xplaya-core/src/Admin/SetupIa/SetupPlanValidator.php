@@ -12,6 +12,9 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\PrintTemplateRendererInterface;
+use Xplaya\Core\Access\Dashboard\DashboardPanel;
+use Xplaya\Core\Access\Dashboard\ReportDefinition;
+use Xplaya\Core\Access\Dashboard\ReportPlacement;
 use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
@@ -23,7 +26,10 @@ use Xplaya\Core\Access\Meta\Layout;
 use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Print\PrintTemplate;
+use Xplaya\Core\Access\Query\DateGranularity;
+use Xplaya\Core\Admin\DashboardAdministrator;
 use Xplaya\Core\Admin\PrintTemplateAdministrator;
+use Xplaya\Core\Admin\ReportAdministrator;
 
 /**
  * Revisa un plan YA bien formado (SetupPlanParser cubrió V1-V4) contra la
@@ -86,6 +92,12 @@ final class SetupPlanValidator
     /** @var array<string, array<string, true>> entidad => nombres (en minúscula) de las plantillas de impresión que el plan ya define */
     private array $printTemplates = [];
 
+    /** @var array<string, string> nombre del informe (en minúscula) => entidad, de los que el plan ya define */
+    private array $reports = [];
+
+    /** @var array<string, true> nombres (en minúscula) de los tableros que el plan ya define */
+    private array $dashboards = [];
+
     /** @var array{name: string, icon: string}|null */
     private ?array $module = null;
 
@@ -94,6 +106,7 @@ final class SetupPlanValidator
         private readonly ExpressionEvaluatorInterface $expressions,
         private readonly AutomationRuleParser $ruleParser = new AutomationRuleParser(),
         private readonly ?PrintTemplateRendererInterface $printRenderer = null,
+        private readonly ?ReportAdministrator $reportAdmin = null,
     ) {
     }
 
@@ -106,6 +119,8 @@ final class SetupPlanValidator
         $this->laterEnables = [];
         $this->placedInModule = [];
         $this->printTemplates = [];
+        $this->reports = [];
+        $this->dashboards = [];
         $this->module = $plan->module;
 
         $sim = SimulatedSchema::fromSnapshot($snapshot);
@@ -149,6 +164,9 @@ final class SetupPlanValidator
                 'setEntityFormula' => $this->setEntityFormula($op, $sim),
                 'addAutomationRule' => $this->addAutomationRule($op, $sim),
                 'definePrintTemplate' => $this->definePrintTemplate($op, $sim),
+                'defineReport' => $this->defineReport($op, $sim),
+                'defineDashboard' => $this->defineDashboard($op),
+                'placeReport' => $this->placeReport($op, $sim),
                 'setListColumns', 'setSmallListColumns' => $this->listColumns($op, $sim),
                 'setDetailLayout', 'setSmallDetailLayout' => $this->detailLayout($op, $sim),
                 'addEntityToModule' => $this->addEntityToModule($op, $sim),
@@ -778,6 +796,162 @@ final class SetupPlanValidator
 
         if ($ok) {
             $this->printTemplates[$entity][mb_strtolower($name)] = true;
+        }
+    }
+
+    // ------------------------------------------------------------ informes y tableros
+
+    private function defineReport(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $entity = $op->string('entity');
+        $name = trim($op->string('name'));
+
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+
+        $ok = true;
+        if ($name === '' || mb_strlen($name) > ReportAdministrator::MAX_NAME_LENGTH) {
+            $ok = $this->fail($op, 'V19', sprintf('"name" debe tener entre 1 y %d caracteres.', ReportAdministrator::MAX_NAME_LENGTH));
+        } elseif ($this->reportEntity($name) !== null) {
+            $ok = $this->fail($op, 'V19', sprintf('Ya hay un informe "%s".', $name));
+        }
+
+        foreach (['groupGranularity', 'seriesGranularity'] as $arg) {
+            $value = $op->args[$arg] ?? null;
+            if ($value !== null && (!is_string($value) || DateGranularity::tryFrom($value) === null)) {
+                $ok = $this->fail($op, 'V19', sprintf('"%s" debe ser uno de day, week, month, year.', $arg));
+            }
+        }
+
+        try {
+            $definition = ReportDefinition::fromArray($op->args);
+        } catch (\InvalidArgumentException $e) {
+            $this->fail($op, 'V19', $e->getMessage());
+
+            return;
+        }
+
+        if ($this->reportAdmin !== null) {
+            foreach ($this->reportAdmin->definitionIssuesFor($this->reportMeta($sim, $entity), $definition) as $issue) {
+                $ok = $this->fail($op, 'V19', $issue);
+            }
+        }
+
+        if ($ok) {
+            $this->reports[mb_strtolower($name)] = $entity;
+        }
+    }
+
+    /** The entity as a report sees it: its fields plus the dates every record carries. */
+    private function reportMeta(SimulatedSchema $sim, string $entity): EntityMeta
+    {
+        $meta = $this->syntheticMeta($sim, $entity);
+        $fields = $meta->fields;
+        foreach (['createdAt' => 'created_at', 'modifiedAt' => 'modified_at'] as $name => $column) {
+            if ($meta->fieldByLogicalName($name) === null) {
+                $fields[] = new FieldDefinition($name, $column, FieldType::DateTime, FieldVisibility::System, nullable: false);
+            }
+        }
+
+        return new EntityMeta($meta->name, $meta->table, $meta->supportsOwnScope, $meta->supportsTeamScope, $fields, $meta->relations, $meta->layout, $meta->formula);
+    }
+
+    /** The entity of a report already defined by the plan or saved before, by name; null when there is none. */
+    private function reportEntity(string $name): ?string
+    {
+        $key = mb_strtolower(trim($name));
+        if (isset($this->reports[$key])) {
+            return $this->reports[$key];
+        }
+
+        foreach ($this->reportAdmin?->all() ?? [] as $report) {
+            if (mb_strtolower($report->name) === $key) {
+                return $report->entityName;
+            }
+        }
+
+        return null;
+    }
+
+    private function defineDashboard(PlanOperation $op): void
+    {
+        $name = trim($op->string('name'));
+        $ok = true;
+
+        if ($name === '' || mb_strlen($name) > DashboardAdministrator::MAX_NAME_LENGTH) {
+            $ok = $this->fail($op, 'V19', sprintf('"name" debe tener entre 1 y %d caracteres.', DashboardAdministrator::MAX_NAME_LENGTH));
+        } elseif (isset($this->dashboards[mb_strtolower($name)])) {
+            $ok = $this->fail($op, 'V19', sprintf('Ya hay otro tablero "%s" en este plan.', $name));
+        }
+
+        $roles = $op->args['roles'] ?? [];
+        if (!is_array($roles) || array_filter($roles, static fn (mixed $r): bool => !is_string($r) || trim($r) === '') !== []) {
+            $ok = $this->fail($op, 'V19', '"roles" debe ser una lista de nombres de rol.');
+        }
+
+        $panels = $op->args['panels'] ?? [];
+        if (!is_array($panels) || $panels === []) {
+            $this->fail($op, 'V19', '"panels" necesita al menos un panel.');
+
+            return;
+        }
+
+        foreach (array_values($panels) as $i => $panel) {
+            $label = sprintf('Panel %d', $i + 1);
+            if (!is_array($panel)) {
+                $ok = $this->fail($op, 'V19', sprintf('%s: debe ser un objeto con "report" y "width".', $label));
+                continue;
+            }
+            $report = $panel['report'] ?? null;
+            if (!is_string($report) || $this->reportEntity($report) === null) {
+                $ok = $this->fail($op, 'V19', sprintf('%s: el informe "%s" no existe en este punto del plan; defínelo antes con defineReport.', $label, is_string($report) ? $report : get_debug_type($report)));
+            }
+            foreach (['width' => [DashboardPanel::MIN_WIDTH, DashboardPanel::MAX_WIDTH, true], 'height' => [DashboardPanel::MIN_HEIGHT, DashboardPanel::MAX_HEIGHT, false]] as $key => [$min, $max, $required]) {
+                $value = $panel[$key] ?? null;
+                if ($value === null && !$required) {
+                    continue;
+                }
+                if (!is_int($value) || $value < $min || $value > $max) {
+                    $ok = $this->fail($op, 'V19', sprintf('%s: "%s" debe ser un entero entre %d y %d.', $label, $key, $min, $max));
+                }
+            }
+            if (isset($panel['drillDown']) && !is_bool($panel['drillDown'])) {
+                $ok = $this->fail($op, 'V19', sprintf('%s: "drillDown" debe ser verdadero o falso.', $label));
+            }
+        }
+
+        if ($ok) {
+            $this->dashboards[mb_strtolower($name)] = true;
+        }
+    }
+
+    private function placeReport(PlanOperation $op, SimulatedSchema $sim): void
+    {
+        $report = $op->string('report');
+        $entity = $op->string('entity');
+        $destination = $op->string('destination');
+
+        $reportEntity = $this->reportEntity($report);
+        if ($reportEntity === null) {
+            $this->fail($op, 'V19', sprintf('El informe "%s" no existe en este punto del plan; defínelo antes con defineReport.', $report));
+
+            return;
+        }
+        if (!$this->requireEntity($op, $sim, $entity)) {
+            return;
+        }
+        if (!in_array($destination, ReportPlacement::DESTINATIONS, true)) {
+            $this->fail($op, 'V19', sprintf('"destination" debe ser uno de %s.', implode(', ', ReportPlacement::DESTINATIONS)));
+
+            return;
+        }
+
+        if (in_array($destination, ReportPlacement::DETAIL_DESTINATIONS, true)) {
+            $links = array_filter($sim->relations($reportEntity), static fn (array $r): bool => ($r['type'] ?? null) === 'belongsTo' && ($r['target'] ?? null) === $entity);
+            if (count($links) !== 1) {
+                $this->fail($op, 'V19', sprintf('El informe "%s" debe tener una única relación hacia "%s" para mostrarse dentro de un registro suyo.', $report, $entity));
+            }
         }
     }
 

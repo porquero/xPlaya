@@ -133,6 +133,16 @@ No existe: otras instrucciones de Twig (`include`, `macro`, `extends`), funcione
 
 Ejemplo: `{"entity": "Venta", "name": "Comprobante de venta", "paperSize": "A4", "header": "<h2>Comprobante {{ registro.folio|padLeft(6) }}</h2>", "body": "<p>Cliente: {{ registro.cliente.name }}</p><table width=\"100%\">{% for l in registro.lineas %}<tr><td>{{ l.producto.name }}</td><td align=\"right\">{{ l.subtotal|money }}</td></tr>{% endfor %}</table><p>Total: {{ registro.lineas|sumBy('subtotal')|money }}</p>", "footer": "Página <span class=\"xp-page-number\"></span> de <span class=\"xp-page-count\"></span>", "fileName": "venta-{{ registro.folio }}"}`
 
+### 5h. Informes y tableros (`defineReport`, `defineDashboard`, `placeReport`)
+
+`defineReport(entity, name, chart, measures, groupBy?, groupGranularity?, seriesBy?, seriesGranularity?, filters?, periodField?, format?, measureFormats?, levels?)` guarda un informe sobre **una** entidad. `chart` es `kpi` (un número), `bar`, `stackedBar` (necesita `seriesBy`), `line`, `pie` (una sola medida, sin serie) o `radar`. `measures` es una lista de hasta 3 medidas `{alias, function, field?}`: `function` es `count`, `sum`, `avg` (estas dos exigen `field` numérico) o `ratio` (con `filters` y `denominatorFilters` propios); `alias` empieza con letra y no se repite. Todo gráfico salvo `kpi` necesita `groupBy`; si ese campo es una fecha hay que dar `groupGranularity` (`day`, `week`, `month`, `year`), y si no lo es no se da. `createdAt` y `modifiedAt` existen en toda entidad y sirven para agrupar por mes o año de creación. `filters` es un objeto `{campo: valor}` (o una lista de valores) que limita todo el informe; `periodField` es el campo de fecha que recorta el periodo del tablero. `format` es `number` (por defecto), `currency` o `percent`; `measureFormats` da uno por alias. `levels` (máximo 3, cada uno `{field, granularity?}`) define el desglose: al hacer clic en un grupo se baja al siguiente nivel y, después del último, se ven los registros que lo componen. `name` es único en todo el sistema. Los nombres son los **nombres lógicos** de campos, no sus etiquetas.
+
+`defineDashboard(name, panels, roles?)` crea un tablero con un panel por informe: `panels` es una lista de `{report, width, height?, drillDown?}` donde `report` es el `name` de un informe ya definido (antes en el plan o en el sistema), `width` es de 1 a 12 columnas, `height` de 1 a 12 (por defecto 4) y `drillDown: true` deja bajar por los niveles del informe. `roles` es la lista de **nombres de rol** que ven el tablero; sin ella solo lo ve el administrador.
+
+`placeReport(report, entity, destination)` muestra un informe dentro de las pantallas de una entidad: `destination` es `aboveDetail` o `rightOfDetail` (en el detalle de un registro; el informe cuenta lo de ese registro, así que su entidad debe tener **una única** relación hacia `entity`) o `aboveList` (sobre el listado de `entity`).
+
+Ejemplo: `{"entity": "Venta", "name": "Ventas por mes", "chart": "bar", "measures": [{"alias": "total", "function": "sum", "field": "monto"}], "groupBy": "createdAt", "groupGranularity": "month", "format": "currency"}` y luego `{"name": "Comercial", "roles": ["Ventas"], "panels": [{"report": "Ventas por mes", "width": 6, "drillDown": true}]}`.
+
 ### 6. Vistas (opcionales; el sistema genera valores por defecto)
 
 - `setDetailLayout(entity, rows)`: grilla de 12 columnas; cada fila lleva celdas `{type: field|separator|spacer, name, width 1-12}`; el ancho de cada fila suma máximo 12.
@@ -146,11 +156,11 @@ La matriz es por rol: entidad × acción (`create`, `read`, `edit`, `delete`) ×
 
 ### 8. No existe (no lo inventes)
 
-Flujos con pasos que esperan una aprobación o un segundo cambio, reglas disparadas por fecha, por hora o por un botón manual, notificaciones y correo, reportes o dashboards a medida, campos de archivo o imagen, listas de selección múltiple, vistas Kanban o calendario, importación de CSV (solo exportación), agregaciones entre entidades, cambios de nombre de campos o de tipo libre. Si el requerimiento los pide, inclúyelos en "No soportado".
+Flujos con pasos que esperan una aprobación o un segundo cambio, reglas disparadas por fecha, por hora o por un botón manual, notificaciones y correo, informes que crea cada usuario final, campos de archivo o imagen, listas de selección múltiple, vistas Kanban o calendario, importación de CSV (solo exportación), agregaciones entre entidades, cambios de nombre de campos o de tipo libre. Si el requerimiento los pide, inclúyelos en "No soportado".
 
 ### 9. Orden de las operaciones
 
-1. `createEntity` (o `enableCustomization` si extiendes Task). 2. `addField` / `addCurrencyField`. 3. `addEnumValue` / `setFieldEnumSource` y `setFieldRequired`. 4. Relaciones. 5. `setEntityFormula` y `setFieldDefaultExpression`. 6. `addAutomationRule`. 7. `setFieldDependencies`. 8. `definePrintTemplate` (después de relaciones y campos: usa sus nombres). 9. Vistas.
+1. `createEntity` (o `enableCustomization` si extiendes Task). 2. `addField` / `addCurrencyField`. 3. `addEnumValue` / `setFieldEnumSource` y `setFieldRequired`. 4. Relaciones. 5. `setEntityFormula` y `setFieldDefaultExpression`. 6. `addAutomationRule`. 7. `setFieldDependencies`. 8. `definePrintTemplate` (después de relaciones y campos: usa sus nombres). 9. `defineReport`, luego `defineDashboard` y `placeReport` (un informe se define antes de usarse). 10. Vistas.
 
 ### 10. Criterios de diseño
 

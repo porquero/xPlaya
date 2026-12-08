@@ -81,6 +81,9 @@ La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son 
 | `createManyToManyRelation` | `entityA`, `nameOnA`, `entityB`, `nameOnB`, `viaTable` | Relación muchos a muchos con tabla puente |
 | `setEntityFormula` | `entity`, `script` | Guarda la fórmula de la entidad (una línea `campo: expresión` por campo) |
 | `addAutomationRule` | `entity`, `name`, `event`, `conditions`, `actions`, `executionMode?` (`atomic`) | Crea una regla automática (origen `setupIa`) que corre al crear, modificar o borrar un registro; ver docs/83 |
+| `defineReport` | `entity`, `name`, `chart` (`kpi`/`bar`/`stackedBar`/`line`/`pie`/`radar`), `measures` (lista de `{alias, function, field?, filters?, denominatorFilters?}`), `groupBy?`, `groupGranularity?`, `seriesBy?`, `seriesGranularity?`, `filters?` (mapa), `periodField?`, `format?`, `measureFormats?` (mapa), `levels?` (lista de `{field, granularity?}`) | Crea un informe sobre una entidad (docs/105) |
+| `defineDashboard` | `name`, `panels` (lista de `{report, width, height?, drillDown?}`), `roles?` (nombres de rol) | Crea un tablero con un panel por informe; sin roles lo ve solo el administrador |
+| `placeReport` | `report`, `entity`, `destination` (`aboveDetail`/`rightOfDetail`/`aboveList`) | Muestra un informe dentro del detalle o sobre el listado de una entidad |
 | `definePrintTemplate` | `entity`, `name`, `body`, `header?`, `footer?`, `paperSize?` (`A4`/`Letter`/`Legal`), `orientation?` (`portrait`/`landscape`), `fileName?` | Crea una plantilla de impresión a PDF de un registro (Twig en sandbox); ver docs/98 |
 | `setListColumns` | `entity`, `columns`, `widths?` | Columnas del listado |
 | `setSmallListColumns` | `entity`, `columns`, `widths?` | Columnas de la tabla compacta del hijo |
@@ -127,6 +130,7 @@ Se corren al recibir el plan y de nuevo después de cada edición del usuario. C
 
 **Plantillas de impresión**
 
+- V19. Informes, tableros y colocaciones. `defineReport`: la entidad existe en ese punto del plan; `name` tiene entre 1 y 150 caracteres y no se repite (ni en el plan ni con un informe ya guardado); `chart`, funciones y granularidades son valores conocidos; el informe se comprueba con las mismas reglas que lo rechazan al guardarlo a mano (campos que existen, campo numérico para `sum`/`avg`, granularidad solo en fechas, lo que pide cada gráfico, niveles del desglose), contra los campos que el plan crea; `createdAt` y `modifiedAt` siempre existen. `defineDashboard`: nombre válido y no repetido en el plan, `roles` es una lista de nombres, cada panel apunta a un informe definido antes (en el plan o ya guardado) con `width` y `height` enteros entre 1 y 12. `placeReport`: el informe existe, la entidad existe, el lugar es válido y, dentro de un registro, el informe tiene una única relación hacia la entidad. Un rol que no existe se descubre al ejecutar: la operación falla sin crear el tablero.
 - V18. La entidad existe en ese punto del plan; `name` tiene entre 1 y 150 caracteres y no se repite para la misma entidad dentro del plan; `paperSize` y `orientation` son valores válidos; `body` no está vacío; cada parte (`body`, `header`, `footer`, `fileName`) compila dentro del mismo sandbox que rechaza la plantilla al guardarla a mano (sin `include`, `raw`, funciones ni llamadas a métodos). No se comprueba contra la base que el nombre ya exista: si choca, la operación falla al ejecutarse.
 
 **Vistas**

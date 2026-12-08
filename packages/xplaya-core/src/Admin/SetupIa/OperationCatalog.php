@@ -91,6 +91,21 @@ final class OperationCatalog
             'required' => ['entity' => 'string', 'name' => 'string', 'body' => 'string'],
             'optional' => ['header' => 'string', 'footer' => 'string', 'paperSize' => 'string', 'orientation' => 'string', 'fileName' => 'string'],
         ],
+        'defineReport' => [
+            'required' => ['entity' => 'string', 'name' => 'string', 'chart' => 'string', 'measures' => 'list'],
+            'optional' => [
+                'groupBy' => 'string', 'groupGranularity' => 'string', 'seriesBy' => 'string', 'seriesGranularity' => 'string',
+                'filters' => 'map', 'periodField' => 'string', 'format' => 'string', 'measureFormats' => 'map', 'levels' => 'list',
+            ],
+        ],
+        'defineDashboard' => [
+            'required' => ['name' => 'string', 'panels' => 'list'],
+            'optional' => ['roles' => 'list'],
+        ],
+        'placeReport' => [
+            'required' => ['report' => 'string', 'entity' => 'string', 'destination' => 'string'],
+            'optional' => [],
+        ],
         'setListColumns' => [
             'required' => ['entity' => 'string', 'columns' => 'list'],
             'optional' => ['widths' => 'map'],

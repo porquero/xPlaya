@@ -441,19 +441,38 @@ se puede.
 Quedan fuera: paginar los registros, abrirlos en el listado completo y
 elegir otras columnas que las del listado de la entidad.
 
+## Setup IA: informes, tableros y colocaciones
+
+Tres operaciones nuevas del plan, para que un requerimiento pueda pedir también
+sus informes (contrato en `docs/setup-ia-contrato-del-plan.md`, validación V19,
+sección 5h del prompt):
+
+- `defineReport`: crea un informe con `ReportAdministrator::create()`. Se
+  comprueba con las mismas reglas que al guardarlo a mano
+  (`definitionIssuesFor()`), pero contra el esquema que el plan va creando, así
+  que puede informar sobre una entidad y unos campos que el mismo plan crea.
+  `createdAt` y `modifiedAt` siempre se pueden usar.
+- `defineDashboard`: crea el tablero y un panel por informe (por su nombre),
+  con ancho, alto y `drillDown`. Los roles se dan por nombre; todo se resuelve
+  antes de crear, así que un nombre que no existe no deja un tablero a medias.
+- `placeReport`: coloca un informe sobre el detalle, a la derecha del detalle o
+  sobre el listado de una entidad.
+
+Los informes los define siempre el administrador o el plan; no hay informes de
+usuarios finales. Queda fuera de Setup IA que el validador conozca la celda
+`report` del layout de detalle.
+
 ## Pendiente: candidatas a fases siguientes
 
-1. **Setup IA para informes.** Una operación `defineReport` y que su validador
-   conozca la celda `report` del layout de detalle.
-2. **La franja sobre un listado respeta la búsqueda activa.**
-3. **Agrupar por campos de una entidad relacionada** (requiere joins).
-4. **Paginar los registros detrás de un grupo.**
+1. **La franja sobre un listado respeta la búsqueda activa.**
+2. **Agrupar por campos de una entidad relacionada** (requiere joins).
+3. **Paginar los registros detrás de un grupo.**
 
 ## Fuera de alcance de esta ronda
 
 - Agrupar por campos de una entidad relacionada (requiere joins).
 - Informes creados por usuarios finales: descartado, los informes los define siempre un administrador.
-- Operación de Setup IA para definir informes.
+- La celda `report` del layout de detalle en Setup IA (las operaciones de informes, tableros y colocaciones sí están).
 - Un informe sobre el listado que respete la búsqueda activa.
 - Abrir el listado completo con el filtro del desglose aplicado (el lenguaje de
   filtros del listado admite igualdad y "uno de varios valores", pero no

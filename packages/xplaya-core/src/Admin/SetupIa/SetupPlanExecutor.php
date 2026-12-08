@@ -10,7 +10,14 @@ use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Admin\AutomationAdministrator;
 use Xplaya\Core\Admin\MenuAdministrator;
+use Xplaya\Core\Access\Contract\RolePermissionAdminGatewayInterface;
+use Xplaya\Core\Access\Dashboard\DashboardPanel;
+use Xplaya\Core\Access\Dashboard\ReportDefinition;
+use Xplaya\Core\Access\Dashboard\ReportPanelKind;
+use Xplaya\Core\Admin\DashboardAdministrator;
 use Xplaya\Core\Admin\PrintTemplateAdministrator;
+use Xplaya\Core\Admin\ReportAdministrator;
+use Xplaya\Core\Admin\ReportPlacementAdministrator;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
@@ -36,6 +43,10 @@ final class SetupPlanExecutor
         private readonly MenuAdministrator $menu,
         private readonly AutomationAdministrator $automations,
         private readonly PrintTemplateAdministrator $printTemplates,
+        private readonly ReportAdministrator $reports,
+        private readonly DashboardAdministrator $dashboards,
+        private readonly ReportPlacementAdministrator $placements,
+        private readonly RolePermissionAdminGatewayInterface $roles,
     ) {
     }
 
@@ -222,6 +233,18 @@ final class SetupPlanExecutor
                 );
                 break;
 
+            case 'defineReport':
+                $this->reports->create($op->string('name'), $op->string('entity'), ReportDefinition::fromArray($a));
+                break;
+
+            case 'defineDashboard':
+                $this->defineDashboard($op);
+                break;
+
+            case 'placeReport':
+                $this->placements->add($this->reportId($op->string('report')), $op->string('destination'), $op->string('entity'));
+                break;
+
             case 'setListColumns':
                 $this->schema->setListColumns($op->string('entity'), $this->columns($a), $this->widths($a));
                 break;
@@ -341,6 +364,50 @@ final class SetupPlanExecutor
         return array_values(is_array($args['rows'] ?? null) ? $args['rows'] : []);
     }
 
+    /** The id of a saved report, by its name. */
+    private function reportId(string $name): string
+    {
+        foreach ($this->reports->all() as $report) {
+            if (mb_strtolower($report->name) === mb_strtolower(trim($name))) {
+                return $report->id;
+            }
+        }
+
+        throw new \InvalidArgumentException(sprintf('No existe el informe "%s".', $name));
+    }
+
+    /** Resolves every report and role first, so a name that does not exist leaves nothing half created. */
+    private function defineDashboard(PlanOperation $op): void
+    {
+        $panels = [];
+        foreach ((array) ($op->args['panels'] ?? []) as $panel) {
+            $panel = (array) $panel;
+            $panels[] = [
+                'reportId' => $this->reportId((string) ($panel['report'] ?? '')),
+                'width' => (int) ($panel['width'] ?? DashboardPanel::DEFAULT_WIDTH),
+                'height' => (int) ($panel['height'] ?? DashboardPanel::DEFAULT_HEIGHT),
+                'drillDown' => ($panel['drillDown'] ?? false) === true,
+            ];
+        }
+
+        $roleIds = [];
+        foreach ((array) ($op->args['roles'] ?? []) as $wanted) {
+            $found = null;
+            foreach ($this->roles->listRoles() as $role) {
+                if (mb_strtolower($role['name']) === mb_strtolower(trim((string) $wanted)) || $role['id'] === $wanted) {
+                    $found = $role['id'];
+                    break;
+                }
+            }
+            $roleIds[] = $found ?? throw new \InvalidArgumentException(sprintf('No existe el rol "%s".', (string) $wanted));
+        }
+
+        $id = $this->dashboards->create($op->string('name'), $roleIds);
+        foreach ($panels as $panel) {
+            $this->dashboards->addPanel($id, ReportPanelKind::KIND, ['reportId' => $panel['reportId'], 'drillDown' => $panel['drillDown']], $panel['width'], $panel['height']);
+        }
+    }
+
     private function describe(PlanOperation $op): string
     {
         $a = $op->args;
@@ -365,6 +432,9 @@ final class SetupPlanExecutor
             'setEntityFormula' => sprintf('Fórmula de "%s" guardada.', $s('entity')),
             'addAutomationRule' => sprintf('Regla automática "%s" creada en "%s".', $s('name'), $s('entity')),
             'definePrintTemplate' => sprintf('Plantilla de impresión "%s" creada para "%s".', $s('name'), $s('entity')),
+            'defineReport' => sprintf('Informe "%s" creado sobre "%s".', $s('name'), $s('entity')),
+            'defineDashboard' => sprintf('Tablero "%s" creado.', $s('name')),
+            'placeReport' => sprintf('Informe "%s" colocado en "%s".', $s('report'), $s('entity')),
             'setListColumns' => sprintf('Columnas del listado de "%s" definidas.', $s('entity')),
             'setSmallListColumns' => sprintf('Columnas del listado compacto de "%s" definidas.', $s('entity')),
             'setDetailLayout' => sprintf('Diseño del detalle de "%s" guardado.', $s('entity')),

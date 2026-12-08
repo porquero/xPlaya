@@ -106,6 +106,17 @@ final class ReportAdministrator
             return [sprintf('Entidad: "%s" no existe.', $entityName)];
         }
 
+        return $this->definitionIssuesFor($this->entities->get($entityName), $definition);
+    }
+
+    /**
+     * The same check against an entity description given by the caller, for a plan
+     * that checks a report against an entity it has not created yet.
+     *
+     * @return list<string> Empty when the definition is valid.
+     */
+    public function definitionIssuesFor(EntityMeta $meta, ReportDefinition $definition): array
+    {
         $issues = [];
         if (!in_array($definition->format, ReportDefinition::FORMATS, true)) {
             $issues[] = sprintf('Formato: debe ser uno de %s.', implode(', ', ReportDefinition::FORMATS));
@@ -116,7 +127,7 @@ final class ReportAdministrator
             }
         }
         array_push($issues, ...$this->shapeIssues($definition));
-        array_push($issues, ...$this->fieldIssues($this->entities->get($entityName), $definition));
+        array_push($issues, ...$this->fieldIssues($meta, $definition));
 
         return $issues;
     }
