@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Dashboard;
 
+use Xplaya\Core\Access\Query\AggregateBucket;
 use Xplaya\Core\Access\Query\AggregateCriteria;
 use Xplaya\Core\Access\Query\AggregateMeasure;
 use Xplaya\Core\Access\Query\DateGranularity;
@@ -20,12 +21,16 @@ final class ReportDefinition
 {
     public const FORMATS = ['number', 'currency', 'percent'];
 
+    /** Steps a breakdown may go down after the first grouping. */
+    public const MAX_LEVELS = 3;
+
     /**
      * @param list<AggregateMeasure> $measures Empty for a list.
      * @param array<string, mixed> $filters Field => value (list = one of).
      * @param int $limit Groups kept before "others"; for a list, the rows shown.
      * @param string $format How a measure is written when it has no format of its own: number, currency (base currency) or percent.
      * @param array<string, string> $measureFormats Alias of a measure => its own format.
+     * @param list<ReportLevel> $levels The groupings a breakdown goes through after $groupBy, in order.
      */
     public function __construct(
         public readonly ChartType $chart,
@@ -39,6 +44,7 @@ final class ReportDefinition
         public readonly int $limit = 12,
         public readonly string $format = 'number',
         public readonly array $measureFormats = [],
+        public readonly array $levels = [],
     ) {
     }
 
@@ -46,6 +52,55 @@ final class ReportDefinition
     public function formatOf(string $alias): string
     {
         return $this->measureFormats[$alias] ?? $this->format;
+    }
+
+    /** How many groupings a breakdown goes through, the first one included. */
+    public function depth(): int
+    {
+        return $this->groupBy === null ? 0 : 1 + count($this->levels);
+    }
+
+    /**
+     * The same report one step into a breakdown: after choosing the groups in
+     * `$path` (one value per step already taken), what is grouped is the next
+     * level and the groups chosen so far become buckets to stay inside.
+     *
+     * @param list<string> $path
+     * @return array{0: self, 1: list<AggregateBucket>}
+     * @throws \InvalidArgumentException When the path goes deeper than the report has levels.
+     */
+    public function atPath(array $path): array
+    {
+        if ($path === []) {
+            return [$this, []];
+        }
+
+        if ($this->groupBy === null || count($path) >= $this->depth()) {
+            throw new \InvalidArgumentException('El desglose no tiene tantos niveles.');
+        }
+
+        $steps = [new ReportLevel((string) $this->groupBy, $this->groupGranularity), ...$this->levels];
+        $buckets = [];
+        foreach (array_values($path) as $i => $value) {
+            $buckets[] = new AggregateBucket($steps[$i]->field, $steps[$i]->granularity, $value);
+        }
+
+        $next = $steps[count($path)];
+
+        return [new self(
+            $this->chart,
+            $this->measures,
+            $next->field,
+            $next->granularity,
+            $this->seriesBy,
+            $this->seriesGranularity,
+            $this->filters,
+            $this->periodField,
+            $this->limit,
+            $this->format,
+            $this->measureFormats,
+            $this->levels,
+        ), $buckets];
     }
 
     /** @return array<string, mixed> */
@@ -69,6 +124,7 @@ final class ReportDefinition
             'limit' => $this->limit,
             'format' => $this->format,
             'measureFormats' => $this->measureFormats,
+            'levels' => array_map(static fn (ReportLevel $l): array => ['field' => $l->field, 'granularity' => $l->granularity?->value], $this->levels),
         ];
     }
 
@@ -108,11 +164,31 @@ final class ReportDefinition
             (int) ($data['limit'] ?? 12),
             (string) ($data['format'] ?? 'number'),
             array_map('strval', (array) ($data['measureFormats'] ?? [])),
+            self::levelsFrom((array) ($data['levels'] ?? [])),
         );
     }
 
+    /**
+     * @param array<int, mixed> $stored
+     * @return list<ReportLevel>
+     */
+    private static function levelsFrom(array $stored): array
+    {
+        $levels = [];
+        foreach ($stored as $level) {
+            $level = (array) $level;
+            $field = self::textOrNull($level['field'] ?? null);
+            if ($field !== null) {
+                $levels[] = new ReportLevel($field, DateGranularity::tryFrom((string) ($level['granularity'] ?? '')));
+            }
+        }
+
+        return $levels;
+    }
+
     /** The aggregate this report asks for, for a period (both ends included, 'Y-m-d'). */
-    public function toAggregateCriteria(?string $periodFrom = null, ?string $periodTo = null, ?string $contextField = null, ?string $contextId = null): AggregateCriteria
+    /** @param list<AggregateBucket> $buckets Groups already chosen in a breakdown. */
+    public function toAggregateCriteria(?string $periodFrom = null, ?string $periodTo = null, ?string $contextField = null, ?string $contextId = null, array $buckets = []): AggregateCriteria
     {
         return new AggregateCriteria(
             measures: $this->measures,
@@ -125,6 +201,7 @@ final class ReportDefinition
             periodFrom: $periodFrom,
             periodTo: $periodTo,
             maxGroups: $this->limit,
+            buckets: $buckets,
         );
     }
 

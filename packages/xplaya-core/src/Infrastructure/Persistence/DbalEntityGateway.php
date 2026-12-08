@@ -141,6 +141,7 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         array $measures,
         ?array $groupFilter,
         int $limit,
+        array $buckets = [],
     ): array {
         $qb = $this->connection->createQueryBuilder()
             ->from($table)
@@ -197,6 +198,11 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
                 $qb->andWhere($expression . ' NOT IN (:aggGroupValues)')
                     ->setParameter('aggGroupValues', $groupFilter['values'], \Doctrine\DBAL\ArrayParameterType::STRING);
             }
+        }
+
+        foreach (array_values($buckets) as $i => $bucket) {
+            $qb->andWhere($this->bucketExpression($table, $bucket['column'], $bucket['format']) . ' = :aggBucket' . $i)
+                ->setParameter('aggBucket' . $i, $bucket['value']);
         }
 
         foreach ($params as $name => $value) {

@@ -177,14 +177,19 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         }
 
         $filters = $this->aggregateFilters($meta, $criteria->filters, $readable);
+        $buckets = [];
+        foreach ($criteria->buckets as $bucket) {
+            $spec = $this->aggregateDimension($meta, $bucket->field, $bucket->granularity, $readable);
+            $buckets[] = ['column' => $spec['column'], 'format' => $spec['format'], 'value' => $bucket->value];
+        }
         $period = $this->aggregatePeriod($meta, $criteria, $readable);
         $group = $this->aggregateDimension($meta, $criteria->groupBy, $criteria->groupGranularity, $readable);
         $series = $this->aggregateDimension($meta, $criteria->seriesBy, $criteria->seriesGranularity, $readable);
         $measures = $this->aggregateMeasures($meta, $criteria->measures, $readable);
         $aliases = array_map(static fn (AggregateMeasure $m): string => $m->alias, $criteria->measures);
 
-        $run = function (?array $groupSpec, ?array $seriesSpec, ?array $groupFilter, int $limit) use ($meta, $predicate, $filters, $period, $measures): array {
-            return $this->gateway->aggregateRows($meta->table, $predicate->where, $filters, $period, $groupSpec, $seriesSpec, $measures, $groupFilter, $limit);
+        $run = function (?array $groupSpec, ?array $seriesSpec, ?array $groupFilter, int $limit) use ($meta, $predicate, $filters, $period, $measures, $buckets): array {
+            return $this->gateway->aggregateRows($meta->table, $predicate->where, $filters, $period, $groupSpec, $seriesSpec, $measures, $groupFilter, $limit, $buckets);
         };
 
         $totalsRow = $run(null, null, null, 0)[0] ?? [];

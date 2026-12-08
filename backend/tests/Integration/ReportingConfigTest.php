@@ -17,6 +17,7 @@ use Xplaya\Core\Access\Dashboard\InvalidReportingConfigException;
 use Xplaya\Core\Access\Dashboard\PanelKindRegistry;
 use Xplaya\Core\Access\Dashboard\PanelRequest;
 use Xplaya\Core\Access\Dashboard\ReportDefinition;
+use Xplaya\Core\Access\Dashboard\ReportLevel;
 use Xplaya\Core\Access\Dashboard\ReportPanelKind;
 use Xplaya\Core\Access\Dashboard\ReportRunner;
 use Xplaya\Core\Access\Permission\UserType;
@@ -419,6 +420,83 @@ final class ReportingConfigTest extends KernelTestCase
 
         $this->placements->add($free, ReportPlacement::ABOVE_LIST, 'Account');
         self::assertStringContainsString('ya se muestra', implode(' ', $this->issuesOf(fn () => $this->placements->add($free, ReportPlacement::ABOVE_LIST, 'Account'))));
+    }
+
+    private function withLevels(): ReportDefinition
+    {
+        return new ReportDefinition(
+            ChartType::Bar,
+            [new AggregateMeasure('n', MeasureFunction::Count)],
+            groupBy: 'industry',
+            levels: [new ReportLevel('createdAt', DateGranularity::Year), new ReportLevel('name')],
+        );
+    }
+
+    public function test_the_levels_of_a_breakdown_are_saved_and_checked(): void
+    {
+        $id = $this->reports->create('Por rubro y año', 'Account', $this->withLevels());
+        $levels = $this->reports->find($id)->definition->levels;
+        self::assertSame(['createdAt', 'name'], array_map(static fn (ReportLevel $l): string => $l->field, $levels));
+        self::assertSame(DateGranularity::Year, $levels[0]->granularity);
+
+        $measure = [new AggregateMeasure('n', MeasureFunction::Count)];
+        $cases = [
+            'sin agrupación' => [new ReportDefinition(ChartType::Kpi, $measure, levels: [new ReportLevel('name')]), 'agrupar'],
+            'fecha sin granularidad' => [new ReportDefinition(ChartType::Bar, $measure, groupBy: 'industry', levels: [new ReportLevel('createdAt')]), 'fecha'],
+            'campo repetido' => [new ReportDefinition(ChartType::Bar, $measure, groupBy: 'industry', levels: [new ReportLevel('industry')]), 'otro nivel'],
+            'campo inexistente' => [new ReportDefinition(ChartType::Bar, $measure, groupBy: 'industry', levels: [new ReportLevel('noExiste')]), 'noExiste'],
+            'demasiados' => [new ReportDefinition(ChartType::Bar, $measure, groupBy: 'industry', levels: [new ReportLevel('name'), new ReportLevel('title'), new ReportLevel('website'), new ReportLevel('description')]), 'máximo'],
+        ];
+        foreach ($cases as $label => [$definition, $mention]) {
+            self::assertStringContainsStringIgnoringCase($mention, implode(' ', $this->issuesOf(fn () => $this->reports->create('A', 'Account', $definition))), "case: {$label}");
+        }
+    }
+
+    public function test_going_down_a_level_counts_only_inside_the_chosen_group(): void
+    {
+        $report = $this->reports->find($this->reports->create('Por rubro y año', 'Account', $this->withLevels()));
+
+        $top = $this->runner->run($report, $this->camila);
+        self::assertSame('industry', $top['groupField']);
+        self::assertSame(0, $top['level']);
+        self::assertSame(3, $top['levels']);
+
+        $first = null;
+        foreach ($top['groups'] as $group) {
+            if (!$group['isOthers'] && $group['group'] !== '') {
+                $first = $group;
+                break;
+            }
+        }
+        self::assertNotNull($first);
+
+        $inside = $this->runner->run($report, $this->camila, null, null, null, null, [(string) $first['group']]);
+        self::assertSame('createdAt', $inside['groupField']);
+        self::assertSame(1, $inside['level']);
+        self::assertSame($first['values']['n'], array_sum(array_map(static fn (array $g): float|int => $g['values']['n'], $inside['groups'])), 'the lower level adds up to the group clicked');
+
+        $year = (string) $inside['groups'][0]['group'];
+        $deepest = $this->runner->run($report, $this->camila, null, null, null, null, [(string) $first['group'], $year]);
+        self::assertSame('name', $deepest['groupField']);
+        self::assertSame($inside['groups'][0]['values']['n'], array_sum(array_map(static fn (array $g): float|int => $g['values']['n'], $deepest['groups'])));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->runner->run($report, $this->camila, null, null, null, null, [(string) $first['group'], $year, 'x', 'y']);
+    }
+
+    public function test_a_panel_goes_down_a_level_only_when_it_allows_the_breakdown(): void
+    {
+        $reportId = $this->reports->create('Por rubro y año', 'Account', $this->withLevels());
+        $kind = $this->kinds->get(ReportPanelKind::KIND);
+        $industry = (string) $this->runner->run($this->reports->find($reportId), $this->camila)['groups'][0]['group'];
+
+        $allowed = $kind->resolve(['reportId' => $reportId, 'drillDown' => true], $this->camila, new PanelRequest(path: [$industry]));
+        self::assertTrue($allowed['drillDown']);
+        self::assertSame('createdAt', $allowed['result']['groupField']);
+
+        $refused = $kind->resolve(['reportId' => $reportId, 'drillDown' => false], $this->camila, new PanelRequest(path: [$industry]));
+        self::assertFalse($refused['drillDown']);
+        self::assertSame('industry', $refused['result']['groupField'], 'without the permission the path is ignored');
     }
 
     public function test_a_layout_that_does_not_fit_the_grid_is_refused_as_a_whole(): void

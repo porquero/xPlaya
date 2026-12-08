@@ -54,11 +54,13 @@ final class ReportPanelKind implements PanelKind
             return ['missing' => true];
         }
 
+        $drillDown = (bool) ($config['drillDown'] ?? false);
+
         return [
             'reportId' => $report->id,
             'name' => $report->name,
-            'drillDown' => (bool) ($config['drillDown'] ?? false),
-            'result' => $this->runner->run($report, $actor, $request->periodFrom, $request->periodTo),
+            'drillDown' => $drillDown,
+            'result' => $this->runner->run($report, $actor, $request->periodFrom, $request->periodTo, null, null, $drillDown ? $request->path : []),
         ];
     }
 

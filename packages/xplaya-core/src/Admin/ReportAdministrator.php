@@ -252,6 +252,7 @@ final class ReportAdministrator
         array_push($issues, ...$this->filterIssues($meta, $definition->filters, 'Filtro'));
         array_push($issues, ...$this->dimensionIssues($meta, 'Agrupar por', $definition->groupBy, $definition->groupGranularity));
         array_push($issues, ...$this->dimensionIssues($meta, 'Serie', $definition->seriesBy, $definition->seriesGranularity));
+        array_push($issues, ...$this->levelIssues($meta, $definition));
 
         if ($definition->periodField !== null) {
             $period = $this->field($meta, $definition->periodField);
@@ -326,6 +327,33 @@ final class ReportAdministrator
     }
 
     /** @return list<string> */
+    /** @return list<string> */
+    private function levelIssues(EntityMeta $meta, ReportDefinition $definition): array
+    {
+        if ($definition->levels === []) {
+            return [];
+        }
+        if ($definition->groupBy === null) {
+            return ['Niveles del desglose: primero elige por qué agrupar.'];
+        }
+        if (count($definition->levels) > ReportDefinition::MAX_LEVELS) {
+            return [sprintf('Niveles del desglose: son %d como máximo.', ReportDefinition::MAX_LEVELS)];
+        }
+
+        $issues = [];
+        $used = [$definition->groupBy => true];
+        foreach ($definition->levels as $position => $level) {
+            $label = sprintf('Nivel %d del desglose', $position + 1);
+            array_push($issues, ...$this->dimensionIssues($meta, $label, $level->field, $level->granularity));
+            if (isset($used[$level->field])) {
+                $issues[] = sprintf('%s: "%s" ya se usa en otro nivel.', $label, $level->field);
+            }
+            $used[$level->field] = true;
+        }
+
+        return $issues;
+    }
+
     private function dimensionIssues(EntityMeta $meta, string $label, ?string $name, ?DateGranularity $granularity): array
     {
         if ($name === null) {

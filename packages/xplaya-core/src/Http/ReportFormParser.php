@@ -7,6 +7,7 @@ namespace Xplaya\Core\Http;
 use Xplaya\Core\Access\Dashboard\ChartType;
 use Xplaya\Core\Access\Dashboard\Report;
 use Xplaya\Core\Access\Dashboard\ReportDefinition;
+use Xplaya\Core\Access\Dashboard\ReportLevel;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Query\AggregateMeasure;
@@ -83,7 +84,26 @@ final class ReportFormParser
             self::intOr($form['limit'] ?? null, $chart === ChartType::List ? 10 : 12),
             'number',
             $formats,
+            $groupBy === null ? [] : self::levelsFrom($meta, (array) ($form['levels'] ?? [])),
         );
+    }
+
+    /**
+     * @param array<int, mixed> $slots
+     * @return list<ReportLevel>
+     */
+    private static function levelsFrom(EntityMeta $meta, array $slots): array
+    {
+        $levels = [];
+        foreach (array_values($slots) as $slot) {
+            $slot = (array) $slot;
+            $field = self::textOrNull($slot['field'] ?? null);
+            if ($field !== null) {
+                $levels[] = new ReportLevel($field, self::granularityFor($meta, $field, $slot['granularity'] ?? null));
+            }
+        }
+
+        return $levels;
     }
 
     /**
@@ -125,6 +145,7 @@ final class ReportFormParser
             'groupGranularity' => $definition?->groupGranularity?->value ?? '',
             'seriesBy' => (string) ($definition->seriesBy ?? ''),
             'seriesGranularity' => $definition?->seriesGranularity?->value ?? '',
+            'levels' => self::levelSlots(array_map(static fn (ReportLevel $l): array => ['field' => $l->field, 'granularity' => $l->granularity?->value ?? ''], $definition->levels ?? [])),
             'filters' => self::atLeastOne($filters, ['field' => '', 'value' => ''], self::FILTER_SLOTS),
             'periodField' => (string) ($definition->periodField ?? ''),
             'limit' => (string) ($definition->limit ?? 12),
@@ -152,10 +173,24 @@ final class ReportFormParser
             'groupGranularity' => (string) ($posted['groupGranularity'] ?? ''),
             'seriesBy' => (string) ($posted['seriesBy'] ?? ''),
             'seriesGranularity' => (string) ($posted['seriesGranularity'] ?? ''),
+            'levels' => self::levelSlots(array_map(static fn ($slot): array => ['field' => (string) (((array) $slot)['field'] ?? ''), 'granularity' => (string) (((array) $slot)['granularity'] ?? '')], array_values((array) ($posted['levels'] ?? [])))),
             'filters' => self::atLeastOne($filters, ['field' => '', 'value' => ''], self::FILTER_SLOTS),
             'periodField' => (string) ($posted['periodField'] ?? ''),
             'limit' => (string) ($posted['limit'] ?? ''),
         ];
+    }
+
+    /**
+     * Always the full number of level slots, so the template does not have to know which are empty.
+     *
+     * @param list<array{field: string, granularity: string}> $levels
+     * @return list<array{field: string, granularity: string}>
+     */
+    private static function levelSlots(array $levels): array
+    {
+        $levels = array_slice($levels, 0, ReportDefinition::MAX_LEVELS);
+
+        return [...$levels, ...array_fill(0, ReportDefinition::MAX_LEVELS - count($levels), ['field' => '', 'granularity' => ''])];
     }
 
     /**

@@ -222,6 +222,30 @@
                             </select>
                         </div>
                     </div>
+                    <div class="mt-3 pt-3 border-top">
+                        <label class="form-label">Niveles del desglose (opcional)</label>
+                        <div class="form-hint mb-2">
+                            En un tablero con «Permitir ver el detalle», un clic en una barra, un punto o una porción baja al siguiente nivel,
+                            dentro de lo que se eligió. Se recorren en este orden.
+                        </div>
+                        {% for slot in form.levels %}
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-4">
+                                    <select name="levels[{{ loop.index0 }}][field]" class="form-select" aria-label="Nivel {{ loop.index }}">
+                                        {{ m.field_options(fields, slot.field, 'any') }}
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <select name="levels[{{ loop.index0 }}][granularity]" class="form-select" aria-label="Granularidad del nivel {{ loop.index }}">
+                                        <option value="">—</option>
+                                        {% for value, text in granularities %}
+                                            <option value="{{ value }}" {% if value == slot.granularity %}selected{% endif %}>{{ text }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
                 </div>
             </div>
 

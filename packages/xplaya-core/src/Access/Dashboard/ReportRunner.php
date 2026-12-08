@@ -29,9 +29,10 @@ final class ReportRunner
      *         `rows` and `total`. A list ignores the period: the record query has no date range.
      * @param ?string $contextField The key of the relation that points to the record the report is shown in.
      * @param ?string $contextId The id of that record.
+     * @param list<string> $path The group chosen at each step of a breakdown, outermost first; empty shows the first level.
      * @throws \Xplaya\Core\Access\Exception\AccessException When the actor may not read what the report uses.
      */
-    public function run(Report $report, UserContext $actor, ?string $periodFrom = null, ?string $periodTo = null, ?string $contextField = null, ?string $contextId = null): array
+    public function run(Report $report, UserContext $actor, ?string $periodFrom = null, ?string $periodTo = null, ?string $contextField = null, ?string $contextId = null, array $path = []): array
     {
         $definition = $report->definition;
 
@@ -39,12 +40,15 @@ final class ReportRunner
             return $this->runList($report, $actor, $contextField, $contextId);
         }
 
-        $result = $this->dataAccess->aggregate($report->entityName, $definition->toAggregateCriteria($periodFrom, $periodTo, $contextField, $contextId), $actor);
+        [$level, $buckets] = $definition->atPath($path);
+        $result = $this->dataAccess->aggregate($report->entityName, $level->toAggregateCriteria($periodFrom, $periodTo, $contextField, $contextId, $buckets), $actor);
 
         return [
             'chart' => $definition->chart->value,
             'entity' => $report->entityName,
-            'groupField' => $definition->groupBy,
+            'groupField' => $level->groupBy,
+            'level' => count($path),
+            'levels' => max(1, $definition->depth()),
             'seriesField' => $definition->seriesBy,
             'format' => $definition->format,
             'formats' => array_combine(

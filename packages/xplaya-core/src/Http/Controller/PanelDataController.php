@@ -58,8 +58,12 @@ final class PanelDataController
         $from = $this->date($request->query->get('from'));
         $to = $this->date($request->query->get('to'));
 
+        $path = array_values(array_filter((array) $request->query->all('path'), static fn ($v): bool => is_string($v)));
+
         try {
-            $data = $this->kinds->get($panel->kind)->resolve($panel->config, $actor, new PanelRequest($from, $to));
+            $data = $this->kinds->get($panel->kind)->resolve($panel->config, $actor, new PanelRequest($from, $to, $path));
+        } catch (\InvalidArgumentException $e) {
+            return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
         } catch (AccessException) {
             return new JsonResponse(['error' => 'Con tus permisos no puedes ver este panel.'], Response::HTTP_FORBIDDEN);
         }

@@ -366,9 +366,34 @@ Un informe se muestra donde se mira un registro. Sin cambios de esquema: la tabl
   y es él quien ata el informe: el navegador nunca manda un filtro propio.
 - **Pruebas:** `ReportingConfigTest` (6 nuevas, con base).
 
-Quedan fuera: el desglose (fase 6) y la franja sobre un listado que respete la
+Quedan fuera: la franja sobre un listado que respete la
 búsqueda activa; Setup IA tampoco conoce todavía la celda `report` (su
 validador la rechaza como tipo desconocido).
+
+## Fase 6 implementada: desglose por niveles
+
+Sin cambios de esquema: los niveles viajan dentro del JSON del informe.
+
+- **Niveles:** `ReportDefinition::$levels` (hasta 3 `ReportLevel`: campo y, si es
+  fecha, granularidad), que se recorren después de «Agrupar por». Se configuran en
+  la tarjeta «Dimensiones» del formulario del informe; `ReportAdministrator`
+  rechaza niveles sin agrupación, un campo repetido, una fecha sin granularidad o
+  más de tres.
+- **Camino:** `ReportDefinition::atPath(path)` devuelve el informe un nivel más
+  abajo y los grupos ya elegidos como `AggregateBucket`, que
+  `DataAccess::aggregate()` aplica como igualdad sobre el mismo corte (mes, año…)
+  que se mostró, así que un grupo de fecha baja sin necesitar rangos.
+- **Servidor:** `GET /panels/{id}/data?path[]=…` manda solo los valores elegidos;
+  el servidor los traduce a filtros del informe y nadie inyecta un filtro propio.
+  Solo se atiende si el panel tiene marcado «Permitir ver el detalle»; sin eso el
+  camino se ignora. Un camino más largo que los niveles responde 400.
+- **Widget:** un clic en una barra, un punto o una porción baja un nivel, con miga
+  «Todos › Retail › 2026», enlaces para volver a cualquier paso y botón «Volver».
+  «Otros» no baja. En el último nivel el clic no hace nada.
+- **Diferencia con el diseño original:** el último nivel muestra el agregado, no la
+  lista de registros que lo componen, porque el listado no filtra por cortes de
+  fecha.
+- **Pruebas:** `ReportingConfigTest` (3 nuevas).
 
 ## Fases
 
@@ -381,7 +406,7 @@ Cada fase se prueba y se confirma antes de la siguiente.
 | 3 | Widget y endpoint de datos con ECharts | Un informe se dibuja en una página de prueba |
 | 4 | Tablero de inicio con pestañas, periodo y asignación por rol | El inicio muestra los gráficos del perfil |
 | 5 | Celda `report` en el layout de detalle y franjas sobre detalle y listado, con contexto de registro | Un detalle de cliente muestra sus propios ingresos |
-| 6 | Desglose por niveles en el tablero | Clic en una barra baja de nivel; volver sube |
+| 6 | Desglose por niveles en el tablero (**hecha**) | Clic en una barra baja de nivel; volver sube |
 
 ## Fuera de alcance de esta ronda
 

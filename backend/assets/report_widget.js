@@ -232,9 +232,76 @@ function loadEcharts() {
     return echartsPromise;
 }
 
+/** Whether a click on a group of this card goes one level down. */
+function canDrill(card, result) {
+    return card.dataset.drill === '1' && result.levels > 1 && result.level < result.levels - 1;
+}
+
+/** The trail «Todos › Retail › 2026» of a breakdown, each step a way back up. */
+function renderCrumbs(card) {
+    const old = card.querySelector('.report-drill-crumbs');
+    if (old) {
+        old.remove();
+    }
+    const path = card.drillPath || [];
+    if (path.length === 0) {
+        return;
+    }
+    const bar = element('div', 'report-drill-crumbs d-flex flex-wrap align-items-center gap-1 px-3 pt-2 small');
+    const back = element('button', 'btn btn-sm btn-outline-secondary me-1', 'Volver');
+    back.type = 'button';
+    back.addEventListener('click', function () { drillTo(card, path.length - 1); });
+    bar.append(back);
+    const steps = ['Todos'].concat(card.drillLabels);
+    steps.forEach(function (label, index) {
+        if (index > 0) {
+            bar.append(element('span', 'text-secondary', '›'));
+        }
+        if (index === steps.length - 1) {
+            bar.append(element('strong', '', label));
+            return;
+        }
+        const link = element('button', 'btn btn-link btn-sm p-0', label);
+        link.type = 'button';
+        link.addEventListener('click', function () { drillTo(card, index); });
+        bar.append(link);
+    });
+    card.querySelector('.card-header').after(bar);
+}
+
+/** Shows the card again at `depth` steps of its trail (0 = the first level). */
+function drillTo(card, depth) {
+    card.drillPath = (card.drillPath || []).slice(0, depth);
+    card.drillLabels = (card.drillLabels || []).slice(0, depth);
+    reload(card);
+}
+
+function reload(card) {
+    return load(card).then(function (json) { return render(card, json); }).catch(function (error) {
+        fail(card, error instanceof Error && error.message ? error.message : 'No se pudo cargar este panel.');
+    });
+}
+
+function drillInto(card, group) {
+    card.drillPath = (card.drillPath || []).concat([group.group === null || group.group === undefined ? '' : String(group.group)]);
+    card.drillLabels = (card.drillLabels || []).concat([groupName(group)]);
+    reload(card);
+}
+
 function renderChart(body, result, card) {
     if (result.groups.length === 0) {
         body.replaceChildren(element('div', 'text-secondary', 'Sin datos.'));
+        return Promise.resolve();
+    }
+
+    card.reportResult = result;
+
+    // Going down or up a level reuses the chart already drawn, so ECharts can
+    // morph the bars (or slices) of one level into the next.
+    const previous = card.reportChart;
+    if (previous && !previous.isDisposed() && previous.getDom().isConnected && body.contains(previous.getDom())) {
+        previous.setOption(withTransition(buildOption(result, themeColors()), result, card), true);
+        previous.getZr().setCursorStyle(canDrill(card, result) ? 'pointer' : 'default');
         return Promise.resolve();
     }
 
@@ -246,13 +313,51 @@ function renderChart(body, result, card) {
     return loadEcharts().then(function (echarts) {
         body.replaceChildren(holder);
         const chart = echarts.init(holder);
-        const draw = function () { chart.setOption(buildOption(result, themeColors()), true); };
+        const draw = function () { chart.setOption(withTransition(buildOption(card.reportResult, themeColors()), card.reportResult, card), true); };
         draw();
+
+        chart.getZr().setCursorStyle(canDrill(card, result) ? 'pointer' : 'default');
+        chart.on('click', function (params) {
+            const current = card.reportResult;
+            if (!canDrill(card, current)) {
+                return;
+            }
+            const group = current.groups.find(function (g) { return !g.isOthers && groupName(g) === params.name; });
+            if (group) {
+                drillInto(card, group);
+            }
+        });
 
         new ResizeObserver(function () { chart.resize(); }).observe(holder);
         new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
         card.reportChart = chart;
     });
+}
+
+/**
+ * Adds the animation between levels: every point knows the group it belongs to
+ * (the one chosen above) and the group it opens, which is what ECharts needs to
+ * split a bar into the bars below it and to join them back.
+ */
+function withTransition(option, result, card) {
+    const key = 'g:' + (card.drillPath || []).join('/');
+    option.animationDurationUpdate = 500;
+    (option.series || []).forEach(function (series) {
+        if (series.type === 'radar' || !Array.isArray(series.data)) {
+            return;
+        }
+        series.dataGroupId = key;
+        series.universalTransition = { enabled: true, divideShape: 'clone' };
+        series.data = series.data.map(function (item, index) {
+            const point = (item !== null && typeof item === 'object' && !Array.isArray(item)) ? item : { value: item };
+            const name = point.name !== undefined ? point.name : (option.xAxis && option.xAxis.data ? option.xAxis.data[index] : String(index));
+            const group = result.groups.find(function (g) { return groupName(g) === name; });
+            const value = group === undefined || group.group === null || group.group === undefined ? '' : String(group.group);
+            return Object.assign(point, { groupId: key, childGroupId: key + '/' + value, name: name });
+        });
+    });
+
+    return option;
 }
 
 function render(card, result) {
@@ -267,6 +372,8 @@ function render(card, result) {
         title.textContent = result.name;
     }
     const data = result.result || result;
+    card.dataset.drill = result.drillDown ? '1' : '0';
+    renderCrumbs(card);
     if (data.chart === 'kpi') {
         renderKpi(body, data);
         return Promise.resolve();
@@ -288,7 +395,9 @@ function load(card) {
     if (inline) {
         return Promise.resolve(JSON.parse(inline.textContent));
     }
-    return fetch(card.dataset.url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then(function (response) {
+    const path = card.drillPath || [];
+    const url = path.length === 0 ? card.dataset.url : card.dataset.url + (card.dataset.url.includes('?') ? '&' : '?') + path.map(function (value) { return 'path[]=' + encodeURIComponent(value); }).join('&');
+    return fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then(function (response) {
         return response.json().then(function (json) {
             if (!response.ok) {
                 throw new Error(json.error || 'No se pudo cargar este panel.');
@@ -304,8 +413,6 @@ export function initReportWidgets(root) {
             return;
         }
         card.dataset.reportWidgetReady = '1';
-        load(card).then(function (json) { return render(card, json); }).catch(function (error) {
-            fail(card, error instanceof Error && error.message ? error.message : 'No se pudo cargar este panel.');
-        });
+        reload(card);
     });
 }
