@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http;
 
 use Xplaya\Core\Access\Dashboard\ChartType;
+use Xplaya\Core\Admin\ReportAdministrator;
 use Xplaya\Core\Access\Dashboard\Report;
 use Xplaya\Core\Access\Dashboard\ReportDefinition;
 use Xplaya\Core\Access\Dashboard\ReportLevel;
@@ -85,7 +86,25 @@ final class ReportFormParser
             'number',
             $formats,
             $groupBy === null ? [] : self::levelsFrom($meta, (array) ($form['levels'] ?? [])),
+            $chart === ChartType::List ? self::columnsFrom((array) ($form['columns'] ?? [])) : [],
         );
+    }
+
+    /**
+     * @param array<int, mixed> $slots
+     * @return list<string>
+     */
+    private static function columnsFrom(array $slots): array
+    {
+        $columns = [];
+        foreach ($slots as $slot) {
+            $field = self::textOrNull($slot);
+            if ($field !== null && !in_array($field, $columns, true)) {
+                $columns[] = $field;
+            }
+        }
+
+        return $columns;
     }
 
     /**
@@ -146,6 +165,7 @@ final class ReportFormParser
             'seriesBy' => (string) ($definition->seriesBy ?? ''),
             'seriesGranularity' => $definition?->seriesGranularity?->value ?? '',
             'levels' => self::levelSlots(array_map(static fn (ReportLevel $l): array => ['field' => $l->field, 'granularity' => $l->granularity?->value ?? ''], $definition->levels ?? [])),
+            'columns' => self::columnSlots($definition->columns ?? []),
             'filters' => self::atLeastOne($filters, ['field' => '', 'value' => ''], self::FILTER_SLOTS),
             'periodField' => (string) ($definition->periodField ?? ''),
             'limit' => (string) ($definition->limit ?? 12),
@@ -174,10 +194,24 @@ final class ReportFormParser
             'seriesBy' => (string) ($posted['seriesBy'] ?? ''),
             'seriesGranularity' => (string) ($posted['seriesGranularity'] ?? ''),
             'levels' => self::levelSlots(array_map(static fn ($slot): array => ['field' => (string) (((array) $slot)['field'] ?? ''), 'granularity' => (string) (((array) $slot)['granularity'] ?? '')], array_values((array) ($posted['levels'] ?? [])))),
+            'columns' => self::columnSlots(array_map('strval', array_filter(array_values((array) ($posted['columns'] ?? [])), 'is_scalar'))),
             'filters' => self::atLeastOne($filters, ['field' => '', 'value' => ''], self::FILTER_SLOTS),
             'periodField' => (string) ($posted['periodField'] ?? ''),
             'limit' => (string) ($posted['limit'] ?? ''),
         ];
+    }
+
+    /**
+     * Always the full number of column slots, so the template does not have to know which are empty.
+     *
+     * @param array<int, string> $columns
+     * @return list<string>
+     */
+    private static function columnSlots(array $columns): array
+    {
+        $columns = array_slice(array_values($columns), 0, ReportAdministrator::MAX_LIST_COLUMNS);
+
+        return [...$columns, ...array_fill(0, ReportAdministrator::MAX_LIST_COLUMNS - count($columns), '')];
     }
 
     /**

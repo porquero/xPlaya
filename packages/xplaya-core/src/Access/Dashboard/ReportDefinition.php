@@ -31,6 +31,7 @@ final class ReportDefinition
      * @param string $format How a measure is written when it has no format of its own: number, currency (base currency) or percent.
      * @param array<string, string> $measureFormats Alias of a measure => its own format.
      * @param list<ReportLevel> $levels The groupings a breakdown goes through after $groupBy, in order.
+     * @param list<string> $columns For a list, the fields shown as columns, in order; empty uses the entity's list columns.
      */
     public function __construct(
         public readonly ChartType $chart,
@@ -45,6 +46,7 @@ final class ReportDefinition
         public readonly string $format = 'number',
         public readonly array $measureFormats = [],
         public readonly array $levels = [],
+        public readonly array $columns = [],
     ) {
     }
 
@@ -96,6 +98,7 @@ final class ReportDefinition
             $this->format,
             $this->measureFormats,
             $this->levels,
+            $this->columns,
         ), $buckets];
     }
 
@@ -144,6 +147,7 @@ final class ReportDefinition
             'format' => $this->format,
             'measureFormats' => $this->measureFormats,
             'levels' => array_map(static fn (ReportLevel $l): array => ['field' => $l->field, 'granularity' => $l->granularity?->value], $this->levels),
+            'columns' => $this->columns,
         ];
     }
 
@@ -184,6 +188,7 @@ final class ReportDefinition
             (string) ($data['format'] ?? 'number'),
             array_map('strval', (array) ($data['measureFormats'] ?? [])),
             self::levelsFrom((array) ($data['levels'] ?? [])),
+            array_values(array_unique(array_filter(array_map(static fn ($c): string => trim((string) $c), (array) ($data['columns'] ?? [])), static fn (string $c): bool => $c !== ''))),
         );
     }
 

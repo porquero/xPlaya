@@ -91,8 +91,18 @@ function renderList(body, result) {
     const tbody = element('tbody');
     result.rows.forEach(function (row) {
         const tr = element('tr');
-        result.columns.forEach(function (column) {
-            tr.append(element('td', '', text(row[column], '')));
+        result.columns.forEach(function (column, position) {
+            const td = element('td', '', '');
+            const value = text(row[column], '');
+            if (position === 0 && row.id && result.entity) {
+                // The first column leads to the record, like in the entity's own list.
+                const link = element('a', '', value === '' ? '—' : value);
+                link.href = '/entities/' + encodeURIComponent(result.entity) + '/' + encodeURIComponent(row.id) + (result.recordLink === 'edit' ? '/edit' : '');
+                td.append(link);
+            } else {
+                td.textContent = value;
+            }
+            tr.append(td);
         });
         tbody.append(tr);
     });

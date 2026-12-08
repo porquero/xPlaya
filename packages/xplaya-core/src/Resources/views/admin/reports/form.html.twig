@@ -249,6 +249,24 @@
                 </div>
             </div>
 
+            <div class="card mb-3" data-chart-uses="list">
+                <div class="card-header"><h3 class="card-title">Columnas del listado</h3></div>
+                <div class="card-body">
+                    <div class="form-hint mb-2">
+                        Elige qué campos se muestran y en qué orden. La primera columna lleva al registro. Si no eliges ninguna, se usan las columnas del listado de la entidad.
+                    </div>
+                    <div class="row g-2">
+                        {% for slot in form.columns %}
+                            <div class="col-md-3">
+                                <select name="columns[{{ loop.index0 }}]" class="form-select" aria-label="Columna {{ loop.index }}">
+                                    {{ m.field_options(fields, slot, 'any') }}
+                                </select>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
             <div class="card mb-3">
                 <div class="card-header"><h3 class="card-title">Filtros y alcance</h3></div>
                 <div class="card-body">

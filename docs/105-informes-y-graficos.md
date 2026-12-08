@@ -492,3 +492,7 @@ usuarios finales. Queda fuera de Setup IA que el validador conozca la celda
   Mitigación: toda medida sobre un campo Moneda usa el valor convertido.
 - **Licencia:** conservar el aviso de licencia de ECharts junto al archivo
   instalado y verificar el texto de la versión que se fije.
+
+## Columnas elegibles en el listado
+
+Un informe de tipo listado puede fijar sus columnas (`ReportDefinition::$columns`, hasta 8, en el orden elegido); si no se eligen, usa las del listado de la entidad. La primera columna enlaza al registro (a Editar si la entidad es «editable por defecto» y el actor puede editar, si no al detalle), igual que el listado de la entidad. Sin cambio de esquema: la definición ya es JSON.

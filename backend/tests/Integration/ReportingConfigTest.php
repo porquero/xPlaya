@@ -171,6 +171,22 @@ final class ReportingConfigTest extends KernelTestCase
         self::assertContains('name', $result['columns']);
     }
 
+    public function test_a_list_report_shows_only_the_chosen_columns_in_that_order(): void
+    {
+        $id = $this->reports->create('Cuentas', 'Account', new ReportDefinition(ChartType::List, filters: ['industry' => 'Retail'], limit: 10, columns: ['industry', 'name']));
+
+        $report = $this->reports->find($id);
+        $result = $this->runner->run($report, $this->camila);
+
+        self::assertSame(['industry', 'name'], $result['columns']);
+        self::assertSame(['industry', 'name'], $report->definition->columns);
+        self::assertSame('detail', $result['recordLink']);
+        self::assertNotEmpty($result['rows'][0]['id']);
+
+        $this->expectException(InvalidReportingConfigException::class);
+        $this->reports->create('Otra', 'Account', new ReportDefinition(ChartType::List, limit: 10, columns: ['noExiste']));
+    }
+
     public function test_a_report_is_refused_when_it_cannot_work(): void
     {
         $measure = [new AggregateMeasure('n', MeasureFunction::Count)];

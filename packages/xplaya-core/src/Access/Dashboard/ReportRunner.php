@@ -97,6 +97,7 @@ final class ReportRunner
             'level' => count($path),
             'levels' => max(1, $definition->depth()),
             'records' => true,
+            'recordLink' => $meta->editableByDefault && $this->dataAccess->canEditAny($report->entityName, $actor) ? 'edit' : 'detail',
         ];
     }
 
@@ -128,9 +129,10 @@ final class ReportRunner
             'chart' => ChartType::List->value,
             'entity' => $report->entityName,
             'format' => $definition->format,
-            'columns' => $this->visibleColumns($meta->layout->listFields, $result->rows),
+            'columns' => $this->visibleColumns($definition->columns !== [] ? $definition->columns : $meta->layout->listFields, $result->rows),
             'rows' => $result->rows,
             'total' => $result->total,
+            'recordLink' => $meta->editableByDefault && $this->dataAccess->canEditAny($report->entityName, $actor) ? 'edit' : 'detail',
         ];
     }
 }

@@ -41,6 +41,8 @@ final class ReportAdministrator
 
     public const MAX_LIST_ROWS = 100;
 
+    public const MAX_LIST_COLUMNS = 8;
+
     public function __construct(
         private readonly ReportGatewayInterface $reports,
         private readonly EntityMetaProviderInterface $entities,
@@ -177,6 +179,9 @@ final class ReportAdministrator
             if ($definition->limit < 1 || $definition->limit > self::MAX_LIST_ROWS) {
                 $issues[] = sprintf('Filas: debe estar entre 1 y %d.', self::MAX_LIST_ROWS);
             }
+            if (count($definition->columns) > self::MAX_LIST_COLUMNS) {
+                $issues[] = sprintf('Columnas: máximo %d.', self::MAX_LIST_COLUMNS);
+            }
 
             return $issues;
         }
@@ -261,6 +266,15 @@ final class ReportAdministrator
         }
 
         array_push($issues, ...$this->filterIssues($meta, $definition->filters, 'Filtro'));
+        foreach ($definition->columns as $column) {
+            if ($definition->chart !== ChartType::List) {
+                $issues[] = 'Columnas: solo un listado las tiene.';
+                break;
+            }
+            if ($this->field($meta, $column) === null) {
+                $issues[] = sprintf('Columnas: el campo "%s" no existe.', $column);
+            }
+        }
         array_push($issues, ...$this->dimensionIssues($meta, 'Agrupar por', $definition->groupBy, $definition->groupGranularity));
         array_push($issues, ...$this->dimensionIssues($meta, 'Serie', $definition->seriesBy, $definition->seriesGranularity));
         array_push($issues, ...$this->levelIssues($meta, $definition));
