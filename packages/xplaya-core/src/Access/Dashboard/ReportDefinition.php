@@ -75,16 +75,12 @@ final class ReportDefinition
             return [$this, []];
         }
 
-        if ($this->groupBy === null || count($path) >= $this->depth()) {
+        $buckets = $this->bucketsFor($path);
+        if (count($path) >= $this->depth()) {
             throw new \InvalidArgumentException('El desglose no tiene tantos niveles.');
         }
 
         $steps = [new ReportLevel((string) $this->groupBy, $this->groupGranularity), ...$this->levels];
-        $buckets = [];
-        foreach (array_values($path) as $i => $value) {
-            $buckets[] = new AggregateBucket($steps[$i]->field, $steps[$i]->granularity, $value);
-        }
-
         $next = $steps[count($path)];
 
         return [new self(
@@ -101,6 +97,29 @@ final class ReportDefinition
             $this->measureFormats,
             $this->levels,
         ), $buckets];
+    }
+
+    /**
+     * The groups chosen so far as buckets. A path as long as the breakdown picks
+     * a last group: what is behind it are records, not another grouping.
+     *
+     * @param list<string> $path
+     * @return list<AggregateBucket>
+     * @throws \InvalidArgumentException When the path is longer than the breakdown.
+     */
+    public function bucketsFor(array $path): array
+    {
+        if ($path !== [] && ($this->groupBy === null || count($path) > $this->depth())) {
+            throw new \InvalidArgumentException('El desglose no tiene tantos niveles.');
+        }
+
+        $steps = [new ReportLevel((string) $this->groupBy, $this->groupGranularity), ...$this->levels];
+        $buckets = [];
+        foreach (array_values($path) as $i => $value) {
+            $buckets[] = new AggregateBucket($steps[$i]->field, $steps[$i]->granularity, $value);
+        }
+
+        return $buckets;
     }
 
     /** @return array<string, mixed> */

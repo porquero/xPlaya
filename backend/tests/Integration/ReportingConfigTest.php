@@ -484,6 +484,46 @@ final class ReportingConfigTest extends KernelTestCase
         $this->runner->run($report, $this->camila, null, null, null, null, [(string) $first['group'], $year, 'x', 'y']);
     }
 
+    public function test_after_the_last_level_the_records_behind_the_group_are_listed(): void
+    {
+        $report = $this->reports->find($this->reports->create('Por rubro y año', 'Account', $this->withLevels()));
+        $top = $this->runner->run($report, $this->camila);
+        $industry = null;
+        foreach ($top['groups'] as $group) {
+            if (!$group['isOthers'] && $group['group'] !== '') {
+                $industry = $group;
+                break;
+            }
+        }
+        self::assertNotNull($industry);
+        $year = (string) $this->runner->run($report, $this->camila, null, null, null, null, [(string) $industry['group']])['groups'][0]['group'];
+        $names = $this->runner->run($report, $this->camila, null, null, null, null, [(string) $industry['group'], $year]);
+        $name = (string) $names['groups'][0]['group'];
+
+        $records = $this->runner->run($report, $this->camila, null, null, null, null, [(string) $industry['group'], $year, $name]);
+
+        self::assertSame('list', $records['chart']);
+        self::assertTrue($records['records']);
+        self::assertSame(3, $records['level']);
+        self::assertSame((int) $names['groups'][0]['values']['n'], $records['total'], 'the records are the ones the last number counted');
+        foreach ($records['rows'] as $row) {
+            self::assertSame($name, $row['name']);
+            self::assertSame((string) $industry['group'], (string) $row['industry']);
+        }
+    }
+
+    public function test_a_report_grouped_once_lists_its_records_when_a_group_is_chosen(): void
+    {
+        $report = $this->reports->find($this->reports->create('Cuentas por rubro', 'Account', $this->byIndustry()));
+        $top = $this->runner->run($report, $this->camila);
+        $group = $top['groups'][0];
+
+        $records = $this->runner->run($report, $this->camila, null, null, null, null, [(string) $group['group']]);
+
+        self::assertSame('list', $records['chart']);
+        self::assertSame((int) $group['values'][array_key_first($group['values'])], $records['total']);
+    }
+
     public function test_a_panel_goes_down_a_level_only_when_it_allows_the_breakdown(): void
     {
         $reportId = $this->reports->create('Por rubro y año', 'Account', $this->withLevels());

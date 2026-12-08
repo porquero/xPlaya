@@ -234,7 +234,7 @@ function loadEcharts() {
 
 /** Whether a click on a group of this card goes one level down. */
 function canDrill(card, result) {
-    return card.dataset.drill === '1' && result.levels > 1 && result.level < result.levels - 1;
+    return card.dataset.drill === '1' && result.level < result.levels;
 }
 
 /** The trail «Todos › Retail › 2026» of a breakdown, each step a way back up. */
@@ -313,7 +313,7 @@ function renderChart(body, result, card) {
     return loadEcharts().then(function (echarts) {
         body.replaceChildren(holder);
         const chart = echarts.init(holder);
-        const draw = function () { chart.setOption(withTransition(buildOption(card.reportResult, themeColors()), card.reportResult, card), true); };
+        const draw = function () { if (chart.isDisposed()) { return; } chart.setOption(withTransition(buildOption(card.reportResult, themeColors()), card.reportResult, card), true); };
         draw();
 
         chart.getZr().setCursorStyle(canDrill(card, result) ? 'pointer' : 'default');
@@ -375,15 +375,20 @@ function render(card, result) {
     const data = result.result || result;
     card.dataset.drill = result.drillDown ? '1' : '0';
     renderCrumbs(card);
+    if (data.chart !== 'kpi' && data.chart !== 'list') {
+        return renderChart(body, data, card);
+    }
+    // A counter or a list takes the place of the chart: free it, a new one is drawn when it comes back.
+    if (card.reportChart && !card.reportChart.isDisposed()) {
+        card.reportChart.dispose();
+    }
+    card.reportChart = null;
     if (data.chart === 'kpi') {
         renderKpi(body, data);
         return Promise.resolve();
     }
-    if (data.chart === 'list') {
-        renderList(body, data);
-        return Promise.resolve();
-    }
-    return renderChart(body, data, card);
+    renderList(body, data);
+    return Promise.resolve();
 }
 
 function fail(card, message) {

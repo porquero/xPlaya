@@ -53,15 +53,19 @@ interface EntityGatewayInterface
      *        cuando $searchTerm viene con algo - un no-op (como un $filters
      *        vacio) cuando $searchTerm es null o vacio, o cuando esta lista
      *        misma esta vacia.
+     * @param ?array{column: string, from: ?string, to: ?string} $period Same period an aggregate takes.
+     * @param array<int, array{column: string, format: ?string, value: string}> $buckets Same groups an aggregate takes.
      * @return array<int, array<string, mixed>>
      */
-    public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset, array $searchColumns = [], ?string $searchTerm = null): array;
+    public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset, array $searchColumns = [], ?string $searchTerm = null, ?array $period = null, array $buckets = []): array;
 
     /**
      * @param array<string, mixed> $filters
      * @param array<int, string> $searchColumns
+     * @param ?array{column: string, from: ?string, to: ?string} $period
+     * @param array<int, array{column: string, format: ?string, value: string}> $buckets
      */
-    public function countRows(string $table, ?QueryFragment $scope, array $filters, array $searchColumns = [], ?string $searchTerm = null): int;
+    public function countRows(string $table, ?QueryFragment $scope, array $filters, array $searchColumns = [], ?string $searchTerm = null, ?array $period = null, array $buckets = []): int;
 
     /**
      * Grouped numbers over the rows the scope allows, in ONE query. Physical

@@ -42,6 +42,12 @@ interface DataAccessInterface
     public function aggregate(string $entityType, AggregateCriteria $criteria, UserContext $actor): AggregateResult;
 
     /**
+     * The records an aggregate counted: same filters, period and chosen groups,
+     * same permissions, but the rows themselves (what is behind a number).
+     */
+    public function listBehind(string $entityType, AggregateCriteria $criteria, int $limit, int $offset, UserContext $actor): ResultCollection;
+
+    /**
      * @param array<string, mixed> $data
      * @return string The id of the created record
      */

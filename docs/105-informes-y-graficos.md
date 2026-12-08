@@ -390,9 +390,13 @@ Sin cambios de esquema: los niveles viajan dentro del JSON del informe.
 - **Widget:** un clic en una barra, un punto o una porción baja un nivel, con miga
   «Todos › Retail › 2026», enlaces para volver a cualquier paso y botón «Volver».
   «Otros» no baja. En el último nivel el clic no hace nada.
-- **Diferencia con el diseño original:** el último nivel muestra el agregado, no la
-  lista de registros que lo componen, porque el listado no filtra por cortes de
-  fecha.
+- **Último nivel:** muestra el agregado; los registros que lo componen son la
+  fase 7.
+- **Animación:** al cambiar de nivel el widget reutiliza el gráfico ya dibujado y
+  cada punto lleva el grupo al que pertenece y el que abre
+  (`groupId`/`childGroupId`), de modo que ECharts divide una barra o una porción
+  en las de abajo y las junta al volver (1 segundo, curva `cubicInOut`). Es fija,
+  sin pantalla de configuración. El radar no se anima.
 - **Pruebas:** `ReportingConfigTest` (3 nuevas).
 
 ## Fases
@@ -407,16 +411,53 @@ Cada fase se prueba y se confirma antes de la siguiente.
 | 4 | Tablero de inicio con pestañas, periodo y asignación por rol | El inicio muestra los gráficos del perfil |
 | 5 | Celda `report` en el layout de detalle y franjas sobre detalle y listado, con contexto de registro | Un detalle de cliente muestra sus propios ingresos |
 | 6 | Desglose por niveles en el tablero (**hecha**) | Clic en una barra baja de nivel; volver sube |
+| 7 | Registros detrás del último grupo del desglose (**hecha**) | Elegir el último grupo lista sus registros, que suman el número del grupo |
+
+## Fase 7 implementada: registros detrás de un grupo
+
+Sin cambios de esquema. Al elegir el último grupo del desglose el panel muestra
+los registros que componen ese número, en vez de quedarse en el agregado. Un
+informe con una sola agrupación (sin niveles) también baja a sus registros al
+hacer clic en un grupo: la casilla «Permitir ver el detalle» del panel decide si
+se puede.
+
+- **Motor:** `DataAccess::listBehind()` lista las filas que contó un agregado: los
+  mismos filtros, periodo y grupos elegidos (`AggregateBucket`), con los permisos
+  de quien mira (ACL por fila y enmascarado de campos). El cálculo del corte vive
+  en la capa de datos (`DbalEntityGateway::applyWithin()`, que ahora comparten
+  `aggregateRows()`, `fetchRows()` y `countRows()`), así que un grupo de fecha
+  («2026-03») baja sin necesitar rangos en el filtro del listado: el listado
+  genérico no cambió.
+- **Camino:** `ReportDefinition::bucketsFor()`. Un camino tan largo como el
+  desglose (`depth()`) devuelve registros; uno más largo sigue respondiendo 400.
+- **Respuesta:** misma forma que un informe de tipo lista (`chart: list`,
+  columnas del listado de la entidad, etiquetas legibles), más `records: true`,
+  `level` y `levels`. Muestra hasta 50 filas y «Mostrando N de total».
+- **Widget:** las migas «Todos › Retail › 2026 › Cliente» incluyen el último
+  grupo y «Volver» regresa al gráfico; al salir del gráfico se libera y al volver
+  se dibuja de nuevo.
+- **Pruebas:** `ReportingConfigTest` (2 nuevas).
+
+Quedan fuera: paginar los registros, abrirlos en el listado completo y
+elegir otras columnas que las del listado de la entidad.
+
+## Pendiente: candidatas a fases siguientes
+
+1. **Setup IA para informes.** Una operación `defineReport` y que su validador
+   conozca la celda `report` del layout de detalle.
+2. **La franja sobre un listado respeta la búsqueda activa.**
+3. **Agrupar por campos de una entidad relacionada** (requiere joins).
+4. **Paginar los registros detrás de un grupo.**
 
 ## Fuera de alcance de esta ronda
 
 - Agrupar por campos de una entidad relacionada (requiere joins).
-- Informes creados por usuarios finales.
+- Informes creados por usuarios finales: descartado, los informes los define siempre un administrador.
 - Operación de Setup IA para definir informes.
 - Un informe sobre el listado que respete la búsqueda activa.
 - Abrir el listado completo con el filtro del desglose aplicado (el lenguaje de
   filtros del listado admite igualdad y "uno de varios valores", pero no
-  rangos de fecha).
+  cortes de fecha).
 - Caché de resultados por consulta, hasta que exista un tablero lento que lo
   justifique.
 - Panel "Asistente IA", que es una función distinta.

@@ -17,6 +17,9 @@ use Xplaya\Core\Access\UserContext;
  */
 final class ReportRunner
 {
+    /** Records shown behind the last group of a breakdown. */
+    private const RECORDS_BEHIND_LIMIT = 50;
+
     public function __construct(
         private readonly DataAccessInterface $dataAccess,
         private readonly EntityMetaProviderInterface $entities,
@@ -38,6 +41,10 @@ final class ReportRunner
 
         if ($definition->chart === ChartType::List) {
             return $this->runList($report, $actor, $contextField, $contextId);
+        }
+
+        if ($path !== [] && count($path) === $definition->depth()) {
+            return $this->runRecordsBehind($report, $actor, $periodFrom, $periodTo, $contextField, $contextId, $path);
         }
 
         [$level, $buckets] = $definition->atPath($path);
@@ -66,6 +73,50 @@ final class ReportRunner
         ];
     }
 
+    /**
+     * The records behind the last group chosen in a breakdown, as a list: the same
+     * filters, period and context as the numbers they add up to.
+     *
+     * @param list<string> $path
+     * @return array<string, mixed>
+     */
+    private function runRecordsBehind(Report $report, UserContext $actor, ?string $periodFrom, ?string $periodTo, ?string $contextField, ?string $contextId, array $path): array
+    {
+        $definition = $report->definition;
+        $meta = $this->entities->get($report->entityName);
+        $criteria = $definition->toAggregateCriteria($periodFrom, $periodTo, $contextField, $contextId, $definition->bucketsFor($path));
+        $result = $this->dataAccess->listBehind($report->entityName, $criteria, self::RECORDS_BEHIND_LIMIT, 0, $actor);
+
+        return [
+            'chart' => ChartType::List->value,
+            'entity' => $report->entityName,
+            'format' => $definition->format,
+            'columns' => $this->visibleColumns($meta->layout->listFields, $result->rows),
+            'rows' => $result->rows,
+            'total' => $result->total,
+            'level' => count($path),
+            'levels' => max(1, $definition->depth()),
+            'records' => true,
+        ];
+    }
+
+    /**
+     * @param list<string> $fields
+     * @param array<int, array<string, mixed>> $rows
+     * @return list<string>
+     */
+    private function visibleColumns(array $fields, array $rows): array
+    {
+        $columns = [];
+        foreach ($fields as $name) {
+            if ($rows === [] || array_key_exists($name, $rows[0])) {
+                $columns[] = $name;
+            }
+        }
+
+        return $columns;
+    }
+
     /** @return array<string, mixed> */
     private function runList(Report $report, UserContext $actor, ?string $contextField, ?string $contextId): array
     {
@@ -73,18 +124,11 @@ final class ReportRunner
         $meta = $this->entities->get($report->entityName);
         $result = $this->dataAccess->list($report->entityName, new QueryCriteria(filters: $definition->filtersFor($contextField, $contextId), limit: max(1, $definition->limit)), $actor);
 
-        $columns = [];
-        foreach ($meta->layout->listFields as $name) {
-            if ($result->rows === [] || array_key_exists($name, $result->rows[0])) {
-                $columns[] = $name;
-            }
-        }
-
         return [
             'chart' => ChartType::List->value,
             'entity' => $report->entityName,
             'format' => $definition->format,
-            'columns' => $columns,
+            'columns' => $this->visibleColumns($meta->layout->listFields, $result->rows),
             'rows' => $result->rows,
             'total' => $result->total,
         ];

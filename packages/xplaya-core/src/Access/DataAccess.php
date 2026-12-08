@@ -160,6 +160,30 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), $total);
     }
 
+    public function listBehind(string $entityType, AggregateCriteria $criteria, int $limit, int $offset, UserContext $actor): ResultCollection
+    {
+        $meta = $this->entities->get($entityType);
+        $predicate = $this->requireAccess($actor, $entityType, Action::Read);
+
+        $readable = $this->fieldSecurity->readableFields($predicate->contributingRoleIds, $entityType);
+        if ($predicate->fullAccess) {
+            $readable = $this->fieldSecurity->readableFields($this->rolesGrantingFullAccess($predicate), $entityType);
+        }
+
+        $filters = $this->aggregateFilters($meta, $criteria->filters, $readable);
+        $buckets = [];
+        foreach ($criteria->buckets as $bucket) {
+            $spec = $this->aggregateDimension($meta, $bucket->field, $bucket->granularity, $readable);
+            $buckets[] = ['column' => $spec['column'], 'format' => $spec['format'], 'value' => $bucket->value];
+        }
+        $period = $this->aggregatePeriod($meta, $criteria, $readable);
+
+        $rows = $this->gateway->fetchRows($meta->table, $predicate->where, $filters, [], $limit, $offset, [], null, $period, $buckets);
+        $total = $this->gateway->countRows($meta->table, $predicate->where, $filters, [], null, $period, $buckets);
+
+        return new ResultCollection($this->maskRows($meta, $rows, $actor, Action::Read), $total);
+    }
+
     public function aggregate(string $entityType, AggregateCriteria $criteria, UserContext $actor): AggregateResult
     {
         $meta = $this->entities->get($entityType);

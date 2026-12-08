@@ -100,7 +100,7 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         return $found === false ? null : (string) $found;
     }
 
-    public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset, array $searchColumns = [], ?string $searchTerm = null): array
+    public function fetchRows(string $table, ?QueryFragment $scope, array $filters, array $orderBy, int $limit, int $offset, array $searchColumns = [], ?string $searchTerm = null, ?array $period = null, array $buckets = []): array
     {
         $qb = $this->connection->createQueryBuilder()
             ->select($table . '.*')
@@ -112,12 +112,13 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         $this->applyScope($qb, $scope);
         $this->applyFilters($qb, $table, $filters);
         $this->applySearch($qb, $table, $searchColumns, $searchTerm);
+        $this->applyWithin($qb, $table, $period, $buckets);
         $this->applyOrder($qb, $table, $orderBy);
 
         return $qb->executeQuery()->fetchAllAssociative();
     }
 
-    public function countRows(string $table, ?QueryFragment $scope, array $filters, array $searchColumns = [], ?string $searchTerm = null): int
+    public function countRows(string $table, ?QueryFragment $scope, array $filters, array $searchColumns = [], ?string $searchTerm = null, ?array $period = null, array $buckets = []): int
     {
         $qb = $this->connection->createQueryBuilder()
             ->select('COUNT(*)')
@@ -127,6 +128,7 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         $this->applyScope($qb, $scope);
         $this->applyFilters($qb, $table, $filters);
         $this->applySearch($qb, $table, $searchColumns, $searchTerm);
+        $this->applyWithin($qb, $table, $period, $buckets);
 
         return (int) $qb->executeQuery()->fetchOne();
     }
@@ -172,17 +174,7 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         $this->applyScope($qb, $scope);
         $this->applyFilters($qb, $table, $filters);
 
-        if ($period !== null) {
-            if ($period['from'] !== null) {
-                $qb->andWhere(sprintf('%s.%s >= :aggPeriodFrom', $table, $period['column']))
-                    ->setParameter('aggPeriodFrom', $period['from']);
-            }
-
-            if ($period['to'] !== null) {
-                $qb->andWhere(sprintf('%s.%s < :aggPeriodTo', $table, $period['column']))
-                    ->setParameter('aggPeriodTo', (new \DateTimeImmutable($period['to']))->modify('+1 day')->format('Y-m-d'));
-            }
-        }
+        $this->applyWithin($qb, $table, $period, $buckets);
 
         if ($groupFilter !== null) {
             $expression = $this->bucketExpression($table, $groupFilter['column'], $groupFilter['format']);
@@ -198,11 +190,6 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
                 $qb->andWhere($expression . ' NOT IN (:aggGroupValues)')
                     ->setParameter('aggGroupValues', $groupFilter['values'], \Doctrine\DBAL\ArrayParameterType::STRING);
             }
-        }
-
-        foreach (array_values($buckets) as $i => $bucket) {
-            $qb->andWhere($this->bucketExpression($table, $bucket['column'], $bucket['format']) . ' = :aggBucket' . $i)
-                ->setParameter('aggBucket' . $i, $bucket['value']);
         }
 
         foreach ($params as $name => $value) {
@@ -235,6 +222,34 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         }
 
         return $qb->executeQuery()->fetchAllAssociative();
+    }
+
+    /**
+     * Keeps the records inside a period and inside the groups already chosen in a
+     * breakdown: what an aggregate counts, so the records listed for a group are
+     * exactly the ones its number came from.
+     *
+     * @param ?array{column: string, from: ?string, to: ?string} $period
+     * @param array<int, array{column: string, format: ?string, value: string}> $buckets
+     */
+    private function applyWithin(\Doctrine\DBAL\Query\QueryBuilder $qb, string $table, ?array $period, array $buckets): void
+    {
+        if ($period !== null) {
+            if ($period['from'] !== null) {
+                $qb->andWhere(sprintf('%s.%s >= :aggPeriodFrom', $table, $period['column']))
+                    ->setParameter('aggPeriodFrom', $period['from']);
+            }
+
+            if ($period['to'] !== null) {
+                $qb->andWhere(sprintf('%s.%s < :aggPeriodTo', $table, $period['column']))
+                    ->setParameter('aggPeriodTo', (new \DateTimeImmutable($period['to']))->modify('+1 day')->format('Y-m-d'));
+            }
+        }
+
+        foreach (array_values($buckets) as $i => $bucket) {
+            $qb->andWhere($this->bucketExpression($table, $bucket['column'], $bucket['format']) . ' = :aggBucket' . $i)
+                ->setParameter('aggBucket' . $i, $bucket['value']);
+        }
     }
 
     /**

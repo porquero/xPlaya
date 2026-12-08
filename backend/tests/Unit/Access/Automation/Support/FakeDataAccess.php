@@ -124,6 +124,11 @@ final class FakeDataAccess implements DataAccessInterface, NumericAdjusterInterf
         throw new \LogicException('FakeDataAccess does not aggregate.');
     }
 
+    public function listBehind(string $entityType, \Xplaya\Core\Access\Query\AggregateCriteria $criteria, int $limit, int $offset, UserContext $actor): ResultCollection
+    {
+        throw new \LogicException('FakeDataAccess does not list behind an aggregate.');
+    }
+
     public function list(string $entityType, QueryCriteria $criteria, UserContext $actor): ResultCollection
     {
         $matches = [];
