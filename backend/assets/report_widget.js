@@ -341,7 +341,8 @@ function renderChart(body, result, card) {
  */
 function withTransition(option, result, card) {
     const key = 'g:' + (card.drillPath || []).join('/');
-    option.animationDurationUpdate = 500;
+    option.animationDurationUpdate = 1000;
+    option.animationEasingUpdate = 'cubicInOut';
     (option.series || []).forEach(function (series) {
         if (series.type === 'radar' || !Array.isArray(series.data)) {
             return;
