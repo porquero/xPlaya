@@ -1857,6 +1857,18 @@ document.addEventListener('DOMContentLoaded', function () {
         if (menu && !reduced.matches) {
             expand(menu);
         }
+        // Si el grupo queda fuera de la vista (menú largo), desplaza el contenedor
+        // lo justo para que se vean sus elementos al terminar de desplegarse.
+        if (menu) {
+            window.setTimeout(function () {
+                if (menu.classList.contains('show')) {
+                    menu.scrollIntoView({
+                        block: 'nearest',
+                        behavior: reduced.matches ? 'auto' : 'smooth'
+                    });
+                }
+            }, reduced.matches ? 0 : DURATION + 30);
+        }
     });
 
     document.addEventListener('hide.bs.dropdown', function (event) {
