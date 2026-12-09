@@ -767,6 +767,12 @@ html[data-bs-theme="dark"] {
 .xplaya-help-panel code { color: var(--help-gold); background: rgba(255, 255, 255, .08); padding: .05rem .3rem; border-radius: 3px; }
 .xplaya-help-panel a { color: var(--help-gold); }
 .xplaya-help-panel { cursor: default; }
+.xplaya-help-filter { margin-bottom: 1rem; background: var(--help-surface); border-color: var(--help-line); color: var(--help-text); }
+.xplaya-help-filter::placeholder { color: var(--help-muted); }
+.xplaya-help-filter:focus { background: var(--help-surface); color: var(--help-text); border-color: var(--help-accent); box-shadow: none; }
+.xplaya-help-mark { background: var(--help-gold); color: var(--help-bg); padding: 0 .1rem; border-radius: 2px; }
+.xplaya-help-hits { list-style: none; margin: .35rem 0 0; padding: 0 0 0 .75rem; border-left: 2px solid var(--help-line); color: var(--help-text); font-size: .9em; }
+.xplaya-help-hits li { margin-bottom: .35rem; }
 .xplaya-help-panel a, .xplaya-help-panel button, .xplaya-help-panel summary { cursor: pointer; }
 @media (max-width: 767.98px) {
     .xplaya-help-panel { width: 100%; z-index: 1050; }

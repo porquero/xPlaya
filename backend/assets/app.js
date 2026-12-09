@@ -1468,6 +1468,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var STORAGE_KEY = 'xplayaHelpOpen';
     var view = { mode: 'context', key: null };
+    var query = '';
 
     function el(tag, className, text) {
         var node = document.createElement(tag);
@@ -1478,6 +1479,70 @@ document.addEventListener('DOMContentLoaded', function () {
             node.textContent = text;
         }
         return node;
+    }
+
+    // Compara sin distinguir mayusculas ni tildes; conserva el largo del texto para
+    // poder resaltar en el original lo que se encontro en el normalizado.
+    function fold(text) {
+        return text.split('').map(function (unit) {
+            return unit.normalize('NFD').charAt(0).toLowerCase();
+        }).join('');
+    }
+
+    function stepText(step) {
+        if (step.text === undefined) {
+            var probe = document.createElement('div');
+            probe.innerHTML = step.html;
+            step.text = fold(probe.textContent);
+        }
+        return step.text;
+    }
+
+    function stepMatches(step) {
+        var needle = fold(query.trim());
+        return needle === '' || stepText(step).indexOf(needle) !== -1;
+    }
+
+    // Envuelve en <mark> cada coincidencia dentro de los nodos de texto de `root`.
+    function highlight(root) {
+        var needle = fold(query.trim());
+        if (needle === '') {
+            return;
+        }
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        var nodes = [];
+        while (walker.nextNode()) {
+            nodes.push(walker.currentNode);
+        }
+        nodes.forEach(function (node) {
+            var folded = fold(node.data);
+            var from = folded.indexOf(needle);
+            if (from === -1) {
+                return;
+            }
+            var fragment = document.createDocumentFragment();
+            var last = 0;
+            while (from !== -1) {
+                fragment.appendChild(document.createTextNode(node.data.slice(last, from)));
+                fragment.appendChild(el('mark', 'xplaya-help-mark', node.data.slice(from, from + needle.length)));
+                last = from + needle.length;
+                from = folded.indexOf(needle, last);
+            }
+            fragment.appendChild(document.createTextNode(node.data.slice(last)));
+            node.parentNode.replaceChild(fragment, node);
+        });
+    }
+
+    function stepItem(step, index, current) {
+        var item = el('li', current ? 'is-current' : '');
+        item.innerHTML = step.html;
+        // Con el filtro activo faltan pasos: cada uno conserva su numero real.
+        item.style.counterSet = 'help-step ' + (index + 1);
+        if (current) {
+            item.setAttribute('aria-current', 'step');
+        }
+        highlight(item);
+        return item;
     }
 
     function link(text, onClick) {
@@ -1493,8 +1558,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function renderEntry(entry, expanded) {
+        var visible = entry.steps.map(function (step, index) { return index; }).filter(function (index) {
+            return stepMatches(entry.steps[index]);
+        });
+        if (query.trim() !== '' && visible.length === 0) {
+            return null;
+        }
         var details = el('details', 'xplaya-help-entry');
-        details.open = expanded;
+        details.open = expanded || query.trim() !== '';
         details.appendChild(el('summary', null, entry.title));
 
         var inner = el('div', 'xplaya-help-entry-body');
@@ -1505,13 +1576,8 @@ document.addEventListener('DOMContentLoaded', function () {
             inner.appendChild(el('div', 'xplaya-help-here', 'Estás aquí: paso ' + (entry.current + 1) + ' de ' + entry.steps.length));
         }
         var list = el('ol', 'xplaya-help-steps');
-        entry.steps.forEach(function (step, index) {
-            var item = el('li', index === entry.current ? 'is-current' : '');
-            item.innerHTML = step.html;
-            if (index === entry.current) {
-                item.setAttribute('aria-current', 'step');
-            }
-            list.appendChild(item);
+        visible.forEach(function (index) {
+            list.appendChild(stepItem(entry.steps[index], index, index === entry.current));
         });
         inner.appendChild(list);
 
@@ -1527,39 +1593,83 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function render() {
-        body.textContent = '';
+        results.textContent = '';
 
         if (view.mode === 'all') {
-            body.appendChild(link('← Volver a esta pantalla', function () { show('context'); }));
-            body.appendChild(el('h4', 'mt-3', 'Todas las ayudas'));
+            results.appendChild(link('← Volver a esta pantalla', function () { show('context'); }));
+            results.appendChild(el('h4', 'mt-3', 'Todas las ayudas'));
+            var shown = 0;
             data.all.forEach(function (key) {
                 var entry = data.entries[key];
+                var hits = entry.steps.map(function (step, index) { return index; }).filter(function (index) {
+                    return stepMatches(entry.steps[index]);
+                });
+                if (query.trim() !== '' && hits.length === 0) {
+                    return;
+                }
+                shown += 1;
                 var row = el('div', 'mb-2');
                 row.appendChild(link(entry.title, function () { show('entry', key); }));
-                if (entry.summary) {
+                if (query.trim() !== '') {
+                    var found = el('ul', 'xplaya-help-hits');
+                    hits.forEach(function (index) {
+                        var hit = el('li');
+                        hit.innerHTML = entry.steps[index].html;
+                        highlight(hit);
+                        found.appendChild(hit);
+                    });
+                    row.appendChild(found);
+                } else if (entry.summary) {
                     row.appendChild(el('div', 'text-secondary small', entry.summary));
                 }
-                body.appendChild(row);
+                results.appendChild(row);
             });
+            if (shown === 0) {
+                results.appendChild(el('p', 'text-secondary mt-2', 'Ningún paso coincide.'));
+            }
             return;
         }
 
         if (view.mode === 'entry' && data.entries[view.key]) {
-            body.appendChild(link('← Volver a esta pantalla', function () { show('context'); }));
+            results.appendChild(link('← Volver a esta pantalla', function () { show('context'); }));
             var single = el('div', 'mt-3');
-            single.appendChild(renderEntry(data.entries[view.key], true));
-            body.appendChild(single);
-            body.appendChild(link('Todas las ayudas', function () { show('all'); }));
+            var only = renderEntry(data.entries[view.key], true);
+            single.appendChild(only || el('p', 'text-secondary', 'Ningún paso coincide.'));
+            results.appendChild(single);
+            results.appendChild(link('Todas las ayudas', function () { show('all'); }));
             return;
         }
 
+        var drawn = 0;
         data.matching.forEach(function (key, index) {
-            body.appendChild(renderEntry(data.entries[key], index === 0));
+            var node = renderEntry(data.entries[key], index === 0);
+            if (node) {
+                drawn += 1;
+                results.appendChild(node);
+            }
         });
+        if (drawn === 0) {
+            results.appendChild(el('p', 'text-secondary mt-2', 'Ningún paso coincide.'));
+        }
         var all = el('div', 'mt-3');
         all.appendChild(link('Todas las ayudas', function () { show('all'); }));
-        body.appendChild(all);
+        results.appendChild(all);
     }
+
+    // El filtro vive fuera de lo que se vuelve a pintar, para no perder el foco al escribir.
+    var filter = el('input', 'form-control form-control-sm xplaya-help-filter');
+    filter.type = 'search';
+    filter.placeholder = 'Filtrar los pasos';
+    filter.setAttribute('aria-label', 'Filtrar los pasos');
+    filter.autocomplete = 'off';
+    filter.addEventListener('input', function () {
+        query = filter.value;
+        render();
+    });
+    var results = el('div');
+    body.textContent = '';
+    body.appendChild(filter);
+    body.appendChild(results);
 
     var closingTimer = null;
     var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
