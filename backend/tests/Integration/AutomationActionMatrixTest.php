@@ -51,7 +51,7 @@ final class AutomationActionMatrixTest extends KernelTestCase
         $synchronizer = $container->get('test.xplaya.schema_synchronizer');
         $synchronizer->createEntity('Pedido', 'pedido');
         $synchronizer->addField('Pedido', 'estado', 'estado', FieldType::String, nullable: true);
-        $synchronizer->addField('Pedido', 'acciones', 'acciones', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines('valor,Valor,numero'), matrixActions: true);
+        $synchronizer->addField('Pedido', 'actions', 'actions', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines('value,Valor,numero'), matrixActions: true);
 
         $this->camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
     }
@@ -62,15 +62,15 @@ final class AutomationActionMatrixTest extends KernelTestCase
             ['field' => 'estado', 'operator' => 'equals', 'value' => 'Nuevo'],
             ['field' => 'estado', 'operator' => 'changed'],
         ], [
-            ['type' => 'updateRecord', 'set' => [['field' => 'acciones', 'value' => ['aprobar', 'rechazar']]]],
-            ['type' => 'updateRecord', 'set' => [['field' => 'acciones.aprobar.valor', 'value' => 15]]],
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]],
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions.approve.value', 'value' => 15]]],
         ], 'manual', 0);
 
         $id = $this->dataAccess->create('Pedido', ['name' => 'P1', 'estado' => 'Nuevo'], $this->camila);
 
-        $rows = $this->dataAccess->find('Pedido', $id, $this->camila)['acciones'];
-        self::assertSame(['aprobar', 'rechazar'], array_column($rows, 'codigo'));
-        self::assertEquals(15, $rows[0]['valor']);
-        self::assertNull($rows[1]['valor']);
+        $rows = $this->dataAccess->find('Pedido', $id, $this->camila)['actions'];
+        self::assertSame(['approve', 'reject'], array_column($rows, 'code'));
+        self::assertEquals(15, $rows[0]['value']);
+        self::assertNull($rows[1]['value']);
     }
 }

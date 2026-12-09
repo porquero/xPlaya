@@ -66,10 +66,11 @@
 
                 <div class="mb-3" id="matrix-columns-wrapper">
                     <label for="field-matrixColumns" class="form-label">Columnas de la matriz</label>
-                    <textarea id="field-matrixColumns" name="matrixColumns" rows="4" class="form-control" placeholder="concepto,Concepto,texto&#10;monto,Monto,número">{{ values.matrixColumns|default('') }}</textarea>
-                    <div class="form-hint">Una columna por línea: nombre,Etiqueta,tipo (texto, número o sí/no).</div>
+                    <textarea id="field-matrixColumns" name="matrixColumns" rows="4" class="form-control font-monospace" placeholder="concept,Concepto,texto&#10;amount,Monto,número">{{ values.matrixColumns|default('') }}</textarea>
+                    <div class="form-hint">Una columna por línea: nombre,Etiqueta,tipo (texto, número o sí/no). El nombre se escribe en inglés y sin espacios; la etiqueta es lo que ve la persona.</div>
                     <label class="form-check mt-2">
                         <input type="checkbox" class="form-check-input" name="matrixActions" value="1" {% if values.matrixActions|default(false) %}checked{% endif %}>
+                    <div class="form-hint" id="matrix-actions-hint">Se agregan solas las columnas <code>code</code>, <code>label</code> y <code>selected</code>; arriba escribe solo las columnas extra (o déjalo vacío).</div>
                         <span class="form-check-label">Usar como botones de acción (agrega las columnas codigo, etiqueta y seleccionado)</span>
                     </label>
                 </div>
@@ -231,6 +232,8 @@
             var typeSelect = document.getElementById('field-type');
             var linkTemplateWrapper = document.getElementById('link-template-wrapper');
             var patternWrapper = document.getElementById('validation-pattern-wrapper');
+            var matrixToggle = document.querySelector('input[name=matrixActions]');
+            var matrixHint = document.getElementById('matrix-actions-hint');
             var datePrecisionWrapper = document.getElementById('date-precision-wrapper');
             var matrixWrapper = document.getElementById('matrix-columns-wrapper');
             if (!matrixWrapper) {
@@ -246,8 +249,14 @@
                 var type = typeSelect.value;
                 linkTemplateWrapper.style.display = type === 'link' ? '' : 'none';
                 patternWrapper.style.display = PATTERN_CAPABLE_TYPES.indexOf(type) !== -1 ? '' : 'none';
+                if (matrixToggle && matrixHint) {
+                    matrixHint.style.display = matrixToggle.checked ? '' : 'none';
+                }
                 datePrecisionWrapper.style.display = type === 'date' ? '' : 'none';
                 matrixWrapper.style.display = type === 'matrix' ? '' : 'none';
+            }
+            if (matrixToggle) {
+                matrixToggle.addEventListener('change', refresh);
             }
 
             typeSelect.addEventListener('change', refresh);

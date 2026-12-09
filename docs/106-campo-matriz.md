@@ -13,7 +13,7 @@ pendiente). La entrega 2 construye encima el modo «Botones de acción».
   integraciones y se repara a mano.
 - **Una columna física por campo lógico** (el invariante del motor se
   mantiene): la matriz es una sola columna `JSON`, anulable, sin `DEFAULT`.
-- **Columnas con nombre**, no posiciones: cada fila es `{codigo, etiqueta, …}`
+- **Columnas con nombre**, no posiciones: cada fila es `{code, label, …}`
   y se accede por nombre. Las columnas se definen al crear el campo
   (`nombre,Etiqueta,tipo`, tipos texto/número/sí-no, hasta 8) y quedan
   congeladas, igual que el tipo (regla 11).
@@ -44,11 +44,11 @@ En el listado y la exportación una matriz se muestra como «N filas».
 La matriz sigue siendo genérica; las acciones son **un uso más**, que se
 activa al crear el campo («Usar como botones de acción»).
 
-- **Columnas base obligatorias**: `codigo`, `etiqueta`, `seleccionado`
+- **Columnas base obligatorias**: `code`, `label`, `selected`
   (se agregan solas, siempre primero). Las demás son opcionales y libres
-  (por ejemplo `valor` para un descuento pendiente de aprobar). Una columna
+  (por ejemplo `value` para un descuento pendiente de aprobar). Una columna
   extra no puede repetir una base.
-- **Una fila por botón.** La fila con `seleccionado = sí` es la respuesta;
+- **Una fila por botón.** La fila con `selected = sí` es la respuesta;
   una vez elegida, no cambia (el resto de las celdas sí se pueden editar).
   Solo una fila puede estar elegida y los códigos no se repiten.
 - **Detalle**: se dibuja un botón por fila mientras no haya respuesta
@@ -56,10 +56,10 @@ activa al crear el campo («Usar como botones de acción»).
   formulario del registro: lo llenan las reglas.
 - **Reglas**:
   - «Ofrecer acciones»: asignar a la matriz una lista de códigos
-    (`["aprobar","rechazar"]`); la etiqueta sale del código.
+    (`["approve","reject"]`); la etiqueta sale del código.
   - Escribir una celda: campo `matriz.código.columna`
-    (`acciones.aprobar.valor`) en un `updateRecord`; solo reescribe esa
-    celda y no se puede tocar `codigo` ni `seleccionado`.
+    (`actions.approve.value`) en un `updateRecord`; solo reescribe esa
+    celda y no se puede tocar `code` ni `selected`.
 - Las acciones de una Lista con campo de respuesta siguen funcionando igual.
 
 Migración: `database/migraciones/107-matriz-como-botones-de-accion.sql`.
@@ -67,5 +67,5 @@ Migración: `database/migraciones/107-matriz-como-botones-de-accion.sql`.
 ## Fuera de esta entrega
 
 Setup IA todavía no conoce el tipo Matriz ni el modo acciones; lo leen las
-fórmulas como un array pero no hay aún una sintaxis `acciones.aprobar.valor`
+fórmulas como un array pero no hay aún una sintaxis `actions.approve.value`
 de lectura dentro de una fórmula.

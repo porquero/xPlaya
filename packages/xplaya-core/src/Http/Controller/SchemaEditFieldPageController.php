@@ -17,6 +17,7 @@ use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 use Xplaya\Core\Http\FormulaTargets;
 
@@ -104,6 +105,7 @@ final class SchemaEditFieldPageController
             'defaultExpression' => trim((string) $request->request->get('defaultExpression', '')),
             'readOnly' => $request->request->has('readOnly'),
             'validationPattern' => trim((string) $request->request->get('validationPattern', '')),
+            'matrixColumns' => (string) $request->request->get('matrixColumns', ''),
         ];
 
         try {
@@ -136,6 +138,14 @@ final class SchemaEditFieldPageController
 
             $this->synchronizer->setFieldReadOnly($entity, $field, $values['readOnly']);
 
+            if ($current['type'] === 'matrix') {
+                $this->synchronizer->setMatrixColumns(
+                    $entity,
+                    $field,
+                    $current['matrixActions'] && trim($values['matrixColumns']) === '' ? [] : MatrixColumn::parseLines($values['matrixColumns']),
+                );
+            }
+
             if (in_array($current['type'], ['string', 'text'], true)) {
                 $this->synchronizer->setFieldValidationPattern(
                     $entity,
@@ -164,7 +174,7 @@ final class SchemaEditFieldPageController
      * ya regía para 'notNull' antes de que "Requerido" lo reemplazara).
      *
      * @param array{defaultValue: ?string, isPersonalData: bool, required: bool, requiredDefault: ?string, helpText: ?string, defaultExpression: ?string, ...} $current
-     * @return array{default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string, defaultExpression: string, readOnly: bool, validationPattern: string}
+     * @return array{matrixColumns: string, default: string, personalData: bool, required: bool, requiredDefault: string, helpText: string, defaultExpression: string, readOnly: bool, validationPattern: string}
      */
     private function valuesFromCurrent(array $current): array
     {
@@ -177,6 +187,10 @@ final class SchemaEditFieldPageController
             'defaultExpression' => (string) ($current['defaultExpression'] ?? ''),
             'readOnly' => (bool) ($current['readOnly'] ?? false),
             'validationPattern' => (string) ($current['validationPattern'] ?? ''),
+            'matrixColumns' => MatrixColumn::toLines(array_values(array_filter(
+                $current['matrixColumns'] ?? [],
+                static fn (MatrixColumn $c): bool => !($current['matrixActions'] ?? false) || !in_array($c->name, [MatrixColumn::ACTION_CODE, MatrixColumn::ACTION_LABEL, MatrixColumn::ACTION_SELECTED], true),
+            ))),
         ];
     }
 }

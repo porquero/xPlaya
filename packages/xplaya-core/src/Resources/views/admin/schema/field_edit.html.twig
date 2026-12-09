@@ -37,7 +37,7 @@
        dos puede tener un DEFAULT de columna validable (catálogo el
        primero, columna TEXT el segundo) — "Requerido" no tiene esa
        restricción, funciona igual para cualquier tipo. #}
-    {% set noDbDefault = current.type in ['enum', 'text'] %}
+    {% set noDbDefault = current.type in ['enum', 'text', 'matrix'] %}
     <div class="card"{% if deprecated|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-body">
             <div class="row mb-3">
@@ -51,6 +51,17 @@
                 <div class="mb-3">
                     <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
                     <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
+                {% if current.type == 'matrix' %}
+                    <div class="mb-3">
+                        <label for="field-matrixColumns" class="form-label">{{ label('Ui.columnasDeLaMatriz', 'Columnas de la matriz') }}{% if current.matrixActions %} <span class="badge bg-blue-lt">{{ label('Ui.botonesDeAccion', 'Botones de acción') }}</span>{% endif %}</label>
+                        {% if current.matrixActions %}
+                            <div class="text-secondary small mb-1">{{ label('Ui.siempreIncluye', 'Siempre incluye') }} <code>code</code>, <code>label</code> y <code>selected</code>{{ label('Ui.aquiVanSoloLasColumnasExtra', '. Aquí van solo las columnas extra.') }}</div>
+                        {% endif %}
+                        <textarea id="field-matrixColumns" name="matrixColumns" rows="5" class="form-control font-monospace">{{ values.matrixColumns }}</textarea>
+                        <div class="form-hint">{{ label('Ui.unaColumnaPorLineaNombreEtiqueta', 'Una columna por línea: nombre,Etiqueta,tipo (texto, número o sí/no). Para agregar, escribe una línea nueva; para borrar, quita su línea (sus datos dejan de mostrarse). Cambiar la etiqueta conserva los datos; cambiar el nombre equivale a borrar y agregar. El tipo de una columna existente no cambia.') }}</div>
+                    </div>
+                {% endif %}
+
                 </div>
 
                 {% if current.type in ['string', 'text'] %}

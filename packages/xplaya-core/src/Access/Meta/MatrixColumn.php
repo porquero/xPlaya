@@ -22,9 +22,9 @@ final class MatrixColumn
     }
 
     /** Columns an action matrix always has, ahead of any extra ones. */
-    public const ACTION_CODE = 'codigo';
-    public const ACTION_LABEL = 'etiqueta';
-    public const ACTION_SELECTED = 'seleccionado';
+    public const ACTION_CODE = 'code';
+    public const ACTION_LABEL = 'label';
+    public const ACTION_SELECTED = 'selected';
 
     /** @return list<self> */
     public static function actionBase(): array

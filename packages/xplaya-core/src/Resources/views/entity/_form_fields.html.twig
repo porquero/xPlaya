@@ -197,7 +197,7 @@
                                                                 {% endif %}
                                                             </td>
                                                         {% endfor %}
-                                                        <td><button type="button" class="btn btn-sm btn-ghost-danger" data-matrix-remove title="Quitar fila"><i class="ti ti-trash"></i></button></td>
+                                                        <td><button type="button" class="btn btn-sm btn-ghost-danger" data-matrix-remove title="{{ label('Ui.quitarFila', 'Quitar fila') }}"><i class="ti ti-trash"></i></button></td>
                                                     </tr>
                                                 {% endfor %}
                                             </tbody>
@@ -213,10 +213,10 @@
                                                         {% endif %}
                                                     </td>
                                                 {% endfor %}
-                                                <td><button type="button" class="btn btn-sm btn-ghost-danger" data-matrix-remove title="Quitar fila"><i class="ti ti-trash"></i></button></td>
+                                                <td><button type="button" class="btn btn-sm btn-ghost-danger" data-matrix-remove title="{{ label('Ui.quitarFila', 'Quitar fila') }}"><i class="ti ti-trash"></i></button></td>
                                             </tr>
                                         </template>
-                                        <button type="button" class="btn btn-sm btn-outline-primary" data-matrix-add><i class="ti ti-plus"></i> Agregar fila</button>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-matrix-add><i class="ti ti-plus"></i> {{ label('Ui.agregarFila', 'Agregar fila') }}</button>
                                     </div>
                                 {% elseif field.widget == 'textarea' %}
                                     <textarea id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" rows="4">{{ field.value }}</textarea>

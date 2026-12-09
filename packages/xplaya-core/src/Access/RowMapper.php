@@ -16,6 +16,7 @@ use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\LinkTemplate;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 
 /**
  * The camelCase/snake_case boundary, and the place the field mask is
@@ -387,7 +388,7 @@ final class RowMapper
         return match ($field->type) {
             FieldType::Bool => (bool) $value,
             FieldType::Int => (int) $value,
-            FieldType::Matrix => MatrixValue::decode($value),
+            FieldType::Matrix => MatrixValue::decode($value, array_map(static fn (MatrixColumn $c): string => $c->name, $field->matrixColumns)),
             // Decimal stays a string on purpose: creditLimit is money, and
             // a float would quietly lose cents on the way out.
             default => $value,

@@ -386,7 +386,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text, default_expression, read_only, validation_pattern, actions_target
+            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text, default_expression, read_only, validation_pattern, actions_target, matrix_columns, matrix_actions
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
         );
@@ -402,6 +402,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'logicalName' => $row['logical_name'],
             'columnName' => $row['column_name'],
             'type' => $row['field_type'],
+            'matrixColumns' => \Xplaya\Core\Access\Meta\MatrixColumn::fromStored($row['matrix_columns']),
+            'matrixActions' => (bool) $row['matrix_actions'],
             'nullable' => (bool) $row['nullable'],
             'isPersonalData' => (bool) $row['is_personal_data'],
             'deprecated' => (bool) $row['deprecated'],
@@ -604,6 +606,19 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'isPersonalData' => $isPersonalData ? 1 : 0,
             'nullable' => $nullable ? 1 : 0,
             'helpText' => $helpText,
+        ]);
+    }
+
+    public function updateMatrixColumns(string $id, array $columns): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET matrix_columns = :columns, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute([
+            'id' => $id,
+            'columns' => json_encode(\Xplaya\Core\Access\Meta\MatrixColumn::toStored($columns), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ]);
     }
 

@@ -131,6 +131,13 @@ interface SchemaGatewayInterface
     public function deletedFieldExists(string $entityDefinitionId, string $logicalName): bool;
 
     /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string, helpText: ?string, defaultExpression: ?string, readOnly: bool, validationPattern: ?string}|null */
+    /**
+     * Replaces the columns of a matrix field (metadata only).
+     *
+     * @param list<\Xplaya\Core\Access\Meta\MatrixColumn> $columns
+     */
+    public function updateMatrixColumns(string $id, array $columns): void;
+
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array;
 
     /** @return array<int, string> Logical names of every non-deleted field_definition row for this entity - the schema-managed fields editField()/deleteField() can act on, as opposed to a field hardcoded in a *Definition class or a system column, neither of which ever has a field_definition row. */

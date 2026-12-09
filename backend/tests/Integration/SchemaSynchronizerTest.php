@@ -1827,7 +1827,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField('Vendor', 'choices', 'choices', FieldType::Enum, nullable: true);
         $this->synchronizer->addField('Vendor', 'answer', 'answer', FieldType::String, nullable: true);
-        $this->synchronizer->addEnumValue('Vendor', 'choices', 'approve', 'Aprobar');
+        $this->synchronizer->addEnumValue('Vendor', 'choices', 'approve', 'Approve');
 
         self::assertNull($this->synchronizer->findFieldForEdit('Vendor', 'choices')['actionsTarget']);
 
@@ -3260,36 +3260,66 @@ amount,Monto,numero"),
         $this->synchronizer->createEntity('Vendor', 'vendor');
         $this->synchronizer->addField(
             'Vendor', 'actions', 'actions', FieldType::Matrix, nullable: true,
-            matrixColumns: MatrixColumn::parseLines('valor,Valor,numero'),
+            matrixColumns: MatrixColumn::parseLines('value,Valor,numero'),
             matrixActions: true,
         );
 
         $field = $this->entities->get('Vendor')->fieldByLogicalName('actions');
         self::assertNotNull($field);
         self::assertTrue($field->matrixActions);
-        self::assertSame(['codigo', 'etiqueta', 'seleccionado', 'valor'], array_map(static fn (MatrixColumn $c) => $c->name, $field->matrixColumns));
+        self::assertSame(['code', 'label', 'selected', 'value'], array_map(static fn (MatrixColumn $c) => $c->name, $field->matrixColumns));
 
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
         // A rule offers the actions as a plain list of codes.
-        $id = $this->dataAccess->create('Vendor', ['actions' => 'aprobar,rechazar'], $camila);
+        $id = $this->dataAccess->create('Vendor', ['actions' => 'approve,reject'], $camila);
         $row = $this->dataAccess->find('Vendor', $id, $camila);
-        self::assertSame(['aprobar', 'rechazar'], array_column($row['actions'], 'codigo'));
-        self::assertSame('Aprobar', $row['actions'][0]['etiqueta']);
+        self::assertSame(['approve', 'reject'], array_column($row['actions'], 'code'));
+        self::assertSame('Approve', $row['actions'][0]['label']);
 
-        $chosen = \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'aprobar');
+        $chosen = \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'approve');
         $this->dataAccess->update('Vendor', $id, ['actions' => $chosen], $camila);
 
         // The chosen action cannot change afterwards, but other cells can.
-        $other = \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'rechazar');
+        $other = \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'reject');
         try {
             $this->dataAccess->update('Vendor', $id, ['actions' => $other], $camila);
             self::fail('The chosen action must not change.');
         } catch (\Xplaya\Core\Access\Exception\InvalidActionResponseException) {
             self::addToAssertionCount(1);
         }
-        $chosen[0]['valor'] = 15;
+        $chosen[0]['value'] = 15;
         $this->dataAccess->update('Vendor', $id, ['actions' => $chosen], $camila);
-        self::assertEquals(15, $this->dataAccess->find('Vendor', $id, $camila)['actions'][0]['valor']);
+        self::assertEquals(15, $this->dataAccess->find('Vendor', $id, $camila)['actions'][0]['value']);
+    }
+
+    public function test_matrix_columns_can_be_added_relabelled_and_deleted_without_losing_the_kept_data(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'charges', 'charges', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines("concept,Concepto\namount,Monto,numero"));
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Vendor', ['charges' => [['concept' => 'Envío', 'amount' => 10]]], $camila);
+
+        // Relabel "concept", delete "amount", add "note".
+        $this->synchronizer->setMatrixColumns('Vendor', 'charges', MatrixColumn::parseLines("concept,Detalle\nnote,Nota"));
+
+        $row = $this->dataAccess->find('Vendor', $id, $camila);
+        self::assertSame([['concept' => 'Envío']], $row['charges']);
+        $this->dataAccess->update('Vendor', $id, ['charges' => [['concept' => 'Envío', 'note' => 'ok']]], $camila);
+        self::assertEquals([['concept' => 'Envío', 'note' => 'ok']], $this->dataAccess->find('Vendor', $id, $camila)['charges']);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->setMatrixColumns('Vendor', 'charges', MatrixColumn::parseLines('concept,Detalle,numero'));
+    }
+
+    public function test_an_action_matrix_keeps_its_base_columns_when_the_extras_change(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'actions', 'actions', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines('value,Valor,numero'), matrixActions: true);
+
+        $this->synchronizer->setMatrixColumns('Vendor', 'actions', MatrixColumn::parseLines('reason,Motivo'));
+
+        $field = $this->entities->get('Vendor')->fieldByLogicalName('actions');
+        self::assertSame(['code', 'label', 'selected', 'reason'], array_map(static fn (MatrixColumn $c) => $c->name, $field->matrixColumns));
     }
 
     public function test_an_action_matrix_rejects_an_extra_column_that_repeats_a_base_one(): void
@@ -3297,7 +3327,7 @@ amount,Monto,numero"),
         $this->synchronizer->createEntity('Vendor', 'vendor');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->synchronizer->addField('Vendor', 'actions', 'actions', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines('codigo'), matrixActions: true);
+        $this->synchronizer->addField('Vendor', 'actions', 'actions', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines('code'), matrixActions: true);
     }
 
     public function test_a_matrix_field_needs_columns_and_only_a_matrix_accepts_them(): void

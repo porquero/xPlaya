@@ -1770,6 +1770,56 @@ final class SchemaSynchronizer
      * fórmulas y las reglas automáticas siguen pudiendo escribirlo. Metadata
      * pura, como setFieldRequired(): sin DDL, editable en cualquier momento.
      */
+    /**
+     * Changes the columns of a matrix field: adds columns, changes labels and
+     * deletes columns. A column is known by its name, so keeping a name keeps
+     * its data; a name that is no longer listed is deleted (its old values stay
+     * in storage but the engine stops reading them), and a new name is added.
+     * The type of a column that stays cannot change. For action buttons the
+     * base columns are always kept, so $columns holds only the extra ones.
+     *
+     * @param list<MatrixColumn> $columns
+     */
+    public function setMatrixColumns(string $entityName, string $logicalName, array $columns): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $field = $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+
+        if ($field['deprecated'] || $field['type'] !== FieldType::Matrix->value) {
+            throw new \LogicException(sprintf('"%s" de "%s" no es una matriz que se pueda editar.', $logicalName, $entityName));
+        }
+
+        if ($field['matrixActions']) {
+            $base = array_map(static fn (MatrixColumn $c): string => $c->name, MatrixColumn::actionBase());
+            foreach ($columns as $column) {
+                if (in_array($column->name, $base, true)) {
+                    throw new \InvalidArgumentException(sprintf('La columna «%s» ya viene incluida en los botones de acción.', $column->name));
+                }
+            }
+            $columns = [...MatrixColumn::actionBase(), ...$columns];
+        }
+
+        if ($columns === [] || count($columns) > MatrixColumn::MAX_COLUMNS) {
+            throw new \InvalidArgumentException(sprintf('Una matriz lleva entre 1 y %d columnas.', MatrixColumn::MAX_COLUMNS));
+        }
+
+        $before = [];
+        foreach ($field['matrixColumns'] as $column) {
+            $before[$column->name] = $column;
+        }
+        foreach ($columns as $column) {
+            if (isset($before[$column->name]) && $before[$column->name]->type !== $column->type) {
+                throw new \InvalidArgumentException(sprintf('El tipo de la columna «%s» no se puede cambiar: agrega una columna nueva y borra esta.', $column->name));
+            }
+        }
+
+        $this->schema->updateMatrixColumns($field['id'], $columns);
+        $this->entities->invalidate();
+    }
+
     public function setFieldReadOnly(string $entityName, string $logicalName, bool $readOnly): void
     {
         $entity = $this->schema->findEntityDefinitionByName($entityName)

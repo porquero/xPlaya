@@ -23,19 +23,24 @@ final class MatrixValue
      * What a stored column holds, as rows. Anything that is not a valid list
      * of rows (an empty column, a damaged value) reads as no rows.
      *
+     * @param ?list<string> $columns Names of the field's current columns; null keeps every key
      * @return list<array<string, mixed>>
      */
-    public static function decode(mixed $stored): array
+    public static function decode(mixed $stored, ?array $columns = null): array
     {
-        if (is_array($stored)) {
-            return array_values(array_filter($stored, 'is_array'));
+        if (is_string($stored) && $stored !== '') {
+            $stored = json_decode($stored, true);
         }
-        if (!is_string($stored) || $stored === '') {
-            return [];
-        }
-        $decoded = json_decode($stored, true);
+        $rows = is_array($stored) ? array_values(array_filter($stored, 'is_array')) : [];
 
-        return is_array($decoded) ? array_values(array_filter($decoded, 'is_array')) : [];
+        if ($columns !== null) {
+            // A column that was deleted from the field keeps its old values in
+            // stored rows; they are left out of what the engine reads.
+            $keep = array_flip($columns);
+            $rows = array_map(static fn (array $row): array => array_intersect_key($row, $keep), $rows);
+        }
+
+        return $rows;
     }
 
     /**
