@@ -194,7 +194,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 1
+  version: 2
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -219,11 +219,20 @@
         Las acciones se ejecutan en orden y debe haber al menos una. Cada asignación lleva `"value"` (literal) o `"formula"` (expresión), nunca las dos. En las fórmulas, `previous('campo')` es el valor antes de este guardado. En una regla atómica, pon `reject` antes de las acciones que escriben.
       context: Admin.automation_new
     - text: >-
+        **Antes de usar «ofrecer acciones»** prepara dos campos en la entidad: uno de tipo **Lista**, cuyos valores serán los botones (por ejemplo «Aprobar» y «Rechazar»), y uno de **Texto** donde se guardará la respuesta de quien pulse el botón. Créalos desde **Agregar campo** en el detalle de la entidad.
+      context: Admin.automation_new
+    - text: >-
+        Luego abre **Valores** del campo de tipo Lista, y en **Botones de acción** elige el campo de texto en **Guardar la respuesta en**. Sin ese paso el campo sigue siendo una lista común y no se muestran botones. Estos dos campos no aparecen en el formulario del registro.
+      context: Admin.automation_new
+    - text: >-
         Para ofrecer botones de acción usa «ofrecer acciones»: en `"field"` va el campo de botones y en `"value"` la lista de valores del catálogo que se ofrecen en ese registro (se configura en **Valores** del campo).
       context: Admin.automation_new
     - text: >-
         En la **Vista del flujo** haz clic en un elemento para seleccionarlo y poder eliminarlo.
       context: Admin.automation_new
+    - text: >-
+        Si la regla ofrece acciones, el campo de lista con los botones y el campo de texto de la respuesta deben existir antes, y el primero debe tener elegida la respuesta en **Valores** > **Botones de acción**.
+      context: Admin.automation_edit
     - text: >-
         Una regla que ya existe se edita igual que una nueva. Las condiciones se cumplen todas a la vez; las acciones se ejecutan en orden, y en una regla atómica `reject` va antes de las que escriben.
       context: Admin.automation_edit
