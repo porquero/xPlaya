@@ -1,0 +1,328 @@
+# Ayuda de las pantallas de administración. Se carga con:
+#
+#   bin/console xplaya:help:import packages/xplaya-core/src/Resources/help/administracion.yaml
+#
+# Cada paso nombra la pantalla donde se muestra (Admin.<pantalla>, el nombre de
+# la ruta sin el prefijo xplaya_admin_). Subir "version" de una entrada hace que
+# una importación posterior la actualice si nadie la editó a mano.
+
+- key: admin-esquema-entidades
+  version: 1
+  title: Administrar entidades
+  summary: Crear una entidad, ajustar sus opciones y habilitar su personalización.
+  roles: [role-admin]
+  sort_order: 100
+  steps:
+    - text: >-
+        Una entidad es un tipo de registro, como Proveedor o Contrato. Crea la tuya desde **Nueva entidad**; las que están definidas en el sistema se ven en la pestaña **Sistema** y las que creas tú, en **Usuario**.
+      context: Admin.schema_list
+    - text: >-
+        Escribe el **Nombre** como quieras, con tildes y en tu idioma: completa solo el "Nombre lógico" y la "Tabla física", que puedes ajustar a mano. También queda guardado como la etiqueta de la entidad; para cambiarla después, hazlo desde la entidad **Label**.
+      context: Admin.schema_entity_new
+    - text: >-
+        El **Nombre en plural** se sugiere agregando una "s", pero es solo un punto de partida: corrígelo si el plural real es otro (por ejemplo "Proveedores", no "Proveedors"). También queda guardado como etiqueta.
+      context: Admin.schema_entity_new
+    - text: >-
+        El **Nombre lógico** es como se llamará la entidad en todo el sistema: API, permisos y formularios. La **Tabla física** va sin prefijo; el prefijo de esta instancia se agrega solo.
+      context: Admin.schema_entity_new
+    - text: >-
+        **Usuario asignado** viene marcado: casi toda entidad de negocio lo necesita. Desmárcalo solo para una entidad auxiliar o técnica que no tiene dueño. **Equipos** sigue el mismo criterio.
+      context: Admin.schema_entity_new
+    - text: >-
+        **Editable por defecto** viene sin marcar, porque la mayoría de las entidades conviene revisarlas antes de editar. Márcalo para un catálogo o una traducción, donde no hay nada que ver que Editar no muestre ya.
+      context: Admin.schema_entity_new
+    - text: >-
+        Una entidad definida en el sistema solo admite campos nuevos después de **Habilitar personalización**. No borra ni cambia nada de lo que ya existe: solo permite agregar campos.
+      context: Admin.schema_entity_detail
+    - text: >-
+        **Usuario asignado**: cada registro tiene un usuario y los permisos pueden limitarse a «Propios». Al desactivarlo la columna y sus datos se conservan, y esos permisos dejan de aplicarse. **Equipos** funciona igual con el alcance «Equipo».
+      context: Admin.schema_entity_options
+    - text: >-
+        **Personalización habilitada** permite agregar campos; al deshabilitarla no se borra ni se desactiva ninguno. **Editable por defecto** lleva el listado directo a Editar. **Historial de actividad** guarda quién creó, cambió o borró cada registro y permite comentarios.
+      context: Admin.schema_entity_options
+
+- key: admin-esquema-campos
+  version: 1
+  title: Agregar y editar campos
+  summary: Tipos de campo, validaciones, valores de lista y cambio de tipo.
+  roles: [role-admin]
+  sort_order: 101
+  steps:
+    - text: >-
+        Escribe el **Nombre del campo** como quieras, con tildes y en tu idioma: completa "Nombre lógico" y "Columna física", que puedes ajustar a mano. También queda como la etiqueta del campo; para cambiarla después, hazlo desde la entidad **Label**. El plural se sugiere agregando una "s".
+      context: Admin.schema_field_new
+    - text: >-
+        **Teléfono**, **Correo electrónico** y **Link** son texto corto con una validación y un widget propios: el formulario los pide con el teclado correspondiente y el detalle los muestra como enlace. Un valor que no calza rechaza el guardado. **Lista** se crea sin valores; se cargan después desde **Valores**.
+      context: Admin.schema_field_new
+    - text: >-
+        Para el tipo **Fecha**, la precisión decide si el formulario pide día, mes y año, o solo mes y año (se guarda como el primero del mes, útil para un vencimiento mes/año).
+      context: Admin.schema_field_new
+    - text: >-
+        Para el tipo **Link**, la plantilla decide cómo se arma el enlace en el detalle (`mailto:`, `tel:`, la URL tal cual o WhatsApp) y qué formato se valida al guardar.
+      context: Admin.schema_field_new
+    - text: >-
+        El **patrón de validación** es una expresión regular sin las barras que la delimitan. Un valor que no calza rechaza el guardado; sirve en cualquier campo de texto, solo o junto con un formato. Déjalo vacío si no hace falta.
+      context: Admin.schema_field_new
+    - text: >-
+        El **texto de ayuda** muestra un ícono "?" junto al campo en el formulario de alta y edición de un registro. Sirve para cualquier tipo de campo y, a diferencia de la plantilla y del patrón, se puede editar después.
+      context: Admin.schema_field_new
+    - text: >-
+        **Requerido** es una regla de negocio, no de la base de datos: decide, sin tocar la columna, si el campo es obligatorio. El **valor de respaldo** se usa solo si el campo es requerido y llega vacío (por ejemplo desde la API); sin él, guardar sin ese dato se rechaza.
+      context: Admin.schema_field_new
+    - text: >-
+        Un campo de **solo lectura** se ve pero las personas no lo editan, y una integración externa que intente escribirlo se rechaza. Las fórmulas y las reglas automáticas sí pueden escribirlo; sirve para lo que calcula o mantiene el sistema. Se puede cambiar en cualquier momento.
+      context: Admin.schema_field_new
+    - text: >-
+        El **texto de ayuda** aparece como un ícono "?" junto al campo en el formulario de un registro. No toca ninguna columna ni valida datos ya guardados, así que se puede cambiar cuando quieras.
+      context: Admin.schema_field_edit
+    - text: >-
+        El **patrón de validación** vale para lo que se guarde de ahora en adelante: los registros que ya existen no se revisan. Déjalo vacío para quitarlo.
+      context: Admin.schema_field_edit
+    - text: >-
+        El **valor por defecto calculado** es una expresión con la que empieza un registro nuevo: se precarga en el formulario y se completa al guardar si el campo llega vacío; lo que la persona escriba siempre gana. `currentUser()` es quien guarda y `lookup('Entidad', {campo: valor})` devuelve el registro más reciente que cumpla los filtros, entre los que esa persona puede leer.
+      context: Admin.schema_field_edit
+    - text: >-
+        En un campo de lista, el valor por defecto calculado usa el valor guardado, no la etiqueta. Si no encuentra nada, el campo queda vacío.
+      context: Admin.schema_field_edit
+    - text: >-
+        Un campo **Lista** o **Texto largo** no admite valor por defecto de columna. Si necesitas un valor de respaldo, usa **Requerido**; es un ajuste de la base de datos, separado de esa regla, y la mayoría de los campos no lo necesita.
+      context: Admin.schema_field_edit
+    - text: >-
+        **Requerido** se puede activar o desactivar en cualquier momento sin tocar la columna. El valor de respaldo se usa solo si el campo es requerido y llega vacío; sin él, guardar sin el dato se rechaza.
+      context: Admin.schema_field_edit
+    - text: >-
+        **Solo lectura**: las personas ven el valor pero no lo editan, y una integración externa que intente escribirlo se rechaza. Las fórmulas y las reglas automáticas sí lo escriben.
+      context: Admin.schema_field_edit
+    - text: >-
+        Para cambiar el tipo se crea un campo nuevo y se copian los datos en segundo plano; el campo viejo pasa a *deprecated* solo cuando lo confirmas, y nunca se borran su columna ni sus datos. Aquí solo eliges el tipo: el nombre y la columna del campo nuevo se generan solos.
+      context: Admin.schema_field_type_change
+    - text: >-
+        Con una **entidad de origen**, el desplegable del campo se llena en vivo con sus registros (hasta 200) en vez del catálogo manual. Volver a **Catálogo manual** no borra nada: los valores cargados siguen ahí.
+      context: Admin.schema_field_enum_values
+    - text: >-
+        Al elegir un campo de texto en **Botones de acción**, los valores de la lista aparecen como botones en el detalle de cada registro. Al pulsar uno, su valor se guarda en ese campo y los botones dejan de estar disponibles para ese registro. Qué ofrece cada registro lo define una regla de automatización. Volver a **Lista común** no borra ningún valor.
+      context: Admin.schema_field_enum_values
+    - text: >-
+        El **código** de un valor es lo que se guarda de verdad y no se puede cambiar después: para corregirlo, borra el valor y carga uno nuevo. Se autocompleta desde la etiqueta, pero puedes editarlo antes de guardar. Déjalo vacío, junto con la etiqueta, si solo quieres guardar cambios en las etiquetas de arriba.
+      context: Admin.schema_field_enum_values
+    - text: >-
+        El **color** de un valor es opcional: elige uno de los cinco predefinidos o escribe uno propio en hexadecimal, por ejemplo `#1a73e8`.
+      context: Admin.schema_field_enum_values
+
+- key: admin-esquema-diseno
+  version: 1
+  title: Diseñar pantallas, fórmulas y dependencias de una entidad
+  summary: Los layouts de detalle, lista y lista compacta, la búsqueda, las fórmulas y las dependencias entre campos.
+  roles: [role-admin]
+  sort_order: 102
+  steps:
+    - text: >-
+        Arrastra un campo a la grilla de la derecha, o usa el botón **+** para agregarlo sin arrastrar; es más cómodo cuando hay muchos y el que buscas quedó lejos.
+      context: Admin.schema_entity_layout_detail
+    - text: >-
+        Arrastra para reordenar y estira el borde derecho para cambiar el ancho. La grilla tiene 12 columnas: el ancho total de una fila no puede superar 12.
+      context: Admin.schema_entity_layout_detail
+    - text: >-
+        Aquí organizas el formulario **compacto** que se usa en el modal de crear o editar desde la vista del registro padre. Es independiente del layout de **Detalle**, que es el formulario de pantalla completa. Sin nada guardado se muestran `name` y `description`, si existen.
+      context: Admin.schema_entity_layout_small_detail
+    - text: >-
+        Arrastra un campo a la grilla de la derecha, o usa el botón **+** para agregarlo sin arrastrar. Arrastra para reordenar, estira el borde derecho para cambiar el ancho (12 columnas como máximo por fila).
+      context: Admin.schema_entity_layout_small_detail
+    - text: >-
+        Elige qué campos muestra el listado de la entidad y en qué orden. Es independiente del layout de **Detalle**, y una entidad sin nada guardado mantiene el conjunto que ya tenía.
+      context: Admin.schema_entity_layout_list
+    - text: >-
+        El **ancho** junto a cada columna es opcional: escribe `120px` o `20%`. Si lo dejas vacío, el espacio sobrante se reparte entre las columnas sin ancho propio.
+      context: Admin.schema_entity_layout_list
+    - text: >-
+        Elige qué campos muestra la entidad cuando aparece como registro relacionado en la vista de un padre (la tabla compacta). Es independiente de la pantalla **Lista**. Sin nada guardado se muestran `name` y `description`, si existen; el ancho es opcional, como en la lista.
+      context: Admin.schema_entity_layout_small_list
+    - text: >-
+        Los botones del panel de registros relacionados se controlan aquí cuando la entidad aparece como hija de cualquier padre. Una relación padre-hijo puntual puede cambiarlo desde **Relaciones**, en el menú Layout de la entidad padre.
+      context: Admin.schema_entity_layout_small_list
+    - text: >-
+        Para cada relación con un panel de registros relacionados, elige si el panel se muestra en el detalle, en qué orden (con las flechas) y si los botones **Nuevo** y **Seleccionar registros relacionados** se muestran, se ocultan o heredan el valor de la entidad hija en **Lista compacta**. **Heredar** es el valor inicial de toda relación que nunca se tocó.
+      context: Admin.schema_entity_layout_relations
+    - text: >-
+        Marca los campos en los que busca el cuadro de búsqueda del listado. Quien no tenga permiso de lectura sobre un campo no lo busca, aunque esté marcado. Si no marcas ninguno, se usa el conjunto por defecto.
+      context: Admin.schema_entity_layout_search
+    - text: >-
+        La fórmula es un solo script que se evalúa al crear y al guardar: una línea por campo, con el formato `campo: expresión`. Las líneas vacías y las que empiezan con `#` se ignoran.
+      context: Admin.schema_entity_formula
+    - text: >-
+        Las líneas se evalúan de arriba hacia abajo, así que un campo calculado se puede usar en una línea posterior. `related('relación')` lee con acceso elevado: el resultado no depende de quién crea o edita el registro.
+      context: Admin.schema_entity_formula
+    - text: >-
+        Una dependencia hace que un campo se muestre, sea obligatorio o quede de solo lectura solo cuando otro campo tiene cierto valor. Se compara contra los valores posibles del campo de referencia: los de una lista, Sí o No, o, para cualquier otro tipo, solo si tiene o no valor.
+      context: Admin.schema_entity_dependencies
+    - text: >-
+        Un campo de solo lectura se ve pero no se modifica (las reglas automáticas y las fórmulas sí lo escriben). Un campo oculto no se guarda y nunca es obligatorio. También puedes dejar de solo lectura **registros relacionados**: mientras se cumpla la condición no se podrán agregar, seleccionar, quitar ni modificar desde este registro, aunque el panel se sigue viendo.
+      context: Admin.schema_entity_dependencies
+
+- key: admin-permisos
+  version: 1
+  title: Administrar permisos
+  summary: La matriz de un rol, las excepciones por campo y los permisos globales.
+  roles: [role-admin]
+  sort_order: 103
+  steps:
+    - text: >-
+        Elige un rol para administrar su matriz de permisos (entidad por acción por alcance), sus excepciones de campo y sus permisos globales. Un usuario sin roles no accede a nada, y un permiso «sin establecer» nunca concede nada por sí mismo.
+      context: Admin.permissions_list
+    - text: >-
+        Por defecto un campo hereda el permiso que el rol ya tiene sobre la entidad; aquí declaras solo las excepciones puntuales. **Hereda** sigue lo que diga el permiso de la entidad, incluso si cambia después. **Sin acceso** oculta el campo pase lo que pase con ese permiso.
+      context: Admin.permissions_role_fields
+
+- key: admin-menu
+  version: 1
+  title: Ordenar el menú de navegación
+  summary: Reordenar, ocultar y editar los elementos del menú.
+  roles: [role-admin]
+  sort_order: 104
+  steps:
+    - text: >-
+        Arrastra desde el ícono de agarre para reordenar. Un grupo (como «Administración») se mueve entero entre los de nivel superior; sus elementos solo se reordenan entre sí y no se sacan arrastrando: para eso está el selector «mover a grupo» de cada uno.
+      context: Admin.menu_list
+    - text: >-
+        El interruptor de la derecha oculta o muestra cada elemento del menú de navegación, sin borrar nada.
+      context: Admin.menu_list
+    - text: >-
+        La etiqueta se usa cuando no hay una traducción cargada para esa clave. Para cambiar la traducción en sí, hazlo desde la entidad **Label**.
+      context: Admin.menu_item_edit
+    - text: >-
+        En un enlace personalizado la URL sí se puede editar: no apunta a ninguna entidad ni ruta del sistema. En el resto de los elementos la identidad no cambia.
+      context: Admin.menu_item_edit
+
+- key: admin-automatizaciones
+  version: 1
+  title: Crear reglas automáticas
+  summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
+  roles: [role-admin]
+  sort_order: 105
+  steps:
+    - text: >-
+        Una regla hace algo en otros registros cuando se crea, modifica o borra uno: rebajar un stock, crear un registro derivado, actualizar uno relacionado. Corre como el usuario «Sistema», sin depender de los permisos de quien guardó.
+      context: Admin.automations
+    - text: >-
+        Una regla **atómica** corre dentro del guardado y, si falla, se deshace todo. Una **eventual** corre después de guardar y, si falla, el registro queda guardado y la falla se puede reintentar desde **Ejecuciones**.
+      context: Admin.automations
+    - text: >-
+        La entidad de una regla no cambia: sus condiciones y acciones se refieren a los campos de esa entidad. Para otra entidad, crea otra regla.
+      context: Admin.automation_edit
+    - text: >-
+        Para datos que deben cuadrar entre entidades, como stock o saldos, usa el modo **atómica**.
+      context: Admin.automation_new
+    - text: >-
+        Todas las condiciones deben cumplirse; la lista puede ir vacía (`[]`). Para que algo ocurra una sola vez al pasar a un estado, combina `equals` con `changed`. En el editor, Tab indenta, Mayús+Tab quita la indentación, y Esc y luego Tab sale del cuadro.
+      context: Admin.automation_new
+    - text: >-
+        Las acciones se ejecutan en orden y debe haber al menos una. Cada asignación lleva `"value"` (literal) o `"formula"` (expresión), nunca las dos. En las fórmulas, `previous('campo')` es el valor antes de este guardado. En una regla atómica, pon `reject` antes de las acciones que escriben.
+      context: Admin.automation_new
+    - text: >-
+        Para ofrecer botones de acción usa «ofrecer acciones»: en `"field"` va el campo de botones y en `"value"` la lista de valores del catálogo que se ofrecen en ese registro (se configura en **Valores** del campo).
+      context: Admin.automation_new
+    - text: >-
+        En la **Vista del flujo** haz clic en un elemento para seleccionarlo y poder eliminarlo.
+      context: Admin.automation_new
+    - text: >-
+        Una regla que ya existe se edita igual que una nueva. Las condiciones se cumplen todas a la vez; las acciones se ejecutan en orden, y en una regla atómica `reject` va antes de las que escriben.
+      context: Admin.automation_edit
+
+- key: admin-informes-y-tableros
+  version: 1
+  title: Crear informes y tableros
+  summary: Informes de contador, gráfico o listado, y tableros que los reúnen.
+  roles: [role-admin]
+  sort_order: 106
+  steps:
+    - text: >-
+        Un informe cuenta, suma o promedia los registros de una entidad y los muestra como contador, gráfico o listado. Cada persona ve solo lo que sus permisos le dejan leer. Para mostrarlos en el inicio, agrégalos como panel en un tablero.
+      context: Admin.reports
+    - text: >-
+        Elige primero la entidad: los campos del informe son los de esa entidad, y no cambia después.
+      context: Admin.report_new
+    - text: >-
+        Cada **medida** es un valor agregado con su propio formato. **Razón** calcula numerador sobre denominador: el numerador son los registros que cumplen su condición y el denominador los que cumplen la condición del total (o todos, si no la defines). En una condición, varios valores separados por coma equivalen a «es uno de».
+      context: Admin.report_new
+    - text: >-
+        Los **niveles del desglose** se recorren en el orden indicado. En un tablero con «Permitir ver el detalle», un clic en una barra, un punto o una porción baja al siguiente nivel, dentro de lo que se eligió.
+      context: Admin.report_new
+    - text: >-
+        En un listado elige qué campos se muestran y en qué orden; la primera columna lleva al registro. Si no eliges ninguna, se usan las columnas del listado de la entidad.
+      context: Admin.report_new
+    - text: >-
+        El **campo de fecha para el período** permite que el tablero acote el informe a un período. En un gráfico, el límite de grupos agrupa el excedente en «Otros».
+      context: Admin.report_new
+    - text: >-
+        Además de en un tablero, un informe puede verse dentro de un registro (arriba o a la derecha) de cualquier entidad con la que se relacione, contando solo lo de ese registro, o sobre el listado de una entidad.
+      context: Admin.report_edit
+    - text: >-
+        Los campos del informe son los de su entidad, que no cambia después. Las medidas, los niveles del desglose y las columnas del listado funcionan igual que al crearlo.
+      context: Admin.report_edit
+    - text: >-
+        Así ve el informe una persona con tus mismos permisos. No se guarda nada: cierra la pestaña para volver al formulario.
+      context: Admin.report_edit
+    - text: >-
+        Un tablero reúne paneles con informes. Lo ven los roles que elijas; si no eliges ninguno, solo lo ven los administradores.
+      context: Admin.dashboards
+    - text: >-
+        Elige los roles que verán el tablero; sin ninguno marcado, solo lo ven los administradores.
+      context: Admin.dashboard_new
+    - text: >-
+        La grilla se muestra a escala. Arrastra un panel para moverlo y tira de sus bordes o de la esquina inferior derecha para cambiar su ancho (hasta 12 columnas) y su alto (hasta 12 filas). Al pasar el mouse sobre un panel puedes marcar «Permitir ver el detalle» (informes) o quitarlo del tablero.
+      context: Admin.dashboard_edit
+
+- key: admin-impresion
+  version: 1
+  title: Crear plantillas de impresión
+  summary: Convertir un registro en un PDF con cabecera, cuerpo y pie.
+  roles: [role-admin]
+  sort_order: 107
+  steps:
+    - text: >-
+        Una plantilla convierte un registro en un PDF: la cabecera y el pie se repiten en cada página y el cuerpo fluye entre ellos. Una entidad puede tener varias; quien tenga el permiso **Imprimir registros** las elige desde el detalle del registro.
+      context: Admin.print_templates
+    - text: >-
+        El nombre es lo que ve la persona al elegir qué imprimir. La entidad no cambia después: el texto usa sus campos; para otra entidad, crea otra plantilla.
+      context: Admin.print_template_new
+    - text: >-
+        El **nombre del archivo** es opcional y admite variables; sin él se usa el nombre de la plantilla y el id del registro.
+      context: Admin.print_template_new
+    - text: >-
+        La **cabecera** es opcional: se repite en cada página y ocupa el alto indicado arriba. El **pie** también es opcional y se repite en cada página; para numerar usa `Página <span class="xp-page-number"></span> de <span class="xp-page-count"></span>`.
+      context: Admin.print_template_new
+    - text: >-
+        La entidad de una plantilla no cambia, y el texto usa los campos de esa entidad. El nombre del archivo, la cabecera y el pie son opcionales, como al crearla.
+      context: Admin.print_template_edit
+
+- key: admin-ajustes-y-ayuda
+  version: 1
+  title: Ajustes generales, Setup IA y ayuda
+  summary: Moneda base, formatos de fecha y hora, configuración asistida y administración de la ayuda.
+  roles: [role-admin]
+  sort_order: 108
+  steps:
+    - text: >-
+        Cada moneda define cuántas unidades de la moneda base equivalen a una unidad de ella; se carga y edita desde **Monedas**, junto con el resto de sus datos.
+      context: Admin.settings
+    - text: >-
+        El formato decide cómo se muestran los campos **Fecha**, **Hora** y **Fecha y hora** en los listados y en el detalle; nunca en el formulario de alta y edición, que usa el selector del navegador. Sin configurar se usa Año-Mes-Día y 24 horas.
+      context: Admin.settings
+    - text: >-
+        La **zona horaria** define con qué hora el sistema registra y muestra todas las fechas y horas. Los valores ya guardados no se convierten: se interpretan en la zona que elijas.
+      context: Admin.settings
+    - text: >-
+        La IA propone un plan en el paso 2 y nada se ejecuta hasta que lo aceptes. También puedes pegar un plan a mano.
+      context: Admin.setup_ia
+    - text: >-
+        En el editor del plan, Tab indenta, Mayús+Tab quita la indentación, y Esc y luego Tab sale del cuadro. En la vista del plan haz clic en una operación para seleccionarla y poder eliminarla.
+      context: Admin.setup_ia
+    - text: >-
+        **Aceptar y ejecutar** se habilita cuando el plan pasa la validación, y cada cambio que hagas en el texto lo vuelve a validar.
+      context: Admin.setup_ia
+    - text: >-
+        Cada ayuda describe, por la ruta más corta, los pasos de un proceso, y aparece en el panel lateral de las pantallas que nombra: un paso con `context: Producto.list` la ofrece en el listado de Producto. Para cargar las que trae un archivo, usa `bin/console xplaya:help:import archivo.yaml`.
+      context: Admin.help
+    - text: >-
+        Cada guardado manual suma una edición: una actualización posterior del archivo semilla no pisará lo que cambies aquí.
+      context: Admin.help_edit

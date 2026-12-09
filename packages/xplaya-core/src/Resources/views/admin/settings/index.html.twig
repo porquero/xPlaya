@@ -43,11 +43,6 @@
                     <a href="{{ path('xplaya_entity_list', { type: 'Moneda' }) }}">Monedas</a> y vuelve aquí para elegirla como base.
                 </small>
             {% else %}
-                <small class="form-hint d-block mt-2">
-                    Cada moneda define, además, cuántas unidades de esta moneda base equivalen a 1 unidad
-                    de ella — se carga y edita desde <a href="{{ path('xplaya_entity_list', { type: 'Moneda' }) }}">Monedas</a>,
-                    junto con el resto de sus datos.
-                </small>
             {% endif %}
         </div>
     </div>
@@ -94,9 +89,6 @@
                     <button type="submit" class="btn btn-primary">Guardar</button>
                 </div>
             </form>
-            <small class="form-hint d-block mt-2">
-                Decide cómo se muestran los campos "Fecha"/"Hora"/"Fecha y hora" de cualquier entidad en los listados y en el detalle de un registro — nunca en el formulario de alta/edición, que siempre usa el selector nativo del navegador. Un valor sin configurar todavía usa Año-Mes-Día / 24 horas. La zona horaria define con qué hora el sistema registra y muestra todas las fechas y horas (creación, modificación y campos de fecha). Los valores ya guardados no se convierten: se interpretan en la zona que elijas.
-            </small>
         </div>
     </div>
 

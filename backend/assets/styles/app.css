@@ -766,6 +766,8 @@ html[data-bs-theme="dark"] {
 }
 .xplaya-help-panel code { color: var(--help-gold); background: rgba(255, 255, 255, .08); padding: .05rem .3rem; border-radius: 3px; }
 .xplaya-help-panel a { color: var(--help-gold); }
+.xplaya-help-panel { cursor: default; }
+.xplaya-help-panel a, .xplaya-help-panel button, .xplaya-help-panel summary { cursor: pointer; }
 @media (max-width: 767.98px) {
     .xplaya-help-panel { width: 100%; z-index: 1050; }
 }

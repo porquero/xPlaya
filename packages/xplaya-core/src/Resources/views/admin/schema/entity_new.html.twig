@@ -22,25 +22,21 @@
                 <div class="mb-3">
                     <label for="entity-label" class="form-label">Nombre</label>
                     <input type="text" id="entity-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Producto">
-                    <small class="form-hint">Escríbelo como quieras, con tildes y en tu idioma — completa "Nombre lógico" y "Tabla física" abajo, que puedes seguir ajustando a mano. Además queda guardado como la etiqueta de la entidad — para cambiarla más adelante, hazlo desde Entidades &gt; Label.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="entity-label-plural" class="form-label">Nombre en plural</label>
                     <input type="text" id="entity-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="p. ej. Productos">
-                    <small class="form-hint">Se sugiere a partir de "Nombre" (agregando una "s"), pero es solo un punto de partida — corrígelo si el plural real es otro (p. ej. "Proveedores", no "Proveedors"). También queda guardado como etiqueta — para cambiarla más adelante, hazlo desde Entidades &gt; Label.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="field-name" class="form-label">Nombre lógico</label>
                     <input type="text" id="field-name" name="name" class="form-control" value="{{ values.name }}" placeholder="p. ej. Producto" required>
-                    <small class="form-hint">Así se va a llamar la entidad en todo el sistema — API, permisos, formularios.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="field-table" class="form-label">Tabla física</label>
                     <input type="text" id="field-table" name="table" class="form-control" value="{{ values.table }}" placeholder="p. ej. producto" required>
-                    <small class="form-hint">Sin prefijo — el prefijo de esta instancia se agrega solo.</small>
                 </div>
 
                 <div class="mb-3">
@@ -48,7 +44,6 @@
                         <input type="checkbox" class="form-check-input" name="ownScope" value="1" {% if values.ownScope %}checked{% endif %}>
                         <span class="form-check-label">Alcance "own" (agrega assignedUserId)</span>
                     </label>
-                    <small class="form-hint">Tildado por defecto — casi toda entidad de negocio lo necesita. Desmárcalo solo para una entidad auxiliar/técnica que de verdad no tiene dueño.</small>
                 </div>
 
                 <div class="mb-3">
@@ -56,7 +51,6 @@
                         <input type="checkbox" class="form-check-input" name="teamScope" value="1" {% if values.teamScope %}checked{% endif %}>
                         <span class="form-check-label">Alcance "team"</span>
                     </label>
-                    <small class="form-hint">Tildado por defecto, mismo criterio que "own".</small>
                 </div>
 
                 <div class="mb-3">
@@ -64,7 +58,6 @@
                         <input type="checkbox" class="form-check-input" name="editableByDefault" value="1" {% if values.editableByDefault %}checked{% endif %}>
                         <span class="form-check-label">Editable por defecto (listado manda directo a Editar)</span>
                     </label>
-                    <small class="form-hint">Destildado por defecto — la mayoría de entidades quiere revisar antes de editar. Márcalo para una entidad tipo catálogo/traducción, donde no hay nada que "ver" que "editar" no muestre ya.</small>
                 </div>
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_create_entity') }}">

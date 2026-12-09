@@ -20,13 +20,6 @@
 {% endblock %}
 
 {% block content %}
-    <div class="alert alert-info" role="alert">
-        Una regla hace algo en otros registros cuando se crea, modifica o borra un registro: rebajar un stock,
-        crear un registro derivado, actualizar uno relacionado. Corre como el usuario "Sistema", sin depender de
-        los permisos de quien guardó. Una regla <strong>atómica</strong> corre dentro del guardado y, si falla,
-        se deshace todo; una <strong>eventual</strong> corre después de guardar y, si falla, el registro queda
-        guardado y la falla se puede reintentar desde Ejecuciones.
-    </div>
 
     <div class="card">
         <div class="table-responsive">

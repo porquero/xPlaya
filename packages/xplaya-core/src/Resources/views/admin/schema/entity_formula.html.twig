@@ -20,15 +20,6 @@
 
     <div class="card">
         <div class="card-body">
-            <p class="text-secondary">
-                Un solo script, evaluado tanto al crear como al guardar —
-                una línea por campo, formato <code>campo: expresión</code>.
-                Las líneas vacías y las que empiezan con <code>#</code> se
-                ignoran. Cada campo se puede usar en la línea de otro que
-                venga después (se evalúan en orden, de arriba hacia abajo).
-                <code>related('relación')</code> lee con acceso elevado — el
-                resultado no depende de quién crea o edita el registro.
-            </p>
 
             <form method="post" action="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}" id="admin-form">
                 <div class="mb-3">

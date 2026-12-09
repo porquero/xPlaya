@@ -8,13 +8,12 @@
     Opciones
 {% endblock %}
 
-{% macro option(name, title, hint, checked) %}
+{% macro option(name, title, checked) %}
     <div class="mb-3">
         <label class="form-check">
             <input type="checkbox" class="form-check-input" name="{{ name }}" value="1" {% if checked %}checked{% endif %}>
             <span class="form-check-label">{{ title }}</span>
         </label>
-        <small class="form-hint d-block ms-4">{{ hint }}</small>
     </div>
 {% endmacro %}
 
@@ -29,17 +28,17 @@
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Alcance</h3></div>
             <div class="card-body">
-                {{ _self.option('ownScope', 'Usuario asignado', 'Cada registro tiene un usuario asignado, y los permisos pueden limitarse a «Propios». Al activarlo se agrega la columna si la tabla no la tenía. Al desactivarlo la columna y sus datos se conservan, y los permisos «Propios» dejan de aplicarse.', ownScope) }}
-                {{ _self.option('teamScope', 'Equipos', 'Cada registro puede pertenecer a uno o más equipos, y los permisos pueden limitarse a «Equipo». Al desactivarlo los permisos «Equipo» dejan de aplicarse.', teamScope) }}
+                {{ _self.option('ownScope', 'Usuario asignado', ownScope) }}
+                {{ _self.option('teamScope', 'Equipos', teamScope) }}
             </div>
         </div>
 
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Comportamiento</h3></div>
             <div class="card-body">
-                {{ _self.option('isCustomizable', 'Personalización habilitada', 'Permite agregar campos. Al deshabilitarla no se borra ni se desactiva ningún campo existente.', isCustomizable) }}
-                {{ _self.option('editableByDefault', 'Editable por defecto', 'El listado lleva directo a Editar en vez de al detalle. Útil para catálogos o traducciones, donde no hay nada que ver que editar no muestre.', editableByDefault) }}
-                {{ _self.option('recordsHistory', 'Historial de actividad', 'Guarda quién creó, cambió o borró cada registro, y permite comentarios, en una columna a la derecha del detalle.', recordsHistory) }}
+                {{ _self.option('isCustomizable', 'Personalización habilitada', isCustomizable) }}
+                {{ _self.option('editableByDefault', 'Editable por defecto', editableByDefault) }}
+                {{ _self.option('recordsHistory', 'Historial de actividad', recordsHistory) }}
             </div>
         </div>
 

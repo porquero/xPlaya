@@ -6,6 +6,7 @@ namespace Xplaya\Core\Http;
 
 use Symfony\Component\HttpFoundation\Request;
 use Xplaya\Core\Access\Contract\HelpGatewayInterface;
+use Xplaya\Core\Access\Help\AdminHelpContexts;
 use Xplaya\Core\Access\Help\HelpContextKey;
 use Xplaya\Core\Access\Help\HelpContextResolver;
 use Xplaya\Core\Access\Help\HelpEntry;
@@ -44,6 +45,11 @@ final class HelpPanel
         $declared = $request->attributes->get('_help_context');
         if (is_string($declared) && $declared !== '') {
             return $declared;
+        }
+
+        $screen = AdminHelpContexts::forRoute((string) $request->attributes->get('_route'));
+        if ($screen !== null) {
+            return $screen;
         }
 
         $view = self::ENTITY_ROUTES[(string) $request->attributes->get('_route')] ?? null;

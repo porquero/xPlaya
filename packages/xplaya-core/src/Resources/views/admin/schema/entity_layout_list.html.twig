@@ -19,12 +19,6 @@
         <div class="alert alert-danger" role="alert">{{ error }}</div>
     {% endif %}
 
-    <p class="text-secondary">
-        Elige qué campos muestra la vista lista de <strong>{{ label(meta.name) }}</strong> y en qué orden -
-        independiente de la pantalla "Detalle" del layout. Una entidad sin nada guardado aquí sigue viendo el
-        conjunto que ya tenía. El campo de ancho junto a cada columna es opcional - "120px" o "20%", vacío
-        reparte el espacio sobrante proporcionalmente entre las columnas sin ancho propio.
-    </p>
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_list', { entity: meta.name }) }}" id="list-columns-form">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_list') }}">

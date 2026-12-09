@@ -55,12 +55,6 @@
                         <button type="submit" class="btn btn-primary">Guardar</button>
                     </div>
                 </form>
-                <small class="form-hint d-block mt-2">
-                    Con una entidad elegida aquí, el desplegable de este campo se llena en vivo con SUS registros
-                    (hasta 200, igual que "Usuario asignado") en vez del catálogo manual de abajo — no hace falta
-                    cargar nada a mano, y un registro nuevo de esa entidad aparece solo. Volver a "Catálogo manual"
-                    no borra nada: si ya tenías valores cargados, siguen ahí tal cual.
-                </small>
             {% endif %}
         </div>
     </div>
@@ -91,12 +85,6 @@
                             <button type="submit" class="btn btn-primary">Guardar</button>
                         </div>
                     </form>
-                    <small class="form-hint d-block mt-2">
-                        Al elegir un campo de texto, los valores de este campo aparecen como botones en el detalle de cada registro.
-                        Al pulsar uno, su valor se guarda en el campo elegido y los botones dejan de estar disponibles para ese registro.
-                        Qué acciones ofrece cada registro se define desde una regla de automatización; estos campos no aparecen en el formulario.
-                        Volver a "Lista común" no borra ningún valor.
-                    </small>
                 {% endif %}
             </div>
         </div>
@@ -183,13 +171,11 @@
                     <div class="mb-3">
                         <label for="enum-value-value" class="form-label">Valor</label>
                         <input type="text" id="enum-value-value" name="value" class="form-control" value="{{ newValue.value }}" placeholder="p. ej. not_started" onkeydown="return event.key !== 'Enter';">
-                        <small class="form-hint">Lo que se guarda de verdad en la base - inmutable una vez creado (si hace falta corregirlo, hay que borrar este valor y cargar uno nuevo). Se autocompleta desde la etiqueta, pero puedes editarlo a mano antes de guardar. Déjalo vacío (junto con "Etiqueta") si solo quieres guardar cambios de etiquetas de arriba.</small>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label">Color (opcional)</label>
                         {{ _self.color_picker('color', newValue.color, presetColors) }}
-                        <small class="form-hint">Elige uno de los cinco predefinidos o escribe uno personalizado en hexadecimal (p. ej. #1a73e8).</small>
                     </div>
 
                     <div class="form-footer">

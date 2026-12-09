@@ -51,21 +51,18 @@
                 <div class="mb-3">
                     <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
                     <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
-                    <small class="form-hint">Si lo completas, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier tipo de campo. A diferencia del resto de este formulario, esto no toca ninguna columna ni valida datos ya guardados.</small>
                 </div>
 
                 {% if current.type in ['string', 'text'] %}
                     <div class="mb-3">
                         <label for="field-validationPattern" class="form-label">Patrón de validación (opcional)</label>
                         <input type="text" id="field-validationPattern" name="validationPattern" class="form-control font-monospace" maxlength="255" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">
-                        <small class="form-hint">Una expresión regular (sin delimitadores) que debe cumplir lo que se escriba en este campo. Vale para lo que se guarde de ahora en adelante: los registros que ya existen no se revisan. Déjalo vacío para quitarlo.</small>
                     </div>
                 {% endif %}
 
                 <div class="mb-3">
                     <label for="field-defaultExpression" class="form-label">Valor por defecto calculado (opcional)</label>
                     <textarea id="field-defaultExpression" name="defaultExpression" class="form-control font-monospace" rows="2" maxlength="500" placeholder="lookup('Proyecto', {assignedUserId: currentUser(), estado: 'activo'})">{{ values.defaultExpression }}</textarea>
-                    <small class="form-hint">Una expresión que calcula el valor con el que empieza un registro nuevo: se precarga en el formulario y se completa al guardar si el campo llega vacío. Lo que la persona escriba siempre gana. <code>currentUser()</code> es quien está guardando, y <code>lookup('Entidad', {campo: valor})</code> devuelve el registro más reciente de esa entidad que cumpla todos los filtros (solo entre los que esa persona puede leer). Para un campo de lista usa el valor guardado, no la etiqueta. Si no encuentra nada, el campo queda vacío. Se puede cambiar en cualquier momento.</small>
                     {% if field in formulaTargets %}
                         <small class="form-hint d-block mt-1">Este campo lo calcula la <a href="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}">fórmula de la entidad</a>: si dejas de marcarlo, las personas podrán editarlo, pero la fórmula lo sobrescribirá al guardar.</small>
                     {% endif %}
@@ -75,15 +72,7 @@
                     <label for="field-default" class="form-label">Valor por defecto</label>
                     <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}" {% if noDbDefault %}disabled{% endif %}>
                     {% if noDbDefault %}
-                        <small class="form-hint">
-                            {% if current.type == 'enum' %}
-                                Un campo "Lista" no admite un valor por defecto de columna: no se valida contra el catálogo de valores cargado. Si necesitas un valor de respaldo, usa "Requerido" más abajo.
-                            {% else %}
-                                Un campo "Texto largo" no admite un valor por defecto de columna: MySQL/MariaDB no permite DEFAULT en columnas TEXT. Si necesitas un valor de respaldo, usa "Requerido" más abajo.
-                            {% endif %}
-                        </small>
                     {% else %}
-                        <small class="form-hint">Es un ajuste de la columna en la base de datos, separado de "Requerido" — la mayoría de los campos no lo necesita.</small>
                     {% endif %}
                 </div>
 
@@ -92,7 +81,6 @@
                         <input type="checkbox" class="form-check-input" name="readOnly" value="1" {% if values.readOnly %}checked{% endif %}>
                         <span class="form-check-label">Solo lectura</span>
                     </label>
-                    <small class="form-hint">Las personas ven el valor pero no lo pueden editar, y una integración externa que intente escribirlo se rechaza. Las fórmulas y las reglas automáticas sí lo pueden escribir: útil para campos que calcula o mantiene el sistema. Se puede cambiar en cualquier momento.</small>
                 </div>
 
                 <div class="mb-3">
@@ -107,13 +95,11 @@
                         <input type="checkbox" class="form-check-input" id="field-required" name="required" value="1" {% if values.required %}checked{% endif %}>
                         <span class="form-check-label">Requerido</span>
                     </label>
-                    <small class="form-hint">Una regla de negocio, no de la base de datos: se puede activar o desactivar en cualquier momento sin tocar la columna.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="field-requiredDefault" class="form-label">Valor de respaldo (opcional)</label>
                     <input type="text" id="field-requiredDefault" name="requiredDefault" class="form-control" value="{{ values.requiredDefault }}">
-                    <small class="form-hint">Se usa solo si el campo es "Requerido" y llega vacío (por ejemplo, desde la API externa). Sin un valor aquí, guardar sin este dato se rechaza en vez de completarse en silencio.</small>
                 </div>
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_edit') }}">

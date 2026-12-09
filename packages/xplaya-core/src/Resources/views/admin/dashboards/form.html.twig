@@ -49,7 +49,6 @@
                         {% else %}
                             <div class="text-secondary">Todavía no hay roles.</div>
                         {% endfor %}
-                        <small class="form-hint">Sin ninguno marcado, solo lo ven los administradores.</small>
                     </div>
                 </div>
             </div>
@@ -73,11 +72,6 @@
                      data-csrf="{{ layoutToken }}"
                      data-delete-token="{{ csrf_token('xplaya_admin_dashboard_panel_delete') }}"
                      data-max-height="{{ maxHeight }}">
-                    <p class="text-secondary">
-                        La grilla se muestra a escala (cerca de la mitad del tamaño real). Arrastra un panel para moverlo y tira de sus bordes o de la esquina inferior derecha para
-                        cambiar su ancho (hasta {{ maxWidth }} columnas) y su alto (hasta {{ maxHeight }} filas). Al pasar el mouse sobre un panel puedes marcar
-                        «Permitir ver el detalle» (informes) o quitarlo del tablero.
-                    </p>
                     <div id="dashboard-layout-feedback" class="alert d-none" role="alert"></div>
                     <div class="grid-stack" id="dashboard-layout-grid"></div>
                     <script type="application/json" id="dashboard-layout-cells">{{ cells|json_encode|raw }}</script>

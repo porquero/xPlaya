@@ -37,13 +37,11 @@
                 <div class="mb-3">
                     <label for="field-label" class="form-label">Nombre del campo</label>
                     <input type="text" id="field-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Dirección de correo">
-                    <small class="form-hint">Escríbelo como quieras, con tildes y en tu idioma — completa "Nombre lógico" y "Columna física" abajo, que puedes seguir ajustando a mano. Además queda guardado como la etiqueta del campo — para cambiarla más adelante, hazlo desde Entidades &gt; Label.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="field-label-plural" class="form-label">Nombre del campo en plural</label>
                     <input type="text" id="field-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="p. ej. Direcciones de correo">
-                    <small class="form-hint">Se sugiere a partir de "Nombre del campo" (agregando una "s"), pero es solo un punto de partida — corrígelo si el plural real es otro.</small>
                 </div>
 
                 <div class="mb-3">
@@ -64,7 +62,6 @@
                             <option value="{{ option.value }}" {% if option.value == values.type %}selected{% endif %}>{{ option.label }}</option>
                         {% endfor %}
                     </select>
-                    <small class="form-hint">"Teléfono", "Correo electrónico" y "Link" son texto corto con una validación y un widget particular: en el formulario se piden con el teclado/validación correspondiente, y en el detalle se muestran como link clickeable. Un valor que no calza rechaza el guardado. "Link" además pide abajo una "Plantilla" (correo, teléfono, web o WhatsApp) que decide cómo se arma ese link. "Fecha" además pide abajo una "Precisión" (fecha completa o solo mes y año). "Lista" se crea sin valores — se cargan después, desde "Valores" en el detalle de la entidad.</small>
                 </div>
 
                 <div class="mb-3" id="date-precision-wrapper">
@@ -74,7 +71,6 @@
                             <option value="{{ option.value }}" {% if option.value == values.datePrecision %}selected{% endif %}>{{ option.label }}</option>
                         {% endfor %}
                     </select>
-                    <small class="form-hint">Solo para "Tipo" = "Fecha": "Fecha completa" muestra un selector de día/mes/año; "Solo mes y año" oculta el día (se guarda igual como el primero del mes) — para casos como "Vencimiento (mes/año)" de una tarjeta.</small>
                 </div>
 
                 <div class="mb-3" id="link-template-wrapper">
@@ -85,19 +81,16 @@
                             <option value="{{ option.value }}" {% if option.value == values.linkTemplate %}selected{% endif %}>{{ option.label }}</option>
                         {% endfor %}
                     </select>
-                    <small class="form-hint">Solo para "Tipo" = "Link": decide cómo se arma el link clickeable en el detalle ("Correo" → <code>mailto:</code>, "Teléfono" → <code>tel:</code>, "Web" → la URL completa tal cual se escriba, "WhatsApp" → <code>https://wa.me/…</code>) y qué formato valida al guardar.</small>
                 </div>
 
                 <div class="mb-3" id="validation-pattern-wrapper">
                     <label for="field-validationPattern" class="form-label">Patrón de validación (opcional)</label>
                     <input type="text" id="field-validationPattern" name="validationPattern" class="form-control" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">
-                    <small class="form-hint">Expresión regular, sin las barras (<code>/</code>) que la delimitan — se agregan solas. Un valor que no calza rechaza el guardado, igual que "Teléfono"/"Correo"/"Link" — se puede combinar con esos formatos, o usar solo, en cualquier campo de texto corto o largo. Déjalo vacío si no hace falta validar el formato de ingreso.</small>
                 </div>
 
                 <div class="mb-3">
                     <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
                     <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
-                    <small class="form-hint">Si lo completas, en el formulario de alta/edición de un registro aparece un ícono "?" al lado de este campo — al hacer click, el usuario ve este texto ahí mismo. Aplica a cualquier "Tipo" de campo, no solo texto. A diferencia de "Plantilla"/"Patrón de validación" de arriba, esto SÍ se puede editar más adelante, desde "Editar campo".</small>
                 </div>
 
                 <div class="mb-3">
@@ -105,13 +98,11 @@
                         <input type="checkbox" class="form-check-input" id="field-required" name="required" value="1" {% if values.required %}checked{% endif %}>
                         <span class="form-check-label">Requerido</span>
                     </label>
-                    <small class="form-hint">Una regla de negocio, no de la base de datos: decide más adelante, sin tocar la columna, si este campo pasa a ser requerido o deja de serlo.</small>
                 </div>
 
                 <div class="mb-3" id="required-default-wrapper">
                     <label for="field-requiredDefault" class="form-label">Valor por defecto (opcional)</label>
                     <input type="text" id="field-requiredDefault" name="requiredDefault" class="form-control" value="{{ values.requiredDefault }}">
-                    <small class="form-hint" id="required-default-hint">Se usa solo si el campo es "Requerido" y llega vacío (por ejemplo, desde la API externa). Sin un valor aquí, guardar sin este dato se rechaza en vez de completarse en silencio.</small>
                 </div>
 
                 <div class="mb-3">
@@ -119,7 +110,6 @@
                         <input type="checkbox" class="form-check-input" name="readOnly" value="1" {% if values.readOnly %}checked{% endif %}>
                         <span class="form-check-label">Solo lectura</span>
                     </label>
-                    <small class="form-hint">Las personas ven el valor pero no lo pueden editar, y una integración externa que intente escribirlo se rechaza. Las fórmulas y las reglas automáticas sí lo pueden escribir: útil para campos que calcula o mantiene el sistema. Se puede cambiar en cualquier momento.</small>
                 </div>
 
                 <div class="mb-3">

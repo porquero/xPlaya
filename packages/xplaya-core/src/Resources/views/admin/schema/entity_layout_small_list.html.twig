@@ -19,14 +19,6 @@
         <div class="alert alert-danger" role="alert">{{ error }}</div>
     {% endif %}
 
-    <p class="text-secondary">
-        Elige qué campos muestra <strong>{{ label(meta.name) }}</strong> cuando aparece como registro relacionado
-        en la vista de un padre (la tabla compacta del panel de registros relacionados), y en qué orden -
-        independiente de la pantalla "Lista" (esa es la vista lista propia de la entidad). Una entidad sin nada
-        guardado aquí muestra "name"/"description" por defecto, si los tiene. El campo de ancho junto a cada
-        columna es opcional - "120px" o "20%", vacío reparte el espacio sobrante proporcionalmente entre las
-        columnas sin ancho propio.
-    </p>
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_small_list', { entity: meta.name }) }}" id="small-list-columns-form">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_small_list') }}">
@@ -42,11 +34,6 @@
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Botones en el panel del padre</h3></div>
             <div class="card-body">
-                <p class="text-secondary">
-                    Controla los botones del panel de registros relacionados cuando <strong>{{ label(meta.name) }}</strong>
-                    aparece como hijo de cualquier padre. Una relación padre-hijo puntual puede pisar esto desde
-                    su propio "Relaciones" (menú Layout de la entidad padre).
-                </p>
                 <div class="mb-2">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="showCreateButton" value="1" {% if showCreateButton %}checked{% endif %}>

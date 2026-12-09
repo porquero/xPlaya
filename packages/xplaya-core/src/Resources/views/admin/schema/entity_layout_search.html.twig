@@ -19,11 +19,6 @@
         <div class="alert alert-danger" role="alert">{{ error }}</div>
     {% endif %}
 
-    <p class="text-secondary">
-        Marca los campos en los que busca el cuadro de búsqueda del listado de <strong>{{ label(meta.name) }}</strong>.
-        Quien no tenga permiso de lectura sobre un campo no lo busca, aunque esté marcado.
-        Si no marcas ninguno, se usa el conjunto por defecto.
-    </p>
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_search', { entity: meta.name }) }}" id="search-fields-form">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_search') }}">

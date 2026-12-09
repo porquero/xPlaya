@@ -121,7 +121,6 @@
                         <option value="{{ entity.name }}">{{ entity.label }} ({{ entity.name }})</option>
                     {% endfor %}
                 </select>
-                <small class="form-hint">Los campos del informe son los de esa entidad, así que se elige primero.</small>
             </div>
         </div>
     {% else %}
@@ -150,7 +149,6 @@
                         <div class="col-md-6">
                             <label class="form-label">Entidad</label>
                             <input type="text" class="form-control" value="{{ label(entityName) }} ({{ entityName }})" disabled>
-                            <small class="form-hint">No cambia: los campos de abajo son los de esta entidad.</small>
                         </div>
                         <div class="col-md-6">
                             <label for="rp-chart" class="form-label required">Tipo de visualización</label>
@@ -167,11 +165,6 @@
             <div class="card mb-3" data-chart-uses="aggregate">
                 <div class="card-header"><h3 class="card-title">Métricas</h3></div>
                 <div class="card-body">
-                    <p class="text-secondary">
-                        Cada métrica es un valor agregado sobre los registros del informe, con su propio formato.
-                        «Razón» calcula numerador / denominador: el numerador son los registros que cumplen su condición y el denominador
-                        los que cumplen la condición del total (o todos, si no la defines). En las condiciones, varios valores separados por coma equivalen a un operador «es uno de».
-                    </p>
                     <div id="measure-rows">
                         {% for slot in form.measures %}
                             {{ m.measure_row(slot, loop.index0, fields, functions, formats, loop.length > 1) }}
@@ -224,10 +217,6 @@
                     </div>
                     <div class="mt-3 pt-3 border-top">
                         <label class="form-label">Niveles del desglose (opcional)</label>
-                        <div class="form-hint mb-2">
-                            En un tablero con «Permitir ver el detalle», un clic en una barra, un punto o una porción baja al siguiente nivel,
-                            dentro de lo que se eligió. Se recorren en este orden.
-                        </div>
                         {% for slot in form.levels %}
                             <div class="row g-2 mb-2">
                                 <div class="col-md-4">
@@ -252,9 +241,6 @@
             <div class="card mb-3" data-chart-uses="list">
                 <div class="card-header"><h3 class="card-title">Columnas del listado</h3></div>
                 <div class="card-body">
-                    <div class="form-hint mb-2">
-                        Elige qué campos se muestran y en qué orden. La primera columna lleva al registro. Si no eliges ninguna, se usan las columnas del listado de la entidad.
-                    </div>
                     <div class="row g-2">
                         {% for slot in form.columns %}
                             <div class="col-md-3">
@@ -288,13 +274,11 @@
                             <select id="rp-period" name="periodField" class="form-select">
                                 {{ m.field_options(fields, form.periodField, 'date') }}
                             </select>
-                            <small class="form-hint">Permite que el tablero acote el informe a un período.</small>
                         </div>
                         <div class="col-md-2" data-chart-uses="grouped list">
                             <label for="rp-limit" class="form-label" data-chart-uses="grouped">Límite de grupos</label>
                             <label for="rp-limit" class="form-label" data-chart-uses="list">Límite de filas</label>
                             <input id="rp-limit" type="number" name="limit" class="form-control" min="1" max="{{ limits.rows }}" value="{{ form.limit }}">
-                            <small class="form-hint" data-chart-uses="grouped">El excedente se agrupa en «Otros» (hasta {{ limits.groups }}).</small>
                         </div>
                     </div>
                 </div>
@@ -305,9 +289,6 @@
             <div class="card mb-3">
                 <div class="card-header"><h3 class="card-title">Dónde se muestra</h3></div>
                 <div class="card-body">
-                    <p class="text-secondary">
-                        Además de en un tablero, el informe puede verse dentro de un registro (arriba o a la derecha) de cualquier entidad con la que se relacione, contando solo lo de ese registro, o sobre el listado de una entidad.
-                    </p>
                     {% for placement in placements %}
                         <form method="post" action="{{ path('xplaya_admin_report_placement_delete', { placementId: placement.id }) }}" class="d-flex align-items-center gap-2 mb-2">
                             <input type="hidden" name="_csrf_token" value="{{ placementTokens.delete }}">

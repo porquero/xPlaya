@@ -65,7 +65,6 @@
                             <option value="{{ option.value }}" {% if option.value == values.newType %}selected{% endif %}>{{ option.label }}</option>
                         {% endfor %}
                     </select>
-                    <small class="form-hint">Solo se ofrecen los tipos que <code>SchemaSynchronizer::SUPPORTED_TYPE_TRANSITIONS</code> acepta para <code>{{ current.type }}</code>.</small>
                 </div>
 
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_type_change') }}">

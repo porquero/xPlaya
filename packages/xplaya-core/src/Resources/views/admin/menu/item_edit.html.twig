@@ -43,10 +43,6 @@
                 <div class="mb-3">
                     <label for="item-label-default" class="form-label">Etiqueta</label>
                     <input type="text" id="item-label-default" name="label_default" class="form-control" value="{{ values.labelDefault }}" required>
-                    <small class="form-hint">
-                        Se usa cuando no hay traducción cargada para <code>{{ item.labelKey }}</code> - para
-                        cambiar la traducción en sí, es desde /entities/Label.
-                    </small>
                 </div>
 
                 <div class="mb-3">
@@ -58,10 +54,6 @@
                     <div class="mb-3">
                         <label for="item-url" class="form-label">URL</label>
                         <input type="text" id="item-url" name="url" class="form-control" value="{{ values.url }}" placeholder="/ruta-interna o https://…" required>
-                        <small class="form-hint">
-                            A diferencia del resto de este formulario, la URL sí es identidad editable en un link
-                            personalizado - no apunta a ninguna entidad ni ruta de código.
-                        </small>
                     </div>
                 {% endif %}
 

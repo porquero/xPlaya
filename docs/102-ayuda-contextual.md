@@ -173,3 +173,7 @@ usuario, editor visual, generación desde Setup IA y estadísticas de uso. Los
 puntos naturales: cada paso ya lleva `context` (un selector de elemento sería
 otro campo del paso), y `HelpPanel` es el único lugar que arma lo que ve el
 panel.
+
+## Ayuda de las pantallas de administración
+
+Los textos explicativos de las pantallas de administración (antes `form-hint` y avisos dentro de cada plantilla) viven ahora como ayuda contextual. Cada pantalla `xplaya_admin_<x>` tiene el contexto `Admin.<x>` (`Access/Help/AdminHelpContexts.php`, derivado de la ruta en `HelpPanel`), y la semilla `packages/xplaya-core/src/Resources/help/administracion.yaml` trae nueve ayudas por módulo, visibles para `role-admin`. Se carga con `bin/console xplaya:help:import packages/xplaya-core/src/Resources/help/administracion.yaml`. Se dejaron en la pantalla los avisos que son estado o advertencia (resumen vivo de una relación, avance de un cambio de tipo, la habilitación de personalización, el aviso de que los cambios de esquema no se deshacen).

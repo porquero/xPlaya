@@ -38,12 +38,16 @@ final class HelpEntryValidator
 
     private const KNOWN_FIELDS = ['key', 'version', 'title', 'summary', 'roles', 'contexts', 'sort_order', 'next', 'steps'];
 
-    /** @param list<string> $specialContexts Contexts that belong to no entity ("Dashboard.home"). */
+    /** @var list<string> */
+    private readonly array $specialContexts;
+
+    /** @param list<string> $specialContexts Contexts that belong to no entity ("Dashboard.home"); the administration screens are always added. */
     public function __construct(
         private readonly EntityMetaProviderInterface $entities,
         private readonly HelpGatewayInterface $help,
-        private readonly array $specialContexts = HelpContextKey::DEFAULT_SPECIAL,
+        array $specialContexts = HelpContextKey::DEFAULT_SPECIAL,
     ) {
+        $this->specialContexts = array_values(array_unique([...$specialContexts, ...AdminHelpContexts::all()]));
     }
 
     /**
@@ -214,7 +218,7 @@ final class HelpEntryValidator
         }
         $parsed = HelpContextKey::parse($context);
         if ($parsed === null) {
-            $issues[] = $label . sprintf('el contexto "%s" no tiene la forma Entidad.vista (vistas: list, edit, detail o *) ni es un contexto especial (%s).', $context, implode(', ', $this->specialContexts));
+            $issues[] = $label . sprintf('el contexto "%s" no tiene la forma Entidad.vista (vistas: list, edit, detail o *) ni es un contexto especial (%s).', $context, implode(', ', array_filter($this->specialContexts, static fn (string $c): bool => !str_starts_with($c, 'Admin.'))));
 
             return false;
         }

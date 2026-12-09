@@ -9,12 +9,6 @@
 {% endblock %}
 
 {% block content %}
-    <div class="alert alert-info" role="alert">
-        Por defecto, un campo se hereda del permiso que <strong>{{ role.name }}</strong> ya tiene sobre
-        <strong>{{ entity }}</strong> — aquí se declaran las excepciones puntuales. "Hereda"
-        no es lo mismo que "Sin acceso": Hereda sigue lo que diga el permiso de la entidad (y lo que
-        diga en el futuro, si cambia); Sin acceso oculta el campo pase lo que pase con ese permiso.
-    </div>
 
     <div class="card">
         <form method="post" action="{{ path('xplaya_admin_permissions_role_fields', { role: role.id, entity: entity }) }}">

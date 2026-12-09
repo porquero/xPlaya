@@ -46,13 +46,11 @@
                             <div class="col-md-6">
                                 <label for="pt-name" class="form-label required">Nombre</label>
                                 <input id="pt-name" type="text" name="name" class="form-control" maxlength="150" value="{{ form.name }}" required>
-                                <small class="form-hint">Es lo que ve la persona al elegir qué imprimir.</small>
                             </div>
                             <div class="col-md-6">
                                 <label for="pt-entity" class="form-label required">Entidad</label>
                                 {% if existing %}
                                     <input id="pt-entity" type="text" class="form-control" value="{{ label(form.entityName) }} ({{ form.entityName }})" disabled>
-                                    <small class="form-hint">La entidad no cambia: el texto usa sus campos. Para otra entidad, crea otra plantilla.</small>
                                 {% else %}
                                     <select id="pt-entity" name="entityName" class="form-select" required>
                                         <option value="">— Elige una entidad —</option>
@@ -88,7 +86,6 @@
                             <div class="col-md-8">
                                 <label for="pt-file" class="form-label">Nombre del archivo</label>
                                 <input id="pt-file" type="text" name="fileNamePattern" class="form-control font-monospace" maxlength="150" value="{{ form.fileNamePattern }}" placeholder="cotizacion-{{ '{{ registro.folio }}' }}">
-                                <small class="form-hint">Opcional; admite variables. Sin esto se usa el nombre de la plantilla y el id del registro.</small>
                             </div>
                             <div class="col-md-4 d-flex align-items-end">
                                 <label class="form-check form-switch mb-2">
@@ -104,7 +101,6 @@
                     <div class="card-header"><h3 class="card-title">Cabecera</h3></div>
                     <div class="card-body">
                         <textarea name="headerHtml" class="form-control font-monospace" rows="5" spellcheck="false" aria-label="Cabecera">{{ form.headerHtml }}</textarea>
-                        <small class="form-hint d-block mt-2">Opcional. Se repite en cada página y ocupa el alto indicado arriba.</small>
                     </div>
                 </div>
 
@@ -124,10 +120,6 @@
                     <div class="card-header"><h3 class="card-title">Pie de página</h3></div>
                     <div class="card-body">
                         <textarea name="footerHtml" class="form-control font-monospace" rows="5" spellcheck="false" aria-label="Pie de página">{{ form.footerHtml }}</textarea>
-                        <small class="form-hint d-block mt-2">
-                            Opcional. Se repite en cada página. Para numerar:
-                            <code>Página &lt;span class="xp-page-number"&gt;&lt;/span&gt; de &lt;span class="xp-page-count"&gt;&lt;/span&gt;</code>.
-                        </small>
                     </div>
                 </div>
             </form>
