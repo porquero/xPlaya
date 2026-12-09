@@ -3,9 +3,8 @@
 {% block title %}Excepciones de campo · {{ entity }} · {{ role.name }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_permissions_list') }}" class="text-secondary">Permisos</a> /
-    <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="text-secondary">{{ role.name }}</a> /
-    Excepciones de campo · {{ entity }}
+    <a href="{{ path('xplaya_admin_permissions_list') }}" class="text-secondary">{{ label('Ui.permisos', 'Permisos') }}</a> /
+    <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="text-secondary">{{ role.name }}</a> {{ label('Ui.excepcionesDeCampo', '/ Excepciones de campo ·') }} {{ entity }}
 {% endblock %}
 
 {% block content %}
@@ -16,11 +15,11 @@
                 <table class="table table-vcenter card-table">
                     <thead>
                         <tr>
-                            <th>Campo</th>
-                            <th>Hereda</th>
-                            <th>Sin acceso</th>
-                            <th>Solo lectura</th>
-                            <th>Lectura y edición</th>
+                            <th>{{ label('Ui.campo', 'Campo') }}</th>
+                            <th>{{ label('Ui.hereda', 'Hereda') }}</th>
+                            <th>{{ label('Ui.sinAcceso', 'Sin acceso') }}</th>
+                            <th>{{ label('Ui.soloLectura', 'Solo lectura') }}</th>
+                            <th>{{ label('Ui.lecturaYEdicion', 'Lectura y edición') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -39,7 +38,7 @@
                             <tr>
                                 <td colspan="5">
                                     <div class="empty">
-                                        <p class="empty-title">{{ entity }} no tiene campos asegurables</p>
+                                        <p class="empty-title">{{ entity }} {{ label('Ui.noTieneCamposAsegurables', 'no tiene campos asegurables') }}</p>
                                     </div>
                                 </td>
                             </tr>
@@ -49,8 +48,8 @@
             </div>
             <div class="card-footer d-flex gap-2">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_permissions_role_fields') }}">
-                <button type="submit" class="btn btn-primary">Guardar excepciones</button>
-                <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="btn btn-link">Volver</a>
+                <button type="submit" class="btn btn-primary">{{ label('Ui.guardarExcepciones', 'Guardar excepciones') }}</button>
+                <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="btn btn-link">{{ label('Ui.volver', 'Volver') }}</a>
             </div>
         </form>
     </div>

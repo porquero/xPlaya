@@ -16,7 +16,7 @@
         <div class="card mt-3">
             <div class="card-body">
                 <div class="datagrid-item">
-                                <div class="datagrid-title">{{ label(type ~ '.' ~ field.name) }}{% if field.locked %} <i class="ti ti-lock text-muted" title="Bloqueado por el estado actual de este registro" aria-label="Bloqueado"></i>{% endif %}</div>
+                                <div class="datagrid-title">{{ label(type ~ '.' ~ field.name) }}{% if field.locked %} <i class="ti ti-lock text-muted" title="{{ label('Ui.bloqueadoPorElEstadoActualDe', 'Bloqueado por el estado actual de este registro') }}" aria-label="{{ label('Ui.bloqueado', 'Bloqueado') }}"></i>{% endif %}</div>
                                 <div class="datagrid-content">
                                     {%- if field.label is null -%}
                                         <span class="text-muted">—</span>
@@ -59,7 +59,7 @@
                         </button>
                     {% endif %}
                     {% if section.showAttachButton and section.canChangeLinks %}
-                        <button type="button" class="btn btn-icon btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}" title="Seleccionar registros relacionados" aria-label="Seleccionar registros relacionados">
+                        <button type="button" class="btn btn-icon btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}" title="{{ label('Ui.seleccionarRegistrosRelacionados', 'Seleccionar registros relacionados') }}" aria-label="{{ label('Ui.seleccionarRegistrosRelacionados', 'Seleccionar registros relacionados') }}">
                             <i class="ti ti-link"></i>
                         </button>
                     {% endif %}
@@ -72,8 +72,8 @@
             {% if section.locked %}
                 <div class="card-body border-bottom py-2 text-muted small">
                     <i class="ti ti-lock"></i>
-                    Esta relación está bloqueada
-                    {%- if section.lockedBy is not null %} mientras
+                    {{ label('Ui.estaRelacionEstaBloqueada', 'Esta relación está bloqueada') }}
+                    {%- if section.lockedBy is not null %} {{ label('Ui.mientras', 'mientras') }}
                         {{ label(type ~ '.' ~ section.lockedBy.field) }}
                         {% set operatorTexts = { equals: 'es', in: 'es alguno de', notIn: 'no es ninguno de', empty: 'está vacío', notEmpty: 'tiene valor' } -%}
                         {{ operatorTexts[section.lockedBy.operator] }}
@@ -124,7 +124,7 @@
                                 {% endif %}
                                 <td class="w-1 text-nowrap">
                                     {% if section.canEditChild %}
-                                        <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="modal" data-bs-target="#edit-child-modal-{{ section.name }}-{{ related.id }}" title="Editar" aria-label="Editar">
+                                        <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="modal" data-bs-target="#edit-child-modal-{{ section.name }}-{{ related.id }}" title="{{ label('Ui.editar', 'Editar') }}" aria-label="{{ label('Ui.editar', 'Editar') }}">
                                             <i class="ti ti-pencil"></i>
                                         </button>
                                     {% endif %}
@@ -132,7 +132,7 @@
                                     <form method="post" action="{{ path('xplaya_entity_relation_detach', { type: type, id: id, relationName: section.name }) }}" onsubmit="return confirm('¿Quitar esta relación?');" class="d-inline">
                                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_detach') }}">
                                         <input type="hidden" name="targetId" value="{{ related.id }}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.quitar', 'Quitar') }}</button>
                                     </form>
                                     {% endif %}
                                     {% if section.canDeleteChild and not section.canDetach %}
@@ -140,14 +140,14 @@
                                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_delete') }}">
                                         <input type="hidden" name="backType" value="{{ type }}">
                                         <input type="hidden" name="backId" value="{{ id }}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">Eliminar</button>
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.eliminar', 'Eliminar') }}</button>
                                     </form>
                                     {% endif %}
                                 </td>
                             </tr>
                         {% else %}
                             <tr>
-                                <td class="text-muted">Sin registros relacionados todavía.</td>
+                                <td class="text-muted">{{ label('Ui.sinRegistrosRelacionadosTodavia', 'Sin registros relacionados todavía.') }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -173,7 +173,7 @@
                     <div class="modal-dialog modal-dialog-centered modal-lg">
                         <div class="modal-content">
                             <div class="modal-header">
-                                <h5 class="modal-title">Editar registro de {{ label(section.targetEntity, section.targetEntity) }}</h5>
+                                <h5 class="modal-title">{{ label('Ui.editarRegistroDe', 'Editar registro de') }} {{ label(section.targetEntity, section.targetEntity) }}</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
                             <div class="modal-body p-0">
@@ -220,7 +220,7 @@
                 <div class="modal-dialog modal-dialog-centered">
                     <form method="post" action="{{ path('xplaya_entity_relation_attach', { type: type, id: id, relationName: section.name }) }}" class="modal-content relation-attach-form">
                         <div class="modal-header">
-                            <h5 class="modal-title">Seleccionar {{ label(type ~ '.' ~ section.name) }}</h5>
+                            <h5 class="modal-title">{{ label('Ui.seleccionar', 'Seleccionar') }} {{ label(type ~ '.' ~ section.name) }}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body">
@@ -230,15 +230,15 @@
                                misma relación, para no reasignarlo sin querer. #}
                             <div class="form-check form-switch mb-3">
                                 <input class="form-check-input relation-picker-only-unassigned" type="checkbox" role="switch" id="only-unassigned-{{ section.name }}" checked>
-                                <label class="form-check-label" for="only-unassigned-{{ section.name }}">Solo disponibles</label>
+                                <label class="form-check-label" for="only-unassigned-{{ section.name }}">{{ label('Ui.soloDisponibles', 'Solo disponibles') }}</label>
                             </div>
-                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="Escribe para buscar...">
+                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="{{ label('Ui.escribeParaBuscar', 'Escribe para buscar...') }}">
                             <div class="mb-3 d-flex flex-wrap gap-2 relation-selected-chips" id="chips-{{ section.name }}"></div>
                             <div class="list-group relation-picker-results"></div>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="btn btn-primary">Seleccionar</button>
+                            <button type="button" class="btn" data-bs-dismiss="modal">{{ label('Ui.cancelar', 'Cancelar') }}</button>
+                            <button type="submit" class="btn btn-primary">{{ label('Ui.seleccionar', 'Seleccionar') }}</button>
                         </div>
                     </form>
                 </div>

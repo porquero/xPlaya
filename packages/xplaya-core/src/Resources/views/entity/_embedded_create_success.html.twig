@@ -13,7 +13,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Redirigiendo…</title>
+    <title>{{ label('Ui.redirigiendo', 'Redirigiendo…') }}</title>
 </head>
 <body>
     <script>window.top.location.href = {{ redirectUrl|json_encode|raw }};</script>

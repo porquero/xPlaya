@@ -9,7 +9,7 @@
 {% block page_actions_left %}
     <a href="{{ path('xplaya_admin_reports') }}" class="btn btn-outline-secondary">
         <i class="ti ti-arrow-left"></i>
-        Volver
+        {{ label('Ui.volver', 'Volver') }}
     </a>
 {% endblock %}
 
@@ -17,9 +17,9 @@
     {% if entityName != '' %}
         <button type="submit" form="report-form" formaction="{{ path('xplaya_admin_report_preview') }}" formtarget="_blank" class="btn btn-outline-secondary">
             <i class="ti ti-eye"></i>
-            Vista previa
+            {{ label('Ui.vistaPrevia', 'Vista previa') }}
         </button>
-        <button type="submit" form="report-form" class="btn btn-primary">Guardar</button>
+        <button type="submit" form="report-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
     {% endif %}
 {% endblock %}
 
@@ -37,17 +37,17 @@
     {% import _self as m %}
     <div class="row g-2 mb-2" data-filter-row>
         <div class="col-md-5">
-            <label class="form-label">Condición: campo</label>
+            <label class="form-label">{{ label('Ui.condicionCampo', 'Condición: campo') }}</label>
             <select name="filters[{{ i }}][field]" class="form-select">
                 {{ m.field_options(fields, slot.field, 'any') }}
             </select>
         </div>
         <div class="col-md-6">
-            <label class="form-label">Valor (admite lista separada por comas)</label>
+            <label class="form-label">{{ label('Ui.valorAdmiteListaSeparadaPorComas', 'Valor (admite lista separada por comas)') }}</label>
             <input type="text" name="filters[{{ i }}][value]" class="form-control" value="{{ slot.value }}">
         </div>
         <div class="col-md-1 d-flex align-items-end">
-            <button type="button" class="btn btn-outline-danger" data-filter-remove title="Quitar condición" aria-label="Quitar condición"><i class="ti ti-trash"></i></button>
+            <button type="button" class="btn btn-outline-danger" data-filter-remove title="{{ label('Ui.quitarCondicion', 'Quitar condición') }}" aria-label="{{ label('Ui.quitarCondicion', 'Quitar condición') }}"><i class="ti ti-trash"></i></button>
         </div>
     </div>
 {% endmacro %}
@@ -55,7 +55,7 @@
 {% import _self as m %}
     <div class="row g-2 mb-3 pb-3 border-bottom" data-measure-row>
         <div class="col-md-3">
-            <label class="form-label">Función de agregación</label>
+            <label class="form-label">{{ label('Ui.funcionDeAgregacion', 'Función de agregación') }}</label>
             <select name="measures[{{ i }}][function]" class="form-select">
                 {% for value, text in functions %}
                     <option value="{{ value }}" {% if value == slot.function %}selected{% endif %}>{{ text }}</option>
@@ -63,17 +63,17 @@
             </select>
         </div>
         <div class="col-md-3">
-            <label class="form-label">Campo numérico (SUM / AVG)</label>
+            <label class="form-label">{{ label('Ui.campoNumericoSumAvg', 'Campo numérico (SUM / AVG)') }}</label>
             <select name="measures[{{ i }}][field]" class="form-select">
                 {{ m.field_options(fields, slot.field, 'numeric') }}
             </select>
         </div>
         <div class="col-md-3">
-            <label class="form-label">Identificador de la métrica</label>
-            <input type="text" name="measures[{{ i }}][alias]" class="form-control" maxlength="60" value="{{ slot.alias }}" placeholder="Ej. TotalVendido" pattern="[A-Za-z][A-Za-z0-9_]*" title="Empieza con letra; solo letras sin tilde, números y guion bajo">
+            <label class="form-label">{{ label('Ui.identificadorDeLaMetrica', 'Identificador de la métrica') }}</label>
+            <input type="text" name="measures[{{ i }}][alias]" class="form-control" maxlength="60" value="{{ slot.alias }}" placeholder="{{ label('Ui.ejTotalvendido', 'Ej. TotalVendido') }}" pattern="[A-Za-z][A-Za-z0-9_]*" title="{{ label('Ui.empiezaConLetraSoloLetrasSin', 'Empieza con letra; solo letras sin tilde, números y guion bajo') }}">
         </div>
         <div class="col-md-2">
-            <label class="form-label">Formato del valor</label>
+            <label class="form-label">{{ label('Ui.formatoDelValor', 'Formato del valor') }}</label>
             <select name="measures[{{ i }}][format]" class="form-select">
                 {% for value, text in formats %}
                     <option value="{{ value }}" {% if value == slot.format %}selected{% endif %}>{{ text }}</option>
@@ -82,27 +82,27 @@
         </div>
         <div class="col-md-1 d-flex align-items-end">
             {% if removable %}
-                <button type="button" class="btn btn-outline-danger" data-measure-remove title="Quitar métrica" aria-label="Quitar métrica"><i class="ti ti-trash"></i></button>
+                <button type="button" class="btn btn-outline-danger" data-measure-remove title="{{ label('Ui.quitarMetrica', 'Quitar métrica') }}" aria-label="{{ label('Ui.quitarMetrica', 'Quitar métrica') }}"><i class="ti ti-trash"></i></button>
             {% endif %}
         </div>
         <div class="col-md-3">
-            <label class="form-label">Condición del numerador: campo</label>
+            <label class="form-label">{{ label('Ui.condicionDelNumeradorCampo', 'Condición del numerador: campo') }}</label>
             <select name="measures[{{ i }}][filterField]" class="form-select">
                 {{ m.field_options(fields, slot.filterField, 'any') }}
             </select>
         </div>
         <div class="col-md-3">
-            <label class="form-label">Valor (admite lista separada por comas)</label>
+            <label class="form-label">{{ label('Ui.valorAdmiteListaSeparadaPorComas', 'Valor (admite lista separada por comas)') }}</label>
             <input type="text" name="measures[{{ i }}][filterValue]" class="form-control" value="{{ slot.filterValue }}">
         </div>
         <div class="col-md-3">
-            <label class="form-label">Condición del denominador: campo</label>
+            <label class="form-label">{{ label('Ui.condicionDelDenominadorCampo', 'Condición del denominador: campo') }}</label>
             <select name="measures[{{ i }}][totalField]" class="form-select">
                 {{ m.field_options(fields, slot.totalField, 'any') }}
             </select>
         </div>
         <div class="col-md-3">
-            <label class="form-label">Valor (admite lista separada por comas)</label>
+            <label class="form-label">{{ label('Ui.valorAdmiteListaSeparadaPorComas', 'Valor (admite lista separada por comas)') }}</label>
             <input type="text" name="measures[{{ i }}][totalValue]" class="form-control" value="{{ slot.totalValue }}">
         </div>
     </div>
@@ -114,9 +114,9 @@
     {% if entityName == '' %}
         <div class="card">
             <div class="card-body">
-                <label for="report-entity" class="form-label">¿Sobre qué entidad quieres el informe?</label>
+                <label for="report-entity" class="form-label">{{ label('Ui.sobreQueEntidadQuieresElInforme', '¿Sobre qué entidad quieres el informe?') }}</label>
                 <select id="report-entity" class="form-select" onchange="if (this.value) { window.location = '{{ path('xplaya_admin_report_new') }}?entity=' + encodeURIComponent(this.value); }">
-                    <option value="">— Elige una entidad —</option>
+                    <option value="">{{ label('Ui.eligeUnaEntidad', '— Elige una entidad —') }}</option>
                     {% for entity in entities %}
                         <option value="{{ entity.name }}">{{ entity.label }} ({{ entity.name }})</option>
                     {% endfor %}
@@ -126,7 +126,7 @@
     {% else %}
         {% if issues %}
             <div class="alert alert-danger" role="alert">
-                <strong>El informe no se guardó:</strong>
+                <strong>{{ label('Ui.elInformeNoSeGuardo', 'El informe no se guardó:') }}</strong>
                 <ul class="mb-0">
                     {% for issue in issues %}
                         <li>{{ issue }}</li>
@@ -143,15 +143,15 @@
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="rp-name" class="form-label required">Nombre</label>
+                            <label for="rp-name" class="form-label required">{{ label('Ui.nombre', 'Nombre') }}</label>
                             <input id="rp-name" type="text" name="name" class="form-control" maxlength="150" value="{{ form.name }}" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Entidad</label>
+                            <label class="form-label">{{ label('Ui.entidad', 'Entidad') }}</label>
                             <input type="text" class="form-control" value="{{ label(entityName) }} ({{ entityName }})" disabled>
                         </div>
                         <div class="col-md-6">
-                            <label for="rp-chart" class="form-label required">Tipo de visualización</label>
+                            <label for="rp-chart" class="form-label required">{{ label('Ui.tipoDeVisualizacion', 'Tipo de visualización') }}</label>
                             <select id="rp-chart" name="chart" class="form-select">
                                 {% for value, text in charts %}
                                     <option value="{{ value }}" {% if value == form.chart %}selected{% endif %}>{{ text }}</option>
@@ -163,7 +163,7 @@
             </div>
 
             <div class="card mb-3" data-chart-uses="aggregate">
-                <div class="card-header"><h3 class="card-title">Métricas</h3></div>
+                <div class="card-header"><h3 class="card-title">{{ label('Ui.metricas', 'Métricas') }}</h3></div>
                 <div class="card-body">
                     <div id="measure-rows">
                         {% for slot in form.measures %}
@@ -175,23 +175,23 @@
                     </template>
                     <button type="button" id="measure-add" class="btn btn-outline-secondary btn-sm" data-max="{{ maxMeasures }}">
                         <i class="ti ti-plus"></i>
-                        Agregar métrica
+                        {{ label('Ui.agregarMetrica', 'Agregar métrica') }}
                     </button>
                 </div>
             </div>
 
             <div class="card mb-3" data-chart-uses="grouped">
-                <div class="card-header"><h3 class="card-title">Dimensiones</h3></div>
+                <div class="card-header"><h3 class="card-title">{{ label('Ui.dimensiones', 'Dimensiones') }}</h3></div>
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label for="rp-group" class="form-label">Agrupar por (eje X)</label>
+                            <label for="rp-group" class="form-label">{{ label('Ui.agruparPorEjeX', 'Agrupar por (eje X)') }}</label>
                             <select id="rp-group" name="groupBy" class="form-select">
                                 {{ m.field_options(fields, form.groupBy, 'any') }}
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <label for="rp-group-gran" class="form-label">Granularidad (si es fecha)</label>
+                            <label for="rp-group-gran" class="form-label">{{ label('Ui.granularidadSiEsFecha', 'Granularidad (si es fecha)') }}</label>
                             <select id="rp-group-gran" name="groupGranularity" class="form-select">
                                 <option value="">—</option>
                                 {% for value, text in granularities %}
@@ -200,13 +200,13 @@
                             </select>
                         </div>
                         <div class="col-md-4" data-chart-uses="series">
-                            <label for="rp-series" class="form-label">Desglosar por (series)</label>
+                            <label for="rp-series" class="form-label">{{ label('Ui.desglosarPorSeries', 'Desglosar por (series)') }}</label>
                             <select id="rp-series" name="seriesBy" class="form-select">
                                 {{ m.field_options(fields, form.seriesBy, 'any') }}
                             </select>
                         </div>
                         <div class="col-md-2" data-chart-uses="series">
-                            <label for="rp-series-gran" class="form-label">Granularidad (si es fecha)</label>
+                            <label for="rp-series-gran" class="form-label">{{ label('Ui.granularidadSiEsFecha', 'Granularidad (si es fecha)') }}</label>
                             <select id="rp-series-gran" name="seriesGranularity" class="form-select">
                                 <option value="">—</option>
                                 {% for value, text in granularities %}
@@ -216,7 +216,7 @@
                         </div>
                     </div>
                     <div class="mt-3 pt-3 border-top">
-                        <label class="form-label">Niveles del desglose (opcional)</label>
+                        <label class="form-label">{{ label('Ui.nivelesDelDesgloseOpcional', 'Niveles del desglose (opcional)') }}</label>
                         {% for slot in form.levels %}
                             <div class="row g-2 mb-2">
                                 <div class="col-md-4">
@@ -239,7 +239,7 @@
             </div>
 
             <div class="card mb-3" data-chart-uses="list">
-                <div class="card-header"><h3 class="card-title">Columnas del listado</h3></div>
+                <div class="card-header"><h3 class="card-title">{{ label('Ui.columnasDelListado', 'Columnas del listado') }}</h3></div>
                 <div class="card-body">
                     <div class="row g-2">
                         {% for slot in form.columns %}
@@ -254,7 +254,7 @@
             </div>
 
             <div class="card mb-3">
-                <div class="card-header"><h3 class="card-title">Filtros y alcance</h3></div>
+                <div class="card-header"><h3 class="card-title">{{ label('Ui.filtrosYAlcance', 'Filtros y alcance') }}</h3></div>
                 <div class="card-body">
                     <div id="filter-rows">
                         {% for slot in form.filters %}
@@ -266,18 +266,18 @@
                     </template>
                     <button type="button" id="filter-add" class="btn btn-outline-secondary btn-sm mb-3" data-max="{{ maxFilters }}">
                         <i class="ti ti-plus"></i>
-                        Agregar condición
+                        {{ label('Ui.agregarCondicion', 'Agregar condición') }}
                     </button>
                     <div class="row g-3">
                         <div class="col-md-4" data-chart-uses="aggregate">
-                            <label for="rp-period" class="form-label">Campo de fecha para el período</label>
+                            <label for="rp-period" class="form-label">{{ label('Ui.campoDeFechaParaElPeriodo', 'Campo de fecha para el período') }}</label>
                             <select id="rp-period" name="periodField" class="form-select">
                                 {{ m.field_options(fields, form.periodField, 'date') }}
                             </select>
                         </div>
                         <div class="col-md-2" data-chart-uses="grouped list">
-                            <label for="rp-limit" class="form-label" data-chart-uses="grouped">Límite de grupos</label>
-                            <label for="rp-limit" class="form-label" data-chart-uses="list">Límite de filas</label>
+                            <label for="rp-limit" class="form-label" data-chart-uses="grouped">{{ label('Ui.limiteDeGrupos', 'Límite de grupos') }}</label>
+                            <label for="rp-limit" class="form-label" data-chart-uses="list">{{ label('Ui.limiteDeFilas', 'Límite de filas') }}</label>
                             <input id="rp-limit" type="number" name="limit" class="form-control" min="1" max="{{ limits.rows }}" value="{{ form.limit }}">
                         </div>
                     </div>
@@ -287,21 +287,21 @@
 
         {% if existing %}
             <div class="card mb-3">
-                <div class="card-header"><h3 class="card-title">Dónde se muestra</h3></div>
+                <div class="card-header"><h3 class="card-title">{{ label('Ui.dondeSeMuestra', 'Dónde se muestra') }}</h3></div>
                 <div class="card-body">
                     {% for placement in placements %}
                         <form method="post" action="{{ path('xplaya_admin_report_placement_delete', { placementId: placement.id }) }}" class="d-flex align-items-center gap-2 mb-2">
                             <input type="hidden" name="_csrf_token" value="{{ placementTokens.delete }}">
                             <span>{{ placement.where }}</span>
-                            <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
+                            <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.quitar', 'Quitar') }}</button>
                         </form>
                     {% else %}
-                        <div class="text-secondary mb-2">Todavía no se muestra fuera de los tableros.</div>
+                        <div class="text-secondary mb-2">{{ label('Ui.todaviaNoSeMuestraFueraDe', 'Todavía no se muestra fuera de los tableros.') }}</div>
                     {% endfor %}
                     <form method="post" action="{{ path('xplaya_admin_report_placement_add', { id: existing.id }) }}" class="row g-2 align-items-end mt-2">
                         <input type="hidden" name="_csrf_token" value="{{ placementTokens.add }}">
                         <div class="col-md-8">
-                            <label class="form-label">Lugar</label>
+                            <label class="form-label">{{ label('Ui.lugar', 'Lugar') }}</label>
                             <select name="target" class="form-select" required>
                                 {% for group in placementTargets %}
                                     <optgroup label="{{ group.group }}">
@@ -313,7 +313,7 @@
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <button type="submit" class="btn btn-primary w-100">Colocar</button>
+                            <button type="submit" class="btn btn-primary w-100">{{ label('Ui.colocar', 'Colocar') }}</button>
                         </div>
                     </form>
                 </div>

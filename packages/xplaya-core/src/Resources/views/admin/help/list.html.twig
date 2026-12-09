@@ -7,7 +7,7 @@
 {% block page_actions %}
     <a href="{{ path('xplaya_admin_help_new') }}" class="btn btn-primary">
         <i class="ti ti-plus"></i>
-        Nueva ayuda
+        {{ label('Ui.nuevaAyuda', 'Nueva ayuda') }}
     </a>
 {% endblock %}
 
@@ -21,13 +21,13 @@
             <table class="table table-vcenter card-table" id="help-table">
                 <thead>
                     <tr>
-                        <th>Clave</th>
-                        <th>Título</th>
+                        <th>{{ label('Ui.clave', 'Clave') }}</th>
+                        <th>{{ label('Ui.titulo', 'Título') }}</th>
                         <th>Roles</th>
-                        <th>Origen</th>
-                        <th>Versión semilla</th>
-                        <th>Ediciones</th>
-                        <th>Estado</th>
+                        <th>{{ label('Ui.origen', 'Origen') }}</th>
+                        <th>{{ label('Ui.versionSemilla', 'Versión semilla') }}</th>
+                        <th>{{ label('Ui.ediciones', 'Ediciones') }}</th>
+                        <th>{{ label('Ui.estado', 'Estado') }}</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -36,20 +36,20 @@
                         <tr>
                             <td><a href="{{ path('xplaya_admin_help_edit', { id: entry.id }) }}"><code>{{ entry.key }}</code></a></td>
                             <td>{{ entry.title }}</td>
-                            <td>{% if entry.roles is empty %}<span class="text-secondary">Todos</span>{% else %}{% for role in entry.roles %}<code>{{ role }}</code>{% if not loop.last %} {% endif %}{% endfor %}{% endif %}</td>
+                            <td>{% if entry.roles is empty %}<span class="text-secondary">{{ label('Ui.todos', 'Todos') }}</span>{% else %}{% for role in entry.roles %}<code>{{ role }}</code>{% if not loop.last %} {% endif %}{% endfor %}{% endif %}</td>
                             <td>{{ entry.origin == 'seed' ? 'Semilla' : 'A mano' }}</td>
                             <td>{{ entry.seedVersion ?? '—' }}</td>
                             <td>{{ entry.localVersion }}</td>
                             <td>
                                 {% if entry.isActive %}
-                                    <span class="badge bg-green-lt">Activa</span>
+                                    <span class="badge bg-green-lt">{{ label('Ui.activa', 'Activa') }}</span>
                                 {% else %}
-                                    <span class="badge bg-secondary-lt">Desactivada</span>
+                                    <span class="badge bg-secondary-lt">{{ label('Ui.desactivada', 'Desactivada') }}</span>
                                 {% endif %}
                             </td>
                             <td class="text-end text-nowrap">
-                                <a href="{{ path('xplaya_admin_help_edit', { id: entry.id }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
-                                <a href="{{ path('xplaya_admin_help_export', { id: entry.id }) }}" class="btn btn-outline-secondary btn-sm">Exportar</a>
+                                <a href="{{ path('xplaya_admin_help_edit', { id: entry.id }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.editar', 'Editar') }}</a>
+                                <a href="{{ path('xplaya_admin_help_export', { id: entry.id }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.exportar', 'Exportar') }}</a>
                                 <form method="post" action="{{ path('xplaya_admin_help_toggle', { id: entry.id }) }}" class="d-inline">
                                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_help_toggle') }}">
                                     <button type="submit" class="btn btn-outline-secondary btn-sm">{{ entry.isActive ? 'Desactivar' : 'Activar' }}</button>
@@ -57,7 +57,7 @@
                                 <form method="post" action="{{ path('xplaya_admin_help_delete', { id: entry.id }) }}" class="d-inline"
                                       onsubmit="return confirm('¿Borrar la ayuda «{{ entry.key|e('js') }}»?');">
                                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_help_delete') }}">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.borrar', 'Borrar') }}</button>
                                 </form>
                             </td>
                         </tr>
@@ -65,8 +65,8 @@
                         <tr>
                             <td colspan="8">
                                 <div class="empty">
-                                    <p class="empty-title">Todavía no hay ayudas</p>
-                                    <p class="empty-subtitle text-secondary">Crea la primera o importa un archivo semilla con <code>xplaya:help:import</code>.</p>
+                                    <p class="empty-title">{{ label('Ui.todaviaNoHayAyudas', 'Todavía no hay ayudas') }}</p>
+                                    <p class="empty-subtitle text-secondary">{{ label('Ui.creaLaPrimeraOImportaUn', 'Crea la primera o importa un archivo semilla con') }} <code>xplaya:help:import</code>.</p>
                                 </div>
                             </td>
                         </tr>

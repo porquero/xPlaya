@@ -27,20 +27,20 @@
         {% if item.kind != 'group' %}
             <form method="post" action="{{ path('xplaya_admin_menu_move', { id: item.id }) }}" class="mb-0">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_move') }}">
-                <select name="group_id" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()" title="Mover a grupo">
-                    <option value="" {% if item.parentId is null %}selected{% endif %}>Nivel superior</option>
+                <select name="group_id" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()" title="{{ label('Ui.moverAGrupo', 'Mover a grupo') }}">
+                    <option value="" {% if item.parentId is null %}selected{% endif %}>{{ label('Ui.nivelSuperior', 'Nivel superior') }}</option>
                     {% for group in groups %}
                         <option value="{{ group.id }}" {% if item.parentId == group.id %}selected{% endif %}>{{ label(group.labelKey, group.labelDefault) }}</option>
                     {% endfor %}
                 </select>
             </form>
         {% endif %}
-        <a href="{{ path('xplaya_admin_menu_item_edit', { id: item.id }) }}" class="btn btn-sm btn-icon" title="Editar">
+        <a href="{{ path('xplaya_admin_menu_item_edit', { id: item.id }) }}" class="btn btn-sm btn-icon" title="{{ label('Ui.editar', 'Editar') }}">
             <i class="ti ti-pencil"></i>
         </a>
         <form method="post" action="{{ path('xplaya_admin_menu_delete', { id: item.id }) }}" class="mb-0" onsubmit="return confirm('¿Borrar este item de menú?');">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_delete') }}">
-            <button type="submit" class="btn btn-sm btn-icon text-danger" title="Borrar">
+            <button type="submit" class="btn btn-sm btn-icon text-danger" title="{{ label('Ui.borrar', 'Borrar') }}">
                 <i class="ti ti-trash"></i>
             </button>
         </form>
@@ -65,27 +65,27 @@
         <div class="col-md-6">
             <div class="card mb-3">
                 <div class="card-header">
-                    <h3 class="card-title">Nuevo grupo</h3>
+                    <h3 class="card-title">{{ label('Ui.nuevoGrupo', 'Nuevo grupo') }}</h3>
                 </div>
                 <div class="card-body">
                     <form method="post" action="{{ path('xplaya_admin_menu_group_create') }}" class="row g-2 align-items-end">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_group_create') }}">
                         <div class="col-auto">
-                            <label class="form-label">Etiqueta</label>
+                            <label class="form-label">{{ label('Ui.etiqueta', 'Etiqueta') }}</label>
                             <input type="text" name="label_default" class="form-control" required>
                         </div>
                         <div class="col-auto">
-                            <label class="form-label">Ícono</label>
-                            <input type="text" name="icon" class="form-control" placeholder="p. ej. folder" required>
+                            <label class="form-label">{{ label('Ui.icono', 'Ícono') }}</label>
+                            <input type="text" name="icon" class="form-control" placeholder="{{ label('Ui.pEjFolder', 'p. ej. folder') }}" required>
                         </div>
                         <div class="col-auto">
                             <label class="form-check form-switch mt-4">
                                 <input class="form-check-input" type="checkbox" name="requires_admin">
-                                <span class="form-check-label">Solo admin</span>
+                                <span class="form-check-label">{{ label('Ui.soloAdmin', 'Solo admin') }}</span>
                             </label>
                         </div>
                         <div class="col-auto">
-                            <button type="submit" class="btn btn-primary">Crear grupo</button>
+                            <button type="submit" class="btn btn-primary">{{ label('Ui.crearGrupo', 'Crear grupo') }}</button>
                         </div>
                     </form>
                 </div>
@@ -95,7 +95,7 @@
         <div class="col-md-6">
             <div class="card mb-3">
                 <div class="card-header">
-                    <h3 class="card-title">Nuevo link personalizado</h3>
+                    <h3 class="card-title">{{ label('Ui.nuevoLinkPersonalizado', 'Nuevo link personalizado') }}</h3>
                 </div>
                 <div class="card-body">
                     {# kind='link' - una URL cualquiera (interna, empezando
@@ -107,25 +107,25 @@
                     <form method="post" action="{{ path('xplaya_admin_menu_link_create') }}" class="row g-2 align-items-end">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_menu_link_create') }}">
                         <div class="col-auto">
-                            <label class="form-label">Etiqueta</label>
+                            <label class="form-label">{{ label('Ui.etiqueta', 'Etiqueta') }}</label>
                             <input type="text" name="label_default" class="form-control" required>
                         </div>
                         <div class="col-auto">
-                            <label class="form-label">Ícono</label>
-                            <input type="text" name="icon" class="form-control" placeholder="p. ej. link" required>
+                            <label class="form-label">{{ label('Ui.icono', 'Ícono') }}</label>
+                            <input type="text" name="icon" class="form-control" placeholder="{{ label('Ui.pEjLink', 'p. ej. link') }}" required>
                         </div>
                         <div class="col-auto">
                             <label class="form-label">URL</label>
-                            <input type="text" name="url" class="form-control" placeholder="/ruta-interna o https://…" required>
+                            <input type="text" name="url" class="form-control" placeholder="{{ label('Ui.rutaInternaOHttps', '/ruta-interna o https://…') }}" required>
                         </div>
                         <div class="col-auto">
                             <label class="form-check form-switch mt-4">
                                 <input class="form-check-input" type="checkbox" name="requires_admin">
-                                <span class="form-check-label">Solo admin</span>
+                                <span class="form-check-label">{{ label('Ui.soloAdmin', 'Solo admin') }}</span>
                             </label>
                         </div>
                         <div class="col-auto">
-                            <button type="submit" class="btn btn-primary">Crear link</button>
+                            <button type="submit" class="btn btn-primary">{{ label('Ui.crearLink', 'Crear link') }}</button>
                         </div>
                     </form>
                 </div>
@@ -147,7 +147,7 @@
                         <i class="ti ti-{{ item.icon }}"></i>
                         <strong class="flex-fill">{{ label(item.labelKey, item.labelDefault) }}</strong>
                         {% if item.kind == 'group' %}
-                            <span class="badge bg-secondary-lt">grupo</span>
+                            <span class="badge bg-secondary-lt">{{ label('Ui.grupo', 'grupo') }}</span>
                         {% elseif item.kind == 'entity' %}
                             <span class="text-secondary small font-monospace">{{ item.entityType }}</span>
                         {% elseif item.kind == 'link' %}
@@ -155,7 +155,7 @@
                         {% else %}
                             <span class="text-secondary small font-monospace">{{ item.routeName }}</span>
                         {% endif %}
-                        {% if item.requiresAdmin %}<span class="badge bg-orange-lt">Solo administradores</span>{% endif %}
+                        {% if item.requiresAdmin %}<span class="badge bg-orange-lt">{{ label('Ui.soloAdministradores', 'Solo administradores') }}</span>{% endif %}
                         {{ _self.visible_toggle(item) }}
                         {{ _self.item_actions(item, groups) }}
                     </div>
@@ -173,13 +173,13 @@
                                         {% else %}
                                             <span class="text-secondary small font-monospace">{{ child.routeName }}</span>
                                         {% endif %}
-                                        {% if child.requiresAdmin %}<span class="badge bg-orange-lt">Solo administradores</span>{% endif %}
+                                        {% if child.requiresAdmin %}<span class="badge bg-orange-lt">{{ label('Ui.soloAdministradores', 'Solo administradores') }}</span>{% endif %}
                                         {{ _self.visible_toggle(child) }}
                                         {{ _self.item_actions(child, groups) }}
                                     </div>
                                 </li>
                             {% else %}
-                                <li class="list-group-item text-secondary">Sin items en este grupo.</li>
+                                <li class="list-group-item text-secondary">{{ label('Ui.sinItemsEnEsteGrupo', 'Sin items en este grupo.') }}</li>
                             {% endfor %}
                         </ul>
                     {% endif %}
@@ -187,7 +187,7 @@
             {% else %}
                 <li class="list-group-item">
                     <div class="empty">
-                        <p class="empty-title">Sin items de menú</p>
+                        <p class="empty-title">{{ label('Ui.sinItemsDeMenu', 'Sin items de menú') }}</p>
                     </div>
                 </li>
             {% endfor %}

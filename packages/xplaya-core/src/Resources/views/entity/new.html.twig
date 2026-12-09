@@ -16,8 +16,8 @@
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="entity-form" class="btn btn-primary">Crear</button>
+    <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="entity-form" class="btn btn-primary">{{ label('Ui.crear', 'Crear') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -41,11 +41,11 @@
                    quedan al pie del formulario. #}
                 {% if (parentContext is defined and parentContext is not null) or (picker is defined and picker) %}
                     <div class="form-footer d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">Crear</button>
+                        <button type="submit" class="btn btn-primary">{{ label('Ui.crear', 'Crear') }}</button>
                         {% if parentContext is defined and parentContext is not null %}
-                            <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">Cancelar</a>
+                            <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">{{ label('Ui.cancelar', 'Cancelar') }}</a>
                         {% else %}
-                            <a href="#" onclick="window.parent.postMessage({ type: 'xplaya-picker-cancel' }, window.location.origin); return false;" class="btn btn-link">Cancelar</a>
+                            <a href="#" onclick="window.parent.postMessage({ type: 'xplaya-picker-cancel' }, window.location.origin); return false;" class="btn btn-link">{{ label('Ui.cancelar', 'Cancelar') }}</a>
                         {% endif %}
                     </div>
                 {% endif %}

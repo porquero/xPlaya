@@ -10,13 +10,13 @@
     {% endif %}
 
     <div class="card mb-3">
-        <div class="card-header"><h3 class="card-title">Moneda base</h3></div>
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.monedaBase', 'Moneda base') }}</h3></div>
         <div class="card-body">
             <form method="post" action="{{ path('xplaya_admin_settings') }}" class="row g-2 align-items-end">
                 <div class="col-auto" style="min-width: 260px;">
-                    <label for="base-currency-id" class="form-label">Moneda base del sistema</label>
+                    <label for="base-currency-id" class="form-label">{{ label('Ui.monedaBaseDelSistema', 'Moneda base del sistema') }}</label>
                     <select id="base-currency-id" name="baseCurrencyId" class="form-select"{% if currencies is empty %} disabled{% endif %}>
-                        <option value="" {% if baseCurrencyId is empty %}selected{% endif %}>— Sin configurar —</option>
+                        <option value="" {% if baseCurrencyId is empty %}selected{% endif %}>{{ label('Ui.sinConfigurar', '— Sin configurar —') }}</option>
                         {% for currency in currencies %}
                             <option value="{{ currency.value }}" {% if currency.value == baseCurrencyId %}selected{% endif %}>{{ currency.label }}</option>
                         {% endfor %}
@@ -34,13 +34,13 @@
                 <input type="hidden" name="timeZone" value="{{ timeZone }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_settings') }}">
                 <div class="col-auto">
-                    <button type="submit" class="btn btn-primary"{% if currencies is empty %} disabled{% endif %}>Guardar</button>
+                    <button type="submit" class="btn btn-primary"{% if currencies is empty %} disabled{% endif %}>{{ label('Ui.guardar', 'Guardar') }}</button>
                 </div>
             </form>
             {% if currencies is empty %}
                 <small class="form-hint d-block mt-2">
-                    Todavía no hay ninguna moneda cargada — agrega la primera desde
-                    <a href="{{ path('xplaya_entity_list', { type: 'Moneda' }) }}">Monedas</a> y vuelve aquí para elegirla como base.
+                    {{ label('Ui.todaviaNoHayNingunaMonedaCargada', 'Todavía no hay ninguna moneda cargada — agrega la primera desde') }}
+                    <a href="{{ path('xplaya_entity_list', { type: 'Moneda' }) }}">{{ label('Ui.monedas', 'Monedas') }}</a> {{ label('Ui.yVuelveAquiParaElegirlaComo', 'y vuelve aquí para elegirla como base.') }}
                 </small>
             {% else %}
             {% endif %}
@@ -48,11 +48,11 @@
     </div>
 
     <div class="card mb-3">
-        <div class="card-header"><h3 class="card-title">Fecha y hora</h3></div>
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.fechaYHora', 'Fecha y hora') }}</h3></div>
         <div class="card-body">
             <form method="post" action="{{ path('xplaya_admin_settings') }}" class="row g-3">
                 <div class="col-auto" style="min-width: 220px;">
-                    <label for="date-format" class="form-label">Formato de fecha</label>
+                    <label for="date-format" class="form-label">{{ label('Ui.formatoDeFecha', 'Formato de fecha') }}</label>
                     <select id="date-format" name="dateFormat" class="form-select">
                         {% for option in dateFormatOptions %}
                             <option value="{{ option.value }}" {% if option == dateFormat %}selected{% endif %}>{{ option.label() }}</option>
@@ -60,7 +60,7 @@
                     </select>
                 </div>
                 <div class="col-auto" style="min-width: 220px;">
-                    <label for="time-format" class="form-label">Formato de hora</label>
+                    <label for="time-format" class="form-label">{{ label('Ui.formatoDeHora', 'Formato de hora') }}</label>
                     <select id="time-format" name="timeFormat" class="form-select">
                         {% for option in timeFormatOptions %}
                             <option value="{{ option.value }}" {% if option == timeFormat %}selected{% endif %}>{{ option.label() }}</option>
@@ -68,9 +68,9 @@
                     </select>
                 </div>
                 <div class="col-auto" style="min-width: 280px;">
-                    <label for="time-zone" class="form-label">Zona horaria del sistema</label>
+                    <label for="time-zone" class="form-label">{{ label('Ui.zonaHorariaDelSistema', 'Zona horaria del sistema') }}</label>
                     <select id="time-zone" name="timeZone" class="form-select">
-                        <option value="">Zona del servidor</option>
+                        <option value="">{{ label('Ui.zonaDelServidor', 'Zona del servidor') }}</option>
                         {% for region, identifiers in timeZoneGroups %}
                             <optgroup label="{{ region }}">
                                 {% for identifier in identifiers %}
@@ -86,18 +86,17 @@
                 <input type="hidden" name="baseCurrencyId" value="{{ baseCurrencyId }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_settings') }}">
                 <div class="col-auto d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <button type="submit" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
                 </div>
             </form>
         </div>
     </div>
 
     <div class="card">
-        <div class="card-header"><h3 class="card-title">Próximamente</h3></div>
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.proximamente', 'Próximamente') }}</h3></div>
         <div class="card-body">
             <p class="mb-0 text-secondary">
-                Otros valores globales — idioma, cantidad de decimales, formato de moneda,
-                separador de miles/decimales — se van a ir agregando aquí a medida que se implementen.
+                {{ label('Ui.otrosValoresGlobalesIdiomaCantidadDe', 'Otros valores globales — idioma, cantidad de decimales, formato de moneda, separador de miles/decimales — se van a ir agregando aquí a medida que se implementen.') }}
             </p>
         </div>
     </div>

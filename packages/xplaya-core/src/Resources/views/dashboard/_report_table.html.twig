@@ -42,13 +42,13 @@
                             {% endfor %}
                         </tr>
                     {% else %}
-                        <tr><td colspan="{{ result.columns|length ?: 1 }}" class="text-secondary">Sin registros.</td></tr>
+                        <tr><td colspan="{{ result.columns|length ?: 1 }}" class="text-secondary">{{ label('Ui.sinRegistros', 'Sin registros.') }}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         {% if result.total > result.rows|length %}
-            <div class="card-footer text-secondary small">Mostrando {{ result.rows|length }} de {{ result.total }}.</div>
+            <div class="card-footer text-secondary small">{{ label('Ui.mostrando', 'Mostrando') }} {{ result.rows|length }} {{ label('Ui.de', 'de') }} {{ result.total }}.</div>
         {% endif %}
     {% elseif result.chart == 'kpi' %}
         <div class="card-body">
@@ -70,8 +70,8 @@
             <table class="table table-vcenter card-table table-sm">
                 <thead>
                     <tr>
-                        <th>Grupo</th>
-                        {% if hasSeries %}<th>Serie</th>{% endif %}
+                        <th>{{ label('Ui.grupo2', 'Grupo') }}</th>
+                        {% if hasSeries %}<th>{{ label('Ui.serie', 'Serie') }}</th>{% endif %}
                         {% for alias in result.measures %}
                             <th class="text-end">{{ alias }}</th>
                         {% endfor %}
@@ -81,17 +81,17 @@
                     {% for group in result.groups %}
                         <tr>
                             <td>
-                                {% if group.isOthers %}<em>Otros</em>{% elseif group.group == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.groupLabel ?? group.group }}{% endif %}
+                                {% if group.isOthers %}<em>{{ label('Ui.otros2', 'Otros') }}</em>{% elseif group.group == '' %}<span class="text-secondary">{{ label('Ui.sinValor', '(sin valor)') }}</span>{% else %}{{ group.groupLabel ?? group.group }}{% endif %}
                             </td>
                             {% if hasSeries %}
-                                <td>{% if group.series == '' %}<span class="text-secondary">(sin valor)</span>{% else %}{{ group.seriesLabel ?? group.series }}{% endif %}</td>
+                                <td>{% if group.series == '' %}<span class="text-secondary">{{ label('Ui.sinValor', '(sin valor)') }}</span>{% else %}{{ group.seriesLabel ?? group.series }}{% endif %}</td>
                             {% endif %}
                             {% for alias in result.measures %}
                                 <td class="text-end">{{ report.number(group.values[alias], (result.formats[alias] ?? result.format)) }}</td>
                             {% endfor %}
                         </tr>
                     {% else %}
-                        <tr><td colspan="{{ result.measures|length + (hasSeries ? 2 : 1) }}" class="text-secondary">Sin datos.</td></tr>
+                        <tr><td colspan="{{ result.measures|length + (hasSeries ? 2 : 1) }}" class="text-secondary">{{ label('Ui.sinDatos', 'Sin datos.') }}</td></tr>
                     {% endfor %}
                 </tbody>
                 <tfoot>

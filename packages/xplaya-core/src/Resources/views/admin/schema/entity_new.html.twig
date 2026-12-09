@@ -7,8 +7,8 @@
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_list') }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Crear entidad</button>
+    <a href="{{ path('xplaya_admin_schema_list') }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.crearEntidad', 'Crear entidad') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -20,43 +20,43 @@
         <div class="card-body">
             <form method="post" action="{{ path('xplaya_admin_schema_entity_new') }}" id="admin-form">
                 <div class="mb-3">
-                    <label for="entity-label" class="form-label">Nombre</label>
-                    <input type="text" id="entity-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Producto">
+                    <label for="entity-label" class="form-label">{{ label('Ui.nombre', 'Nombre') }}</label>
+                    <input type="text" id="entity-label" name="label" class="form-control" value="{{ values.label }}" placeholder="{{ label('Ui.pEjProducto', 'p. ej. Producto') }}">
                 </div>
 
                 <div class="mb-3">
-                    <label for="entity-label-plural" class="form-label">Nombre en plural</label>
-                    <input type="text" id="entity-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="p. ej. Productos">
+                    <label for="entity-label-plural" class="form-label">{{ label('Ui.nombreEnPlural', 'Nombre en plural') }}</label>
+                    <input type="text" id="entity-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="{{ label('Ui.pEjProductos', 'p. ej. Productos') }}">
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-name" class="form-label">Nombre lógico</label>
-                    <input type="text" id="field-name" name="name" class="form-control" value="{{ values.name }}" placeholder="p. ej. Producto" required>
+                    <label for="field-name" class="form-label">{{ label('Ui.nombreLogico', 'Nombre lógico') }}</label>
+                    <input type="text" id="field-name" name="name" class="form-control" value="{{ values.name }}" placeholder="{{ label('Ui.pEjProducto', 'p. ej. Producto') }}" required>
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-table" class="form-label">Tabla física</label>
-                    <input type="text" id="field-table" name="table" class="form-control" value="{{ values.table }}" placeholder="p. ej. producto" required>
+                    <label for="field-table" class="form-label">{{ label('Ui.tablaFisica', 'Tabla física') }}</label>
+                    <input type="text" id="field-table" name="table" class="form-control" value="{{ values.table }}" placeholder="{{ label('Ui.pEjProducto2', 'p. ej. producto') }}" required>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="ownScope" value="1" {% if values.ownScope %}checked{% endif %}>
-                        <span class="form-check-label">Alcance "own" (agrega assignedUserId)</span>
+                        <span class="form-check-label">{{ label('Ui.alcanceOwnAgregaAssigneduserid', 'Alcance "own" (agrega assignedUserId)') }}</span>
                     </label>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="teamScope" value="1" {% if values.teamScope %}checked{% endif %}>
-                        <span class="form-check-label">Alcance "team"</span>
+                        <span class="form-check-label">{{ label('Ui.alcanceTeam', 'Alcance "team"') }}</span>
                     </label>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="editableByDefault" value="1" {% if values.editableByDefault %}checked{% endif %}>
-                        <span class="form-check-label">Editable por defecto (listado manda directo a Editar)</span>
+                        <span class="form-check-label">{{ label('Ui.editablePorDefectoListadoMandaDirecto', 'Editable por defecto (listado manda directo a Editar)') }}</span>
                     </label>
                 </div>
 

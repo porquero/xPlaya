@@ -7,7 +7,7 @@
 {% block page_actions %}
     <a href="{{ path('xplaya_admin_report_new') }}" class="btn btn-primary">
         <i class="ti ti-plus"></i>
-        Nuevo informe
+        {{ label('Ui.nuevoInforme', 'Nuevo informe') }}
     </a>
 {% endblock %}
 
@@ -21,9 +21,9 @@
             <table class="table table-vcenter card-table" id="reports-table">
                 <thead>
                     <tr>
-                        <th>Informe</th>
-                        <th>Entidad</th>
-                        <th>Gráfico</th>
+                        <th>{{ label('Ui.informe', 'Informe') }}</th>
+                        <th>{{ label('Ui.entidad', 'Entidad') }}</th>
+                        <th>{{ label('Ui.grafico', 'Gráfico') }}</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -37,11 +37,11 @@
                                 pie: 'Circular', radar: 'Radar', list: 'Tabla'
                             }[report.definition.chart.value] }}</td>
                             <td class="text-end">
-                                <a href="{{ path('xplaya_admin_report_edit', { id: report.id }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
+                                <a href="{{ path('xplaya_admin_report_edit', { id: report.id }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.editar', 'Editar') }}</a>
                                 <form method="post" action="{{ path('xplaya_admin_report_delete', { id: report.id }) }}" class="d-inline"
                                       onsubmit="return confirm('¿Borrar el informe «{{ report.name|e('js') }}»? Los paneles que lo muestran quedarán vacíos.');">
                                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_report_delete') }}">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.borrar', 'Borrar') }}</button>
                                 </form>
                             </td>
                         </tr>
@@ -49,8 +49,8 @@
                         <tr>
                             <td colspan="4">
                                 <div class="empty">
-                                    <p class="empty-title">Todavía no hay informes</p>
-                                    <p class="empty-subtitle text-secondary">Crea el primero: eliges la entidad y qué quieres medir.</p>
+                                    <p class="empty-title">{{ label('Ui.todaviaNoHayInformes', 'Todavía no hay informes') }}</p>
+                                    <p class="empty-subtitle text-secondary">{{ label('Ui.creaElPrimeroEligesLaEntidad', 'Crea el primero: eliges la entidad y qué quieres medir.') }}</p>
                                 </div>
                             </td>
                         </tr>

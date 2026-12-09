@@ -13,7 +13,7 @@
     {% if canCreate %}
         <a href="{{ path('xplaya_entity_new', { type: type }) }}" class="btn btn-primary">
             <i class="ti ti-plus"></i>
-            Nuevo
+            {{ label('Ui.nuevo', 'Nuevo') }}
         </a>
     {% endif %}
 {% endblock %}
@@ -29,7 +29,7 @@
             <span class="text-muted" id="bulk-selected-count"></span>
             <div class="dropdown">
                 <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                    Acciones
+                    {{ label('Ui.acciones', 'Acciones') }}
                 </button>
                 <ul class="dropdown-menu">
                     {% if canExport %}
@@ -39,7 +39,7 @@
                                solo lo seleccionado. #}
                             <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_export', { type: type }) }}" formmethod="get">
                                 <i class="ti ti-download"></i>
-                                Exportar seleccionados
+                                {{ label('Ui.exportarSeleccionados', 'Exportar seleccionados') }}
                             </button>
                         </li>
                     {% endif %}
@@ -47,7 +47,7 @@
                         <li>
                             <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_run_formula', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_run_formula') }}">
                                 <i class="ti ti-calculator"></i>
-                                Ejecutar fórmula
+                                {{ label('Ui.ejecutarFormula', 'Ejecutar fórmula') }}
                             </button>
                         </li>
                     {% endif %}
@@ -55,13 +55,13 @@
                         <li>
                             <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_lock', { type: type, mode: 'lock' }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_lock') }}">
                                 <i class="ti ti-lock"></i>
-                                Bloquear seleccionados
+                                {{ label('Ui.bloquearSeleccionados', 'Bloquear seleccionados') }}
                             </button>
                         </li>
                         <li>
                             <button type="submit" form="bulk-actions-form" class="dropdown-item" formaction="{{ path('xplaya_entity_bulk_lock', { type: type, mode: 'unlock' }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_lock') }}">
                                 <i class="ti ti-lock-open"></i>
-                                Desbloquear seleccionados
+                                {{ label('Ui.desbloquearSeleccionados', 'Desbloquear seleccionados') }}
                             </button>
                         </li>
                     {% endif %}
@@ -69,7 +69,7 @@
                         <li>
                             <button type="submit" form="bulk-actions-form" class="dropdown-item text-danger" formaction="{{ path('xplaya_entity_bulk_delete', { type: type }) }}" name="_csrf_token" value="{{ csrf_token('xplaya_entity_bulk_delete') }}" onclick="return confirm('¿Eliminar los registros seleccionados? Esta acción no se puede deshacer.');">
                                 <i class="ti ti-trash"></i>
-                                Eliminar seleccionados
+                                {{ label('Ui.eliminarSeleccionados', 'Eliminar seleccionados') }}
                             </button>
                         </li>
                     {% endif %}
@@ -98,15 +98,15 @@
             <form method="get" action="{{ path('xplaya_entity_list', { type: type }) }}">
                 <div class="input-group">
                     <input type="hidden" name="limit" value="{{ limit }}">
-                    <input type="search" name="q" value="{{ search }}" class="form-control{{ search ? ' border-primary' : '' }}" placeholder="Buscar…" aria-label="Buscar">
+                    <input type="search" name="q" value="{{ search }}" class="form-control{{ search ? ' border-primary' : '' }}" placeholder="{{ label('Ui.buscar2', 'Buscar…') }}" aria-label="{{ label('Ui.buscar', 'Buscar') }}">
                     <button type="submit" class="btn btn-outline-secondary">
                         <i class="ti ti-search"></i>
-                        Buscar
+                        {{ label('Ui.buscar', 'Buscar') }}
                     </button>
                     {% if search %}
                         <a href="{{ path('xplaya_entity_list', { type: type, limit: limit, q: '' }) }}" class="btn btn-outline-secondary">
                             <i class="ti ti-x"></i>
-                            Limpiar
+                            {{ label('Ui.limpiar', 'Limpiar') }}
                         </a>
                     {% endif %}
                 </div>
@@ -120,12 +120,12 @@
     {% if rows is empty %}
         <div class="card">
             <div class="empty">
-                <p class="empty-title">No hay registros para mostrar</p>
+                <p class="empty-title">{{ label('Ui.noHayRegistrosParaMostrar', 'No hay registros para mostrar') }}</p>
                 <p class="empty-subtitle text-muted">
                     {%- if search %}
-                        Ninguno coincide con “{{ search }}”.
+                        {{ label('Ui.ningunoCoincideCon', 'Ninguno coincide con “') }}{{ search }}”.
                     {%- else %}
-                        O ninguno alcanza a tu rol.
+                        {{ label('Ui.oNingunoAlcanzaATuRol', 'O ninguno alcanza a tu rol.') }}
                     {%- endif %}
                 </p>
             </div>
@@ -171,7 +171,7 @@
                             <tr>
                                 {% if canDeleteAny or canRunFormula or canExport or canLock %}
                                     <th class="w-1">
-                                        <input type="checkbox" class="form-check-input" id="bulk-select-all" aria-label="Seleccionar todos">
+                                        <input type="checkbox" class="form-check-input" id="bulk-select-all" aria-label="{{ label('Ui.seleccionarTodos', 'Seleccionar todos') }}">
                                     </th>
                                 {% endif %}
                                 {% for column in columns %}
@@ -190,7 +190,7 @@
                                 <tr>
                                     {% if canDeleteAny or canRunFormula or canExport or canLock %}
                                         <td class="w-1">
-                                            <input type="checkbox" class="form-check-input bulk-row-check" name="ids[]" value="{{ row.id }}" aria-label="Seleccionar registro">
+                                            <input type="checkbox" class="form-check-input bulk-row-check" name="ids[]" value="{{ row.id }}" aria-label="{{ label('Ui.seleccionarRegistro', 'Seleccionar registro') }}">
                                         </td>
                                     {% endif %}
                                     {% for column in columns %}
@@ -241,9 +241,9 @@
                                                         {{ value }}
                                                     {%- endif -%}
                                                 </a>
-                                                {%- if row.id in lockedIds %} <i class="ti ti-lock text-muted" title="Registro bloqueado" aria-label="Registro bloqueado"></i>{% endif -%}
+                                                {%- if row.id in lockedIds %} <i class="ti ti-lock text-muted" title="{{ label('Ui.registroBloqueado', 'Registro bloqueado') }}" aria-label="{{ label('Ui.registroBloqueado', 'Registro bloqueado') }}"></i>{% endif -%}
                                             {%- elseif value is same as(true) -%}
-                                                <span class="badge bg-green-lt">Sí</span>
+                                                <span class="badge bg-green-lt">{{ label('Ui.si', 'Sí') }}</span>
                                             {%- elseif value is same as(false) -%}
                                                 <span class="badge bg-red-lt">No</span>
                                             {%- elseif value is null or value == '' -%}
@@ -271,7 +271,7 @@
                                            fuera del alcance own/team de este actor sigue avisando
                                            recien al enviar, a proposito. #}
                                         {% if canEditAny %}
-                                            <a href="{{ path('xplaya_entity_edit', { type: type, id: row.id }) }}" class="btn btn-sm btn-ghost-secondary" title="Editar" aria-label="Editar">
+                                            <a href="{{ path('xplaya_entity_edit', { type: type, id: row.id }) }}" class="btn btn-sm btn-ghost-secondary" title="{{ label('Ui.editar', 'Editar') }}" aria-label="{{ label('Ui.editar', 'Editar') }}">
                                                 <i class="ti ti-edit"></i>
                                             </a>
                                         {% endif %}
@@ -282,16 +282,16 @@
                     </table>
                 </div>
                 <div class="card-footer d-flex align-items-center">
-                    <p class="m-0 text-muted">{{ offset + 1 }}–{{ offset + rows|length }} de {{ total }}</p>
+                    <p class="m-0 text-muted">{{ offset + 1 }}–{{ offset + rows|length }} {{ label('Ui.de', 'de') }} {{ total }}</p>
                     <ul class="pagination m-0 ms-auto">
                         <li class="page-item {% if offset <= 0 %}disabled{% endif %}">
                             <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: max(0, offset - limit), q: search }) }}">
-                                <i class="ti ti-chevron-left"></i> Anterior
+                                <i class="ti ti-chevron-left"></i> {{ label('Ui.anterior', 'Anterior') }}
                             </a>
                         </li>
                         <li class="page-item {% if offset + limit >= total %}disabled{% endif %}">
                             <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: offset + limit, q: search }) }}">
-                                Siguiente <i class="ti ti-chevron-right"></i>
+                                {{ label('Ui.siguiente', 'Siguiente') }} <i class="ti ti-chevron-right"></i>
                             </a>
                         </li>
                     </ul>

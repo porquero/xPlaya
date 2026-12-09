@@ -3,13 +3,13 @@
 {% block title %}Permisos · {{ role.name }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_permissions_list') }}" class="text-secondary">Permisos</a> / {{ role.name }}
+    <a href="{{ path('xplaya_admin_permissions_list') }}" class="text-secondary">{{ label('Ui.permisos', 'Permisos') }}</a> / {{ role.name }}
 {% endblock %}
 
 {% block page_actions %}
     <a href="{{ path('xplaya_entity_edit', { type: 'Role', id: role.id }) }}" class="btn btn-outline-secondary">
         <i class="ti ti-edit"></i>
-        Editar rol
+        {{ label('Ui.editarRol', 'Editar rol') }}
     </a>
 {% endblock %}
 
@@ -27,13 +27,13 @@
        elegir una configuración que ScopeResolver ya ignora en silencio. #}
     <div class="card mb-3">
         <div class="card-header d-flex flex-wrap gap-3 align-items-center">
-            <h3 class="card-title me-auto">Matriz de permisos por entidad</h3>
-            <div class="perm-legend small text-secondary d-flex flex-wrap gap-3" aria-label="Leyenda de colores">
-                <span><i class="perm-dot" data-level="all"></i> Todos</span>
-                <span><i class="perm-dot" data-level="team"></i> Equipo</span>
-                <span><i class="perm-dot" data-level="own"></i> Propios</span>
+            <h3 class="card-title me-auto">{{ label('Ui.matrizDePermisosPorEntidad', 'Matriz de permisos por entidad') }}</h3>
+            <div class="perm-legend small text-secondary d-flex flex-wrap gap-3" aria-label="{{ label('Ui.leyendaDeColores', 'Leyenda de colores') }}">
+                <span><i class="perm-dot" data-level="all"></i> {{ label('Ui.todos', 'Todos') }}</span>
+                <span><i class="perm-dot" data-level="team"></i> {{ label('Ui.equipo', 'Equipo') }}</span>
+                <span><i class="perm-dot" data-level="own"></i> {{ label('Ui.propios', 'Propios') }}</span>
                 <span><i class="perm-dot" data-level="no"></i> No</span>
-                <span><i class="perm-dot perm-dot-changed"></i> Cambio sin guardar</span>
+                <span><i class="perm-dot perm-dot-changed"></i> {{ label('Ui.cambioSinGuardar', 'Cambio sin guardar') }}</span>
             </div>
         </div>
         <form method="post" action="{{ path('xplaya_admin_permissions_role_matrix_save', { role: role.id }) }}">
@@ -41,7 +41,7 @@
                 <table class="table table-vcenter card-table perm-matrix">
                     <thead>
                         <tr>
-                            <th>Entidad</th>
+                            <th>{{ label('Ui.entidad', 'Entidad') }}</th>
                             {% for action in actions %}
                                 <th>{{ actionLabels[action.value] }}</th>
                             {% endfor %}
@@ -64,7 +64,7 @@
                                     </td>
                                 {% endfor %}
                                 <td class="text-end text-nowrap">
-                                    <a href="{{ path('xplaya_admin_permissions_role_fields', { role: role.id, entity: entityName }) }}" class="btn btn-outline-secondary btn-sm">Excepciones de campo</a>
+                                    <a href="{{ path('xplaya_admin_permissions_role_fields', { role: role.id, entity: entityName }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.excepcionesDeCampo2', 'Excepciones de campo') }}</a>
                                 </td>
                             </tr>
                         {% endfor %}
@@ -73,7 +73,7 @@
             </div>
             <div class="card-footer d-flex">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_permissions_role_matrix') }}">
-                <button type="submit" class="btn btn-primary">Guardar matriz</button>
+                <button type="submit" class="btn btn-primary">{{ label('Ui.guardarMatriz', 'Guardar matriz') }}</button>
                 <span class="text-secondary ms-3 align-self-center small" id="perm-changes" hidden></span>
             </div>
         </form>
@@ -83,14 +83,14 @@
        (opción vacía) es un estado real y distinto de "No", nunca solo un
        placeholder: un rol que calla no vota en la fusión entre roles. #}
     <div class="card">
-        <div class="card-header"><h3 class="card-title">Permisos globales</h3></div>
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.permisosGlobales', 'Permisos globales') }}</h3></div>
         <form method="post" action="{{ path('xplaya_admin_permissions_role_global_save', { role: role.id }) }}">
             <div class="table-responsive">
                 <table class="table table-vcenter card-table">
                     <thead>
                         <tr>
-                            <th>Permiso</th>
-                            <th>Valor</th>
+                            <th>{{ label('Ui.permiso', 'Permiso') }}</th>
+                            <th>{{ label('Ui.valor', 'Valor') }}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -100,7 +100,7 @@
                                 <td>{{ row.label }}</td>
                                 <td>
                                     <select name="global[{{ row.permission.value }}]" class="form-select form-select-sm">
-                                        <option value="" {% if row.currentValue is null %}selected{% endif %}>Sin establecer</option>
+                                        <option value="" {% if row.currentValue is null %}selected{% endif %}>{{ label('Ui.sinEstablecer', 'Sin establecer') }}</option>
                                         {% for value in row.allowedValues %}
                                             <option value="{{ value.value }}" {% if row.currentValue and row.currentValue.value == value.value %}selected{% endif %}>{{ globalValueLabels[value.value] }}</option>
                                         {% endfor %}
@@ -108,9 +108,9 @@
                                 </td>
                                 <td>
                                     {% if row.enforced %}
-                                        <span class="badge bg-green-lt">aplicado</span>
+                                        <span class="badge bg-green-lt">{{ label('Ui.aplicado', 'aplicado') }}</span>
                                     {% else %}
-                                        <span class="badge bg-secondary-lt" title="Declarado en el modelo, pero todavía no hay ninguna función que lo consulte.">sin implementar aún</span>
+                                        <span class="badge bg-secondary-lt" title="{{ label('Ui.declaradoEnElModeloPeroTodavia', 'Declarado en el modelo, pero todavía no hay ninguna función que lo consulte.') }}">{{ label('Ui.sinImplementarAun', 'sin implementar aún') }}</span>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -120,7 +120,7 @@
             </div>
             <div class="card-footer d-flex">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_permissions_role_global') }}">
-                <button type="submit" class="btn btn-primary">Guardar permisos globales</button>
+                <button type="submit" class="btn btn-primary">{{ label('Ui.guardarPermisosGlobales', 'Guardar permisos globales') }}</button>
             </div>
         </form>
     </div>

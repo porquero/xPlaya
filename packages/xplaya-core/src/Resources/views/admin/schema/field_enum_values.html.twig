@@ -2,9 +2,9 @@
 
 {% macro color_picker(name, selected, presets, idPrefix) %}
     <div class="d-flex align-items-center gap-1 flex-wrap enum-color-picker">
-        <label class="form-selectgroup-item m-0" title="Sin color">
+        <label class="form-selectgroup-item m-0" title="{{ label('Ui.sinColor', 'Sin color') }}">
             <input type="radio" name="{{ name }}" value="" class="d-none enum-color-radio" {% if selected is empty %}checked{% endif %}>
-            <span class="badge bg-secondary-lt enum-color-chip">Sin color</span>
+            <span class="badge bg-secondary-lt enum-color-chip">{{ label('Ui.sinColor', 'Sin color') }}</span>
         </label>
         {% for hex, nombre in presets %}
             <label class="m-0" title="{{ nombre }}">
@@ -13,38 +13,38 @@
             </label>
         {% endfor %}
         {% set isCustom = selected is not empty and presets[selected|lower] is not defined %}
-        <input type="text" class="form-control form-control-sm enum-color-custom" style="width: 6.5rem;" maxlength="7" placeholder="#RRGGBB" value="{{ isCustom ? selected : '' }}" pattern="#[0-9A-Fa-f]{6}" title="Color personalizado en hexadecimal, p. ej. #1a73e8" onkeydown="return event.key !== 'Enter';" aria-label="Color personalizado">
+        <input type="text" class="form-control form-control-sm enum-color-custom" style="width: 6.5rem;" maxlength="7" placeholder="#RRGGBB" value="{{ isCustom ? selected : '' }}" pattern="#[0-9A-Fa-f]{6}" title="{{ label('Ui.colorPersonalizadoEnHexadecimalPEj', 'Color personalizado en hexadecimal, p. ej. #1a73e8') }}" onkeydown="return event.key !== 'Enter';" aria-label="{{ label('Ui.colorPersonalizado', 'Color personalizado') }}">
         <input type="hidden" name="{{ name }}" value="{{ isCustom ? selected : '' }}" class="enum-color-custom-value" disabled>
     </div>
 {% endmacro %}
 
-{% block title %}Valores de {{ label(entity ~ '.' ~ field) }} · {{ label(entity) }} — xPlaya{% endblock %}
+{% block title %}{{ label('Ui.valoresDe', 'Valores de') }} {{ label(entity ~ '.' ~ field) }} · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
     <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a>
-    / {{ label(entity ~ '.' ~ field) }} / Valores
+    / {{ label(entity ~ '.' ~ field) }} {{ label('Ui.valores', '/ Valores') }}
 {% endblock %}
 
 {% block content %}
     {% if deprecated %}
         <div class="alert alert-warning" role="alert">
-            El campo <strong>{{ label(entity ~ '.' ~ field) }}</strong> está deprecado - su catálogo de valores queda de solo lectura.
+            {{ label('Ui.elCampo', 'El campo') }} <strong>{{ label(entity ~ '.' ~ field) }}</strong> {{ label('Ui.estaDeprecadoSuCatalogoDeValores', 'está deprecado - su catálogo de valores queda de solo lectura.') }}
         </div>
     {% elseif error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
     {% endif %}
 
     <div class="card mb-3">
-        <div class="card-header"><h3 class="card-title">Origen de las opciones</h3></div>
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.origenDeLasOpciones', 'Origen de las opciones') }}</h3></div>
         <div class="card-body">
             {% if deprecated %}
                 <p class="mb-0">{{ current.enumSourceEntity is not empty ? ('Toma sus opciones en vivo de "' ~ label(current.enumSourceEntity) ~ '".') : 'Catálogo manual (ver abajo).' }}</p>
             {% else %}
                 <form method="post" action="{{ path('xplaya_admin_schema_field_enum_source', { entity: entity, field: field }) }}" class="row g-2 align-items-end">
                     <div class="col-auto" style="min-width: 260px;">
-                        <label for="enum-source-entity" class="form-label">Poblar la lista desde</label>
+                        <label for="enum-source-entity" class="form-label">{{ label('Ui.poblarLaListaDesde', 'Poblar la lista desde') }}</label>
                         <select id="enum-source-entity" name="sourceEntity" class="form-select">
-                            <option value="" {% if current.enumSourceEntity is empty %}selected{% endif %}>— Catálogo manual (valores cargados abajo) —</option>
+                            <option value="" {% if current.enumSourceEntity is empty %}selected{% endif %}>{{ label('Ui.catalogoManualValoresCargadosAbajo', '— Catálogo manual (valores cargados abajo) —') }}</option>
                             {% for name in otherEntities %}
                                 <option value="{{ name }}" {% if name == current.enumSourceEntity %}selected{% endif %}>{{ label(name) }}</option>
                             {% endfor %}
@@ -52,7 +52,7 @@
                     </div>
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_source') }}">
                     <div class="col-auto">
-                        <button type="submit" class="btn btn-primary">Guardar</button>
+                        <button type="submit" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
                     </div>
                 </form>
             {% endif %}
@@ -65,16 +65,16 @@
        otra entidad. #}
     {% if current.enumSourceEntity is empty %}
         <div class="card mb-3">
-            <div class="card-header"><h3 class="card-title">Botones de acción</h3></div>
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.botonesDeAccion', 'Botones de acción') }}</h3></div>
             <div class="card-body">
                 {% if deprecated %}
                     <p class="mb-0">{{ current.actionsTarget is not empty ? ('Se muestra como botones; la respuesta se guarda en "' ~ label(entity ~ '.' ~ current.actionsTarget) ~ '".') : 'Lista común, sin botones de acción.' }}</p>
                 {% else %}
                     <form method="post" action="{{ path('xplaya_admin_schema_field_actions_target', { entity: entity, field: field }) }}" class="row g-2 align-items-end">
                         <div class="col-auto" style="min-width: 260px;">
-                            <label for="actions-response-field" class="form-label">Guardar la respuesta en</label>
+                            <label for="actions-response-field" class="form-label">{{ label('Ui.guardarLaRespuestaEn', 'Guardar la respuesta en') }}</label>
                             <select id="actions-response-field" name="responseField" class="form-select">
-                                <option value="" {% if current.actionsTarget is empty %}selected{% endif %}>— Lista común (sin botones) —</option>
+                                <option value="" {% if current.actionsTarget is empty %}selected{% endif %}>{{ label('Ui.listaComunSinBotones', '— Lista común (sin botones) —') }}</option>
                                 {% for name in responseFields %}
                                     <option value="{{ name }}" {% if name == current.actionsTarget %}selected{% endif %}>{{ label(entity ~ '.' ~ name) }}</option>
                                 {% endfor %}
@@ -82,7 +82,7 @@
                         </div>
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_actions_target') }}">
                         <div class="col-auto">
-                            <button type="submit" class="btn btn-primary">Guardar</button>
+                            <button type="submit" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
                         </div>
                     </form>
                 {% endif %}
@@ -102,14 +102,14 @@
        la validación HTML5 de las etiquetas (todas "required") de las
        demás filas. #}
     <div class="card"{% if current.enumSourceEntity is not empty %} style="opacity: .5; pointer-events: none;"{% endif %}>
-        <div class="card-header"><h3 class="card-title">Valores</h3></div>
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.valores2', 'Valores') }}</h3></div>
         {% if deprecated %}
             <div class="table-responsive">
                 <table class="table table-vcenter card-table mb-0">
                     <thead>
                         <tr>
-                            <th>Valor</th>
-                            <th>Etiqueta</th>
+                            <th>{{ label('Ui.valor', 'Valor') }}</th>
+                            <th>{{ label('Ui.etiqueta', 'Etiqueta') }}</th>
                             <th>Color</th>
                         </tr>
                     </thead>
@@ -122,7 +122,7 @@
                             </tr>
                         {% else %}
                             <tr>
-                                <td colspan="3" class="text-secondary">Sin valores cargados.</td>
+                                <td colspan="3" class="text-secondary">{{ label('Ui.sinValoresCargados', 'Sin valores cargados.') }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -134,8 +134,8 @@
                     <table class="table table-vcenter card-table mb-0">
                         <thead>
                             <tr>
-                                <th>Valor</th>
-                                <th>Etiqueta</th>
+                                <th>{{ label('Ui.valor', 'Valor') }}</th>
+                                <th>{{ label('Ui.etiqueta', 'Etiqueta') }}</th>
                                 <th>Color</th>
                                 <th></th>
                             </tr>
@@ -149,12 +149,12 @@
                                     </td>
                                     <td>{{ _self.color_picker('colors[' ~ item.id ~ ']', item.color, presetColors) }}</td>
                                     <td class="w-1 text-nowrap">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm" formaction="{{ path('xplaya_admin_schema_field_enum_value_delete', { entity: entity, field: field, valueId: item.id }) }}" formnovalidate name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_delete') }}" onclick="return confirm('¿Borrar el valor \'' + {{ item.value|json_encode }} + '\'? Un registro que ya lo tenga guardado lo conserva tal cual, sin resolver a ninguna etiqueta.');">Borrar</button>
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" formaction="{{ path('xplaya_admin_schema_field_enum_value_delete', { entity: entity, field: field, valueId: item.id }) }}" formnovalidate name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_value_delete') }}" onclick="return confirm('¿Borrar el valor \'' + {{ item.value|json_encode }} + '\'? Un registro que ya lo tenga guardado lo conserva tal cual, sin resolver a ninguna etiqueta.');">{{ label('Ui.borrar', 'Borrar') }}</button>
                                     </td>
                                 </tr>
                             {% else %}
                                 <tr>
-                                    <td colspan="4" class="text-secondary">Sin valores cargados todavía — el campo se comporta como texto libre hasta que agregues el primero.</td>
+                                    <td colspan="4" class="text-secondary">{{ label('Ui.sinValoresCargadosTodaviaElCampo', 'Sin valores cargados todavía — el campo se comporta como texto libre hasta que agregues el primero.') }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -162,24 +162,24 @@
                 </div>
 
                 <div class="card-body border-top">
-                    <h4 class="mb-3">Agregar valor</h4>
+                    <h4 class="mb-3">{{ label('Ui.agregarValor', 'Agregar valor') }}</h4>
                     <div class="mb-3">
-                        <label for="enum-value-label" class="form-label">Etiqueta</label>
-                        <input type="text" id="enum-value-label" name="label" class="form-control" value="{{ newValue.label }}" placeholder="p. ej. No iniciada" onkeydown="return event.key !== 'Enter';" autofocus>
+                        <label for="enum-value-label" class="form-label">{{ label('Ui.etiqueta', 'Etiqueta') }}</label>
+                        <input type="text" id="enum-value-label" name="label" class="form-control" value="{{ newValue.label }}" placeholder="{{ label('Ui.pEjNoIniciada', 'p. ej. No iniciada') }}" onkeydown="return event.key !== 'Enter';" autofocus>
                     </div>
 
                     <div class="mb-3">
-                        <label for="enum-value-value" class="form-label">Valor</label>
-                        <input type="text" id="enum-value-value" name="value" class="form-control" value="{{ newValue.value }}" placeholder="p. ej. not_started" onkeydown="return event.key !== 'Enter';">
+                        <label for="enum-value-value" class="form-label">{{ label('Ui.valor', 'Valor') }}</label>
+                        <input type="text" id="enum-value-value" name="value" class="form-control" value="{{ newValue.value }}" placeholder="{{ label('Ui.pEjNotStarted', 'p. ej. not_started') }}" onkeydown="return event.key !== 'Enter';">
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Color (opcional)</label>
+                        <label class="form-label">{{ label('Ui.colorOpcional', 'Color (opcional)') }}</label>
                         {{ _self.color_picker('color', newValue.color, presetColors) }}
                     </div>
 
                     <div class="form-footer">
-                        <button type="submit" class="btn btn-primary" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_values_save') }}">Guardar</button>
+                        <button type="submit" class="btn btn-primary" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_enum_values_save') }}">{{ label('Ui.guardar', 'Guardar') }}</button>
                     </div>
                 </div>
             </form>

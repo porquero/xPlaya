@@ -3,42 +3,33 @@
 {% block title %}Cambiar tipo · {{ label(entity ~ '.' ~ field) }} · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Cambiar tipo de {{ label(entity ~ '.' ~ field) }}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> {{ label('Ui.cambiarTipoDe', '/ Cambiar tipo de') }} {{ label(entity ~ '.' ~ field) }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Iniciar cambio de tipo</button>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.iniciarCambioDeTipo', 'Iniciar cambio de tipo') }}</button>
 {% endblock %}
 
 {% block content %}
     {% if deprecated|default(false) %}
         <div class="alert alert-warning" role="alert">
-            <strong>{{ label(entity ~ '.' ~ field) }}</strong> ya está deprecated — no se puede volver a cambiar su tipo. Si
-            necesitas otro cambio, es sobre el campo nuevo que lo reemplazó.
+            <strong>{{ label(entity ~ '.' ~ field) }}</strong> {{ label('Ui.yaEstaDeprecatedNoSePuede', 'ya está deprecated — no se puede volver a cambiar su tipo. Si necesitas otro cambio, es sobre el campo nuevo que lo reemplazó.') }}
         </div>
     {% elseif noTransitions|default(false) %}
         <div class="alert alert-warning" role="alert">
-            El tipo actual de <strong>{{ label(entity ~ '.' ~ field) }}</strong> (<code>{{ current.type }}</code>) todavía no
-            tiene ninguna conversión soportada — la matriz de conversiones permitidas es
-            deliberadamente chica, para no arriesgar un <code>CAST()</code> que falle o trunque en
-            silencio fila por fila.
+            {{ label('Ui.elTipoActualDe', 'El tipo actual de') }} <strong>{{ label(entity ~ '.' ~ field) }}</strong> (<code>{{ current.type }}</code>{{ label('Ui.todaviaNoTieneNingunaConversionSoportada', ') todavía no tiene ninguna conversión soportada — la matriz de conversiones permitidas es deliberadamente chica, para no arriesgar un') }} <code>CAST()</code> {{ label('Ui.queFalleOTrunqueEnSilencio', 'que falle o trunque en silencio fila por fila.') }}
         </div>
     {% elseif error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
     {% endif %}
 
     <div class="alert alert-info" role="alert">
-        Esto arranca un <em>expand and contract</em>: se crea un campo nuevo, se copian
-        los datos en segundo plano, y recién cuando confirmes el campo viejo pasa a
-        <span class="badge bg-yellow-lt">deprecated</span> — su columna y sus datos nunca se borran.
-        El nombre lógico y el tipo de <strong>{{ field }}</strong> quedan como están para siempre;
-        esta es la única puerta para llegar a un tipo distinto. El nombre lógico y la
-        columna del campo nuevo se generan solos, combinando <code>{{ field }}</code> con el tipo que
-        elijas (por ejemplo, a <code>Decimal</code> daría <code>{{ field }}Decimal</code> / columna
-        <code>{{ current.columnName }}_decimal</code>) — lo único que eliges aquí es el tipo.
+        {{ label('Ui.estoArrancaUn', 'Esto arranca un') }} <em>expand and contract</em>{{ label('Ui.seCreaUnCampoNuevoSe', ': se crea un campo nuevo, se copian los datos en segundo plano, y recién cuando confirmes el campo viejo pasa a') }}
+        <span class="badge bg-yellow-lt">deprecated</span> {{ label('Ui.suColumnaYSusDatosNunca', '— su columna y sus datos nunca se borran. El nombre lógico y el tipo de') }} <strong>{{ field }}</strong> {{ label('Ui.quedanComoEstanParaSiempreEsta', 'quedan como están para siempre; esta es la única puerta para llegar a un tipo distinto. El nombre lógico y la columna del campo nuevo se generan solos, combinando') }} <code>{{ field }}</code> {{ label('Ui.conElTipoQueElijasPor', 'con el tipo que elijas (por ejemplo, a') }} <code>Decimal</code> {{ label('Ui.daria', 'daría') }} <code>{{ field }}Decimal</code> {{ label('Ui.columna2', '/ columna') }}
+        <code>{{ current.columnName }}_decimal</code>{{ label('Ui.loUnicoQueEligesAquiEs', ') — lo único que eliges aquí es el tipo.') }}
     </div>
 
     {# Regla 11: el campo VIEJO no se toca desde este formulario -
@@ -50,15 +41,15 @@
     <div class="card"{% if deprecated|default(false) or noTransitions|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-body">
             <div class="row mb-3">
-                <div class="col-auto"><span class="text-secondary">Etiqueta:</span> {{ label(entity ~ '.' ~ field) }}</div>
-                <div class="col-auto"><span class="text-secondary">Campo actual:</span> <code>{{ field }}</code></div>
-                <div class="col-auto"><span class="text-secondary">Columna actual:</span> <code>{{ current.columnName }}</code></div>
-                <div class="col-auto"><span class="text-secondary">Tipo actual:</span> <code>{{ current.type }}</code></div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.etiqueta2', 'Etiqueta:') }}</span> {{ label(entity ~ '.' ~ field) }}</div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.campoActual', 'Campo actual:') }}</span> <code>{{ field }}</code></div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.columnaActual', 'Columna actual:') }}</span> <code>{{ current.columnName }}</code></div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.tipoActual', 'Tipo actual:') }}</span> <code>{{ current.type }}</code></div>
             </div>
 
             <form method="post" action="{{ path('xplaya_admin_schema_field_type_change', { entity: entity, field: field }) }}" id="admin-form">
                 <div class="mb-3">
-                    <label for="type-new-type" class="form-label">Nuevo tipo</label>
+                    <label for="type-new-type" class="form-label">{{ label('Ui.nuevoTipo', 'Nuevo tipo') }}</label>
                     <select id="type-new-type" name="newType" class="form-select" required>
                         <option value="">—</option>
                         {% for option in typeOptions %}

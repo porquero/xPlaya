@@ -109,6 +109,20 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
     cambia o borra una columna falla si se corre dos veces) — decilo en un
     comentario arriba del archivo en vez de intentar que lo sea.
 
+16. **El sistema es bilingüe (es_ES / en_US): todo texto visible que se agregue
+    o cambie lleva su etiqueta en español E inglés en `xplaya_label`.** En una
+    plantilla Twig nunca va un texto suelto: se escribe
+    `{{ label('Ui.clave', 'Texto en español') }}` (el español es el respaldo si no
+    hay fila). Las claves de interfaz usan el prefijo `Ui.` y un nombre corto en
+    camelCase; las de entidades y campos siguen la convención de `Http\Labels`
+    (`Entidad`, `Entidad.plural`, `Entidad.campo`). Lo mismo vale para mensajes de
+    error, avisos y textos de JavaScript. Cada cambio agrega, en el mismo commit,
+    las filas `en_US` a `database/seed_demo.sql` (instalación nueva) y a un `.sql`
+    de `database/migraciones/` (base existente), con `INSERT IGNORE` para no pisar
+    lo que un administrador ya haya editado; el id de la fila va derivado de la
+    clave y cabe en `VARCHAR(24)`. Una entidad o campo nuevo (`createEntity()`/
+    `addField()`) ya siembra su etiqueta en español: sumar su inglés también.
+
 ## Dónde va cada cosa
 
 | Quiero... | Va en |

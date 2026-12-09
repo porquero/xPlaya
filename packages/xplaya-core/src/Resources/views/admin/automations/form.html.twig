@@ -9,18 +9,18 @@
 {% block page_actions_left %}
     <a href="{{ path('xplaya_admin_automations') }}" class="btn btn-outline-secondary">
         <i class="ti ti-arrow-left"></i>
-        Volver
+        {{ label('Ui.volver', 'Volver') }}
     </a>
 {% endblock %}
 
 {% block page_actions %}
-    <button type="submit" form="automation-form" class="btn btn-primary">Guardar</button>
+    <button type="submit" form="automation-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 
 {% block content %}
     {% if issues %}
         <div class="alert alert-danger" role="alert">
-            <strong>La regla no se guardó:</strong>
+            <strong>{{ label('Ui.laReglaNoSeGuardo', 'La regla no se guardó:') }}</strong>
             <ul class="mb-0">
                 {% for issue in issues %}
                     <li>{{ issue }}</li>
@@ -36,16 +36,16 @@
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label for="rule-name" class="form-label required">Nombre</label>
+                        <label for="rule-name" class="form-label required">{{ label('Ui.nombre', 'Nombre') }}</label>
                         <input id="rule-name" type="text" name="name" class="form-control" maxlength="150" value="{{ form.name }}" required>
                     </div>
                     <div class="col-md-6">
-                        <label for="rule-entity" class="form-label required">Entidad</label>
+                        <label for="rule-entity" class="form-label required">{{ label('Ui.entidad', 'Entidad') }}</label>
                         {% if existing %}
                             <input id="rule-entity" type="text" class="form-control" value="{{ form.entityName }}" disabled>
                         {% else %}
                             <select id="rule-entity" name="entityName" class="form-select" required>
-                                <option value="">— Elige una entidad —</option>
+                                <option value="">{{ label('Ui.eligeUnaEntidad', '— Elige una entidad —') }}</option>
                                 {% for entityName in entityNames %}
                                     <option value="{{ entityName }}" {% if entityName == form.entityName %}selected{% endif %}>{{ label(entityName) }} ({{ entityName }})</option>
                                 {% endfor %}
@@ -53,7 +53,7 @@
                         {% endif %}
                     </div>
                     <div class="col-md-6">
-                        <label for="rule-event" class="form-label required">Cuándo corre</label>
+                        <label for="rule-event" class="form-label required">{{ label('Ui.cuandoCorre', 'Cuándo corre') }}</label>
                         <select id="rule-event" name="event" class="form-select" required>
                             {% set eventLabels = {
                                 afterCreate: 'Después de crear',
@@ -67,10 +67,10 @@
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label for="rule-mode" class="form-label required">Modo de ejecución</label>
+                        <label for="rule-mode" class="form-label required">{{ label('Ui.modoDeEjecucion', 'Modo de ejecución') }}</label>
                         <select id="rule-mode" name="executionMode" class="form-select" required>
-                            <option value="atomic" {% if form.executionMode == 'atomic' %}selected{% endif %}>Atómica: dentro del guardado; si falla, se deshace todo</option>
-                            <option value="eventual" {% if form.executionMode == 'eventual' %}selected{% endif %}>Eventual: después de guardar; si falla, el registro queda guardado</option>
+                            <option value="atomic" {% if form.executionMode == 'atomic' %}selected{% endif %}>{{ label('Ui.atomicaDentroDelGuardadoSiFalla', 'Atómica: dentro del guardado; si falla, se deshace todo') }}</option>
+                            <option value="eventual" {% if form.executionMode == 'eventual' %}selected{% endif %}>{{ label('Ui.eventualDespuesDeGuardarSiFalla', 'Eventual: después de guardar; si falla, el registro queda guardado') }}</option>
                         </select>
                     </div>
                 </div>
@@ -78,23 +78,23 @@
         </div>
 
         <div class="card mb-3">
-            <div class="card-header"><h3 class="card-title">Condiciones</h3></div>
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.condiciones', 'Condiciones') }}</h3></div>
             <div class="card-body"><div class="row g-3"><div class="col-lg-7">
-                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="conditions" class="form-control" rows="14" wrap="off" spellcheck="false" autocomplete="off" aria-label="Condiciones en JSON" data-flow="conditions" data-flow-target="flow-conditions">{{ form.conditions }}</textarea></div></div>
-                <div class="d-flex flex-wrap align-items-center gap-1 mt-2" data-templates="conditions"><span class="small text-secondary me-1">Insertar plantilla al final:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="equals" title="El campo es igual al valor">equals</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notEquals" title="El campo es distinto del valor">notEquals</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="empty" title="El campo está vacío">empty</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notEmpty" title="El campo no está vacío">notEmpty</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="changed" title="El campo cambió en este guardado">changed</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notChanged" title="El campo no cambió en este guardado">notChanged</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="was" title="El valor anterior del campo era este">was</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="wasNot" title="El valor anterior del campo no era este">wasNot</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="formula" title="Se cumple una expresión">formula</button></div>
-                </div><div class="col-lg-5"><div class="flow-title">Vista del flujo</div><div id="flow-conditions" class="flow" aria-live="polite"></div></div></div>
+                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="conditions" class="form-control" rows="14" wrap="off" spellcheck="false" autocomplete="off" aria-label="{{ label('Ui.condicionesEnJson', 'Condiciones en JSON') }}" data-flow="conditions" data-flow-target="flow-conditions">{{ form.conditions }}</textarea></div></div>
+                <div class="d-flex flex-wrap align-items-center gap-1 mt-2" data-templates="conditions"><span class="small text-secondary me-1">{{ label('Ui.insertarPlantillaAlFinal', 'Insertar plantilla al final:') }}</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="equals" title="{{ label('Ui.elCampoEsIgualAlValor', 'El campo es igual al valor') }}">equals</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notEquals" title="{{ label('Ui.elCampoEsDistintoDelValor', 'El campo es distinto del valor') }}">notEquals</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="empty" title="{{ label('Ui.elCampoEstaVacio', 'El campo está vacío') }}">empty</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notEmpty" title="{{ label('Ui.elCampoNoEstaVacio', 'El campo no está vacío') }}">notEmpty</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="changed" title="{{ label('Ui.elCampoCambioEnEsteGuardado', 'El campo cambió en este guardado') }}">changed</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="notChanged" title="{{ label('Ui.elCampoNoCambioEnEste', 'El campo no cambió en este guardado') }}">notChanged</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="was" title="{{ label('Ui.elValorAnteriorDelCampoEra', 'El valor anterior del campo era este') }}">was</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="wasNot" title="{{ label('Ui.elValorAnteriorDelCampoNo', 'El valor anterior del campo no era este') }}">wasNot</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="formula" title="{{ label('Ui.seCumpleUnaExpresion', 'Se cumple una expresión') }}">formula</button></div>
+                </div><div class="col-lg-5"><div class="flow-title">{{ label('Ui.vistaDelFlujo', 'Vista del flujo') }}</div><div id="flow-conditions" class="flow" aria-live="polite"></div></div></div>
             </div>
         </div>
 
         <div class="card mb-3">
-            <div class="card-header"><h3 class="card-title">Acciones</h3></div>
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.acciones', 'Acciones') }}</h3></div>
             <div class="card-body"><div class="row g-3"><div class="col-lg-7">
-                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="actions" class="form-control" rows="28" wrap="off" spellcheck="false" autocomplete="off" aria-label="Acciones en JSON" data-flow="actions" data-flow-target="flow-actions">{{ form.actions }}</textarea></div></div>
-                <div class="mt-2"><div class="small text-secondary mb-1">Insertar plantilla al final:</div>
-                  <div class="d-flex flex-wrap align-items-center gap-1" data-templates="actions"><span class="small text-secondary me-1" style="min-width: 11rem;">Este registro u otra entidad:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="createRecord" title="Inserta al final: crea un registro de otra entidad">createRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="updateRecord" title="Asigna campos de este registro o de una relación">updateRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="offerActions" title="Ofrece botones de acción en este registro: asigna al campo de botones la lista de acciones disponibles">ofrecer acciones</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="adjustField" title="Suma o resta a un campo numérico">adjustField</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="addComment" title="Agrega un comentario al historial">addComment</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="lockRecord" title="Bloquea este registro: nadie lo edita ni lo borra">lockRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="unlockRecord" title="Desbloquea este registro">unlockRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="reject" title="Rechaza el guardado con un mensaje">reject</button></div>
-                  <div class="d-flex flex-wrap align-items-center gap-1 mt-1" data-templates="actions"><span class="small text-secondary me-1" style="min-width: 11rem;">Registros relacionados:</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="forEachRelated" title="Repite acciones por cada registro de una relación">forEachRelated</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="updateRecord (relacionado)" title="Asigna campos de los registros de una relación">updateRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="adjustField (relacionado)" title="Suma o resta a un campo numérico de un registro relacionado">adjustField</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="addComment (relacionado)" title="Agrega un comentario al historial de un registro relacionado">addComment</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="lockRecord (relacionado)" title="Bloquea los registros de una relación">lockRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="unlockRecord (relacionado)" title="Desbloquea los registros de una relación">unlockRecord</button></div>
+                <div class="json-editor"><pre class="json-gutter form-control" aria-hidden="true"></pre><div class="json-code"><pre class="json-hl form-control" aria-hidden="true"></pre><textarea name="actions" class="form-control" rows="28" wrap="off" spellcheck="false" autocomplete="off" aria-label="{{ label('Ui.accionesEnJson', 'Acciones en JSON') }}" data-flow="actions" data-flow-target="flow-actions">{{ form.actions }}</textarea></div></div>
+                <div class="mt-2"><div class="small text-secondary mb-1">{{ label('Ui.insertarPlantillaAlFinal', 'Insertar plantilla al final:') }}</div>
+                  <div class="d-flex flex-wrap align-items-center gap-1" data-templates="actions"><span class="small text-secondary me-1" style="min-width: 11rem;">{{ label('Ui.esteRegistroUOtraEntidad', 'Este registro u otra entidad:') }}</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="createRecord" title="{{ label('Ui.insertaAlFinalCreaUnRegistro', 'Inserta al final: crea un registro de otra entidad') }}">createRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="updateRecord" title="{{ label('Ui.asignaCamposDeEsteRegistroO', 'Asigna campos de este registro o de una relación') }}">updateRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="offerActions" title="{{ label('Ui.ofreceBotonesDeAccionEnEste', 'Ofrece botones de acción en este registro: asigna al campo de botones la lista de acciones disponibles') }}">{{ label('Ui.ofrecerAcciones', 'ofrecer acciones') }}</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="adjustField" title="{{ label('Ui.sumaORestaAUnCampo', 'Suma o resta a un campo numérico') }}">adjustField</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="addComment" title="{{ label('Ui.agregaUnComentarioAlHistorial', 'Agrega un comentario al historial') }}">addComment</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="lockRecord" title="{{ label('Ui.bloqueaEsteRegistroNadieLoEdita', 'Bloquea este registro: nadie lo edita ni lo borra') }}">lockRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="unlockRecord" title="{{ label('Ui.desbloqueaEsteRegistro', 'Desbloquea este registro') }}">unlockRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="reject" title="{{ label('Ui.rechazaElGuardadoConUnMensaje', 'Rechaza el guardado con un mensaje') }}">reject</button></div>
+                  <div class="d-flex flex-wrap align-items-center gap-1 mt-1" data-templates="actions"><span class="small text-secondary me-1" style="min-width: 11rem;">{{ label('Ui.registrosRelacionados', 'Registros relacionados:') }}</span><button type="button" class="btn btn-sm btn-outline-secondary" data-template="forEachRelated" title="{{ label('Ui.repiteAccionesPorCadaRegistroDe', 'Repite acciones por cada registro de una relación') }}">forEachRelated</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="updateRecord (relacionado)" title="{{ label('Ui.asignaCamposDeLosRegistrosDe', 'Asigna campos de los registros de una relación') }}">updateRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="adjustField (relacionado)" title="{{ label('Ui.sumaORestaAUnCampo2', 'Suma o resta a un campo numérico de un registro relacionado') }}">adjustField</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="addComment (relacionado)" title="{{ label('Ui.agregaUnComentarioAlHistorialDe', 'Agrega un comentario al historial de un registro relacionado') }}">addComment</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="lockRecord (relacionado)" title="{{ label('Ui.bloqueaLosRegistrosDeUnaRelacion', 'Bloquea los registros de una relación') }}">lockRecord</button><button type="button" class="btn btn-sm btn-outline-secondary" data-template="unlockRecord (relacionado)" title="{{ label('Ui.desbloqueaLosRegistrosDeUnaRelacion', 'Desbloquea los registros de una relación') }}">unlockRecord</button></div>
                 </div>
-                </div><div class="col-lg-5"><div class="flow-title">Vista del flujo</div><div id="flow-actions" class="flow" aria-live="polite"></div></div></div>
+                </div><div class="col-lg-5"><div class="flow-title">{{ label('Ui.vistaDelFlujo', 'Vista del flujo') }}</div><div id="flow-actions" class="flow" aria-live="polite"></div></div></div>
             </div>
         </div>
 

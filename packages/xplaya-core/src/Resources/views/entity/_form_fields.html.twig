@@ -35,7 +35,7 @@
    app.js no lo toca (busca puntualmente `[data-bs-toggle="popover"]`). #}
 {# Asterisco junto a la etiqueta de un campo obligatorio (regla fija del
    campo; la obligatoriedad condicional la marca app.js aparte). #}
-{% macro required_mark(field) %}{% if field.required %}<span class="required-mark text-danger" aria-hidden="true" title="Obligatorio">*</span><span class="visually-hidden">(obligatorio)</span>{% endif %}{% endmacro %}
+{% macro required_mark(field) %}{% if field.required %}<span class="required-mark text-danger" aria-hidden="true" title="{{ label('Ui.obligatorio', 'Obligatorio') }}">*</span><span class="visually-hidden">{{ label('Ui.obligatorio2', '(obligatorio)') }}</span>{% endif %}{% endmacro %}
 {% macro help_icon(field) %}
     <button type="button" class="btn btn-link p-0 border-0 align-baseline field-help-icon"{% if field.helpText %} data-bs-toggle="popover" data-bs-trigger="click" data-bs-placement="top" data-bs-content="{{ field.helpText }}" aria-label="Ayuda sobre {{ field.label }}"{% else %} style="visibility: hidden;"{% endif %}>
         <i class="ti ti-help-circle"></i>
@@ -122,10 +122,10 @@
                                 <label class="form-label">{{ field.label }}{{ _self.required_mark(field) }}{{ _self.help_icon(field) }}</label>
                                 <div class="input-group">
                                     <input type="hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}">
-                                    <input type="text" class="form-control relation-display" id="field-{{ field.name }}-display" value="{{ field.relationLabel ?? field.value }}" readonly placeholder="Sin seleccionar">
+                                    <input type="text" class="form-control relation-display" id="field-{{ field.name }}-display" value="{{ field.relationLabel ?? field.value }}" readonly placeholder="{{ label('Ui.sinSeleccionar', 'Sin seleccionar') }}">
                                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#picker-modal-{{ field.name }}">
                                         <i class="ti ti-search"></i>
-                                        Buscar
+                                        {{ label('Ui.buscar', 'Buscar') }}
                                     </button>
                                     {% if field.value %}
                                         <button type="button" class="btn btn-outline-secondary relation-clear" data-clear-for="field-{{ field.name }}" data-clear-display="field-{{ field.name }}-display">
@@ -139,24 +139,24 @@
                                 <div class="modal-dialog modal-dialog-centered">
                                     <div class="modal-content">
                                         <div class="modal-header">
-                                            <h5 class="modal-title">Seleccionar {{ field.label }}</h5>
+                                            <h5 class="modal-title">{{ label('Ui.seleccionar', 'Seleccionar') }} {{ field.label }}</h5>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                         </div>
                                         <div class="modal-body">
                                             <div class="picker-search-pane">
-                                                <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ field.relationTarget }}" data-single-for="field-{{ field.name }}" data-single-display="field-{{ field.name }}-display" placeholder="Escribe para buscar...">
+                                                <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ field.relationTarget }}" data-single-for="field-{{ field.name }}" data-single-display="field-{{ field.name }}-display" placeholder="{{ label('Ui.escribeParaBuscar', 'Escribe para buscar...') }}">
                                                 <div class="list-group relation-picker-results"></div>
                                             </div>
                                             {# Alta de un registro nuevo de la entidad destino sin salir de
                                                este formulario: el iframe se carga al tocar "Crear nuevo"
                                                (ver app.js) y devuelve el registro creado por postMessage. #}
                                             <div class="picker-create-pane d-none">
-                                                <iframe class="picker-create-frame w-100 border-0" style="height: 60vh;" data-src="{{ path('xplaya_entity_new', { type: field.relationTarget, picker: 1 }) }}" title="Crear nuevo"></iframe>
+                                                <iframe class="picker-create-frame w-100 border-0" style="height: 60vh;" data-src="{{ path('xplaya_entity_new', { type: field.relationTarget, picker: 1 }) }}" title="{{ label('Ui.crearNuevo', 'Crear nuevo') }}"></iframe>
                                             </div>
                                         </div>
                                         <div class="modal-footer">
-                                            <button type="button" class="btn btn-outline-primary me-auto picker-create-toggle"><i class="ti ti-plus"></i> Crear nuevo</button>
-                                            <button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button>
+                                            <button type="button" class="btn btn-outline-primary me-auto picker-create-toggle"><i class="ti ti-plus"></i> {{ label('Ui.crearNuevo', 'Crear nuevo') }}</button>
+                                            <button type="button" class="btn" data-bs-dismiss="modal">{{ label('Ui.cancelar', 'Cancelar') }}</button>
                                             {# (corrección tras probarlo Cristian en vivo):
                                                cerrar el modal a mano con la API de Bootstrap
                                                (Modal.getOrCreateInstance().hide(), en app.js) en
@@ -170,7 +170,7 @@
                                                propio de este botón (ver app.js) sigue aplicando
                                                la selección primero, porque corre en el mismo
                                                click antes de que el data-api de Bootstrap actúe. #}
-                                            <button type="button" class="btn btn-primary relation-picker-confirm" data-bs-dismiss="modal" disabled>Seleccionar</button>
+                                            <button type="button" class="btn btn-primary relation-picker-confirm" data-bs-dismiss="modal" disabled>{{ label('Ui.seleccionar', 'Seleccionar') }}</button>
                                         </div>
                                     </div>
                                 </div>

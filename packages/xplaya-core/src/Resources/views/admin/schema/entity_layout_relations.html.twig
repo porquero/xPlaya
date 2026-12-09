@@ -4,14 +4,14 @@
 
 {% block page_title %}
     <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
-    / Layout / Relaciones
+    {{ label('Ui.layoutRelaciones', '/ Layout / Relaciones') }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Guardar</button>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -23,8 +23,7 @@
     {% if relations|length == 0 %}
         <div class="card">
             <div class="card-body text-secondary">
-                {{ label(meta.name) }} no tiene ninguna relación con panel de registros relacionados
-                (solo cuentan las de clave foránea o las many-a-many creadas desde el Entity Manager).
+                {{ label(meta.name) }} {{ label('Ui.noTieneNingunaRelacionConPanel', 'no tiene ninguna relación con panel de registros relacionados (solo cuentan las de clave foránea o las many-a-many creadas desde el Entity Manager).') }}
             </div>
         </div>
     {% else %}
@@ -35,11 +34,11 @@
                     <table class="table table-vcenter card-table mb-0">
                         <thead>
                             <tr>
-                                <th class="w-1">Orden</th>
-                                <th class="w-1">Mostrar</th>
-                                <th>Relación</th>
-                                <th>Botón "Nuevo"</th>
-                                <th>Botón "Seleccionar registros relacionados"</th>
+                                <th class="w-1">{{ label('Ui.orden', 'Orden') }}</th>
+                                <th class="w-1">{{ label('Ui.mostrar', 'Mostrar') }}</th>
+                                <th>{{ label('Ui.relacion', 'Relación') }}</th>
+                                <th>{{ label('Ui.botonNuevo', 'Botón "Nuevo"') }}</th>
+                                <th>{{ label('Ui.botonSeleccionarRegistrosRelacionados', 'Botón "Seleccionar registros relacionados"') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -47,11 +46,11 @@
                                 <tr>
                                     <td class="text-nowrap">
                                         <input type="hidden" name="order[]" value="{{ relation.name }}">
-                                        <button type="button" class="btn btn-sm btn-ghost-secondary relation-move" data-dir="-1" title="Subir" aria-label="Subir"><i class="ti ti-arrow-up"></i></button>
-                                        <button type="button" class="btn btn-sm btn-ghost-secondary relation-move" data-dir="1" title="Bajar" aria-label="Bajar"><i class="ti ti-arrow-down"></i></button>
+                                        <button type="button" class="btn btn-sm btn-ghost-secondary relation-move" data-dir="-1" title="{{ label('Ui.subir', 'Subir') }}" aria-label="{{ label('Ui.subir', 'Subir') }}"><i class="ti ti-arrow-up"></i></button>
+                                        <button type="button" class="btn btn-sm btn-ghost-secondary relation-move" data-dir="1" title="{{ label('Ui.bajar', 'Bajar') }}" aria-label="{{ label('Ui.bajar', 'Bajar') }}"><i class="ti ti-arrow-down"></i></button>
                                     </td>
                                     <td>
-                                        <input type="checkbox" class="form-check-input" name="visible[{{ relation.name }}]" value="1" {% if relation.visible %}checked{% endif %} aria-label="Mostrar el panel">
+                                        <input type="checkbox" class="form-check-input" name="visible[{{ relation.name }}]" value="1" {% if relation.visible %}checked{% endif %} aria-label="{{ label('Ui.mostrarElPanel', 'Mostrar el panel') }}">
                                     </td>
                                     <td>
                                         {{ label(meta.name ~ '.' ~ relation.name, relation.name) }}
@@ -61,22 +60,22 @@
                                     <td>
                                         {% if relation.isForeignKeyHasMany and not relation.isOneToOne %}
                                             <select class="form-select form-select-sm" name="showCreateButton[{{ relation.name }}]">
-                                                <option value="inherit" {% if relation.showCreateButton is null %}selected{% endif %}>Heredar</option>
-                                                <option value="show" {% if relation.showCreateButton is same as(true) %}selected{% endif %}>Mostrar</option>
-                                                <option value="hide" {% if relation.showCreateButton is same as(false) %}selected{% endif %}>Ocultar</option>
+                                                <option value="inherit" {% if relation.showCreateButton is null %}selected{% endif %}>{{ label('Ui.heredar', 'Heredar') }}</option>
+                                                <option value="show" {% if relation.showCreateButton is same as(true) %}selected{% endif %}>{{ label('Ui.mostrar', 'Mostrar') }}</option>
+                                                <option value="hide" {% if relation.showCreateButton is same as(false) %}selected{% endif %}>{{ label('Ui.ocultar', 'Ocultar') }}</option>
                                             </select>
                                         {% else %}
-                                            <span class="text-secondary">No aplica</span>
+                                            <span class="text-secondary">{{ label('Ui.noAplica', 'No aplica') }}</span>
                                         {% endif %}
                                     </td>
                                     <td>
                                         {% if relation.isOneToOne %}
-                                            <span class="text-secondary">No aplica</span>
+                                            <span class="text-secondary">{{ label('Ui.noAplica', 'No aplica') }}</span>
                                         {% else %}
                                             <select class="form-select form-select-sm" name="showAttachButton[{{ relation.name }}]">
-                                                <option value="inherit" {% if relation.showAttachButton is null %}selected{% endif %}>Heredar</option>
-                                                <option value="show" {% if relation.showAttachButton is same as(true) %}selected{% endif %}>Mostrar</option>
-                                                <option value="hide" {% if relation.showAttachButton is same as(false) %}selected{% endif %}>Ocultar</option>
+                                                <option value="inherit" {% if relation.showAttachButton is null %}selected{% endif %}>{{ label('Ui.heredar', 'Heredar') }}</option>
+                                                <option value="show" {% if relation.showAttachButton is same as(true) %}selected{% endif %}>{{ label('Ui.mostrar', 'Mostrar') }}</option>
+                                                <option value="hide" {% if relation.showAttachButton is same as(false) %}selected{% endif %}>{{ label('Ui.ocultar', 'Ocultar') }}</option>
                                             </select>
                                         {% endif %}
                                     </td>

@@ -10,7 +10,7 @@
        - esta pantalla no lo duplica. #}
     <a href="{{ path('xplaya_entity_new', { type: 'Role' }) }}" class="btn btn-primary">
         <i class="ti ti-plus"></i>
-        Nuevo rol
+        {{ label('Ui.nuevoRol', 'Nuevo rol') }}
     </a>
 {% endblock %}
 
@@ -21,8 +21,8 @@
             <table class="table table-vcenter card-table">
                 <thead>
                     <tr>
-                        <th>Rol</th>
-                        <th>Descripción</th>
+                        <th>{{ label('Ui.rol', 'Rol') }}</th>
+                        <th>{{ label('Ui.descripcion', 'Descripción') }}</th>
                         <th></th>
                         <th></th>
                     </tr>
@@ -35,18 +35,18 @@
                             </td>
                             <td>{{ role.description ?: '—' }}</td>
                             <td>
-                                {% if role.grantsFullEntityAccess %}<span class="badge bg-green-lt me-1">acceso completo automático</span>{% endif %}
-                                {% if role.isSynthetic %}<span class="badge bg-secondary-lt">rol de servicio</span>{% endif %}
+                                {% if role.grantsFullEntityAccess %}<span class="badge bg-green-lt me-1">{{ label('Ui.accesoCompletoAutomatico', 'acceso completo automático') }}</span>{% endif %}
+                                {% if role.isSynthetic %}<span class="badge bg-secondary-lt">{{ label('Ui.rolDeServicio', 'rol de servicio') }}</span>{% endif %}
                             </td>
                             <td class="text-end">
-                                <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="btn btn-outline-secondary btn-sm">Administrar permisos</a>
+                                <a href="{{ path('xplaya_admin_permissions_role', { role: role.id }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.administrarPermisos', 'Administrar permisos') }}</a>
                             </td>
                         </tr>
                     {% else %}
                         <tr>
                             <td colspan="4">
                                 <div class="empty">
-                                    <p class="empty-title">Sin roles</p>
+                                    <p class="empty-title">{{ label('Ui.sinRoles', 'Sin roles') }}</p>
                                 </div>
                             </td>
                         </tr>

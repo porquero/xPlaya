@@ -5,7 +5,7 @@
 {% block page_title %}Inicio{% endblock %}
 
 {% block content %}
-    <p class="text-muted mb-4">Bienvenido{% if name %}, {{ name }}{% endif %}.</p>
+    <p class="text-muted mb-4">{{ label('Ui.bienvenido', 'Bienvenido') }}{% if name %}, {{ name }}{% endif %}.</p>
 
     {% if current %}
         <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
@@ -18,13 +18,13 @@
             </ul>
             <form method="get" action="{{ path('xplaya_dashboard') }}" class="d-flex align-items-center gap-2">
                 <input type="hidden" name="tablero" value="{{ current.id }}">
-                <label for="dashboard-period" class="form-label mb-0 text-secondary">Período</label>
+                <label for="dashboard-period" class="form-label mb-0 text-secondary">{{ label('Ui.periodo', 'Período') }}</label>
                 <select id="dashboard-period" name="periodo" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
                     {% for option in periods %}
                         <option value="{{ option.value }}" {% if option == period %}selected{% endif %}>{{ option.label }}</option>
                     {% endfor %}
                 </select>
-                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Aplicar</button></noscript>
+                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">{{ label('Ui.aplicar', 'Aplicar') }}</button></noscript>
             </form>
         </div>
 
@@ -38,7 +38,7 @@
             </div>
         {% else %}
             <div class="empty">
-                <p class="empty-title">Este tablero todavía no tiene paneles</p>
+                <p class="empty-title">{{ label('Ui.esteTableroTodaviaNoTienePaneles', 'Este tablero todavía no tiene paneles') }}</p>
             </div>
         {% endif %}
     {% else %}
@@ -49,8 +49,8 @@
                 <div class="card-body d-flex align-items-center">
                     <span class="bg-blue-lt avatar me-3"><i class="ti ti-building"></i></span>
                     <div>
-                        <div class="font-weight-medium">Cuentas</div>
-                        <div class="text-muted">Ver listado</div>
+                        <div class="font-weight-medium">{{ label('Ui.cuentas', 'Cuentas') }}</div>
+                        <div class="text-muted">{{ label('Ui.verListado', 'Ver listado') }}</div>
                     </div>
                 </div>
             </a>
@@ -60,8 +60,8 @@
                 <div class="card-body d-flex align-items-center">
                     <span class="bg-azure-lt avatar me-3"><i class="ti ti-address-book"></i></span>
                     <div>
-                        <div class="font-weight-medium">Contactos</div>
-                        <div class="text-muted">Ver listado</div>
+                        <div class="font-weight-medium">{{ label('Ui.contactos', 'Contactos') }}</div>
+                        <div class="text-muted">{{ label('Ui.verListado', 'Ver listado') }}</div>
                     </div>
                 </div>
             </a>
@@ -71,8 +71,8 @@
                 <div class="card-body d-flex align-items-center">
                     <span class="bg-green-lt avatar me-3"><i class="ti ti-checkbox"></i></span>
                     <div>
-                        <div class="font-weight-medium">Tareas</div>
-                        <div class="text-muted">Ver listado</div>
+                        <div class="font-weight-medium">{{ label('Ui.tareas', 'Tareas') }}</div>
+                        <div class="text-muted">{{ label('Ui.verListado', 'Ver listado') }}</div>
                     </div>
                 </div>
             </a>

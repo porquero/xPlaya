@@ -3,7 +3,7 @@
 {% block title %}Cambio de tipo · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Cambio de tipo
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> {{ label('Ui.cambioDeTipo', '/ Cambio de tipo') }}
 {% endblock %}
 
 {% block content %}
@@ -12,7 +12,7 @@
             <div class="row mb-3">
                 <div class="col-auto"><span class="text-secondary">Job:</span> <code>{{ job.id }}</code></div>
                 <div class="col-auto">
-                    <span class="text-secondary">Estado:</span>
+                    <span class="text-secondary">{{ label('Ui.estado2', 'Estado:') }}</span>
                     {% if job.status == 'applied' %}
                         <span class="badge bg-green-lt">applied</span>
                     {% elseif job.status == 'failed' %}
@@ -24,7 +24,7 @@
                     {% endif %}
                 </div>
                 <div class="col-auto">
-                    <span class="text-secondary">Filas:</span>
+                    <span class="text-secondary">{{ label('Ui.filas', 'Filas:') }}</span>
                     {{ job.rowsProcessed }}{% if job.rowsTotal is not null %} / {{ job.rowsTotal }}{% endif %}
                 </div>
             </div>
@@ -34,29 +34,26 @@
                     {{ job.errorMessage ?? 'El job falló sin un mensaje de error registrado.' }}
                     <br>
                     <small>
-                        "Failed" es terminal — no se reintenta ni se deshace solo. El campo
-                        nuevo queda ahí, sin usarse; para recuperarte, arranca un cambio de tipo nuevo
-                        desde <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">la entidad</a>.
+                        {{ label('Ui.failedEsTerminalNoSeReintenta', '"Failed" es terminal — no se reintenta ni se deshace solo. El campo nuevo queda ahí, sin usarse; para recuperarte, arranca un cambio de tipo nuevo desde') }} <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">{{ label('Ui.laEntidad', 'la entidad') }}</a>.
                     </small>
                 </div>
             {% elseif job.status != 'applied' %}
                 <div class="alert alert-info" role="alert">
-                    El backfill sigue en curso — recarga esta página para ver el avance.
+                    {{ label('Ui.elBackfillSigueEnCursoRecarga', 'El backfill sigue en curso — recarga esta página para ver el avance.') }}
                 </div>
             {% else %}
                 <div class="alert alert-success" role="alert">
-                    Backfill terminado. El campo viejo todavía sigue activo — confirma para retirarlo
-                    (la contracción nunca es automática).
+                    {{ label('Ui.backfillTerminadoElCampoViejoTodavia', 'Backfill terminado. El campo viejo todavía sigue activo — confirma para retirarlo (la contracción nunca es automática).') }}
                 </div>
                 <form method="post" action="{{ path('xplaya_admin_schema_type_change_contract', { entity: entity, job: job.id }) }}" onsubmit="return confirm('¿Retirar el campo viejo? Su columna y sus datos NO se borran (queda deprecated).');">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_type_change_contract') }}">
-                    <button type="submit" class="btn btn-primary">Confirmar y retirar campo viejo</button>
+                    <button type="submit" class="btn btn-primary">{{ label('Ui.confirmarYRetirarCampoViejo', 'Confirmar y retirar campo viejo') }}</button>
                 </form>
             {% endif %}
         </div>
     </div>
 
     <div class="mt-3">
-        <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">← Volver a {{ label(entity) }}</a>
+        <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">{{ label('Ui.volverA', '← Volver a') }} {{ label(entity) }}</a>
     </div>
 {% endblock %}

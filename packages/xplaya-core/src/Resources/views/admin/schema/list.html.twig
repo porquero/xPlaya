@@ -2,14 +2,14 @@
 
 {% import _self as schema_list %}
 
-{% block title %}Administración · Esquema — xPlaya{% endblock %}
+{% block title %}{{ label('Ui.schema.administration', 'Administración') }} · {{ label('Ui.schema.schema', 'Esquema') }} — xPlaya{% endblock %}
 
-{% block page_title %}Esquema{% endblock %}
+{% block page_title %}{{ label('Ui.schema.schema', 'Esquema') }}{% endblock %}
 
 {% block page_actions %}
     <a href="{{ path('xplaya_admin_schema_entity_new') }}" class="btn btn-primary">
         <i class="ti ti-plus"></i>
-        Nueva entidad
+        {{ label('Ui.schema.newEntity', 'Nueva entidad') }}
     </a>
 {% endblock %}
 
@@ -22,10 +22,10 @@
         <table class="table table-vcenter card-table">
             <thead>
                 <tr>
-                    <th>Entidad</th>
-                    <th>Tabla</th>
-                    <th>Alcance</th>
-                    <th>Campos</th>
+                    <th>{{ label('Ui.schema.entity', 'Entidad') }}</th>
+                    <th>{{ label('Ui.schema.table', 'Tabla') }}</th>
+                    <th>{{ label('Ui.schema.scope', 'Alcance') }}</th>
+                    <th>{{ label('Ui.schema.fields', 'Campos') }}</th>
                     <th class="w-1"></th>
                 </tr>
             </thead>
@@ -52,9 +52,9 @@
                             {#- No todas las entidades estan visibles en el menu, asi que
                                este es el unico lugar donde un administrador que escanea el listado
                                completo puede saltar directo a los registros sin pasar por el detalle. #}
-                            <a href="{{ path('xplaya_entity_list', { type: name }) }}" class="btn btn-sm btn-outline-secondary" title="Ver registros">
+                            <a href="{{ path('xplaya_entity_list', { type: name }) }}" class="btn btn-sm btn-outline-secondary" title="{{ label('Ui.schema.viewRecords', 'Ver registros') }}">
                                 <i class="ti ti-table"></i>
-                                Ver registros
+                                {{ label('Ui.schema.viewRecords', 'Ver registros') }}
                             </a>
                         </td>
                     </tr>
@@ -62,7 +62,7 @@
                     <tr>
                         <td colspan="5">
                             <div class="empty">
-                                <p class="empty-title">Sin entidades</p>
+                                <p class="empty-title">{{ label('Ui.schema.noEntities', 'Sin entidades') }}</p>
                             </div>
                         </td>
                     </tr>
@@ -73,7 +73,7 @@
 {% endmacro %}
 
 {% block toolbar_search %}
-    {% include '@XplayaCore/_table_filter.html.twig' with { target: '#schema-tab-user table, #schema-tab-system table', placeholder: 'Filtrar entidades…' } only %}
+    {% include '@XplayaCore/_table_filter.html.twig' with { target: '#schema-tab-user table, #schema-tab-system table', placeholder: label('Ui.schema.filterEntities', 'Filtrar entidades…') } only %}
 {% endblock %}
 
 {% block content %}
@@ -90,13 +90,13 @@
             <ul class="nav nav-tabs card-header-tabs" data-bs-toggle="tabs">
                 <li class="nav-item">
                     <a href="#schema-tab-user" class="nav-link active" data-bs-toggle="tab">
-                        Usuario
+                        {{ label('Ui.schema.tabUser', 'Usuario') }}
                         <span class="badge bg-blue-lt ms-1">{{ userEntities|length }}</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#schema-tab-system" class="nav-link" data-bs-toggle="tab">
-                        Sistema
+                        {{ label('Ui.schema.tabSystem', 'Sistema') }}
                         <span class="badge bg-secondary-lt ms-1">{{ systemEntities|length }}</span>
                     </a>
                 </li>

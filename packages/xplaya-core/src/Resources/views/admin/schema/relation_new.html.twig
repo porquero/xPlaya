@@ -3,14 +3,14 @@
 {% block title %}Nueva relación · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Nueva relación
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> {{ label('Ui.nuevaRelacion', '/ Nueva relación') }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Crear relación</button>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.crearRelacion', 'Crear relación') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -20,7 +20,7 @@
 
     {% if otherEntities is empty %}
         <div class="alert alert-warning" role="alert">
-            No hay otra entidad con la que relacionar <strong>{{ label(entity) }}</strong> todavía.
+            {{ label('Ui.noHayOtraEntidadConLa', 'No hay otra entidad con la que relacionar') }} <strong>{{ label(entity) }}</strong> {{ label('Ui.todavia', 'todavía.') }}
         </div>
     {% else %}
         <div class="card">
@@ -32,12 +32,12 @@
                        nada más se mueve, es puramente informativo. #}
                     <div class="row g-2 align-items-center text-center mb-4 relation-diagram">
                         <div class="col-12 col-md-5">
-                            <div class="label mb-1">Esta entidad</div>
+                            <div class="label mb-1">{{ label('Ui.estaEntidad', 'Esta entidad') }}</div>
                             <div class="border rounded-3 p-3 fw-bold fs-4">{{ label(entity) }}</div>
                         </div>
 
                         <div class="col-12 col-md-2">
-                            <div class="label mb-1">Tipo de relación</div>
+                            <div class="label mb-1">{{ label('Ui.tipoDeRelacion', 'Tipo de relación') }}</div>
                             <div class="d-flex align-items-center justify-content-center gap-1 mb-1">
                                 <i class="ti ti-chevron-right text-muted"></i>
                                 <i class="ti ti-help-circle fs-2" id="relation-type-icon"></i>
@@ -45,16 +45,16 @@
                             </div>
                             <select id="relation-direction" name="direction" class="form-select" required>
                                 <option value="">—</option>
-                                <option value="manyToOne" {% if values.direction == 'manyToOne' %}selected{% endif %}>Muchos a uno</option>
-                                <option value="oneToMany" {% if values.direction == 'oneToMany' %}selected{% endif %}>Uno a muchos</option>
-                                <option value="manyToMany" {% if values.direction == 'manyToMany' %}selected{% endif %}>Muchos a muchos</option>
-                                <option value="oneToOneAsMany" {% if values.direction == 'oneToOneAsMany' %}selected{% endif %}>Uno a uno (esta entidad tiene la clave)</option>
-                                <option value="oneToOneAsOne" {% if values.direction == 'oneToOneAsOne' %}selected{% endif %}>Uno a uno (la otra entidad tiene la clave)</option>
+                                <option value="manyToOne" {% if values.direction == 'manyToOne' %}selected{% endif %}>{{ label('Ui.muchosAUno', 'Muchos a uno') }}</option>
+                                <option value="oneToMany" {% if values.direction == 'oneToMany' %}selected{% endif %}>{{ label('Ui.unoAMuchos', 'Uno a muchos') }}</option>
+                                <option value="manyToMany" {% if values.direction == 'manyToMany' %}selected{% endif %}>{{ label('Ui.muchosAMuchos', 'Muchos a muchos') }}</option>
+                                <option value="oneToOneAsMany" {% if values.direction == 'oneToOneAsMany' %}selected{% endif %}>{{ label('Ui.unoAUnoEstaEntidadTiene', 'Uno a uno (esta entidad tiene la clave)') }}</option>
+                                <option value="oneToOneAsOne" {% if values.direction == 'oneToOneAsOne' %}selected{% endif %}>{{ label('Ui.unoAUnoLaOtraEntidad', 'Uno a uno (la otra entidad tiene la clave)') }}</option>
                             </select>
                         </div>
 
                         <div class="col-12 col-md-5">
-                            <div class="label mb-1">Entidad relacionada</div>
+                            <div class="label mb-1">{{ label('Ui.entidadRelacionada', 'Entidad relacionada') }}</div>
                             <select id="relation-otherEntity" name="otherEntity" class="form-select border rounded-3 fw-bold fs-4 text-center" required>
                                 <option value="">—</option>
                                 {% for name in otherEntities %}
@@ -72,21 +72,21 @@
                        confusión (corrección tras el caso Hijo/Padre). #}
                     <div class="mb-3">
                         <label for="relation-belongsToName" class="form-label">
-                            <span id="relation-belongsToName-prefix">Nombre del campo en</span> <strong id="relation-belongsToName-owner">—</strong><span id="relation-belongsToName-suffix">, apunta a <strong id="relation-belongsToName-target">—</strong></span>
+                            <span id="relation-belongsToName-prefix">{{ label('Ui.nombreDelCampoEn', 'Nombre del campo en') }}</span> <strong id="relation-belongsToName-owner">—</strong><span id="relation-belongsToName-suffix">{{ label('Ui.apuntaA', ', apunta a') }} <strong id="relation-belongsToName-target">—</strong></span>
                         </label>
-                        <input type="text" id="relation-belongsToName" name="belongsToName" class="form-control" value="{{ values.belongsToName }}" placeholder="p. ej. padre" required>
+                        <input type="text" id="relation-belongsToName" name="belongsToName" class="form-control" value="{{ values.belongsToName }}" placeholder="{{ label('Ui.pEjPadre', 'p. ej. padre') }}" required>
                     </div>
 
                     <div class="mb-3">
                         <label for="relation-hasManyName" class="form-label">
-                            <span id="relation-hasManyName-prefix">Nombre de la colección en</span> <strong id="relation-hasManyName-owner">—</strong><span id="relation-hasManyName-suffix"><span id="relation-hasManyName-suffix-pre">, agrupa los</span> <strong id="relation-hasManyName-target">—</strong><span id="relation-hasManyName-suffix-post"> relacionados</span></span>
+                            <span id="relation-hasManyName-prefix">{{ label('Ui.nombreDeLaColeccionEn', 'Nombre de la colección en') }}</span> <strong id="relation-hasManyName-owner">—</strong><span id="relation-hasManyName-suffix"><span id="relation-hasManyName-suffix-pre">{{ label('Ui.agrupaLos', ', agrupa los') }}</span> <strong id="relation-hasManyName-target">—</strong><span id="relation-hasManyName-suffix-post"> {{ label('Ui.relacionados', 'relacionados') }}</span></span>
                         </label>
-                        <input type="text" id="relation-hasManyName" name="hasManyName" class="form-control" value="{{ values.hasManyName }}" placeholder="p. ej. hijos" required>
+                        <input type="text" id="relation-hasManyName" name="hasManyName" class="form-control" value="{{ values.hasManyName }}" placeholder="{{ label('Ui.pEjHijos', 'p. ej. hijos') }}" required>
                     </div>
 
                     <div class="mb-3" id="relation-fkColumn-group">
-                        <label for="relation-fkColumn" class="form-label">Columna física (clave foránea)</label>
-                        <input type="text" id="relation-fkColumn" name="fkColumn" class="form-control" value="{{ values.fkColumn }}" placeholder="p. ej. padre_id">
+                        <label for="relation-fkColumn" class="form-label">{{ label('Ui.columnaFisicaClaveForanea', 'Columna física (clave foránea)') }}</label>
+                        <input type="text" id="relation-fkColumn" name="fkColumn" class="form-control" value="{{ values.fkColumn }}" placeholder="{{ label('Ui.pEjPadreId', 'p. ej. padre_id') }}">
                     </div>
 
                     {# Solo para "Muchos a muchos" (B004): el nombre de la tabla
@@ -94,12 +94,12 @@
                        sus dos columnas nunca se piden acá, se derivan solas
                        (Access\Meta\JunctionNaming) del nombre de cada entidad. #}
                     <div class="mb-3 d-none" id="relation-viaTable-group">
-                        <label for="relation-viaTable" class="form-label">Nombre de la tabla puente (nueva)</label>
-                        <input type="text" id="relation-viaTable" name="viaTable" class="form-control" value="{{ values.viaTable }}" placeholder="p. ej. account_tag">
+                        <label for="relation-viaTable" class="form-label">{{ label('Ui.nombreDeLaTablaPuenteNueva', 'Nombre de la tabla puente (nueva)') }}</label>
+                        <input type="text" id="relation-viaTable" name="viaTable" class="form-control" value="{{ values.viaTable }}" placeholder="{{ label('Ui.pEjAccountTag', 'p. ej. account_tag') }}">
                     </div>
 
                     <div class="alert alert-info" id="relation-preview" role="status">
-                        Completa el formulario para ver un resumen de la relación.
+                        {{ label('Ui.completaElFormularioParaVerUn', 'Completa el formulario para ver un resumen de la relación.') }}
                     </div>
 
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_add_relation') }}">

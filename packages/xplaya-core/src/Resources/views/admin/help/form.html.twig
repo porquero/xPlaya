@@ -9,7 +9,7 @@
 {% block page_actions_left %}
     <a href="{{ path('xplaya_admin_help') }}" class="btn btn-outline-secondary">
         <i class="ti ti-arrow-left"></i>
-        Volver
+        {{ label('Ui.volver', 'Volver') }}
     </a>
 {% endblock %}
 
@@ -17,16 +17,16 @@
     {% if entry %}
         <a href="{{ path('xplaya_admin_help_export', { id: entry.id }) }}" class="btn btn-outline-secondary">
             <i class="ti ti-download"></i>
-            Exportar
+            {{ label('Ui.exportar', 'Exportar') }}
         </a>
     {% endif %}
-    <button type="submit" form="help-form" class="btn btn-primary">Guardar</button>
+    <button type="submit" form="help-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 
 {% block content %}
     {% if issues %}
         <div class="alert alert-danger" role="alert">
-            <strong>La ayuda no se guardó:</strong>
+            <strong>{{ label('Ui.laAyudaNoSeGuardo', 'La ayuda no se guardó:') }}</strong>
             <ul class="mb-0">
                 {% for issue in issues %}
                     <li>{{ issue }}</li>
@@ -41,7 +41,7 @@
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_help_form') }}">
                 <div class="card">
                     <div class="card-body">
-                        <label for="help-yaml" class="form-label">Contenido (YAML)</label>
+                        <label for="help-yaml" class="form-label">{{ label('Ui.contenidoYaml', 'Contenido (YAML)') }}</label>
                         <textarea id="help-yaml" name="yaml" class="form-control font-monospace" rows="24" spellcheck="false" style="tab-size: 2;">{{ yaml }}</textarea>
                     </div>
                 </div>
@@ -49,21 +49,21 @@
         </div>
         <div class="col-lg-4">
             <div class="card">
-                <div class="card-header"><h3 class="card-title">Campos</h3></div>
+                <div class="card-header"><h3 class="card-title">{{ label('Ui.campos', 'Campos') }}</h3></div>
                 <div class="card-body">
                     <dl class="mb-0">
                         <dt><code>key</code></dt>
-                        <dd>Identidad de la ayuda: minúsculas, números y guiones. No se puede cambiar.</dd>
+                        <dd>{{ label('Ui.identidadDeLaAyudaMinusculasNumeros', 'Identidad de la ayuda: minúsculas, números y guiones. No se puede cambiar.') }}</dd>
                         <dt><code>title</code>, <code>summary</code></dt>
-                        <dd>Título y una línea que dice para qué sirve.</dd>
+                        <dd>{{ label('Ui.tituloYUnaLineaQueDice', 'Título y una línea que dice para qué sirve.') }}</dd>
                         <dt><code>roles</code></dt>
-                        <dd>Ids de rol que la ven, por ejemplo <code>[role-admin]</code>. Vacío = todos.</dd>
+                        <dd>{{ label('Ui.idsDeRolQueLaVen', 'Ids de rol que la ven, por ejemplo') }} <code>[role-admin]</code>{{ label('Ui.vacioTodos', '. Vacío = todos.') }}</dd>
                         <dt><code>contexts</code></dt>
-                        <dd>Pantallas extra donde se ofrece, como <code>Dashboard.home</code>. Los contextos de los pasos se suman solos.</dd>
+                        <dd>{{ label('Ui.pantallasExtraDondeSeOfreceComo', 'Pantallas extra donde se ofrece, como') }} <code>Dashboard.home</code>{{ label('Ui.losContextosDeLosPasosSe', '. Los contextos de los pasos se suman solos.') }}</dd>
                         <dt><code>steps</code></dt>
-                        <dd>Lista de pasos con <code>text</code> y, si quieres, <code>context</code> (<code>Entidad.list</code>, <code>.edit</code>, <code>.detail</code> o <code>.*</code>). En el texto: <code>**negrita**</code>, <code>*cursiva*</code> y <code>`código`</code>.</dd>
+                        <dd>{{ label('Ui.listaDePasosCon', 'Lista de pasos con') }} <code>text</code> {{ label('Ui.ySiQuieres', 'y, si quieres,') }} <code>context</code> (<code>Entidad.list</code>, <code>.edit</code>, <code>.detail</code> o <code>.*</code>{{ label('Ui.enElTexto', '). En el texto:') }} <code>{{ label('Ui.negrita', '**negrita**') }}</code>, <code>{{ label('Ui.cursiva', '*cursiva*') }}</code> y <code>{{ label('Ui.codigo', '`código`') }}</code>.</dd>
                         <dt><code>next</code></dt>
-                        <dd>Clave de la ayuda que sigue.</dd>
+                        <dd>{{ label('Ui.claveDeLaAyudaQueSigue', 'Clave de la ayuda que sigue.') }}</dd>
                     </dl>
                 </div>
             </div>

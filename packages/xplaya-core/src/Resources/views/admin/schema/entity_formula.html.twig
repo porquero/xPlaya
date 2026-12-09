@@ -3,14 +3,14 @@
 {% block title %}Fórmulas · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Fórmulas
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> {{ label('Ui.formulas', '/ Fórmulas') }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Guardar fórmulas</button>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.guardarFormulas', 'Guardar fórmulas') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -23,7 +23,7 @@
 
             <form method="post" action="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}" id="admin-form">
                 <div class="mb-3">
-                    <label for="formula" class="form-label">Fórmula (al crear o guardar)</label>
+                    <label for="formula" class="form-label">{{ label('Ui.formulaAlCrearOGuardar', 'Fórmula (al crear o guardar)') }}</label>
                     <div class="formula-editor">
                         <pre id="formula-gutter" class="formula-gutter" aria-hidden="true"></pre>
                         <div class="formula-code">

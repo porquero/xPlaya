@@ -3,9 +3,8 @@
 {% block title %}Opciones de {{ label(meta.name) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_list') }}" class="text-secondary">Esquema</a> /
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a> /
-    Opciones
+    <a href="{{ path('xplaya_admin_schema_list') }}" class="text-secondary">{{ label('Ui.esquema', 'Esquema') }}</a> /
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a> {{ label('Ui.opciones', '/ Opciones') }}
 {% endblock %}
 
 {% macro option(name, title, checked) %}
@@ -26,7 +25,7 @@
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_options') }}">
 
         <div class="card mb-3">
-            <div class="card-header"><h3 class="card-title">Alcance</h3></div>
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.alcance', 'Alcance') }}</h3></div>
             <div class="card-body">
                 {{ _self.option('ownScope', 'Usuario asignado', ownScope) }}
                 {{ _self.option('teamScope', 'Equipos', teamScope) }}
@@ -34,7 +33,7 @@
         </div>
 
         <div class="card mb-3">
-            <div class="card-header"><h3 class="card-title">Comportamiento</h3></div>
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.comportamiento', 'Comportamiento') }}</h3></div>
             <div class="card-body">
                 {{ _self.option('isCustomizable', 'Personalización habilitada', isCustomizable) }}
                 {{ _self.option('editableByDefault', 'Editable por defecto', editableByDefault) }}
@@ -43,8 +42,8 @@
         </div>
 
         <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">Guardar</button>
-            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-link">Cancelar</a>
+            <button type="submit" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-link">{{ label('Ui.cancelar', 'Cancelar') }}</a>
         </div>
     </form>
 {% endblock %}

@@ -78,28 +78,28 @@
                                 {% if help_panel() %}
                                     <button type="button" class="btn btn-outline-primary" id="xplaya-help-toggle" aria-expanded="false" aria-controls="xplaya-help-panel">
                                         <i class="ti ti-help-circle" aria-hidden="true"></i>
-                                        Ayuda
+                                        {{ label('Ui.ayuda', 'Ayuda') }}
                                     </button>
                                 {% endif %}
                                 {% if app.user is not null and app.user.xplayaUserId is defined %}
-                                    <a href="{{ path('xplaya_entity_detail', { type: 'User', id: app.user.xplayaUserId }) }}" class="btn btn-ghost-secondary" title="Mi usuario">
+                                    <a href="{{ path('xplaya_entity_detail', { type: 'User', id: app.user.xplayaUserId }) }}" class="btn btn-ghost-secondary" title="{{ label('Ui.miUsuario', 'Mi usuario') }}">
                                         <i class="ti ti-user"></i>
                                         {{ app.user.name }}
                                     </a>
                                 {% endif %}
                                 <div class="dropdown d-inline-block">
-                                    <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Menú de sesión">
+                                    <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="{{ label('Ui.menuDeSesion', 'Menú de sesión') }}">
                                         <i class="ti ti-settings"></i>
                                     </button>
                                     <div class="dropdown-menu dropdown-menu-end">
-                                        <button type="button" class="dropdown-item" id="theme-toggle" aria-label="Cambiar entre tema claro y oscuro">
+                                        <button type="button" class="dropdown-item" id="theme-toggle" aria-label="{{ label('Ui.cambiarEntreTemaClaroYOscuro', 'Cambiar entre tema claro y oscuro') }}">
                                             <i class="ti ti-moon theme-icon-to-dark me-2"></i>
                                             <i class="ti ti-sun theme-icon-to-light me-2"></i>
-                                            Cambiar tema
+                                            {{ label('Ui.cambiarTema', 'Cambiar tema') }}
                                         </button>
                                         {% if available_locales()|length > 1 %}
                                             <div class="dropdown-divider"></div>
-                                            <h6 class="dropdown-header"><i class="ti ti-language me-1"></i>Idioma</h6>
+                                            <h6 class="dropdown-header"><i class="ti ti-language me-1"></i>{{ label('Ui.idioma', 'Idioma') }}</h6>
                                             {% for locale in available_locales() %}
                                                 <a class="dropdown-item {% if locale == current_locale() %}active{% endif %}" href="{{ path('xplaya_locale_switch', { locale: locale }) }}">{{ locale }}</a>
                                             {% endfor %}
@@ -107,7 +107,7 @@
                                         <div class="dropdown-divider"></div>
                                         <a class="dropdown-item" href="{{ path('xplaya_logout') }}">
                                             <i class="ti ti-logout me-2"></i>
-                                            Cerrar sesión
+                                            {{ label('Ui.cerrarSesion', 'Cerrar sesión') }}
                                         </a>
                                     </div>
                                 </div>

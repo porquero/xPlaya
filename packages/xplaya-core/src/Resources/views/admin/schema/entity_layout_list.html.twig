@@ -4,14 +4,14 @@
 
 {% block page_title %}
     <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
-    / Layout / Lista
+    {{ label('Ui.layoutLista', '/ Layout / Lista') }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="list-columns-form" class="btn btn-primary">Guardar</button>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="list-columns-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -27,22 +27,22 @@
         <div class="row row-cards">
             <div class="col-md-6">
                 <div class="card mb-3">
-                    <div class="card-header"><h3 class="card-title">Columnas de la lista</h3></div>
+                    <div class="card-header"><h3 class="card-title">{{ label('Ui.columnasDeLaLista', 'Columnas de la lista') }}</h3></div>
                     <ul class="list-group list-group-flush" id="shown-list">
                         {% for name in shown %}
                             <li class="list-group-item d-flex align-items-center justify-content-between" data-field="{{ name }}">
                                 <div class="d-flex align-items-center gap-2">
                                     <span>{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
-                                    <input type="text" class="form-control form-control-sm width-input" style="width: 6rem;" name="widths[{{ name }}]" value="{{ widths[name] ?? '' }}" placeholder="auto" title="Ancho de columna: ej. 120px o 20%">
+                                    <input type="text" class="form-control form-control-sm width-input" style="width: 6rem;" name="widths[{{ name }}]" value="{{ widths[name] ?? '' }}" placeholder="auto" title="{{ label('Ui.anchoDeColumnaEj120pxO', 'Ancho de columna: ej. 120px o 20%') }}">
                                 </div>
                                 <span class="btn-list">
-                                    <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="Subir"><i class="ti ti-arrow-up"></i></button>
-                                    <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-down" title="Bajar"><i class="ti ti-arrow-down"></i></button>
-                                    <button type="button" class="btn btn-icon btn-sm btn-outline-danger remove-field" title="Quitar"><i class="ti ti-x"></i></button>
+                                    <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="{{ label('Ui.subir', 'Subir') }}"><i class="ti ti-arrow-up"></i></button>
+                                    <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-down" title="{{ label('Ui.bajar', 'Bajar') }}"><i class="ti ti-arrow-down"></i></button>
+                                    <button type="button" class="btn btn-icon btn-sm btn-outline-danger remove-field" title="{{ label('Ui.quitar', 'Quitar') }}"><i class="ti ti-x"></i></button>
                                 </span>
                             </li>
                         {% else %}
-                            <li class="list-group-item text-secondary" id="shown-empty">Sin columnas elegidas - la lista queda vacía hasta que agregues alguna de la derecha.</li>
+                            <li class="list-group-item text-secondary" id="shown-empty">{{ label('Ui.sinColumnasElegidasLaListaQueda', 'Sin columnas elegidas - la lista queda vacía hasta que agregues alguna de la derecha.') }}</li>
                         {% endfor %}
                     </ul>
                 </div>
@@ -50,15 +50,15 @@
 
             <div class="col-md-6">
                 <div class="card mb-3">
-                    <div class="card-header"><h3 class="card-title">Campos disponibles</h3></div>
+                    <div class="card-header"><h3 class="card-title">{{ label('Ui.camposDisponibles', 'Campos disponibles') }}</h3></div>
                     <ul class="list-group list-group-flush" id="available-list">
                         {% for name in available %}
                             <li class="list-group-item d-flex align-items-center justify-content-between" data-field="{{ name }}">
                                 <span>{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
-                                <button type="button" class="btn btn-icon btn-sm btn-outline-primary add-field" title="Agregar"><i class="ti ti-plus"></i></button>
+                                <button type="button" class="btn btn-icon btn-sm btn-outline-primary add-field" title="{{ label('Ui.agregar', 'Agregar') }}"><i class="ti ti-plus"></i></button>
                             </li>
                         {% else %}
-                            <li class="list-group-item text-secondary" id="available-empty">No quedan campos disponibles - ya están todos en la lista.</li>
+                            <li class="list-group-item text-secondary" id="available-empty">{{ label('Ui.noQuedanCamposDisponiblesYaEstan', 'No quedan campos disponibles - ya están todos en la lista.') }}</li>
                         {% endfor %}
                     </ul>
                 </div>
@@ -69,7 +69,7 @@
 
     <form method="post" action="{{ path('xplaya_admin_schema_entity_layout_list', { entity: meta.name }) }}" class="mt-2" onsubmit="return confirm('¿Volver al conjunto de columnas por defecto?');">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_layout_list') }}">
-        <button type="submit" class="btn btn-outline-secondary btn-sm">Restablecer al valor por defecto</button>
+        <button type="submit" class="btn btn-outline-secondary btn-sm">{{ label('Ui.restablecerAlValorPorDefecto', 'Restablecer al valor por defecto') }}</button>
     </form>
 
     {# Sin librería de drag&drop (ni Sortable ni GridStack) - a diferencia

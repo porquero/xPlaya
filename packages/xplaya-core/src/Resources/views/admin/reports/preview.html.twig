@@ -6,13 +6,12 @@
 
 {% block content %}
     <p class="text-secondary">
-        Así ve este informe una persona con tus mismos permisos, sobre los datos de {{ label(entityName) }}.
-        No se guardó nada. Cierra esta pestaña para volver al formulario.
+        {{ label('Ui.asiVeEsteInformeUnaPersona', 'Así ve este informe una persona con tus mismos permisos, sobre los datos de') }} {{ label(entityName) }}{{ label('Ui.noSeGuardoNadaCierraEsta', '. No se guardó nada. Cierra esta pestaña para volver al formulario.') }}
     </p>
 
     {% if issues %}
         <div class="alert alert-danger" role="alert">
-            <strong>El informe todavía no puede ejecutarse:</strong>
+            <strong>{{ label('Ui.elInformeTodaviaNoPuedeEjecutarse', 'El informe todavía no puede ejecutarse:') }}</strong>
             <ul class="mb-0">
                 {% for issue in issues %}
                     <li>{{ issue }}</li>
@@ -26,7 +25,7 @@
             {% include '@XplayaCore/dashboard/_report_widget.html.twig' with { name: panel.name, result: panel.result } only %}
         </div>
         <details>
-            <summary class="mb-2">Ver las cifras</summary>
+            <summary class="mb-2">{{ label('Ui.verLasCifras', 'Ver las cifras') }}</summary>
             {% include '@XplayaCore/dashboard/_report_table.html.twig' with { panel: panel } only %}
         </details>
     {% endif %}

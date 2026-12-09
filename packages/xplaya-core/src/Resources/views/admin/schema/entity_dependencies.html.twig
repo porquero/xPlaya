@@ -4,14 +4,14 @@
 
 {% block page_title %}
     <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
-    / Dependencias
+    {{ label('Ui.dependencias', '/ Dependencias') }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Guardar</button>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -31,13 +31,13 @@
                     {% include '@XplayaCore/admin/schema/_dependency_row.html.twig' with { index: loop.index0, rule: rule, targets: targets, relationTargets: relationTargets, candidates: candidates } only %}
                 {% endfor %}
                 <p class="text-secondary mb-0 {% if rules|length > 0 %}d-none{% endif %}" id="dependency-empty">
-                    Esta entidad todavía no tiene dependencias. Usa "Agregar regla" para crear la primera.
+                    {{ label('Ui.estaEntidadTodaviaNoTieneDependencias', 'Esta entidad todavía no tiene dependencias. Usa "Agregar regla" para crear la primera.') }}
                 </p>
             </div>
             <div class="card-footer">
                 <button type="button" class="btn btn-outline-primary" id="dependency-add">
                     <i class="ti ti-plus"></i>
-                    Agregar regla
+                    {{ label('Ui.agregarRegla', 'Agregar regla') }}
                 </button>
             </div>
         </div>

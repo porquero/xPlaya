@@ -1,9 +1,9 @@
 {% extends '@XplayaCore/_app_layout.html.twig' %}
 
-{% block title %}{{ label(meta.name) }} · Esquema — xPlaya{% endblock %}
+{% block title %}{{ label(meta.name) }} · {{ label('Ui.schema.schema', 'Esquema') }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_list') }}" class="text-secondary">Esquema</a> / {{ label(meta.name) }}
+    <a href="{{ path('xplaya_admin_schema_list') }}" class="text-secondary">{{ label('Ui.schema.schema', 'Esquema') }}</a> / {{ label(meta.name) }}
     <code class="text-secondary fs-6">{{ meta.name }}</code>
 {% endblock %}
 
@@ -15,12 +15,12 @@
        la accion mas frecuente al entrar a esta pagina: "quiero ver los datos". #}
     <a href="{{ path('xplaya_entity_list', { type: meta.name }) }}" class="btn btn-outline-secondary">
         <i class="ti ti-table"></i>
-        Ver registros
+        {{ label('Ui.schema.viewRecords', 'Ver registros') }}
     </a>
     <a href="{{ path('xplaya_admin_schema_entity_formula', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-function"></i>
-        Fórmulas
-        {% if meta.formula %}<span class="badge bg-blue-lt ms-1">configurada</span>{% endif %}
+        {{ label('Ui.schema.formulas', 'Fórmulas') }}
+        {% if meta.formula %}<span class="badge bg-blue-lt ms-1">{{ label('Ui.schema.configured', 'configurada') }}</span>{% endif %}
     </a>
     {# B041, pedido de Cristian: "cambia el comportamiento del boton
        layout por un menu que despliega las opciones" - antes esto era un
@@ -39,32 +39,32 @@
             <li>
                 <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_detail', { entity: meta.name }) }}">
                     <i class="ti ti-layout-grid me-1"></i>
-                    Detalle
+                    {{ label('Ui.schema.layoutDetail', 'Detalle') }}
                 </a>
             </li>
             <li>
                 <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_list', { entity: meta.name }) }}">
                     <i class="ti ti-columns me-1"></i>
-                    Lista
+                    {{ label('Ui.schema.layoutList', 'Lista') }}
                 </a>
             </li>
             <li>
                 <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_search', { entity: meta.name }) }}">
                     <i class="ti ti-search me-1"></i>
-                    Búsqueda
+                    {{ label('Ui.schema.layoutSearch', 'Búsqueda') }}
                 </a>
             </li>
             <li><hr class="dropdown-divider"></li>
             <li>
                 <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_small_list', { entity: meta.name }) }}">
                     <i class="ti ti-table-row me-1"></i>
-                    Lista compacta (vista Padre)
+                    {{ label('Ui.schema.layoutSmallList', 'Lista compacta (vista Padre)') }}
                 </a>
             </li>
             <li>
                 <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_small_detail', { entity: meta.name }) }}">
                     <i class="ti ti-square-rounded-plus me-1"></i>
-                    Detalle compacto (modal crear/editar)
+                    {{ label('Ui.schema.layoutSmallDetail', 'Detalle compacto (modal crear/editar)') }}
                 </a>
             </li>
             <li><hr class="dropdown-divider"></li>
@@ -76,44 +76,44 @@
                    panel de sus hijos. #}
                 <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_layout_relations', { entity: meta.name }) }}">
                     <i class="ti ti-toggle-right me-1"></i>
-                    Relaciones (vista Padre)
+                    {{ label('Ui.schema.layoutRelations', 'Relaciones (vista Padre)') }}
                 </a>
             </li>
         </ul>
     </div>
     <a href="{{ path('xplaya_admin_schema_entity_dependencies', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-eye-check"></i>
-        Dependencias
+        {{ label('Ui.schema.dependencies', 'Dependencias') }}
         {% if meta.fieldDependencies|length > 0 %}<span class="badge bg-blue-lt ms-1">{{ meta.fieldDependencies|length }}</span>{% endif %}
     </a>
     <a href="{{ path('xplaya_admin_schema_relation_new', { entity: meta.name }) }}" class="btn btn-outline-primary">
         <i class="ti ti-arrows-right-left"></i>
-        Nueva relación
+        {{ label('Ui.schema.newRelation', 'Nueva relación') }}
     </a>
     {% if managed %}
         <a href="{{ path('xplaya_admin_schema_field_new', { entity: meta.name }) }}" class="btn btn-primary">
             <i class="ti ti-plus"></i>
-            Agregar campo
+            {{ label('Ui.schema.addField', 'Agregar campo') }}
         </a>
     {% else %}
-        <button type="button" class="btn btn-primary" disabled title="Habilita la personalización primero">
+        <button type="button" class="btn btn-primary" disabled title="{{ label('Ui.schema.enableFirst', 'Habilita la personalización primero') }}">
             <i class="ti ti-plus"></i>
-            Agregar campo
+            {{ label('Ui.schema.addField', 'Agregar campo') }}
         </button>
     {% endif %}
     <a href="{{ path('xplaya_admin_schema_entity_options', { entity: meta.name }) }}" class="btn btn-outline-secondary">
         <i class="ti ti-adjustments"></i>
-        Opciones
+        {{ label('Ui.schema.options', 'Opciones') }}
     </a>
     {% if deletable|default(false) %}
         {# Solo para una entidad creada de una con createEntity() -
            el controlador ya rechaza esto para una de EntityRegistry, esto
            es solo para no ofrecer un botón que siempre va a fallar. #}
-        <form method="post" action="{{ path('xplaya_admin_schema_entity_delete', { entity: meta.name }) }}" onsubmit="return confirm('¿Borrar la entidad \'' + {{ meta.name|json_encode }} + '\'? La tabla y los datos NO se borran (borrado lógico) - pero relaciones que todavía la usen quedan huérfanas.');" class="d-inline">
+        <form method="post" action="{{ path('xplaya_admin_schema_entity_delete', { entity: meta.name }) }}" onsubmit="return confirm('{{ label('Ui.schema.confirmDeleteEntity', '¿Borrar la entidad "%name%"? La tabla y los datos NO se borran (borrado lógico), pero las relaciones que todavía la usen quedan huérfanas.')|replace({'%name%': meta.name})|e('js') }}');" class="d-inline">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_delete') }}">
             <button type="submit" class="btn btn-outline-danger">
                 <i class="ti ti-trash"></i>
-                Borrar entidad
+                {{ label('Ui.schema.deleteEntity', 'Borrar entidad') }}
             </button>
         </form>
     {% endif %}
@@ -126,54 +126,47 @@
 
     {% if not managed %}
         <div class="alert alert-info" role="alert">
-            <strong>{{ label(meta.name) }}</strong> está definida en código
-            (<code>EntityRegistry</code>). Para agregarle campos
-            desde aquí hay que habilitar la personalización primero
-            — no borra ni cambia nada de lo que ya existe, solo
-            abre la puerta a agregar campos nuevos.
+            <strong>{{ label(meta.name) }}</strong> {{ label('Ui.schema.codeDefined', 'está definida en código (EntityRegistry). Para agregarle campos desde aquí hay que habilitar la personalización primero — no borra ni cambia nada de lo que ya existe, solo abre la puerta a agregar campos nuevos.') }}
             <form method="post" action="{{ path('xplaya_admin_schema_enable_customization', { entity: meta.name }) }}" class="mt-2">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_enable_customization') }}">
-                <button type="submit" class="btn btn-primary btn-sm">Habilitar personalización</button>
+                <button type="submit" class="btn btn-primary btn-sm">{{ label('Ui.schema.enableCustomization', 'Habilitar personalización') }}</button>
             </form>
         </div>
     {% elseif not isCustomizable %}
         <div class="alert alert-warning" role="alert">
-            La personalización de <strong>{{ label(meta.name) }}</strong> está deshabilitada — los campos ya
-            agregados siguen funcionando, pero no se pueden agregar campos nuevos hasta rehabilitarla
-            (botón arriba a la derecha).
+            <strong>{{ label(meta.name) }}</strong> {{ label('Ui.schema.customizationDisabled', 'tiene la personalización deshabilitada — los campos ya agregados siguen funcionando, pero no se pueden agregar campos nuevos hasta rehabilitarla (botón arriba a la derecha).') }}
         </div>
     {% endif %}
 
     {% if fields is empty %}
         <div class="alert alert-warning" role="alert">
-            <strong>{{ label(meta.name) }}</strong> no tiene ningún campo. Mientras no tenga alguno,
-            sus registros no se pueden crear: el botón "Nuevo" no aparece aunque tu rol tenga permiso.
-            {% if managed and isCustomizable %}Agrega un campo con el botón de arriba.{% endif %}
+            <strong>{{ label(meta.name) }}</strong> {{ label('Ui.schema.noFields', 'no tiene ningún campo. Mientras no tenga alguno, sus registros no se pueden crear: el botón "Nuevo" no aparece aunque tu rol tenga permiso.') }}
+            {% if managed and isCustomizable %}{{ label('Ui.schema.addFieldHint', 'Agrega un campo con el botón de arriba.') }}{% endif %}
         </div>
     {% endif %}
 
     <div class="row mb-3">
-        <div class="col-auto"><span class="text-secondary">Tabla:</span> <code>{{ meta.table }}</code></div>
+        <div class="col-auto"><span class="text-secondary">{{ label('Ui.schema.table', 'Tabla') }}:</span> <code>{{ meta.table }}</code></div>
         <div class="col-auto">
-            {% if meta.supportsOwnScope %}<span class="badge bg-blue-lt me-1">alcance own</span>{% endif %}
-            {% if meta.supportsTeamScope %}<span class="badge bg-azure-lt me-1">alcance team</span>{% endif %}
+            {% if meta.supportsOwnScope %}<span class="badge bg-blue-lt me-1">{{ label('Ui.schema.scopeWord', 'alcance') }} own</span>{% endif %}
+            {% if meta.supportsTeamScope %}<span class="badge bg-azure-lt me-1">{{ label('Ui.schema.scopeWord', 'alcance') }} team</span>{% endif %}
             {#- (B039) Visible para CUALQUIER entidad (de código o del Entity
                Manager) - meta.editableByDefault siempre refleja el valor
                real que usa el listado, sin importar de dónde salió. #}
-            {% if meta.editableByDefault %}<span class="badge bg-yellow-lt me-1">editable por defecto</span>{% endif %}
+            {% if meta.editableByDefault %}<span class="badge bg-yellow-lt me-1">{{ label('Ui.schema.editableByDefault', 'editable por defecto') }}</span>{% endif %}
         </div>
     </div>
 
     {% if meta.relations is not empty %}
         <div class="card mb-3">
-            <div class="card-header"><h3 class="card-title">Relaciones</h3></div>
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.schema.relations', 'Relaciones') }}</h3></div>
             <div class="table-responsive">
                 <table class="table table-vcenter card-table">
                     <thead>
                         <tr>
-                            <th>Enlace</th>
-                            <th>Tipo</th>
-                            <th>Entidad relacionada</th>
+                            <th>{{ label('Ui.schema.link', 'Enlace') }}</th>
+                            <th>{{ label('Ui.schema.type', 'Tipo') }}</th>
+                            <th>{{ label('Ui.schema.relatedEntity', 'Entidad relacionada') }}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -187,16 +180,16 @@
                                         <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: relation.targetEntity }) }}">{{ label(relation.targetEntity) }}</a>
                                         <code class="text-secondary">{{ relation.targetEntity }}</code>
                                     {% else %}
-                                        <span class="text-secondary">cualquiera (polimórfica)</span>
+                                        <span class="text-secondary">{{ label('Ui.schema.anyPolymorphic', 'cualquiera (polimórfica)') }}</span>
                                     {% endif %}
                                 </td>
                                 <td class="w-1">
                                     {# El campo FK que esta relación provisionó NO se
                                        toca al borrarla - queda como campo normal en la entidad
                                        "muchos", se borra por separado desde la tabla de Campos. #}
-                                    <form method="post" action="{{ path('xplaya_admin_schema_relation_delete', { entity: meta.name, relation: relation.name }) }}" onsubmit="return confirm('¿Borrar esta relación? El campo que creó no se borra.');" class="d-inline">
+                                    <form method="post" action="{{ path('xplaya_admin_schema_relation_delete', { entity: meta.name, relation: relation.name }) }}" onsubmit="return confirm('{{ label('Ui.schema.confirmDeleteRelation', '¿Borrar esta relación? El campo que creó no se borra.')|e('js') }}');" class="d-inline">
                                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_relation_delete') }}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.schema.delete', 'Borrar') }}</button>
                                     </form>
                                 </td>
                             </tr>
@@ -208,17 +201,17 @@
     {% endif %}
 
     <div class="card">
-        {% include '@XplayaCore/_table_filter.html.twig' with { target: '#schema-fields-table', placeholder: 'Filtrar campos…', inline: true } only %}
+        {% include '@XplayaCore/_table_filter.html.twig' with { target: '#schema-fields-table', placeholder: label('Ui.schema.filterFields', 'Filtrar campos…'), inline: true } only %}
         <div class="table-responsive">
             <table class="table table-vcenter card-table" id="schema-fields-table">
                 <thead>
                     <tr>
-                        <th>Campo</th>
-                        <th>Columna</th>
-                        <th>Tipo</th>
-                        <th>Nulo</th>
-                        <th>Visibilidad</th>
-                        <th>Dato personal</th>
+                        <th>{{ label('Ui.schema.field', 'Campo') }}</th>
+                        <th>{{ label('Ui.schema.column', 'Columna') }}</th>
+                        <th>{{ label('Ui.schema.type', 'Tipo') }}</th>
+                        <th>{{ label('Ui.schema.nullable', 'Nulo') }}</th>
+                        <th>{{ label('Ui.schema.visibility', 'Visibilidad') }}</th>
+                        <th>{{ label('Ui.schema.personalData', 'Dato personal') }}</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -231,13 +224,13 @@
                         <tr{% if field.visibility.value == 'deprecated' %} class="text-secondary"{% endif %}>
                             <td>{{ label(meta.name ~ '.' ~ field.logicalName) }} <code class="text-secondary">{{ field.logicalName }}</code>
                                 {% if field.readOnly %}
-                                    <span class="badge bg-secondary-lt ms-1">Solo lectura</span>
-                                    {% if field.logicalName in formulaTargets %}<a href="{{ path('xplaya_admin_schema_entity_formula', { entity: meta.name }) }}" class="badge bg-blue-lt ms-1" title="Este campo lo llena la fórmula de la entidad">Calculado por la fórmula</a>{% endif %}
+                                    <span class="badge bg-secondary-lt ms-1">{{ label('Ui.schema.readOnly', 'Solo lectura') }}</span>
+                                    {% if field.logicalName in formulaTargets %}<a href="{{ path('xplaya_admin_schema_entity_formula', { entity: meta.name }) }}" class="badge bg-blue-lt ms-1" title="{{ label('Ui.schema.formulaFilledTitle', 'Este campo lo llena la fórmula de la entidad') }}">{{ label('Ui.schema.formulaFilled', 'Calculado por la fórmula') }}</a>{% endif %}
                                 {% endif %}
                             </td>
                             <td><code>{{ field.column }}</code></td>
                             <td>{{ field.type.value }}</td>
-                            <td>{{ field.nullable ? 'sí' : 'no' }}</td>
+                            <td>{{ field.nullable ? label('Ui.schema.yes', 'sí') : label('Ui.schema.no', 'no') }}</td>
                             <td>
                                 {% if field.visibility.value == 'standard' %}
                                     <span class="badge bg-green-lt">standard</span>
@@ -249,30 +242,30 @@
                                     <span class="badge bg-yellow-lt">deprecated</span>
                                 {% endif %}
                             </td>
-                            <td>{{ field.isPersonalData ? 'sí' : '' }}</td>
+                            <td>{{ field.isPersonalData ? label('Ui.schema.yes', 'sí') : '' }}</td>
                             <td class="w-1 text-nowrap">
                                 {# Solo un campo con fila en field_definition se puede
                                    editar/borrar - un campo de sistema (id, timestamps) o
                                    hardcodeado en una *Definition de código nunca la tiene. #}
                                 {% if field.logicalName in managedFieldNames %}
                                     {% if field.visibility.value != 'deprecated' %}
-                                        <a href="{{ path('xplaya_admin_schema_field_edit', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
+                                        <a href="{{ path('xplaya_admin_schema_field_edit', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.schema.edit', 'Editar') }}</a>
                                         {% if field.type.value == 'enum' %}
                                             {# B007: catálogo de valores - se administra en su propia
                                                pantalla, no en "Editar" (que solo toca default/dato
                                                personal/nullable, ver SchemaSynchronizer::editField()). #}
-                                            <a href="{{ path('xplaya_admin_schema_field_enum_values', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">Valores</a>
+                                            <a href="{{ path('xplaya_admin_schema_field_enum_values', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.schema.values', 'Valores') }}</a>
                                         {% endif %}
                                         {% if field.logicalName in typeChangeableFieldNames %}
                                             {# B008: regla 11 - el tipo es inmutable por UPDATE directo;
                                                esto es la puerta al expand-and-contract, nunca una
                                                edición del campo actual. #}
-                                            <a href="{{ path('xplaya_admin_schema_field_type_change', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">Cambiar tipo</a>
+                                            <a href="{{ path('xplaya_admin_schema_field_type_change', { entity: meta.name, field: field.logicalName }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.schema.changeType', 'Cambiar tipo') }}</a>
                                         {% endif %}
                                     {% endif %}
-                                    <form method="post" action="{{ path('xplaya_admin_schema_field_delete', { entity: meta.name, field: field.logicalName }) }}" onsubmit="return confirm('¿Borrar el campo \'' + {{ field.logicalName|json_encode }} + '\'? La columna y sus datos NO se borran (borrado lógico).');" class="d-inline">
+                                    <form method="post" action="{{ path('xplaya_admin_schema_field_delete', { entity: meta.name, field: field.logicalName }) }}" onsubmit="return confirm('{{ label('Ui.schema.confirmDeleteField', '¿Borrar el campo "%name%"? La columna y sus datos NO se borran (borrado lógico).')|replace({'%name%': field.logicalName})|e('js') }}');" class="d-inline">
                                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_field_delete') }}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.schema.delete', 'Borrar') }}</button>
                                     </form>
                                 {% endif %}
                             </td>

@@ -7,7 +7,7 @@
 {% block page_actions %}
     <a href="{{ path('xplaya_admin_print_template_new') }}" class="btn btn-primary">
         <i class="ti ti-plus"></i>
-        Nueva plantilla
+        {{ label('Ui.nuevaPlantilla', 'Nueva plantilla') }}
     </a>
 {% endblock %}
 
@@ -21,10 +21,10 @@
             <table class="table table-vcenter card-table" id="print-templates-table">
                 <thead>
                     <tr>
-                        <th>Plantilla</th>
-                        <th>Entidad</th>
-                        <th>Papel</th>
-                        <th>Estado</th>
+                        <th>{{ label('Ui.plantilla', 'Plantilla') }}</th>
+                        <th>{{ label('Ui.entidad', 'Entidad') }}</th>
+                        <th>{{ label('Ui.papel', 'Papel') }}</th>
+                        <th>{{ label('Ui.estado', 'Estado') }}</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -36,18 +36,18 @@
                             <td>{{ template.paperSize }} · {{ template.orientation == 'landscape' ? 'horizontal' : 'vertical' }}</td>
                             <td>
                                 {% if template.isActive %}
-                                    <span class="badge bg-green-lt">Activa</span>
+                                    <span class="badge bg-green-lt">{{ label('Ui.activa', 'Activa') }}</span>
                                 {% else %}
-                                    <span class="badge bg-secondary-lt">Desactivada</span>
+                                    <span class="badge bg-secondary-lt">{{ label('Ui.desactivada', 'Desactivada') }}</span>
                                 {% endif %}
                             </td>
                             <td class="text-end">
-                                <a href="{{ path('xplaya_admin_print_template_preview', { id: template.id }) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Vista previa</a>
-                                <a href="{{ path('xplaya_admin_print_template_edit', { id: template.id }) }}" class="btn btn-outline-secondary btn-sm">Editar</a>
+                                <a href="{{ path('xplaya_admin_print_template_preview', { id: template.id }) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">{{ label('Ui.vistaPrevia', 'Vista previa') }}</a>
+                                <a href="{{ path('xplaya_admin_print_template_edit', { id: template.id }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.editar', 'Editar') }}</a>
                                 <form method="post" action="{{ path('xplaya_admin_print_template_delete', { id: template.id }) }}" class="d-inline"
                                       onsubmit="return confirm('¿Borrar la plantilla «{{ template.name|e('js') }}»?');">
                                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_print_template_delete') }}">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.borrar', 'Borrar') }}</button>
                                 </form>
                             </td>
                         </tr>
@@ -55,8 +55,8 @@
                         <tr>
                             <td colspan="5">
                                 <div class="empty">
-                                    <p class="empty-title">Todavía no hay plantillas de impresión</p>
-                                    <p class="empty-subtitle text-secondary">Crea la primera: eliges la entidad y partes de una plantilla base con todos sus campos.</p>
+                                    <p class="empty-title">{{ label('Ui.todaviaNoHayPlantillasDeImpresion', 'Todavía no hay plantillas de impresión') }}</p>
+                                    <p class="empty-subtitle text-secondary">{{ label('Ui.creaLaPrimeraEligesLaEntidad', 'Crea la primera: eliges la entidad y partes de una plantilla base con todos sus campos.') }}</p>
                                 </div>
                             </td>
                         </tr>

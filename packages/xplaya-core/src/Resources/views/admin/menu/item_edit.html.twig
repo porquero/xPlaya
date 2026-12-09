@@ -3,14 +3,14 @@
 {% block title %}Editar item de menú — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_menu_list') }}" class="text-secondary">Menú</a> / Editar item
+    <a href="{{ path('xplaya_admin_menu_list') }}" class="text-secondary">{{ label('Ui.menu', 'Menú') }}</a> {{ label('Ui.editarItem', '/ Editar item') }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_menu_list') }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Guardar</button>
+    <a href="{{ path('xplaya_admin_menu_list') }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -30,37 +30,37 @@
     <div class="card">
         <div class="card-body">
             <div class="row mb-3">
-                <div class="col-auto"><span class="text-secondary">Tipo:</span> <code>{{ item.kind }}</code></div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.tipo', 'Tipo:') }}</span> <code>{{ item.kind }}</code></div>
                 {% if item.kind == 'entity' %}
-                    <div class="col-auto"><span class="text-secondary">Entidad:</span> <code>{{ item.entityType }}</code></div>
+                    <div class="col-auto"><span class="text-secondary">{{ label('Ui.entidad2', 'Entidad:') }}</span> <code>{{ item.entityType }}</code></div>
                 {% elseif item.kind == 'route' %}
-                    <div class="col-auto"><span class="text-secondary">Ruta:</span> <code>{{ item.routeName }}</code></div>
+                    <div class="col-auto"><span class="text-secondary">{{ label('Ui.ruta', 'Ruta:') }}</span> <code>{{ item.routeName }}</code></div>
                 {% endif %}
-                <div class="col-auto"><span class="text-secondary">Clave de etiqueta:</span> <code>{{ item.labelKey }}</code></div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.claveDeEtiqueta', 'Clave de etiqueta:') }}</span> <code>{{ item.labelKey }}</code></div>
             </div>
 
             <form method="post" action="{{ path('xplaya_admin_menu_item_edit', { id: item.id }) }}" id="admin-form">
                 <div class="mb-3">
-                    <label for="item-label-default" class="form-label">Etiqueta</label>
+                    <label for="item-label-default" class="form-label">{{ label('Ui.etiqueta', 'Etiqueta') }}</label>
                     <input type="text" id="item-label-default" name="label_default" class="form-control" value="{{ values.labelDefault }}" required>
                 </div>
 
                 <div class="mb-3">
-                    <label for="item-icon" class="form-label">Ícono</label>
+                    <label for="item-icon" class="form-label">{{ label('Ui.icono', 'Ícono') }}</label>
                     <input type="text" id="item-icon" name="icon" class="form-control" value="{{ values.icon }}" required>
                 </div>
 
                 {% if item.kind == 'link' %}
                     <div class="mb-3">
                         <label for="item-url" class="form-label">URL</label>
-                        <input type="text" id="item-url" name="url" class="form-control" value="{{ values.url }}" placeholder="/ruta-interna o https://…" required>
+                        <input type="text" id="item-url" name="url" class="form-control" value="{{ values.url }}" placeholder="{{ label('Ui.rutaInternaOHttps', '/ruta-interna o https://…') }}" required>
                     </div>
                 {% endif %}
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="requires_admin" value="1" {% if values.requiresAdmin %}checked{% endif %}>
-                        <span class="form-check-label">Solo visible para administradores</span>
+                        <span class="form-check-label">{{ label('Ui.soloVisibleParaAdministradores', 'Solo visible para administradores') }}</span>
                     </label>
                 </div>
 

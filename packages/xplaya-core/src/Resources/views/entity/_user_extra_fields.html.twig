@@ -15,7 +15,7 @@
     submit de un campo cualquiera del User por alguien SIN esta sección
     visible se interpretaría como "vaciar los equipos".
 #}
-<div class="hr-text">Usuario</div>
+<div class="hr-text">{{ label('Ui.usuario', 'Usuario') }}</div>
 
 {#
     Roles - mismo patrón que "Equipos" arriba, mismo motivo (B004,
@@ -34,30 +34,30 @@
 
 <div class="row">
 <div class="col-md-6 mb-3">
-    <label class="form-label{{ isNew|default(false) ? ' required' : '' }}" for="user-extra-password">Contraseña</label>
+    <label class="form-label{{ isNew|default(false) ? ' required' : '' }}" for="user-extra-password">{{ label('Ui.contrasena', 'Contraseña') }}</label>
     <input type="password" class="form-control" id="user-extra-password" name="_password" autocomplete="new-password" placeholder="{{ isNew|default(false) ? 'Contraseña para iniciar sesión' : 'Dejar en blanco para no cambiarla' }}">
-    <small class="form-hint">{{ isNew|default(false) ? 'Obligatoria para usuarios de tipo "Regular".' : 'Solo aplica a usuarios de tipo "Regular".' }} Los de tipo "Servicio" se autentican con token de API, no con contraseña.</small>
+    <small class="form-hint">{{ isNew|default(false) ? 'Obligatoria para usuarios de tipo "Regular".' : 'Solo aplica a usuarios de tipo "Regular".' }} {{ label('Ui.losDeTipoServicioSeAutentican', 'Los de tipo "Servicio" se autentican con token de API, no con contraseña.') }}</small>
 </div>
 <div class="col-md-6 mb-3">
     <input type="hidden" name="_isAdmin" value="0">
     <label class="form-check">
         <input type="checkbox" class="form-check-input" name="_isAdmin" value="1"{{ userIsAdmin|default(false) ? ' checked' : '' }}>
-        <span class="form-check-label">Administrador</span>
+        <span class="form-check-label">{{ label('Ui.administrador', 'Administrador') }}</span>
     </label>
-    <small class="form-hint">Accede a todos los datos y a todas las pantallas de administración sin necesitar roles. Solo aplica a usuarios de tipo "Regular".</small>
+    <small class="form-hint">{{ label('Ui.accedeATodosLosDatosY', 'Accede a todos los datos y a todas las pantallas de administración sin necesitar roles. Solo aplica a usuarios de tipo "Regular".') }}</small>
 </div>
 <div class="col-md-6 mb-3">
-    <label class="form-label">Equipos</label>
+    <label class="form-label">{{ label('Ui.equipos', 'Equipos') }}</label>
     <div class="mb-2 d-flex flex-wrap gap-2 relation-selected-chips" id="user-extra-teams-chips" data-chip-name="_teamIds[]">
         {% for team in userTeams %}
             <span class="badge bg-blue-lt d-inline-flex align-items-center gap-1 p-2">
                 <span>{{ team.label }}</span>
                 <input type="hidden" name="_teamIds[]" value="{{ team.id }}" data-chip-id="{{ team.id }}">
-                <button type="button" class="btn-close" style="font-size:.55rem" aria-label="Quitar"></button>
+                <button type="button" class="btn-close" style="font-size:.55rem" aria-label="{{ label('Ui.quitar', 'Quitar') }}"></button>
             </span>
         {% endfor %}
     </div>
-    <input type="text" class="form-control relation-picker-search" data-target-entity="Team" data-multi-chips="user-extra-teams-chips" placeholder="Escribe para buscar...">
+    <input type="text" class="form-control relation-picker-search" data-target-entity="Team" data-multi-chips="user-extra-teams-chips" placeholder="{{ label('Ui.escribeParaBuscar', 'Escribe para buscar...') }}">
     <div class="list-group relation-picker-results"></div>
 </div>
 <div class="col-md-6 mb-3">
@@ -67,11 +67,11 @@
             <span class="badge bg-blue-lt d-inline-flex align-items-center gap-1 p-2">
                 <span>{{ role.label }}</span>
                 <input type="hidden" name="_roleIds[]" value="{{ role.id }}" data-chip-id="{{ role.id }}">
-                <button type="button" class="btn-close" style="font-size:.55rem" aria-label="Quitar"></button>
+                <button type="button" class="btn-close" style="font-size:.55rem" aria-label="{{ label('Ui.quitar', 'Quitar') }}"></button>
             </span>
         {% endfor %}
     </div>
-    <input type="text" class="form-control relation-picker-search" data-target-entity="Role" data-multi-chips="user-extra-roles-chips" placeholder="Escribe para buscar...">
+    <input type="text" class="form-control relation-picker-search" data-target-entity="Role" data-multi-chips="user-extra-roles-chips" placeholder="{{ label('Ui.escribeParaBuscar', 'Escribe para buscar...') }}">
     <div class="list-group relation-picker-results"></div>
 </div>
 </div>

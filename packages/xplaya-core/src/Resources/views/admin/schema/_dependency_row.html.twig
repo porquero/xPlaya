@@ -4,17 +4,17 @@
 <div class="dependency-row border rounded p-3 mb-3" data-index="{{ index }}" data-operator="{{ rule.operator }}">
     <div class="row g-2 align-items-end">
         <div class="col-sm-6 col-xl-2">
-            <label class="form-label">Efecto</label>
+            <label class="form-label">{{ label('Ui.efecto', 'Efecto') }}</label>
             <select class="form-select dependency-effect" name="rules[{{ index }}][effect]">
-                <option value="visible" {% if rule.effect == 'visible' %}selected{% endif %}>Mostrar</option>
-                <option value="required" {% if rule.effect == 'required' %}selected{% endif %}>Obligatorio</option>
-                <option value="readonly" {% if rule.effect == 'readonly' %}selected{% endif %}>Solo lectura</option>
+                <option value="visible" {% if rule.effect == 'visible' %}selected{% endif %}>{{ label('Ui.mostrar', 'Mostrar') }}</option>
+                <option value="required" {% if rule.effect == 'required' %}selected{% endif %}>{{ label('Ui.obligatorio', 'Obligatorio') }}</option>
+                <option value="readonly" {% if rule.effect == 'readonly' %}selected{% endif %}>{{ label('Ui.soloLectura', 'Solo lectura') }}</option>
             </select>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <label class="form-label">Campo afectado</label>
+            <label class="form-label">{{ label('Ui.campoAfectado', 'Campo afectado') }}</label>
             <select class="form-select dependency-target" name="rules[{{ index }}][targetField]">
-                <option value="">— Elige un campo —</option>
+                <option value="">{{ label('Ui.eligeUnCampo', '— Elige un campo —') }}</option>
                 {% if relationTargets is not empty %}<optgroup label="Campos">{% endif %}
                 {% for target in targets %}
                     <option value="{{ target.name }}" {% if rule.targetField == target.name %}selected{% endif %}>{{ target.label }}</option>
@@ -31,20 +31,20 @@
             </select>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <label class="form-label">Solo si el campo</label>
+            <label class="form-label">{{ label('Ui.soloSiElCampo', 'Solo si el campo') }}</label>
             <select class="form-select dependency-controller" name="rules[{{ index }}][controllerField]">
-                <option value="">— Elige un campo —</option>
+                <option value="">{{ label('Ui.eligeUnCampo', '— Elige un campo —') }}</option>
                 {% for candidate in candidates %}
                     <option value="{{ candidate.name }}" {% if rule.controllerField == candidate.name %}selected{% endif %}>{{ candidate.label }}</option>
                 {% endfor %}
             </select>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <label class="form-label">Condición</label>
+            <label class="form-label">{{ label('Ui.condicion', 'Condición') }}</label>
             <select class="form-select dependency-operator" name="rules[{{ index }}][operator]"></select>
         </div>
         <div class="col-12 col-xl-1 text-end">
-            <button type="button" class="btn btn-outline-danger dependency-remove" title="Quitar regla" aria-label="Quitar regla">
+            <button type="button" class="btn btn-outline-danger dependency-remove" title="{{ label('Ui.quitarRegla', 'Quitar regla') }}" aria-label="{{ label('Ui.quitarRegla', 'Quitar regla') }}">
                 <i class="ti ti-trash"></i>
             </button>
         </div>

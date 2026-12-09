@@ -21,30 +21,30 @@
     {% if parentContext is not defined or parentContext is null %}
         <a href="{{ path(editableByDefault|default(false) ? 'xplaya_entity_list' : 'xplaya_entity_detail', editableByDefault|default(false) ? { type: type } : { type: type, id: id }) }}" class="btn btn-outline-secondary" data-leave-guard>
             <i class="ti ti-arrow-left"></i>
-            Volver
+            {{ label('Ui.volver', 'Volver') }}
         </a>
         {% if neighbours.previous %}
-            <a href="{{ path('xplaya_entity_edit', { type: type, id: neighbours.previous }) }}" class="btn btn-outline-secondary" title="Registro anterior" aria-label="Registro anterior" data-leave-guard>&lt;</a>
+            <a href="{{ path('xplaya_entity_edit', { type: type, id: neighbours.previous }) }}" class="btn btn-outline-secondary" title="{{ label('Ui.registroAnterior', 'Registro anterior') }}" aria-label="{{ label('Ui.registroAnterior', 'Registro anterior') }}" data-leave-guard>&lt;</a>
         {% else %}
-            <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="Registro anterior">&lt;</span>
+            <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="{{ label('Ui.registroAnterior', 'Registro anterior') }}">&lt;</span>
         {% endif %}
         {% if neighbours.next %}
-            <a href="{{ path('xplaya_entity_edit', { type: type, id: neighbours.next }) }}" class="btn btn-outline-secondary" title="Registro siguiente" aria-label="Registro siguiente" data-leave-guard>&gt;</a>
+            <a href="{{ path('xplaya_entity_edit', { type: type, id: neighbours.next }) }}" class="btn btn-outline-secondary" title="{{ label('Ui.registroSiguiente', 'Registro siguiente') }}" aria-label="{{ label('Ui.registroSiguiente', 'Registro siguiente') }}" data-leave-guard>&gt;</a>
         {% else %}
-            <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="Registro siguiente">&gt;</span>
+            <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="{{ label('Ui.registroSiguiente', 'Registro siguiente') }}">&gt;</span>
         {% endif %}
     {% endif %}
 {% endblock %}
 
 {% block page_actions %}
     {% if parentContext is defined and parentContext is not null %}
-        <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-outline-secondary">Cancelar</a>
+        <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
     {% else %}
         {#- Una entidad editable por defecto no pasa por el detalle: sus
            botones de registro (Imprimir, Eliminar) viven acá. #}
         {% include '@XplayaCore/entity/_record_buttons.html.twig' %}
     {% endif %}
-    <button type="submit" form="entity-form" class="btn btn-primary">Guardar</button>
+    <button type="submit" form="entity-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 
 {% block content %}
@@ -71,18 +71,18 @@
 
                 {% if parentContext is defined and parentContext is not null %}
                 <div class="form-footer d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <button type="submit" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
                     {% if parentContext is defined and parentContext is not null %}
-                        <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">Cancelar</a>
+                        <a href="#" onclick="window.top.location.reload(); return false;" class="btn btn-link">{{ label('Ui.cancelar', 'Cancelar') }}</a>
                     {% elseif editableByDefault|default(false) %}
                         {#- (B039) Pedido de Cristian: para una entidad editableByDefault
                            el listado ya manda directo acá, sin pasar por el detalle - así
                            que "Cancelar" volviendo al detalle sería un callejón sin salida
                            en el flujo real de esta entidad. "Volver" al listado es la
                            salida natural. #}
-                        <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-link">Volver</a>
+                        <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-link">{{ label('Ui.volver', 'Volver') }}</a>
                     {% else %}
-                        <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-link">Cancelar</a>
+                        <a href="{{ path('xplaya_entity_detail', { type: type, id: id }) }}" class="btn btn-link">{{ label('Ui.cancelar', 'Cancelar') }}</a>
                     {% endif %}
                 </div>
                 {% endif %}
