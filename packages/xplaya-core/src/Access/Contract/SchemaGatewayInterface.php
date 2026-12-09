@@ -153,6 +153,8 @@ interface SchemaGatewayInterface
         ?string $validationPattern = null,
         ?string $helpText = null,
         ?DatePrecision $datePrecision = null,
+        array $matrixColumns = [],
+        bool $matrixActions = false,
     ): void;
 
     /**

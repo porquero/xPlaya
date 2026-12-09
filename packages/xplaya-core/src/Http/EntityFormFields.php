@@ -8,7 +8,9 @@ use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldEnumOption;
 use Xplaya\Core\Access\Meta\FieldFormat;
+use Xplaya\Core\Access\MatrixValue;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Access\Meta\RelationType;
@@ -81,6 +83,9 @@ final class EntityFormFields
             if ($candidate->actionsTarget !== null) {
                 $actionFields[] = $candidate->logicalName;
                 $actionFields[] = $candidate->actionsTarget;
+            }
+            if ($candidate->matrixActions) {
+                $actionFields[] = $candidate->logicalName;
             }
         }
 
@@ -209,6 +214,15 @@ final class EntityFormFields
                 continue;
             }
 
+            if ($field->type === FieldType::Matrix) {
+                $columns = array_map(
+                    static fn (MatrixColumn $c): array => ['value' => $c->name, 'label' => $c->label, 'type' => $c->type->value],
+                    $field->matrixColumns,
+                );
+                $fields[] = new EntityFormField($logicalName, $label, 'matrix', MatrixValue::decode($value), $columns, editable: $editable, helpText: $field->helpText, required: $field->required);
+                continue;
+            }
+
             $widget = match ($field->type) {
                 FieldType::Text => 'textarea',
                 FieldType::Int => 'number',
@@ -227,6 +241,7 @@ final class EntityFormFields
                 // trata como LinkTemplate::Url).
                 FieldType::Date => ($field->datePrecision ?? DatePrecision::Full) === DatePrecision::MonthYear ? 'month' : 'date',
                 FieldType::Time => 'time',
+                FieldType::Matrix => 'matrix',
                 // Enum sin catálogo cargado (o hardcodeado en código, ver
                 // el comentario de arriba) cae acá, igual que antes.
                 FieldType::Enum, FieldType::String, FieldType::Id => 'text',

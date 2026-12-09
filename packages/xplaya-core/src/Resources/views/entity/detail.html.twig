@@ -268,6 +268,8 @@
                                                 <span class="badge bg-red-lt">No</span>
                                             {%- elseif value is null or value == '' -%}
                                                 <span class="text-muted">—</span>
+                                            {%- elseif matrixColumns[cell.name] is defined -%}
+                                                {% include '@XplayaCore/entity/_matrix_table.html.twig' with { columns: matrixColumns[cell.name], rows: value } only %}
                                             {%- elseif numberFields[cell.name] is defined -%}
                                                 {{ value|amount(numberFields[cell.name] == 'money') }}
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'phone' -%}

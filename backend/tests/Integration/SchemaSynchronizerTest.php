@@ -13,6 +13,7 @@ use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Meta\DatePrecision;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\LinkTemplate;
@@ -3232,6 +3233,86 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $row = $this->dataAccess->find('Vendor', $id, $camila);
         self::assertNotNull($row);
         self::assertSame('2020-05-15', $row['foundedOn']);
+    }
+
+    public function test_a_matrix_field_stores_rows_as_json_and_reads_them_back_as_an_array(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField(
+            'Vendor', 'charges', 'charges', FieldType::Matrix, nullable: true,
+            matrixColumns: MatrixColumn::parseLines("concept,Concepto,texto
+amount,Monto,numero"),
+        );
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $id = $this->dataAccess->create('Vendor', ['charges' => [['concept' => 'Envío', 'amount' => '10']]], $camila);
+
+        $row = $this->dataAccess->find('Vendor', $id, $camila);
+        self::assertNotNull($row);
+        self::assertEquals([['concept' => 'Envío', 'amount' => 10]], $row['charges']);
+
+        $this->expectException(\Xplaya\Core\Access\Exception\InvalidMatrixValueException::class);
+        $this->dataAccess->create('Vendor', ['charges' => [['nope' => 'x']]], $camila);
+    }
+
+    public function test_an_action_matrix_adds_the_base_columns_offers_codes_and_keeps_the_chosen_action(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField(
+            'Vendor', 'actions', 'actions', FieldType::Matrix, nullable: true,
+            matrixColumns: MatrixColumn::parseLines('valor,Valor,numero'),
+            matrixActions: true,
+        );
+
+        $field = $this->entities->get('Vendor')->fieldByLogicalName('actions');
+        self::assertNotNull($field);
+        self::assertTrue($field->matrixActions);
+        self::assertSame(['codigo', 'etiqueta', 'seleccionado', 'valor'], array_map(static fn (MatrixColumn $c) => $c->name, $field->matrixColumns));
+
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        // A rule offers the actions as a plain list of codes.
+        $id = $this->dataAccess->create('Vendor', ['actions' => 'aprobar,rechazar'], $camila);
+        $row = $this->dataAccess->find('Vendor', $id, $camila);
+        self::assertSame(['aprobar', 'rechazar'], array_column($row['actions'], 'codigo'));
+        self::assertSame('Aprobar', $row['actions'][0]['etiqueta']);
+
+        $chosen = \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'aprobar');
+        $this->dataAccess->update('Vendor', $id, ['actions' => $chosen], $camila);
+
+        // The chosen action cannot change afterwards, but other cells can.
+        $other = \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'rechazar');
+        try {
+            $this->dataAccess->update('Vendor', $id, ['actions' => $other], $camila);
+            self::fail('The chosen action must not change.');
+        } catch (\Xplaya\Core\Access\Exception\InvalidActionResponseException) {
+            self::addToAssertionCount(1);
+        }
+        $chosen[0]['valor'] = 15;
+        $this->dataAccess->update('Vendor', $id, ['actions' => $chosen], $camila);
+        self::assertEquals(15, $this->dataAccess->find('Vendor', $id, $camila)['actions'][0]['valor']);
+    }
+
+    public function test_an_action_matrix_rejects_an_extra_column_that_repeats_a_base_one(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->addField('Vendor', 'actions', 'actions', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines('codigo'), matrixActions: true);
+    }
+
+    public function test_a_matrix_field_needs_columns_and_only_a_matrix_accepts_them(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+
+        try {
+            $this->synchronizer->addField('Vendor', 'charges', 'charges', FieldType::Matrix, nullable: true);
+            self::fail('A matrix without columns must be rejected.');
+        } catch (\InvalidArgumentException) {
+            self::addToAssertionCount(1);
+        }
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->synchronizer->addField('Vendor', 'code', 'code', FieldType::String, nullable: true, matrixColumns: MatrixColumn::parseLines('a'));
     }
 
     /**

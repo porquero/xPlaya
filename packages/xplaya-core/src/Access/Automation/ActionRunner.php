@@ -148,12 +148,49 @@ final class ActionRunner
         $changes = $this->evaluate($action->assignments, $scope, $context);
 
         foreach ($this->targets($action, $scope, $context) as [$entity, $id]) {
-            $this->dataAccess->update($entity, $id, $changes, $context->actor);
+            $this->dataAccess->update($entity, $id, $this->withCellChanges($entity, $id, $changes, $context), $context->actor);
         }
 
         if ($action->relation === null) {
             $this->refresh($scope, $context);
         }
+    }
+
+    /**
+     * Turns "matrix.code.column" assignments into a rewrite of the whole matrix
+     * with that one cell changed - the rest of the rows stay as they are.
+     *
+     * @param array<string, mixed> $changes
+     * @return array<string, mixed>
+     */
+    private function withCellChanges(string $entity, string $id, array $changes, ExecutionContext $context): array
+    {
+        $cells = array_filter($changes, static fn (string $name): bool => str_contains($name, '.'), ARRAY_FILTER_USE_KEY);
+        if ($cells === []) {
+            return $changes;
+        }
+
+        $changes = array_diff_key($changes, $cells);
+        $record = $this->dataAccess->find($entity, $id, $context->actor);
+        foreach ($cells as $path => $value) {
+            [$field, $code, $column] = explode('.', $path);
+            $rows = $changes[$field] ?? \Xplaya\Core\Access\MatrixValue::decode($record[$field] ?? null);
+            $rows = is_array($rows) ? $rows : \Xplaya\Core\Access\MatrixValue::decode($rows);
+
+            $found = false;
+            foreach ($rows as $n => $row) {
+                if (($row[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE] ?? null) === $code) {
+                    $rows[$n][$column] = $value;
+                    $found = true;
+                }
+            }
+            if (!$found) {
+                throw new \LogicException(sprintf('%s#%s no tiene la acción "%s" en "%s".', $entity, $id, $code, $field));
+            }
+            $changes[$field] = $rows;
+        }
+
+        return $changes;
     }
 
     private function setLocked(RuleAction $action, Scope $scope, ExecutionContext $context, bool $locked): void

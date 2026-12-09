@@ -67,7 +67,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, help_text, date_precision, default_expression, read_only, actions_target
+            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, help_text, date_precision, default_expression, read_only, actions_target, matrix_columns, matrix_actions
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, id ASC"
@@ -94,6 +94,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'defaultExpression' => $row['default_expression'],
                 'readOnly' => (bool) $row['read_only'],
                 'actionsTarget' => $row['actions_target'],
+                'matrixColumns' => \Xplaya\Core\Access\Meta\MatrixColumn::fromStored($row['matrix_columns']),
+                'matrixActions' => (bool) $row['matrix_actions'],
             ];
         }
 
@@ -468,13 +470,15 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         ?string $validationPattern = null,
         ?string $helpText = null,
         ?DatePrecision $datePrecision = null,
+        array $matrixColumns = [],
+        bool $matrixActions = false,
     ): void {
         $this->assertIdentifier($columnName);
 
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('field_definition')}
-                (id, entity_definition_id, logical_name, column_name, field_type, format, link_template, validation_pattern, nullable, default_value, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted, help_text, date_precision)
-             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :format, :linkTemplate, :validationPattern, :nullable, :defaultValue, :isPersonalData, 0, 0, NOW(), NOW(), 0, :helpText, :datePrecision)"
+                (id, entity_definition_id, logical_name, column_name, field_type, format, link_template, validation_pattern, nullable, default_value, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted, help_text, date_precision, matrix_columns, matrix_actions)
+             VALUES (:id, :entityDefinitionId, :logicalName, :columnName, :fieldType, :format, :linkTemplate, :validationPattern, :nullable, :defaultValue, :isPersonalData, 0, 0, NOW(), NOW(), 0, :helpText, :datePrecision, :matrixColumns, :matrixActions)"
         );
         $stmt->execute([
             'id' => $id,
@@ -490,6 +494,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'isPersonalData' => $isPersonalData ? 1 : 0,
             'helpText' => $helpText,
             'datePrecision' => $datePrecision?->value,
+            'matrixActions' => $matrixActions ? 1 : 0,
+            'matrixColumns' => $matrixColumns === [] ? null : json_encode(\Xplaya\Core\Access\Meta\MatrixColumn::toStored($matrixColumns), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ]);
     }
 
@@ -919,6 +925,9 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             // caracteres alcanza de sobra para un código de valor
             // (snake_case, autocompletado desde la etiqueta).
             FieldType::Enum => 'VARCHAR(100)',
+            // Una matriz: lista de filas guardada como JSON (MariaDB lo
+            // valida con JSON_VALID). Como TEXT, no admite DEFAULT.
+            FieldType::Matrix => 'JSON',
         };
     }
 
@@ -942,7 +951,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             // ofrece como ORIGEN, hacia String) - se agrupan con Id/Enum
             // en vez de sumarles un valor de CAST propio que jamas se va a
             // usar, mismo criterio que ya aplicaba a esos dos.
-            FieldType::Id, FieldType::Enum, FieldType::Date, FieldType::Time => throw new \LogicException(sprintf(
+            FieldType::Id, FieldType::Enum, FieldType::Date, FieldType::Time, FieldType::Matrix => throw new \LogicException(sprintf(
                 'SchemaGateway cannot CAST into FieldType::%s.',
                 $type->name,
             )),

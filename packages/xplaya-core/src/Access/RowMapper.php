@@ -150,6 +150,11 @@ final class RowMapper
                     $this->assertPattern($field, $value);
                 }
 
+                if ($field->type === FieldType::Matrix) {
+                    // Una matriz se valida contra sus columnas y se guarda como JSON.
+                    $value = MatrixValue::encode(MatrixValue::normalize($field, $value));
+                }
+
                 if ($field->type === FieldType::Enum && $field->enumOptions !== [] && $value !== null && $value !== '') {
                     if ($field->actionsTarget !== null) {
                         // Botones de acción: el valor es la lista de acciones que
@@ -382,6 +387,7 @@ final class RowMapper
         return match ($field->type) {
             FieldType::Bool => (bool) $value,
             FieldType::Int => (int) $value,
+            FieldType::Matrix => MatrixValue::decode($value),
             // Decimal stays a string on purpose: creditLimit is money, and
             // a float would quietly lose cents on the way out.
             default => $value,

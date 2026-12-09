@@ -21,6 +21,7 @@ use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\LinkTemplate;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 
 /**
@@ -75,6 +76,7 @@ final class SchemaAddFieldPageController
         'date' => ['type' => FieldType::Date, 'format' => null, 'label' => 'Fecha'],
         'datetime' => ['type' => FieldType::DateTime, 'format' => null, 'label' => 'Fecha y hora'],
         'time' => ['type' => FieldType::Time, 'format' => null, 'label' => 'Hora'],
+        'matrix' => ['type' => FieldType::Matrix, 'format' => null, 'label' => 'Matriz (lista de filas)'],
         // B007: catálogo de valores. Se carga DESPUÉS de crear el campo,
         // desde "Valores" en el detalle de la entidad. Eso ya no le impide
         // ser "Requerido" con un valor de respaldo - ese respaldo es
@@ -187,6 +189,8 @@ final class SchemaAddFieldPageController
             'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
             'personalData' => $request->request->has('personalData'),
             'readOnly' => $request->request->has('readOnly'),
+            'matrixColumns' => (string) $request->request->get('matrixColumns', ''),
+            'matrixActions' => $request->request->has('matrixActions'),
         ];
 
         // Un único valor de "Tipo" ($values['type']) se descompone acá en
@@ -219,6 +223,16 @@ final class SchemaAddFieldPageController
         // addField() lo completa solo con DatePrecision::Full en ese caso,
         // a diferencia de $linkTemplate, que addField() SI rechaza vacio.
         $datePrecision = $values['type'] === 'date' ? DatePrecision::tryFrom($values['datePrecision']) : null;
+
+        $matrixColumns = [];
+        if ($error === null && $values['type'] === 'matrix') {
+            try {
+                // Con botones de acción las columnas base ya vienen incluidas: las extra son opcionales.
+                $matrixColumns = $values['matrixActions'] && trim($values['matrixColumns']) === '' ? [] : MatrixColumn::parseLines($values['matrixColumns']);
+            } catch (\InvalidArgumentException $e) {
+                $error = $e->getMessage();
+            }
+        }
 
         if ($error === null) {
             try {
@@ -267,6 +281,8 @@ final class SchemaAddFieldPageController
                     validationPattern: $validationPattern,
                     helpText: $helpText,
                     datePrecision: $datePrecision,
+                    matrixColumns: $matrixColumns,
+                    matrixActions: $values['type'] === 'matrix' && $values['matrixActions'],
                 );
 
                 $this->synchronizer->setFieldRequired(

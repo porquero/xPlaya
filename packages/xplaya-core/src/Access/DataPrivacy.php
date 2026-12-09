@@ -199,6 +199,7 @@ final class DataPrivacy implements DataPrivacyInterface
             // detecta solo con agregar un FieldType nuevo.
             FieldType::Date => '1970-01-01',
             FieldType::Time => '00:00:00',
+            FieldType::Matrix => null,
             default => sprintf('[Anonymized:%s]', $id),
         };
     }

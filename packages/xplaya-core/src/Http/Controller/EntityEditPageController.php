@@ -549,6 +549,16 @@ final class EntityEditPageController
                 continue;
             }
 
+            if ($field->type === FieldType::Matrix) {
+                // The row editor always sends this marker, so "every row
+                // removed" (nothing else posted) is told apart from "field
+                // not on the form".
+                if ($request->request->has($logicalName . '__present')) {
+                    $data[$logicalName] = array_values(array_filter($request->request->all($logicalName), 'is_array'));
+                }
+                continue;
+            }
+
             if (!$request->request->has($logicalName)) {
                 // Absent on an edit means "leave unchanged" - the field
                 // simply is not part of $changes, matching

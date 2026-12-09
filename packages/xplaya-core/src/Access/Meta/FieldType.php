@@ -40,4 +40,5 @@ enum FieldType: string
     case Date = 'date';
     case Time = 'time';
     case Enum = 'enum';
+    case Matrix = 'matrix';
 }

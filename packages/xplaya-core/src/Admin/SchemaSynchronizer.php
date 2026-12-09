@@ -36,6 +36,7 @@ use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\JunctionNaming;
 use Xplaya\Core\Access\Meta\LinkTemplate;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
@@ -442,6 +443,8 @@ final class SchemaSynchronizer
         ?string $validationPattern = null,
         ?string $helpText = null,
         ?DatePrecision $datePrecision = null,
+        array $matrixColumns = [],
+        bool $matrixActions = false,
     ): string {
         if (in_array($type, self::UNSUPPORTED_FIELD_TYPES, true)) {
             throw new \InvalidArgumentException(sprintf(
@@ -535,6 +538,35 @@ final class SchemaSynchronizer
             $datePrecision ??= DatePrecision::Full;
         }
 
+        // Una matriz necesita sus columnas (y solo ella las lleva); como una
+        // columna JSON no admite DEFAULT, siempre es anulable.
+        if ($matrixActions && $type !== FieldType::Matrix) {
+            throw new \InvalidArgumentException('Los botones de acción solo aplican a una matriz.');
+        }
+        if ($matrixActions) {
+            // Las tres columnas base van siempre primero; las que agregue el administrador son extra.
+            $base = array_map(static fn (MatrixColumn $c): string => $c->name, MatrixColumn::actionBase());
+            foreach ($matrixColumns as $column) {
+                if (in_array($column->name, $base, true)) {
+                    throw new \InvalidArgumentException(sprintf('La columna «%s» ya viene incluida en los botones de acción.', $column->name));
+                }
+            }
+            $matrixColumns = [...MatrixColumn::actionBase(), ...$matrixColumns];
+        }
+        if ($type === FieldType::Matrix) {
+            if ($matrixColumns === []) {
+                throw new \InvalidArgumentException('Una matriz necesita al menos una columna.');
+            }
+            if (count($matrixColumns) > MatrixColumn::MAX_COLUMNS) {
+                throw new \InvalidArgumentException(sprintf('Una matriz admite hasta %d columnas.', MatrixColumn::MAX_COLUMNS));
+            }
+            if (!$nullable || $defaultValue !== null) {
+                throw new \InvalidArgumentException('Una matriz no puede ser NOT NULL ni tener un valor por defecto de columna: déjala anulable.');
+            }
+        } elseif ($matrixColumns !== []) {
+            throw new \InvalidArgumentException(sprintf('Las columnas solo aplican a una matriz, no a "%s".', $type->name));
+        }
+
         // TEXT/BLOB/GEOMETRY/JSON columns cannot carry a DEFAULT other than
         // NULL in MySQL/MariaDB (error 1101) - this is a real, unconditional
         // restriction of those column types, not a quirk of one server
@@ -587,7 +619,7 @@ final class SchemaSynchronizer
             );
         }
 
-        $fieldId = $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format, $linkTemplate, $validationPattern, $helpText, $datePrecision);
+        $fieldId = $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format, $linkTemplate, $validationPattern, $helpText, $datePrecision, $matrixColumns, $matrixActions);
 
         // Mismo "Nombre" opcional que createEntity(), mismo labelKey base
         // ('EntityName.fieldName') que field_new.html.twig ya construia
@@ -887,6 +919,8 @@ final class SchemaSynchronizer
         ?string $validationPattern = null,
         ?string $helpText = null,
         ?DatePrecision $datePrecision = null,
+        array $matrixColumns = [],
+        bool $matrixActions = false,
     ): string {
         $entity = $this->schema->findEntityDefinitionByName($entityName)
             ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -951,6 +985,8 @@ final class SchemaSynchronizer
             $validationPattern,
             $helpText,
             $datePrecision,
+            $matrixColumns,
+            $matrixActions,
         );
 
         $this->schema->markFieldReady($fieldId);

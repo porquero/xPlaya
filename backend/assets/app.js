@@ -2026,3 +2026,41 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 })();
+
+// Matrix field editor: add and remove rows, keeping input names indexed.
+(function () {
+    function reindex(editor) {
+        var name = editor.dataset.name;
+        editor.querySelectorAll('[data-matrix-rows] > tr').forEach(function (tr, i) {
+            tr.querySelectorAll('[data-col]').forEach(function (input) {
+                input.name = name + '[' + i + '][' + input.dataset.col + ']';
+            });
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        var add = event.target.closest('[data-matrix-add]');
+        var remove = event.target.closest('[data-matrix-remove]');
+        var editor = (add || remove) && event.target.closest('[data-matrix-editor]');
+        if (!editor) {
+            return;
+        }
+        if (add) {
+            var template = editor.querySelector('[data-matrix-template]');
+            editor.querySelector('[data-matrix-rows]').appendChild(template.content.cloneNode(true));
+        } else {
+            remove.closest('tr').remove();
+        }
+        reindex(editor);
+    });
+
+    // Rows rendered by the server carry their names already; mark their inputs so reindex() can rewrite them.
+    document.querySelectorAll('[data-matrix-editor]').forEach(function (editor) {
+        editor.querySelectorAll('[data-matrix-rows] input[name]').forEach(function (input) {
+            var m = input.name.match(/\[([^\]]+)\]$/);
+            if (m) {
+                input.dataset.col = m[1];
+            }
+        });
+    });
+})();

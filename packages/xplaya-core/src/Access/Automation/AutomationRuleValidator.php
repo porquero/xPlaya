@@ -271,18 +271,47 @@ final class AutomationRuleValidator
     private function checkAssignments(array $assignments, EntityMeta $target, EntityMeta $scope, string $path, array &$issues): void
     {
         foreach ($assignments as $i => $assignment) {
+            if (str_contains($assignment->field, '.')) {
+                $this->checkCellAssignment($assignment, $target, $path, $i, $issues);
+                if ($assignment->isFormula) {
+                    $this->checkExpression((string) $assignment->value, $scope, "{$path}.set[{$i}].formula", $issues);
+                }
+                continue;
+            }
+
             $field = $target->fieldByLogicalName($assignment->field);
             if ($field === null) {
                 $issues[] = sprintf('%s.set[%d].field: "%s" no es un campo de %s.', $path, $i, $assignment->field, $target->name);
             } elseif (!$this->isWritable($field)) {
                 $issues[] = sprintf('%s.set[%d].field: "%s" de %s no se puede modificar desde una regla.', $path, $i, $assignment->field, $target->name);
-            } elseif (is_array($assignment->value) && $field->actionsTarget === null) {
+            } elseif (is_array($assignment->value) && $field->actionsTarget === null && !$field->matrixActions) {
                 $issues[] = sprintf('%s.set[%d].value: una lista solo se puede asignar a un campo de botones de acción, y "%s" de %s no lo es.', $path, $i, $assignment->field, $target->name);
             }
 
             if ($assignment->isFormula) {
                 $this->checkExpression((string) $assignment->value, $scope, "{$path}.set[{$i}].formula", $issues);
             }
+        }
+    }
+
+    /**
+     * "acciones.aprobar.valor": one cell of an action matrix, the row picked by its code.
+     *
+     * @param array<int, string> $issues
+     */
+    private function checkCellAssignment(Assignment $assignment, EntityMeta $target, string $path, int $i, array &$issues): void
+    {
+        $parts = explode('.', $assignment->field);
+        $field = count($parts) === 3 ? $target->fieldByLogicalName($parts[0]) : null;
+        if ($field === null || !$field->matrixActions) {
+            $issues[] = sprintf('%s.set[%d].field: "%s" debe tener la forma campo.acción.columna y el campo debe ser una matriz de botones de acción de %s.', $path, $i, $assignment->field, $target->name);
+
+            return;
+        }
+
+        $columns = array_map(static fn (\Xplaya\Core\Access\Meta\MatrixColumn $c): string => $c->name, $field->matrixColumns);
+        if (!in_array($parts[2], $columns, true) || in_array($parts[2], [\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE, \Xplaya\Core\Access\Meta\MatrixColumn::ACTION_SELECTED], true)) {
+            $issues[] = sprintf('%s.set[%d].field: la columna "%s" no existe en %s o no se puede modificar desde una regla.', $path, $i, $parts[2], $parts[0]);
         }
     }
 

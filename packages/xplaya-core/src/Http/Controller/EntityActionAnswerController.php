@@ -57,6 +57,10 @@ final class EntityActionAnswerController
         $back = new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
 
         $palette = $this->entities->get($type)->fieldByLogicalName((string) $request->request->get('field'));
+        if ($palette !== null && $palette->matrixActions) {
+            return $this->answerMatrix($type, $id, $palette->logicalName, trim((string) $request->request->get('value')), $request, $back);
+        }
+
         if ($palette === null || $palette->actionsTarget === null) {
             throw new NotFoundHttpException('Ese campo no es una paleta de acciones.');
         }
@@ -66,6 +70,28 @@ final class EntityActionAnswerController
 
         try {
             $this->dataAccess->update($type, $id, [$palette->actionsTarget => $value], $actor);
+        } catch (AccessException $e) {
+            $request->getSession()->getFlashBag()->add('error', $e->getMessage());
+
+            return $back;
+        }
+
+        $request->getSession()->getFlashBag()->add('success', 'Respuesta registrada.');
+
+        return $back;
+    }
+
+    private function answerMatrix(string $type, string $id, string $field, string $code, Request $request, RedirectResponse $back): RedirectResponse
+    {
+        $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
+
+        try {
+            $record = $this->dataAccess->find($type, $id, $actor);
+            $rows = \Xplaya\Core\Access\MatrixValue::withSelected(\Xplaya\Core\Access\MatrixValue::decode($record[$field] ?? null), $code);
+            if ($rows === null) {
+                throw new NotFoundHttpException('Esa acción no se ofrece en este registro.');
+            }
+            $this->dataAccess->update($type, $id, [$field => $rows], $actor);
         } catch (AccessException $e) {
             $request->getSession()->getFlashBag()->add('error', $e->getMessage());
 

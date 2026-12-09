@@ -212,6 +212,24 @@ final class FieldDefinition
          * que los parámetros de arriba.
          */
         public readonly ?string $actionsTarget = null,
+        /**
+         * Las columnas de un campo Matriz (solo para $type === Matrix): cada
+         * fila del valor es un mapa de nombre de columna a valor. Congeladas
+         * tras crear el campo, igual que el tipo. Va al final del constructor
+         * por el mismo motivo que los parámetros de arriba.
+         *
+         * @var list<MatrixColumn>
+         */
+        public readonly array $matrixColumns = [],
+        /**
+         * Una matriz que funciona como botones de acción: cada fila es una
+         * acción (código, etiqueta, y las columnas extra que quiera el
+         * administrador) y la fila con `seleccionado` en sí es la respuesta.
+         * Solo tiene sentido en $type === Matrix. Una vez elegida una
+         * acción, la elección ya no cambia. Va al final del constructor por
+         * el mismo motivo que los parámetros de arriba.
+         */
+        public readonly bool $matrixActions = false,
     ) {
     }
 }

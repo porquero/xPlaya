@@ -125,6 +125,7 @@ final class EntityDetailPageController
             'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
             'userMemberships' => $type === 'User' ? $this->userMemberships($id, $actor) : null,
             'fieldFormats' => $this->fieldFormats($meta),
+            'matrixColumns' => $this->matrixColumns($meta),
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'enumColors' => $this->enumColors($meta),
             'numberFields' => NumberFields::of($meta),
@@ -157,6 +158,9 @@ final class EntityDetailPageController
                 $names[] = $field->logicalName;
                 $names[] = $field->actionsTarget;
             }
+            if ($field->matrixActions) {
+                $names[] = $field->logicalName;
+            }
         }
 
         return $names;
@@ -174,6 +178,36 @@ final class EntityDetailPageController
     private function actionPanels(EntityMeta $meta, array $row, array $editableFields): array
     {
         $panels = [];
+        foreach ($meta->fields as $matrix) {
+            if (!$matrix->matrixActions) {
+                continue;
+            }
+
+            $rows = \Xplaya\Core\Access\MatrixValue::decode($row[$matrix->logicalName] ?? null);
+            if ($rows === []) {
+                continue;
+            }
+
+            $gray = ['bg' => EnumColor::GRAY, 'fg' => EnumColor::textColorFor(EnumColor::GRAY)];
+            $buttons = [];
+            $answer = null;
+            foreach ($rows as $actionRow) {
+                $code = (string) ($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE] ?? '');
+                $label = (string) ($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_LABEL] ?? $code);
+                $buttons[] = ['value' => $code, 'label' => $label] + $gray;
+                if (($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_SELECTED] ?? false) === true) {
+                    $answer = ['label' => $label] + $gray;
+                }
+            }
+
+            $panels[] = [
+                'field' => $matrix->logicalName,
+                'buttons' => $buttons,
+                'answer' => $answer,
+                'canAnswer' => $answer === null && in_array($matrix->logicalName, $editableFields, true),
+            ];
+        }
+
         foreach ($meta->fields as $palette) {
             if ($palette->actionsTarget === null) {
                 continue;
@@ -776,5 +810,25 @@ final class EntityDetailPageController
         };
 
         return ['roles' => $names('roles', 'Role'), 'teams' => $names('teams', 'Team')];
+    }
+
+    /**
+     * The columns of each matrix field, for the template to draw its rows.
+     *
+     * @return array<string, list<array{value: string, label: string, type: string}>>
+     */
+    private function matrixColumns(EntityMeta $meta): array
+    {
+        $result = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type === FieldType::Matrix) {
+                $result[$field->logicalName] = array_map(
+                    static fn (\Xplaya\Core\Access\Meta\MatrixColumn $c): array => ['value' => $c->name, 'label' => $c->label, 'type' => $c->type->value],
+                    $field->matrixColumns,
+                );
+            }
+        }
+
+        return $result;
     }
 }

@@ -75,6 +75,8 @@
                                         {{ field.value ? 'Sí' : 'No' }}
                                     {% elseif field.widget == 'relation' %}
                                         {{ field.relationLabel ?? field.value ?? '—' }}
+                                    {% elseif field.widget == 'matrix' %}
+                                        {% include '@XplayaCore/entity/_matrix_table.html.twig' with { columns: field.options, rows: field.value } only %}
                                     {% elseif field.widget == 'select' %}
                                         {% set matchedLabel = null %}
                                         {% for option in field.options %}
@@ -177,7 +179,46 @@
                             <div class="mb-3">
                                 <label for="field-{{ field.name }}" class="form-label">{{ field.label }}{{ _self.required_mark(field) }}{{ _self.help_icon(field) }}</label>
 
-                                {% if field.widget == 'textarea' %}
+                                {% if field.widget == 'matrix' %}
+                                    <div class="matrix-editor" data-matrix-editor data-name="{{ field.name }}">
+                                        <input type="hidden" name="{{ field.name }}__present" value="1">
+                                        <table class="table table-sm mb-2">
+                                            <thead><tr>{% for col in field.options %}<th>{{ col.label }}</th>{% endfor %}<th></th></tr></thead>
+                                            <tbody data-matrix-rows>
+                                                {% for row in field.value %}
+                                                    {% set rowIndex = loop.index0 %}
+                                                    <tr>
+                                                        {% for col in field.options %}
+                                                            <td>
+                                                                {% if col.type == 'bool' %}
+                                                                    <input type="checkbox" class="form-check-input" name="{{ field.name }}[{{ rowIndex }}][{{ col.value }}]" value="1" {% if row[col.value] %}checked{% endif %}>
+                                                                {% else %}
+                                                                    <input type="{{ col.type == 'number' ? 'number' : 'text' }}" {% if col.type == 'number' %}step="any"{% endif %} class="form-control form-control-sm" name="{{ field.name }}[{{ rowIndex }}][{{ col.value }}]" value="{{ row[col.value] }}">
+                                                                {% endif %}
+                                                            </td>
+                                                        {% endfor %}
+                                                        <td><button type="button" class="btn btn-sm btn-ghost-danger" data-matrix-remove title="Quitar fila"><i class="ti ti-trash"></i></button></td>
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                        <template data-matrix-template>
+                                            <tr>
+                                                {% for col in field.options %}
+                                                    <td>
+                                                        {% if col.type == 'bool' %}
+                                                            <input type="checkbox" class="form-check-input" data-col="{{ col.value }}" value="1">
+                                                        {% else %}
+                                                            <input type="{{ col.type == 'number' ? 'number' : 'text' }}" {% if col.type == 'number' %}step="any"{% endif %} class="form-control form-control-sm" data-col="{{ col.value }}">
+                                                        {% endif %}
+                                                    </td>
+                                                {% endfor %}
+                                                <td><button type="button" class="btn btn-sm btn-ghost-danger" data-matrix-remove title="Quitar fila"><i class="ti ti-trash"></i></button></td>
+                                            </tr>
+                                        </template>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-matrix-add><i class="ti ti-plus"></i> Agregar fila</button>
+                                    </div>
+                                {% elseif field.widget == 'textarea' %}
                                     <textarea id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" rows="4">{{ field.value }}</textarea>
                                 {% elseif field.widget == 'select' %}
                                     <select id="field-{{ field.name }}" name="{{ field.name }}" class="form-select">

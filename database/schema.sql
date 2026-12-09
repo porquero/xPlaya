@@ -406,6 +406,10 @@ CREATE TABLE xplaya_field_definition (
     -- preciso es el texto mostrado en listado/detalle. Sin CHECK ni FK a
     -- proposito, misma regla 8 que el resto de esta tabla.
     date_precision        VARCHAR(10)  NULL,
+    -- Columnas de un campo 'matrix' (JSON: lista de {name,label,type}); NULL en cualquier otro tipo.
+    matrix_columns        JSON         NULL,
+    -- 1 = la matriz funciona como botones de accion (filas = acciones).
+    matrix_actions        TINYINT(1)   NOT NULL DEFAULT 0,
     -- B034: nombre de OTRA entidad de la que este campo Lista saca sus
     -- opciones en vivo (lookup dinamico contra sus registros), en vez del
     -- catalogo estatico de xplaya_field_enum_value. NULL en la inmensa

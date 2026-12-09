@@ -1862,6 +1862,17 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
      */
     private function assertActionResponse(EntityMeta $meta, array $columns, ?array $row): void
     {
+        foreach ($meta->fields as $matrix) {
+            // Una matriz de botones de acción: la acción elegida no cambia una vez elegida.
+            if (!$matrix->matrixActions || !array_key_exists($matrix->column, $columns)) {
+                continue;
+            }
+            $before = MatrixValue::selectedCode(MatrixValue::decode($row[$matrix->column] ?? null));
+            if ($before !== null && MatrixValue::selectedCode(MatrixValue::decode($columns[$matrix->column])) !== $before) {
+                throw new InvalidActionResponseException($matrix->logicalName, InvalidActionResponseException::ALREADY_ANSWERED);
+            }
+        }
+
         foreach ($meta->fields as $palette) {
             if ($palette->actionsTarget === null) {
                 continue;

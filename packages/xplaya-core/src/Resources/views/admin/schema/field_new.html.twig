@@ -64,6 +64,16 @@
                     </select>
                 </div>
 
+                <div class="mb-3" id="matrix-columns-wrapper">
+                    <label for="field-matrixColumns" class="form-label">Columnas de la matriz</label>
+                    <textarea id="field-matrixColumns" name="matrixColumns" rows="4" class="form-control" placeholder="concepto,Concepto,texto&#10;monto,Monto,número">{{ values.matrixColumns|default('') }}</textarea>
+                    <div class="form-hint">Una columna por línea: nombre,Etiqueta,tipo (texto, número o sí/no).</div>
+                    <label class="form-check mt-2">
+                        <input type="checkbox" class="form-check-input" name="matrixActions" value="1" {% if values.matrixActions|default(false) %}checked{% endif %}>
+                        <span class="form-check-label">Usar como botones de acción (agrega las columnas codigo, etiqueta y seleccionado)</span>
+                    </label>
+                </div>
+
                 <div class="mb-3" id="date-precision-wrapper">
                     <label for="field-datePrecision" class="form-label">Precisión</label>
                     <select id="field-datePrecision" name="datePrecision" class="form-select">
@@ -222,6 +232,10 @@
             var linkTemplateWrapper = document.getElementById('link-template-wrapper');
             var patternWrapper = document.getElementById('validation-pattern-wrapper');
             var datePrecisionWrapper = document.getElementById('date-precision-wrapper');
+            var matrixWrapper = document.getElementById('matrix-columns-wrapper');
+            if (!matrixWrapper) {
+                return;
+            }
             if (!typeSelect || !linkTemplateWrapper || !patternWrapper || !datePrecisionWrapper) {
                 return;
             }
@@ -233,6 +247,7 @@
                 linkTemplateWrapper.style.display = type === 'link' ? '' : 'none';
                 patternWrapper.style.display = PATTERN_CAPABLE_TYPES.indexOf(type) !== -1 ? '' : 'none';
                 datePrecisionWrapper.style.display = type === 'date' ? '' : 'none';
+                matrixWrapper.style.display = type === 'matrix' ? '' : 'none';
             }
 
             typeSelect.addEventListener('change', refresh);

@@ -1,0 +1,17 @@
+{# Read-only table of a matrix field's rows. Receives `columns` ({value, label, type}) and `rows`. #}
+{% if rows is empty %}
+    —
+{% else %}
+    <table class="table table-sm mb-0">
+        <thead><tr>{% for col in columns %}<th>{{ col.label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    {% for col in columns %}
+                        <td>{% if col.type == 'bool' %}{{ row[col.value] ? 'Sí' : 'No' }}{% else %}{{ row[col.value] ?? '' }}{% endif %}</td>
+                    {% endfor %}
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endif %}

@@ -191,6 +191,8 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $row['defaultExpression'] ?? null,
                 $row['readOnly'] ?? false,
                 $row['actionsTarget'] ?? null,
+                $row['matrixColumns'] ?? [],
+                $row['matrixActions'] ?? false,
             );
         }
 

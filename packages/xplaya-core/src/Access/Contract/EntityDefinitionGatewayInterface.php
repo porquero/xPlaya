@@ -51,6 +51,8 @@ interface EntityDefinitionGatewayInterface
      *     datePrecision: ?\Xplaya\Core\Access\Meta\DatePrecision,
      *     defaultExpression: ?string,
      *     readOnly: bool,
+     *     matrixColumns: list<\Xplaya\Core\Access\Meta\MatrixColumn>,
+     *     matrixActions: bool,
      * }> In creation order - that order becomes field display order via
      *     DbEntityMetaProvider's default Layout. "required"/"requiredDefault"
      *     son la regla de negocio "Requerido" - completamente separada de

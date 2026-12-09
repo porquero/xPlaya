@@ -1,0 +1,71 @@
+# 106 — Campo Matriz (entrega 1)
+
+Un tipo de campo genérico: una **lista de filas** con columnas con nombre.
+Pedido de Cristian, para no crear varios campos sueltos por cada dato
+asociado a un registro (por ejemplo, las acciones de una tarea con su valor
+pendiente). La entrega 2 construye encima el modo «Botones de acción».
+
+## Decisiones
+
+- **JSON, no `serialize`.** La columna es `JSON`; el motor siempre ve un
+  array PHP. `unserialize` abre la puerta a objetos arbitrarios, solo lo lee
+  PHP y un cambio manual lo corrompe sin avisar. JSON lo leen las
+  integraciones y se repara a mano.
+- **Una columna física por campo lógico** (el invariante del motor se
+  mantiene): la matriz es una sola columna `JSON`, anulable, sin `DEFAULT`.
+- **Columnas con nombre**, no posiciones: cada fila es `{codigo, etiqueta, …}`
+  y se accede por nombre. Las columnas se definen al crear el campo
+  (`nombre,Etiqueta,tipo`, tipos texto/número/sí-no, hasta 8) y quedan
+  congeladas, igual que el tipo (regla 11).
+- **Validación única** en `Access\MatrixValue::normalize()`: sin columnas
+  desconocidas, números como números, sí/no como booleanos, filas vacías
+  descartadas, hasta 50 filas. Se aplica en `RowMapper::toColumns()`, así que
+  cubre formulario, API y reglas por igual.
+
+## Dónde está
+
+`Access/Meta/{FieldType::Matrix,MatrixColumn,MatrixColumnType}.php`,
+`FieldDefinition::$matrixColumns` (al final del constructor),
+`Access/MatrixValue.php`, `Access/Exception/InvalidMatrixValueException.php`,
+`SchemaSynchronizer::addField(matrixColumns:)`, `SchemaGateway`
+(`matrix_columns`, `sqlTypeFor` → `JSON`), `EntityFormFields` (widget
+`matrix`), `entity/_form_fields.html.twig` (editor de filas),
+`entity/_matrix_table.html.twig` (vista), `backend/assets/app.js`.
+
+En el listado y la exportación una matriz se muestra como «N filas».
+
+## Migración
+
+`database/migraciones/106-campo-matriz.sql` (una columna nueva en
+`xplaya_field_definition`; `database/schema.sql` ya la trae).
+
+## Entrega 2: modo «Botones de acción»
+
+La matriz sigue siendo genérica; las acciones son **un uso más**, que se
+activa al crear el campo («Usar como botones de acción»).
+
+- **Columnas base obligatorias**: `codigo`, `etiqueta`, `seleccionado`
+  (se agregan solas, siempre primero). Las demás son opcionales y libres
+  (por ejemplo `valor` para un descuento pendiente de aprobar). Una columna
+  extra no puede repetir una base.
+- **Una fila por botón.** La fila con `seleccionado = sí` es la respuesta;
+  una vez elegida, no cambia (el resto de las celdas sí se pueden editar).
+  Solo una fila puede estar elegida y los códigos no se repiten.
+- **Detalle**: se dibuja un botón por fila mientras no haya respuesta
+  (mismo panel que los botones de una Lista). El campo no aparece en el
+  formulario del registro: lo llenan las reglas.
+- **Reglas**:
+  - «Ofrecer acciones»: asignar a la matriz una lista de códigos
+    (`["aprobar","rechazar"]`); la etiqueta sale del código.
+  - Escribir una celda: campo `matriz.código.columna`
+    (`acciones.aprobar.valor`) en un `updateRecord`; solo reescribe esa
+    celda y no se puede tocar `codigo` ni `seleccionado`.
+- Las acciones de una Lista con campo de respuesta siguen funcionando igual.
+
+Migración: `database/migraciones/107-matriz-como-botones-de-accion.sql`.
+
+## Fuera de esta entrega
+
+Setup IA todavía no conoce el tipo Matriz ni el modo acciones; lo leen las
+fórmulas como un array pero no hay aún una sintaxis `acciones.aprobar.valor`
+de lectura dentro de una fórmula.

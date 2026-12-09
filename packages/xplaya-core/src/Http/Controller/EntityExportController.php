@@ -169,7 +169,7 @@ final class EntityExportController
                     foreach ($columns as $column) {
                         $line[] = $this->displayValue(
                             $column,
-                            $row[$column] ?? null,
+                            $this->summarizeMatrices($meta, $row)[$column] ?? null,
                             $enumLabels,
                             $enumSourceLabels,
                             $relationLabels,
@@ -429,5 +429,23 @@ final class EntityExportController
         $timePart = $timeFormat->render($parts[1]) ?? $parts[1];
 
         return $datePart . ' ' . $timePart;
+    }
+
+    /**
+     * A matrix value shown in one cell of a list or export: how many rows it has.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function summarizeMatrices(EntityMeta $meta, array $row): array
+    {
+        foreach ($meta->fields as $field) {
+            if ($field->type === FieldType::Matrix && isset($row[$field->logicalName]) && is_array($row[$field->logicalName])) {
+                $count = count($row[$field->logicalName]);
+                $row[$field->logicalName] = $count === 0 ? null : sprintf('%d %s', $count, $count === 1 ? 'fila' : 'filas');
+            }
+        }
+
+        return $row;
     }
 }
