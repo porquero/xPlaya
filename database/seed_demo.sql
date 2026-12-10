@@ -119,6 +119,7 @@ INSERT INTO xplaya_role_permission_global (role_id, permission, value) VALUES
     ('role-acct-mgr',    'assignment',  'team'),
     ('role-admin',       'assignment',  'all'),
     ('role-admin',       'dataPrivacy', 'yes'),
+    ('role-admin',       'actionAnswer', 'yes'),
     ('role-integration', 'assignment',  'no');
 -- Sales Representative and Finance Analyst are absent on purpose: not set,
 -- so they can only assign records to themselves.

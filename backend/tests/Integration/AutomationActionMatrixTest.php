@@ -191,6 +191,19 @@ final class AutomationActionMatrixTest extends KernelTestCase
 
         $answer = MatrixValue::withSelected(MatrixValue::decode($this->dataAccess->find('Pedido', $id, $reader)['actions']), 'approve');
 
+        // Even someone who can edit everything cannot answer without the permission.
+        $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access) VALUES ('role-editor', 'Editor', 'x', 0, 0)");
+        foreach (['read', 'edit'] as $action) {
+            $this->connection->executeStatement("INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted) VALUES ('role-editor', 'Pedido', '{$action}', 'all', NOW(), NOW(), 0)");
+        }
+        $editor = new UserContext('user-editor', ['role-editor'], [], UserType::Regular);
+        try {
+            $this->dataAccess->update('Pedido', $id, ['actions' => $answer], $editor);
+            self::fail('an editor without actionAnswer must not answer');
+        } catch (\Xplaya\Core\Access\Exception\AccessException) {
+            self::assertTrue(true);
+        }
+
         // Without the role permission the reader cannot answer, either way.
         try {
             $this->dataAccess->answerAction('Pedido', $id, ['actions' => $answer], $reader);

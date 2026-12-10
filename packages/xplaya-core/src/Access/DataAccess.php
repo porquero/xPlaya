@@ -653,6 +653,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $columns = $this->mapper->toColumns($meta, $changes, $editableForUpdate, hiddenFields: $hiddenNow);
         $this->assertConditionalRequired($meta, $dependencyAfter, $editableForUpdate, $columns, $row, [$dependencyBefore, $changes]);
         $this->assertActionResponse($meta, $columns, $row);
+        $this->assertMayAnswer($meta, $columns, $row, $actor, $answering);
         $this->files?->assertReferences($meta, $columns, $row, $actor);
         if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
@@ -1904,6 +1905,37 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
      * @param array<string, mixed> $columns Columnas que se van a escribir
      * @param ?array<string, mixed> $row Fila actual (null en un alta)
      */
+    /**
+     * Giving an answer to action buttons needs the role permission
+     * `actionAnswer`, however the write arrives (screen, API). Offering the
+     * buttons is not answering them, and the system actor (the rules) is
+     * exempt.
+     *
+     * @param array<string, mixed> $columns
+     * @param array<string, mixed> $row
+     */
+    private function assertMayAnswer(EntityMeta $meta, array $columns, array $row, UserContext $actor, bool $answering): void
+    {
+        if ($answering || $actor->userId === SystemRecords::USER_ID || $this->globalPermissions->grants($actor, GlobalPermission::ActionAnswer)) {
+            return;
+        }
+
+        foreach ($meta->fields as $field) {
+            if ($field->matrixActions && array_key_exists($field->column, $columns)) {
+                $before = MatrixValue::selectedCode(MatrixValue::decode($row[$field->column] ?? null));
+                if (MatrixValue::selectedCode(MatrixValue::decode($columns[$field->column])) !== $before) {
+                    throw new AccessDeniedException($meta->name, Action::Edit, (string) ($row['id'] ?? ''));
+                }
+            }
+            if ($field->actionsTarget !== null) {
+                $target = $meta->fieldByLogicalName($field->actionsTarget);
+                if ($target !== null && array_key_exists($target->column, $columns) && ($columns[$target->column] ?? null) !== ($row[$target->column] ?? null)) {
+                    throw new AccessDeniedException($meta->name, Action::Edit, (string) ($row['id'] ?? ''));
+                }
+            }
+        }
+    }
+
     private function assertActionResponse(EntityMeta $meta, array $columns, ?array $row): void
     {
         foreach ($meta->fields as $matrix) {

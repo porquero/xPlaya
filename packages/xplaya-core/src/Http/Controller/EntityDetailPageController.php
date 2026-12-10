@@ -177,7 +177,7 @@ final class EntityDetailPageController
      * @param array<int, string> $editableFields
      * @return array<int, array{field: string, title?: ?string, buttons: array<int, array{value: string, label: string, bg: string, fg: string}>, answer: ?array{label: string, bg: string, fg: string}, canAnswer: bool}>
      */
-    private function actionPanels(EntityMeta $meta, array $row, array $editableFields, bool $mayAnswerWithoutEdit): array
+    private function actionPanels(EntityMeta $meta, array $row, array $editableFields, bool $mayAnswer): array
     {
         $panels = [];
         foreach ($meta->fields as $matrix) {
@@ -216,7 +216,7 @@ final class EntityDetailPageController
                 'title' => $title,
                 'buttons' => $buttons,
                 'answer' => $answer,
-                'canAnswer' => $answer === null && ($mayAnswerWithoutEdit || in_array($matrix->logicalName, $editableFields, true)),
+                'canAnswer' => $answer === null && $mayAnswer,
             ];
         }
 
@@ -256,7 +256,7 @@ final class EntityDetailPageController
                 'field' => $palette->logicalName,
                 'buttons' => $buttons,
                 'answer' => $answer,
-                'canAnswer' => $answerValue === null && ($mayAnswerWithoutEdit || in_array($palette->actionsTarget, $editableFields, true)),
+                'canAnswer' => $answerValue === null && $mayAnswer,
             ];
         }
 
@@ -822,7 +822,7 @@ final class EntityDetailPageController
         };
 
         return ['roles' => $names('roles', 'Role'), 'teams' => $names('teams', 'Team')];
-    }
+    }
 
     /**
      * The columns of each matrix field, for the template to draw its rows.
