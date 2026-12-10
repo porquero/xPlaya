@@ -3311,6 +3311,17 @@ amount,Monto,numero"),
         $this->synchronizer->setMatrixColumns('Vendor', 'charges', MatrixColumn::parseLines('concept,Detalle,numero'));
     }
 
+    public function test_the_columns_saved_from_the_edit_screen_are_what_the_edit_screen_reads_back(): void
+    {
+        $this->synchronizer->createEntity('Vendor', 'vendor');
+        $this->synchronizer->addField('Vendor', 'actions', 'actions', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines('value,Valor,numero'), matrixActions: true);
+
+        $this->synchronizer->setMatrixColumns('Vendor', 'actions', MatrixColumn::parseLines("value,Valor,numero\ncolor,Color"));
+
+        $current = $this->synchronizer->findFieldForEdit('Vendor', 'actions');
+        self::assertSame(['code', 'label', 'selected', 'value', 'color'], array_map(static fn (MatrixColumn $c) => $c->name, $current['matrixColumns']));
+    }
+
     public function test_an_action_matrix_keeps_its_base_columns_when_the_extras_change(): void
     {
         $this->synchronizer->createEntity('Vendor', 'vendor');
