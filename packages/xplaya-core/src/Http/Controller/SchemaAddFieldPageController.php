@@ -76,7 +76,7 @@ final class SchemaAddFieldPageController
         'date' => ['type' => FieldType::Date, 'format' => null, 'label' => 'Fecha'],
         'datetime' => ['type' => FieldType::DateTime, 'format' => null, 'label' => 'Fecha y hora'],
         'time' => ['type' => FieldType::Time, 'format' => null, 'label' => 'Hora'],
-        'matrix' => ['type' => FieldType::Matrix, 'format' => null, 'label' => 'Matriz (lista de filas)'],
+        'matrix' => ['type' => FieldType::Matrix, 'format' => null, 'label' => 'Botones de acción'],
         // B007: catálogo de valores. Se carga DESPUÉS de crear el campo,
         // desde "Valores" en el detalle de la entidad. Eso ya no le impide
         // ser "Requerido" con un valor de respaldo - ese respaldo es
@@ -190,7 +190,7 @@ final class SchemaAddFieldPageController
             'personalData' => $request->request->has('personalData'),
             'readOnly' => $request->request->has('readOnly'),
             'matrixColumns' => (string) $request->request->get('matrixColumns', ''),
-            'matrixActions' => $request->request->has('matrixActions'),
+            'matrixActions' => ($request->request->get('type') === 'matrix'),
         ];
 
         // Un único valor de "Tipo" ($values['type']) se descompone acá en

@@ -41,8 +41,12 @@ En el listado y la exportación una matriz se muestra como «N filas».
 
 ## Entrega 2: modo «Botones de acción»
 
-La matriz sigue siendo genérica; las acciones son **un uso más**, que se
-activa al crear el campo («Usar como botones de acción»).
+**Decisión posterior:** una matriz genérica (tabla de filas en el registro) no
+resultó útil para registros de una sola ficha (p. ej. edad y sexo). Por ahora
+el alta de campos solo ofrece el tipo **Botones de acción**; el motor sigue
+soportando la matriz genérica (y los campos ya creados siguen editables), pero
+no se ofrece al crear. Ideas futuras: widgets en detalle/formulario y grillas
+de registros relacionados.
 
 - **Columnas base obligatorias**: `code`, `label`, `selected`
   (se agregan solas, siempre primero). Las demás son opcionales y libres

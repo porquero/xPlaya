@@ -3,29 +3,27 @@
 {% block title %}Agregar campo · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Nuevo campo
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> {{ label('Ui.nuevoCampo', '/ Nuevo campo') }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Agregar campo</button>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.agregarCampo', 'Agregar campo') }}</button>
 {% endblock %}
 
 {% block content %}
     {% if unmanaged|default(false) %}
         <div class="alert alert-warning" role="alert">
-            <strong>{{ label(entity) }}</strong> todavía no acepta campos nuevos.
-            Es una entidad definida en código (<code>EntityRegistry</code>) — hay que habilitar la personalización primero, desde
-            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>.
+            <strong>{{ label(entity) }}</strong> {{ label('Ui.todaviaNoAceptaCamposNuevosEs', 'todavía no acepta campos nuevos. Es una entidad definida en código (') }}<code>EntityRegistry</code>{{ label('Ui.hayQueHabilitarLaPersonalizacionPrimero', ') — hay que habilitar la personalización primero, desde') }}
+            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">{{ label('Ui.suPaginaDeDetalle', 'su página de detalle') }}</a>.
         </div>
     {% elseif disabled|default(false) %}
         <div class="alert alert-warning" role="alert">
-            La personalización de <strong>{{ label(entity) }}</strong> está deshabilitada.
-            Rehabilítala desde
-            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">su página de detalle</a>
-            para poder agregar campos de nuevo.
+            {{ label('Ui.laPersonalizacionDe', 'La personalización de') }} <strong>{{ label(entity) }}</strong> {{ label('Ui.estaDeshabilitadaRehabilitalaDesde', 'está deshabilitada. Rehabilítala desde') }}
+            <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}">{{ label('Ui.suPaginaDeDetalle', 'su página de detalle') }}</a>
+            {{ label('Ui.paraPoderAgregarCamposDeNuevo', 'para poder agregar campos de nuevo.') }}
         </div>
     {% elseif error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -35,27 +33,27 @@
         <div class="card-body">
             <form method="post" action="{{ path('xplaya_admin_schema_field_new', { entity: entity }) }}" id="admin-form">
                 <div class="mb-3">
-                    <label for="field-label" class="form-label">Nombre del campo</label>
-                    <input type="text" id="field-label" name="label" class="form-control" value="{{ values.label }}" placeholder="p. ej. Dirección de correo">
+                    <label for="field-label" class="form-label">{{ label('Ui.nombreDelCampo', 'Nombre del campo') }}</label>
+                    <input type="text" id="field-label" name="label" class="form-control" value="{{ values.label }}" placeholder="{{ label('Ui.pEjDireccionDeCorreo', 'p. ej. Dirección de correo') }}">
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-label-plural" class="form-label">Nombre del campo en plural</label>
-                    <input type="text" id="field-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="p. ej. Direcciones de correo">
+                    <label for="field-label-plural" class="form-label">{{ label('Ui.nombreDelCampoEnPlural', 'Nombre del campo en plural') }}</label>
+                    <input type="text" id="field-label-plural" name="labelPlural" class="form-control" value="{{ values.labelPlural }}" placeholder="{{ label('Ui.pEjDireccionesDeCorreo', 'p. ej. Direcciones de correo') }}">
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-field" class="form-label">Nombre lógico</label>
-                    <input type="text" id="field-field" name="field" class="form-control" value="{{ values.field }}" placeholder="p. ej. taxId" required>
+                    <label for="field-field" class="form-label">{{ label('Ui.nombreLogico', 'Nombre lógico') }}</label>
+                    <input type="text" id="field-field" name="field" class="form-control" value="{{ values.field }}" placeholder="{{ label('Ui.pEjTaxid', 'p. ej. taxId') }}" required>
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-column" class="form-label">Columna física</label>
-                    <input type="text" id="field-column" name="column" class="form-control" value="{{ values.column }}" placeholder="p. ej. tax_id" required>
+                    <label for="field-column" class="form-label">{{ label('Ui.columnaFisica', 'Columna física') }}</label>
+                    <input type="text" id="field-column" name="column" class="form-control" value="{{ values.column }}" placeholder="{{ label('Ui.pEjTaxId', 'p. ej. tax_id') }}" required>
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-type" class="form-label">Tipo</label>
+                    <label for="field-type" class="form-label">{{ label('Ui.tipo2', 'Tipo') }}</label>
                     <select id="field-type" name="type" class="form-select" required>
                         <option value="">—</option>
                         {% for option in typeOptions %}
@@ -65,18 +63,13 @@
                 </div>
 
                 <div class="mb-3" id="matrix-columns-wrapper">
-                    <label for="field-matrixColumns" class="form-label">Columnas de la matriz</label>
-                    <textarea id="field-matrixColumns" name="matrixColumns" rows="4" class="form-control font-monospace" placeholder="concept,Concepto,texto&#10;amount,Monto,número">{{ values.matrixColumns|default('') }}</textarea>
-                    <div class="form-hint">Una columna por línea: nombre,Etiqueta,tipo (texto, número o sí/no). El nombre se escribe en inglés y sin espacios; la etiqueta es lo que ve la persona.</div>
-                    <label class="form-check mt-2">
-                        <input type="checkbox" class="form-check-input" name="matrixActions" value="1" {% if values.matrixActions|default(false) %}checked{% endif %}>
-                    <div class="form-hint" id="matrix-actions-hint">Se agregan solas las columnas <code>code</code>, <code>label</code> y <code>selected</code>; arriba escribe solo las columnas extra (o déjalo vacío).</div>
-                        <span class="form-check-label">Usar como botones de acción (agrega las columnas codigo, etiqueta y seleccionado)</span>
-                    </label>
+                    <label for="field-matrixColumns" class="form-label">Columnas adicionales (opcional)</label>
+                    <textarea id="field-matrixColumns" name="matrixColumns" rows="3" class="form-control font-monospace" placeholder="value,Valor,número">{{ values.matrixColumns|default('') }}</textarea>
+                    <div class="form-hint">Los botones se guardan en este campo con las columnas <code>code</code>, <code>label</code> y <code>selected</code>, que se agregan solas. Aquí puedes sumar columnas extra, una por línea: nombre,Etiqueta,tipo (texto, número o sí/no). El nombre se escribe en inglés y sin espacios.</div>
                 </div>
 
                 <div class="mb-3" id="date-precision-wrapper">
-                    <label for="field-datePrecision" class="form-label">Precisión</label>
+                    <label for="field-datePrecision" class="form-label">{{ label('Ui.precision', 'Precisión') }}</label>
                     <select id="field-datePrecision" name="datePrecision" class="form-select">
                         {% for option in datePrecisionOptions %}
                             <option value="{{ option.value }}" {% if option.value == values.datePrecision %}selected{% endif %}>{{ option.label }}</option>
@@ -85,7 +78,7 @@
                 </div>
 
                 <div class="mb-3" id="link-template-wrapper">
-                    <label for="field-linkTemplate" class="form-label">Plantilla</label>
+                    <label for="field-linkTemplate" class="form-label">{{ label('Ui.plantilla', 'Plantilla') }}</label>
                     <select id="field-linkTemplate" name="linkTemplate" class="form-select">
                         <option value="">—</option>
                         {% for option in linkTemplateOptions %}
@@ -95,38 +88,38 @@
                 </div>
 
                 <div class="mb-3" id="validation-pattern-wrapper">
-                    <label for="field-validationPattern" class="form-label">Patrón de validación (opcional)</label>
+                    <label for="field-validationPattern" class="form-label">{{ label('Ui.patronDeValidacionOpcional', 'Patrón de validación (opcional)') }}</label>
                     <input type="text" id="field-validationPattern" name="validationPattern" class="form-control" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
+                    <label for="field-helpText" class="form-label">{{ label('Ui.textoDeAyudaOpcional', 'Texto de ayuda (opcional)') }}</label>
                     <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" id="field-required" name="required" value="1" {% if values.required %}checked{% endif %}>
-                        <span class="form-check-label">Requerido</span>
+                        <span class="form-check-label">{{ label('Ui.requerido', 'Requerido') }}</span>
                     </label>
                 </div>
 
                 <div class="mb-3" id="required-default-wrapper">
-                    <label for="field-requiredDefault" class="form-label">Valor por defecto (opcional)</label>
+                    <label for="field-requiredDefault" class="form-label">{{ label('Ui.valorPorDefectoOpcional', 'Valor por defecto (opcional)') }}</label>
                     <input type="text" id="field-requiredDefault" name="requiredDefault" class="form-control" value="{{ values.requiredDefault }}">
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="readOnly" value="1" {% if values.readOnly %}checked{% endif %}>
-                        <span class="form-check-label">Solo lectura</span>
+                        <span class="form-check-label">{{ label('Ui.soloLectura', 'Solo lectura') }}</span>
                     </label>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="personalData" value="1" {% if values.personalData %}checked{% endif %}>
-                        <span class="form-check-label">Dato personal</span>
+                        <span class="form-check-label">{{ label('Ui.datoPersonal', 'Dato personal') }}</span>
                     </label>
                 </div>
 
@@ -232,8 +225,6 @@
             var typeSelect = document.getElementById('field-type');
             var linkTemplateWrapper = document.getElementById('link-template-wrapper');
             var patternWrapper = document.getElementById('validation-pattern-wrapper');
-            var matrixToggle = document.querySelector('input[name=matrixActions]');
-            var matrixHint = document.getElementById('matrix-actions-hint');
             var datePrecisionWrapper = document.getElementById('date-precision-wrapper');
             var matrixWrapper = document.getElementById('matrix-columns-wrapper');
             if (!matrixWrapper) {
@@ -249,14 +240,8 @@
                 var type = typeSelect.value;
                 linkTemplateWrapper.style.display = type === 'link' ? '' : 'none';
                 patternWrapper.style.display = PATTERN_CAPABLE_TYPES.indexOf(type) !== -1 ? '' : 'none';
-                if (matrixToggle && matrixHint) {
-                    matrixHint.style.display = matrixToggle.checked ? '' : 'none';
-                }
                 datePrecisionWrapper.style.display = type === 'date' ? '' : 'none';
                 matrixWrapper.style.display = type === 'matrix' ? '' : 'none';
-            }
-            if (matrixToggle) {
-                matrixToggle.addEventListener('change', refresh);
             }
 
             typeSelect.addEventListener('change', refresh);

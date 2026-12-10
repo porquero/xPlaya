@@ -228,7 +228,7 @@
         Para ofrecer botones de acción usa «ofrecer acciones»: en `"field"` va el campo de botones y en `"value"` la lista de valores del catálogo que se ofrecen en ese registro (se configura en **Valores** del campo).
       context: Admin.automation_new
     - text: >-
-        **Alternativa con una matriz (un solo campo):** en **Agregar campo** elige el tipo **Matriz** y marca **Usar como botones de acción**. Se agregan solas las columnas `code`, `label` y `selected`; en el cuadro de columnas puedes sumar otras, una por línea (`value,Valor,número`), por ejemplo para guardar un descuento pendiente de aprobar. No necesitas campo de respuesta.
+        **Alternativa con una matriz (un solo campo):** en **Agregar campo** elige el tipo **Botones de acción**. Se agregan solas las columnas `code`, `label` y `selected`; en «Columnas adicionales» puedes sumar otras, una por línea (`value,Valor,número`), por ejemplo para guardar un descuento pendiente de aprobar. No necesitas campo de respuesta.
       context: Admin.automation_new
     - text: >-
         Con una matriz, «ofrecer acciones» asigna al campo la lista de códigos: `{"field": "actions", "value": ["approve", "reject"]}`. Cada código crea una fila y un botón; la etiqueta sale del código. La fila elegida queda con `selected` en sí y ya no cambia.
@@ -243,7 +243,7 @@
         Si la regla ofrece acciones, el campo de lista con los botones y el campo de texto de la respuesta deben existir antes, y el primero debe tener elegida la respuesta en **Valores** > **Botones de acción**.
       context: Admin.automation_edit
     - text: >-
-        Si usas una matriz de botones de acción, el campo debe haberse creado con **Usar como botones de acción** y las acciones deben ofrecerse antes de escribir una celda como `actions.approve.value`; si no existe esa acción, la regla falla.
+        Si usas una matriz de botones de acción, el campo debe haberse creado con el tipo **Botones de acción** y las acciones deben ofrecerse antes de escribir una celda como `actions.approve.value`; si no existe esa acción, la regla falla.
       context: Admin.automation_edit
     - text: >-
         Una regla que ya existe se edita igual que una nueva. Las condiciones se cumplen todas a la vez; las acciones se ejecutan en orden, y en una regla atómica `reject` va antes de las que escriben.
