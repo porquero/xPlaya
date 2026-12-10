@@ -434,6 +434,29 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame([], self::keys($issues), self::messages($issues));
     }
 
+    public function testTheTemporaryValueLivesInTheButtonCell(): void
+    {
+        $set = static fn (array $items): array => ['type' => 'updateRecord', 'set' => $items];
+        $issues = $this->validatePlan([
+            ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions', 'extraColumns' => 'value,Valor,number']],
+            ['op2', 'addField', ['entity' => 'Account', 'name' => 'descuento', 'column' => 'descuento', 'type' => 'decimal']],
+            ['op3', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Ofrecer', 'event' => 'afterUpdate', 'conditions' => [
+                ['operator' => 'formula', 'expression' => 'descuento > 10'],
+                ['field' => 'acciones', 'operator' => 'empty'],
+            ], 'actions' => [
+                $set([['field' => 'acciones', 'value' => ['accept', 'reject']]]),
+                $set([['field' => 'acciones.accept.value', 'formula' => 'descuento']]),
+                $set([['field' => 'descuento', 'value' => 0]]),
+            ]]],
+            ['op4', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Aceptar', 'event' => 'afterUpdate', 'conditions' => [
+                ['field' => 'acciones', 'operator' => 'changed'],
+                ['operator' => 'formula', 'expression' => "chosenAction(acciones) == 'accept'"],
+            ], 'actions' => [$set([['field' => 'descuento', 'formula' => "actionCell(acciones, 'accept', 'value')"]])]]],
+        ]);
+
+        self::assertSame([], self::keys($issues), self::messages($issues));
+    }
+
     public function testAnActionsFieldRejectsBadOptionsAndAnUndeclaredColumn(): void
     {
         $field = static fn (array $extra): array => ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions'] + $extra];
