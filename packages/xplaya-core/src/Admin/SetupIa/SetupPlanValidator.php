@@ -7,6 +7,7 @@ namespace Xplaya\Core\Admin\SetupIa;
 use Xplaya\Core\Access\Automation\AutomationMode;
 use Xplaya\Core\Access\Automation\AutomationRuleParser;
 use Xplaya\Core\Access\Automation\AutomationRuleValidator;
+use Xplaya\Core\Access\Automation\RuleAction;
 use Xplaya\Core\Access\Automation\InvalidAutomationRuleException;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
@@ -1065,6 +1066,72 @@ final class SetupPlanValidator
             foreach ($e->issues as $issue) {
                 $this->fail($op, 'V17', $issue);
             }
+
+            return;
+        }
+
+        $this->requireButtonPresentation($op, $sim, $entity, $actions);
+    }
+
+    /**
+     * A rule that offers buttons must also say how they look: the label and
+     * the color of every button it offers, and a title above them. Without
+     * them the buttons show their English code, all in gray, with no hint of
+     * what is being answered.
+     *
+     * @param array<int, RuleAction> $actions
+     */
+    private function requireButtonPresentation(PlanOperation $op, SimulatedSchema $sim, string $entity, array $actions): void
+    {
+        $offered = [];
+        $written = [];
+        $this->collectButtonWrites($sim, $entity, $actions, $offered, $written);
+
+        foreach ($offered as $field => $codes) {
+            foreach ($codes as $code) {
+                foreach (['label', 'color'] as $column) {
+                    if (!isset($written[$field . '.' . $code . '.' . $column])) {
+                        $this->fail($op, 'V17', sprintf('La regla ofrece el botón "%s" de "%s" pero no escribe su %s: agrega una asignación "%s.%s.%s".', $code, $field, $column === 'label' ? 'etiqueta (label)' : 'color', $field, $code, $column));
+                    }
+                }
+            }
+            $hasTitle = false;
+            foreach (array_keys($written) as $path) {
+                if (str_starts_with($path, $field . '.') && str_ends_with($path, '.title')) {
+                    $hasTitle = true;
+                }
+            }
+            if (!$hasTitle) {
+                $this->fail($op, 'V17', sprintf('La regla ofrece los botones de "%s" pero no escribe su título: agrega una asignación "%s.%s.title" con el texto que se muestra sobre los botones.', $field, $field, $codes[0] ?? 'accept'));
+            }
+        }
+    }
+
+    /**
+     * @param array<int, RuleAction> $actions
+     * @param array<string, array<int, string>> $offered field => button codes
+     * @param array<string, true> $written "field.code.column" => true
+     */
+    private function collectButtonWrites(SimulatedSchema $sim, string $entity, array $actions, array &$offered, array &$written): void
+    {
+        foreach ($actions as $action) {
+            $target = $action->relation === null ? ($action->entity ?? $entity) : null;
+            foreach ($action->assignments as $assignment) {
+                $parts = explode('.', $assignment->field);
+                if (count($parts) === 3) {
+                    $written[$assignment->field] = true;
+                    continue;
+                }
+                $field = $target !== null && $sim->has($target) ? ($sim->fields($target)[$assignment->field] ?? null) : null;
+                if ($field === null || ($field['matrixActions'] ?? false) !== true || $assignment->isFormula) {
+                    continue;
+                }
+                $list = is_string($assignment->value) ? json_decode($assignment->value, true) : $assignment->value;
+                if (is_array($list) && $list !== []) {
+                    $offered[$assignment->field] = array_values(array_filter($list, 'is_string'));
+                }
+            }
+            $this->collectButtonWrites($sim, $entity, $action->actions, $offered, $written);
         }
     }
 

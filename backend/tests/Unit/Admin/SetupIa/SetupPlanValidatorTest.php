@@ -424,7 +424,7 @@ final class SetupPlanValidatorTest extends TestCase
         ]];
         $issues = $this->validatePlan([
             ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions', 'extraColumns' => "color,Color\nvalue,Valor,number"]],
-            ['op2', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Ofrecer', 'event' => 'afterCreate', 'conditions' => [], 'actions' => [$offer, $cells]]],
+            ['op2', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Ofrecer', 'event' => 'afterCreate', 'conditions' => [], 'actions' => [$offer, $cells, self::presentation('acciones', ['approve', 'reject'])]]],
             ['op3', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Aprobado', 'event' => 'afterUpdate', 'conditions' => [
                 ['field' => 'acciones', 'operator' => 'changed'],
                 ['operator' => 'formula', 'expression' => "chosenAction(acciones) == 'approve'"],
@@ -447,6 +447,7 @@ final class SetupPlanValidatorTest extends TestCase
                 $set([['field' => 'acciones', 'value' => ['accept', 'reject']]]),
                 $set([['field' => 'acciones.accept.value', 'formula' => 'descuento']]),
                 $set([['field' => 'descuento', 'value' => 0]]),
+                self::presentation('acciones', ['accept', 'reject']),
             ]]],
             ['op4', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Aceptar', 'event' => 'afterUpdate', 'conditions' => [
                 ['field' => 'acciones', 'operator' => 'changed'],
@@ -465,10 +466,45 @@ final class SetupPlanValidatorTest extends TestCase
             ['op3', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Ofrecer', 'event' => 'afterUpdate', 'conditions' => [], 'actions' => [
                 ['type' => 'updateRecord', 'set' => [['field' => 'acciones', 'value' => '["accept","reject"]']]],
                 ['type' => 'updateRecord', 'set' => [['field' => 'descuento', 'value' => '0']]],
+                self::presentation('acciones', ['accept', 'reject']),
             ]]],
         ]);
 
         self::assertSame([], self::keys($issues), self::messages($issues));
+    }
+
+    public function testOfferingButtonsWithoutLabelColorAndTitleIsRejected(): void
+    {
+        $field = ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions']];
+        $offer = ['type' => 'updateRecord', 'set' => [['field' => 'acciones', 'value' => ['accept', 'reject']]]];
+        $rule = static fn (array $actions): array => ['op2', 'addAutomationRule', ['entity' => 'Account', 'name' => 'R', 'event' => 'afterCreate', 'conditions' => [], 'actions' => $actions]];
+
+        $messages = self::messages($this->validatePlan([$field, $rule([$offer])]));
+        self::assertStringContainsString('acciones.accept.label', $messages);
+        self::assertStringContainsString('acciones.reject.color', $messages);
+        self::assertStringContainsString('título', $messages);
+
+        // Labels and colors without a title: only the title is missing.
+        $partial = [$offer, ['type' => 'updateRecord', 'set' => [
+            ['field' => 'acciones.accept.label', 'value' => 'Aceptar'], ['field' => 'acciones.accept.color', 'value' => '#2fb344'],
+            ['field' => 'acciones.reject.label', 'value' => 'Rechazar'], ['field' => 'acciones.reject.color', 'value' => '#d63939'],
+        ]]];
+        $messages = self::messages($this->validatePlan([$field, $rule($partial)]));
+        self::assertStringNotContainsString('.label', $messages);
+        self::assertStringContainsString('título', $messages);
+    }
+
+    /** @param list<string> $codes @return array<string, mixed> */
+    private static function presentation(string $field, array $codes): array
+    {
+        $set = [];
+        foreach ($codes as $code) {
+            $set[] = ['field' => "{$field}.{$code}.label", 'value' => ucfirst($code)];
+            $set[] = ['field' => "{$field}.{$code}.color", 'value' => '#2fb344'];
+        }
+        $set[] = ['field' => "{$field}.{$codes[0]}.title", 'value' => 'Elige una opción'];
+
+        return ['type' => 'updateRecord', 'set' => $set];
     }
 
     public function testAnActionsFieldRejectsBadOptionsAndAnUndeclaredColumn(): void
