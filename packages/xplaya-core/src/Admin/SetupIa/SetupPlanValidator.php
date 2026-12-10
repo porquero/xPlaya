@@ -21,6 +21,7 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldEnumOption;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\Layout;
 use Xplaya\Core\Access\Meta\RelationDefinition;
@@ -69,6 +70,7 @@ final class SetupPlanValidator
         'time' => ['time', null],
         'datetime' => ['datetime', null],
         'enum' => ['enum', null],
+        'actions' => ['matrix', null],
     ];
 
     private const LINK_TEMPLATES = ['mailto', 'tel', 'url', 'whatsapp'];
@@ -254,6 +256,46 @@ final class SetupPlanValidator
 
         [$type, $format] = self::FIELD_TYPES[$uiType];
         $sim->addField($entity, $sim->newField($name, $column, $type, $format, $this->bool($op, 'nullable', true)));
+        if ($uiType === 'actions') {
+            $sim->setMatrixActions($entity, $name, [...MatrixColumn::actionBase(), ...$this->extraColumns($op) ?? []]);
+        }
+    }
+
+    /**
+     * The extra columns of an "actions" field, read the way the screen reads
+     * them; null (with the issue recorded) when they are not valid.
+     *
+     * @return ?list<MatrixColumn>
+     */
+    private function extraColumns(PlanOperation $op): ?array
+    {
+        if (!$op->has('extraColumns') || trim($op->string('extraColumns')) === '') {
+            return [];
+        }
+
+        try {
+            $columns = MatrixColumn::parseLines($op->string('extraColumns'));
+        } catch (\InvalidArgumentException $e) {
+            $this->fail($op, 'V10', '"extraColumns": ' . $e->getMessage());
+
+            return null;
+        }
+
+        $base = array_map(static fn (MatrixColumn $c): string => $c->name, MatrixColumn::actionBase());
+        foreach ($columns as $column) {
+            if (in_array($column->name, $base, true)) {
+                $this->fail($op, 'V10', sprintf('"extraColumns": la columna "%s" ya viene incluida (code, label y selected se agregan solas).', $column->name));
+
+                return null;
+            }
+        }
+        if (count($columns) + count($base) > MatrixColumn::MAX_COLUMNS) {
+            $this->fail($op, 'V10', sprintf('"extraColumns": máximo %d columnas en total, contando code, label y selected.', MatrixColumn::MAX_COLUMNS));
+
+            return null;
+        }
+
+        return $columns;
     }
 
     /** Reglas V9 y V10: nulabilidad, defaults y opciones que dependen del tipo. */
@@ -270,13 +312,23 @@ final class SetupPlanValidator
         if ($internal === 'text' && !$nullable) {
             $ok = $this->fail($op, 'V9', 'Un campo "text" no puede ser obligatorio (NOT NULL): la base no admite valor por defecto en columnas de texto largo. Déjalo nullable o usa "string".');
         }
-        if (in_array($internal, ['text', 'enum'], true) && $default !== null) {
+        if ($internal === 'matrix' && !$nullable) {
+            $ok = $this->fail($op, 'V9', 'Un campo "actions" siempre se crea nullable: sus botones los ofrece una regla después.');
+        }
+        if ($op->has('extraColumns')) {
+            if ($uiType !== 'actions') {
+                $ok = $this->fail($op, 'V10', '"extraColumns" solo aplica a campos de tipo "actions".');
+            } elseif ($this->extraColumns($op) === null) {
+                $ok = false;
+            }
+        }
+        if (in_array($internal, ['text', 'enum', 'matrix'], true) && $default !== null) {
             $ok = $this->fail($op, 'V9', sprintf('Un campo "%s" no puede tener "default" al crearlo.', $uiType));
         }
         if ($internal === 'enum' && !$nullable) {
             $ok = $this->fail($op, 'V9', 'Un campo "enum" siempre se crea nullable: sus valores se cargan después de crearlo.');
         }
-        if (!$nullable && $default === null && !in_array($internal, ['text', 'enum'], true)) {
+        if (!$nullable && $default === null && !in_array($internal, ['text', 'enum', 'matrix'], true)) {
             $ok = $this->fail($op, 'V9', 'Un campo con "nullable": false necesita un "default" explícito.');
         }
         if ($default !== null && !$this->defaultFitsType($internal, $default)) {
@@ -1043,6 +1095,8 @@ final class SetupPlanValidator
                 enumSourceEntity: $field['enumSource'] ?? null,
                 readOnly: (bool) ($field['readOnly'] ?? false),
                 actionsTarget: $field['actionsTarget'] ?? null,
+                matrixColumns: MatrixColumn::fromStored($field['matrixColumns'] ?? []),
+                matrixActions: (bool) ($field['matrixActions'] ?? false),
             );
         }
 

@@ -32,7 +32,7 @@ final class OperationCatalog
             'optional' => [
                 'nullable' => 'bool', 'default' => 'string', 'personalData' => 'bool', 'label' => 'string',
                 'labelPlural' => 'string', 'helpText' => 'string', 'linkTemplate' => 'string',
-                'validationPattern' => 'string', 'datePrecision' => 'string',
+                'validationPattern' => 'string', 'datePrecision' => 'string', 'extraColumns' => 'string',
             ],
         ],
         'addCurrencyField' => [

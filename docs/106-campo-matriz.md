@@ -70,9 +70,10 @@ Migración: `database/migraciones/107-matriz-como-botones-de-accion.sql`.
 
 ## Fuera de esta entrega
 
-Setup IA todavía no conoce el tipo Matriz ni el modo acciones; lo leen las
-fórmulas como un array pero no hay aún una sintaxis `actions.approve.value`
-de lectura dentro de una fórmula.
+Setup IA conoce solo el campo de botones de acción (`addField` con
+`type: actions` y `extraColumns` opcional), no la matriz genérica. Sus reglas
+pueden ofrecer botones, escribir una celda (`acciones.approve.color`) y leer la
+respuesta con `chosenAction`/`actionCell`.
 
 
 ## Leer la acción elegida (fórmulas y condiciones)

@@ -16,7 +16,7 @@ Toda entidad nace con: `name` (texto corto, anulable, etiqueta "Nombre"), `detai
 
 ### 3. Campos (`addField`)
 
-Parámetros: `entity`, `name` (camelCase, inmutable), `column` (snake_case), `type`, `nullable`, `default`, `personalData`, `label`, `labelPlural`, `helpText` (máx. 500), `validationPattern` (regex, máx. 255, solo textos), `linkTemplate`, `datePrecision`.
+Parámetros: `entity`, `name` (camelCase, inmutable), `column` (snake_case), `type`, `nullable`, `default`, `personalData`, `label`, `labelPlural`, `helpText` (máx. 500), `validationPattern` (regex, máx. 255, solo textos), `extraColumns` (solo `actions`), `linkTemplate`, `datePrecision`.
 
 | `type` | Uso |
 |---|---|
@@ -29,13 +29,20 @@ Parámetros: `entity`, `name` (camelCase, inmutable), `column` (snake_case), `ty
 | `date` | fecha; `datePrecision`: `full` o `month` (solo mes y año) |
 | `time`, `datetime` | hora; fecha y hora |
 | `enum` | Lista (ver abajo) |
+| `actions` | Botones de acción (ver abajo); siempre anulable, sin `default`; opcional `extraColumns` |
 | `currency` (`addCurrencyField`) | Moneda: crea el monto, `{base}MonedaId` y `{base}Convertido` (calculado a la moneda base) |
 
 Reglas: el nombre lógico y el tipo de un campo no cambian después de creado, así que elige bien a la primera. Un campo NOT NULL exige `default`. "Obligatorio" es una regla de negocio aparte: `setFieldRequired(entity, field, required, requiredDefault)`. `personalData` solo marca privacidad, no afecta quién ve el campo.
 
 **Lista (`enum`)**: dos modos. (a) Valores fijos: `addEnumValue(entity, field, value, label)` por cada opción. (b) Catálogo vivo: `setFieldEnumSource(entity, field, sourceEntity)` toma las opciones de los registros de otra entidad. Usa (b) cuando el cliente mantiene los valores o cada valor tiene datos propios (Categoría, Unidad, Moneda); usa (a) para estados cortos y estables.
 
-**Botonera de acciones**: un campo Lista con valores fijos puede mostrarse como botones que la persona pulsa para responder (aprobar, rechazar, enterado…). `setFieldActions(entity, field, responseField)` lo convierte en botonera; `responseField` es un campo de texto de la misma entidad donde queda la respuesta elegida (una sola vez, no se cambia). Las reglas automáticas eligen qué botones ofrecer en cada registro con una lista literal (`["approve","reject"]`) en el campo de la botonera. **Task ya trae `caseCode`, `actions` y `response` listos** (ver 5f): úsalos, no crees otra botonera ni otra entidad de aprobaciones.
+**Botones de acción** (campo `actions`): para que una persona responda con un clic en el detalle de un registro (aprobar, rechazar, aceptar…). Es **un solo campo**: `addField` con `"type": "actions"`, siempre nullable y sin `default`. No lleva ninguna otra operación: los botones los ofrece una regla automática después. Opcionalmente `extraColumns` agrega datos propios de cada botón, una línea por dato `nombre,Etiqueta,tipo` (tipos `text`, `number`, `boolean`; si omites el tipo es `text`), p. ej. `"color,Color\nvalue,Valor,number"`; `code`, `label` y `selected` ya vienen incluidas y no se repiten. Se usa así:
+- **Ofrecer los botones**: una regla (normalmente `afterCreate`) con `updateRecord` que asigna al campo una lista de códigos: `{"field": "acciones", "value": ["approve", "reject"]}`. Cada código es un botón (su texto es el código con inicial mayúscula). Los códigos van en inglés y sin espacios.
+- **Escribir un dato de un botón**, en una asignación **posterior** de otro `updateRecord` (las filas deben existir antes): `{"field": "acciones.approve.value", "formula": "descuento"}` (campo, código del botón y columna). Para pintarlo, columna `color` con valor hexadecimal: `{"field": "acciones.approve.color", "value": "#2fb344"}`. `code` y `selected` no se pueden escribir.
+- **Reaccionar a la respuesta**: regla `afterUpdate` con condiciones `{"field": "acciones", "operator": "changed"}` y `{"operator": "formula", "expression": "chosenAction(acciones) == 'approve'"}`. `chosenAction(campo)` da el código pulsado (nada mientras no hay respuesta) y `actionCell(campo, 'approve', 'value')` lee un dato de un botón. La respuesta, una vez elegida, no se puede cambiar: no vuelvas a ofrecer los botones de un registro que ya respondió.
+- Los campos `actions` no aparecen en el formulario del registro: se ven solo como botones arriba del detalle. **Task ya trae sus botones** (ver 5f): úsalos para aprobaciones entre personas y no crees otro campo `actions` para eso.
+
+**Botonera de una Lista (forma anterior)**: solo para Task, que ya viene resuelta. No uses `setFieldActions` en entidades nuevas; para botones usa el campo `actions`.
 
 ### 4. Relaciones
 

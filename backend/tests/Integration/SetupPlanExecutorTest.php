@@ -127,6 +127,20 @@ final class SetupPlanExecutorTest extends KernelTestCase
         return $out;
     }
 
+    public function test_an_actions_field_is_created_with_its_extra_columns(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Solicitud', 'table' => 'solicitud']],
+            ['op2', 'addField', ['entity' => 'Solicitud', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions', 'extraColumns' => "color,Color\nvalue,Valor,number"]],
+        ])));
+
+        self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
+        $field = $this->entities->get('Solicitud')->fieldByLogicalName('acciones');
+        self::assertNotNull($field);
+        self::assertTrue($field->matrixActions);
+        self::assertSame(['code', 'label', 'selected', 'color', 'value'], array_map(static fn ($c) => $c->name, $field->matrixColumns));
+    }
+
     public function test_butcher_shop_plan_runs_end_to_end(): void
     {
         $run = $this->runToEnd(new PlanRun($this->plan($this->butcherShopOps())));

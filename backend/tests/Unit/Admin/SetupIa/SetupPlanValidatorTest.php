@@ -415,6 +415,43 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame(['op1:V8'], self::keys($issues));
     }
 
+    public function testAnActionsFieldWithItsRulesIsAccepted(): void
+    {
+        $offer = ['type' => 'updateRecord', 'set' => [['field' => 'acciones', 'value' => ['approve', 'reject']]]];
+        $cells = ['type' => 'updateRecord', 'set' => [
+            ['field' => 'acciones.approve.color', 'value' => '#2fb344'],
+            ['field' => 'acciones.approve.value', 'formula' => 'name'],
+        ]];
+        $issues = $this->validatePlan([
+            ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions', 'extraColumns' => "color,Color\nvalue,Valor,number"]],
+            ['op2', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Ofrecer', 'event' => 'afterCreate', 'conditions' => [], 'actions' => [$offer, $cells]]],
+            ['op3', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Aprobado', 'event' => 'afterUpdate', 'conditions' => [
+                ['field' => 'acciones', 'operator' => 'changed'],
+                ['operator' => 'formula', 'expression' => "chosenAction(acciones) == 'approve'"],
+            ], 'actions' => [['type' => 'updateRecord', 'set' => [['field' => 'detail', 'formula' => "actionCell(acciones, 'approve', 'value')"]]]]]],
+        ]);
+
+        self::assertSame([], self::keys($issues), self::messages($issues));
+    }
+
+    public function testAnActionsFieldRejectsBadOptionsAndAnUndeclaredColumn(): void
+    {
+        $field = static fn (array $extra): array => ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions'] + $extra];
+
+        self::assertContains('op1:V9', self::keys($this->validatePlan([$field(['nullable' => false, 'default' => 'x'])])));
+        self::assertContains('op1:V10', self::keys($this->validatePlan([$field(['extraColumns' => 'code,Código'])])));
+        self::assertContains('op1:V10', self::keys($this->validatePlan([$field(['extraColumns' => 'value,Valor,hexa'])])));
+        self::assertContains('op1:V10', self::keys($this->validatePlan([['op1', 'addField', ['entity' => 'Account', 'name' => 'nota', 'column' => 'nota', 'type' => 'string', 'extraColumns' => 'color,Color']]])));
+
+        $issues = $this->validatePlan([
+            $field([]),
+            ['op2', 'addAutomationRule', ['entity' => 'Account', 'name' => 'R', 'event' => 'afterCreate', 'conditions' => [], 'actions' => [
+                ['type' => 'updateRecord', 'set' => [['field' => 'acciones.approve.color', 'value' => '#2fb344']]],
+            ]]],
+        ]);
+        self::assertNotSame([], $issues, 'una columna que el campo no declaró debe rechazarse');
+    }
+
     public function testSetFieldActionsTurnsAListFieldIntoAButtonPaletteAndClearsIt(): void
     {
         $issues = $this->validatePlan([...self::planWithStatusList(),

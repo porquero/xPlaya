@@ -222,6 +222,18 @@ final class SimulatedSchema
         $this->entities[$entityName]['fields'][$fieldName]['actionsTarget'] = $responseField;
     }
 
+    /**
+     * Marks a field as an action-buttons field and records its columns, so a
+     * rule that writes one cell of one action can be checked.
+     *
+     * @param list<\Xplaya\Core\Access\Meta\MatrixColumn> $columns
+     */
+    public function setMatrixActions(string $entityName, string $fieldName, array $columns): void
+    {
+        $this->entities[$entityName]['fields'][$fieldName]['matrixActions'] = true;
+        $this->entities[$entityName]['fields'][$fieldName]['matrixColumns'] = \Xplaya\Core\Access\Meta\MatrixColumn::toStored($columns);
+    }
+
     public function setFormula(string $entityName, string $script): void
     {
         $this->entities[$entityName]['formula'] = $script;

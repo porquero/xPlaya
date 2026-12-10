@@ -8,6 +8,7 @@ use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\LinkTemplate;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Admin\AutomationAdministrator;
 use Xplaya\Core\Admin\MenuAdministrator;
 use Xplaya\Core\Access\Contract\RolePermissionAdminGatewayInterface;
@@ -130,6 +131,7 @@ final class SetupPlanExecutor
 
             case 'addField':
                 [$type, $format] = $this->fieldType($op->string('type'));
+                $isActions = $op->string('type') === 'actions';
                 $this->schema->addField(
                     $op->string('entity'),
                     $op->string('name'),
@@ -145,6 +147,8 @@ final class SetupPlanExecutor
                     validationPattern: $this->text($a, 'validationPattern'),
                     helpText: $this->text($a, 'helpText'),
                     datePrecision: $this->text($a, 'datePrecision') !== null ? DatePrecision::from((string) $this->text($a, 'datePrecision')) : null,
+                    matrixColumns: $isActions && $this->text($a, 'extraColumns') !== null ? MatrixColumn::parseLines((string) $this->text($a, 'extraColumns')) : [],
+                    matrixActions: $isActions,
                 );
                 break;
 
@@ -289,6 +293,7 @@ final class SetupPlanExecutor
             'time' => [FieldType::Time, null],
             'datetime' => [FieldType::DateTime, null],
             'enum' => [FieldType::Enum, null],
+            'actions' => [FieldType::Matrix, null],
             default => throw new \InvalidArgumentException(sprintf('Tipo de campo desconocido "%s".', $planType)),
         };
     }

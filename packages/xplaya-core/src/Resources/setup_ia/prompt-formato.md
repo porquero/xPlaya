@@ -23,7 +23,7 @@ La lista es cerrada. Un argumento marcado con * es obligatorio; los demás son o
 
 {{OPERACIONES}}
 
-Valores válidos de `type`: `string`, `phone`, `email`, `link`, `text`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, `enum`. `linkTemplate`: `mailto`, `tel`, `url`, `whatsapp`. `datePrecision`: `full`, `month`. `default` y `requiredDefault` se escriben siempre como texto (`"0"`, `"kg"`).
+Valores válidos de `type`: `string`, `phone`, `email`, `link`, `text`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, `enum`, `actions`. `linkTemplate`: `mailto`, `tel`, `url`, `whatsapp`. `datePrecision`: `full`, `month`. `default` y `requiredDefault` se escriben siempre como texto (`"0"`, `"kg"`).
 
 `columns` es una lista de nombres de campo (`["name", "precio"]`); `widths` es un objeto campo → ancho (`{"name": "40%"}`). `rows` de un layout es una lista de filas `{"cells": [...]}`; cada celda es `{"type": "field", "name": "campo", "width": 6}` (o `separator` / `spacer` sin `name`); el ancho es un entero de 1 a 12 y cada fila suma como máximo 12.
 
@@ -37,7 +37,7 @@ Siempre que el plan cree al menos una entidad nueva (aunque sea una sola), decla
 - Una operación solo puede usar lo que ya existe en el ESQUEMA ACTUAL o lo que crean las operaciones anteriores del plan. Crea siempre primero la entidad y luego sus campos y relaciones.
 - No repitas nombres de entidad, tabla, campo, columna o relación que ya existan. Las tablas listadas en `reservedTables` del esquema son del sistema y no se pueden usar como `table` ni como `viaTable`. Una relación crea además el campo `{belongsToName}Id`.
 - Un campo `nullable: false` necesita `default`. El tipo `text` no admite `default` ni `nullable: false`.
-- `linkTemplate` solo con `type: link` (y es obligatorio ahí). `datePrecision` solo con `date`. `validationPattern` solo con `string` o `text`.
+- `linkTemplate` solo con `type: link` (y es obligatorio ahí). `datePrecision` solo con `date`. `validationPattern` solo con `string` o `text`. `extraColumns` solo con `actions`.
 - `addEnumValue` solo sobre campos `enum`, sin repetir `value`. Un campo `enum` usa valores fijos o una entidad fuente, no ambos.
 - Si `baseCurrencyConfigured` es false en el esquema, un campo Moneda no calculará su valor convertido hasta que alguien configure la moneda base: anótalo en `supuestos`.
 - Una fórmula nueva debe conservar las líneas que ya tenga la entidad (por ejemplo las de `…Convertido`); cada línea es `campo: expresión` sobre campos de la misma entidad.
