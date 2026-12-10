@@ -310,8 +310,19 @@ final class AutomationRuleValidator
         }
 
         $columns = array_map(static fn (\Xplaya\Core\Access\Meta\MatrixColumn $c): string => $c->name, $field->matrixColumns);
-        if (!in_array($parts[2], $columns, true) || in_array($parts[2], [\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE, \Xplaya\Core\Access\Meta\MatrixColumn::ACTION_SELECTED], true)) {
-            $issues[] = sprintf('%s.set[%d].field: la columna "%s" no existe en %s o no se puede modificar desde una regla.', $path, $i, $parts[2], $parts[0]);
+        if (in_array($parts[2], [\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE, \Xplaya\Core\Access\Meta\MatrixColumn::ACTION_SELECTED], true)) {
+            $issues[] = sprintf('%s.set[%d].field: la columna "%s" no se puede modificar desde una regla.', $path, $i, $parts[2]);
+
+            return;
+        }
+        if (!in_array($parts[2], $columns, true)) {
+            $issues[] = sprintf('%s.set[%d].field: la columna "%s" no existe en %s. Agrégala desde Editar campo (por ejemplo "%s,%s"); las columnas actuales son: %s.', $path, $i, $parts[2], $parts[0], $parts[2], ucfirst($parts[2]), implode(', ', $columns));
+
+            return;
+        }
+        if ($parts[2] === \Xplaya\Core\Access\Meta\MatrixColumn::ACTION_COLOR && !$assignment->isFormula && is_string($assignment->value) && $assignment->value !== ''
+            && preg_match('/^#[0-9a-fA-F]{6}$/', $assignment->value) !== 1) {
+            $issues[] = sprintf('%s.set[%d].value: "%s" debe ser un color hexadecimal, por ejemplo "#2fb344".', $path, $i, $assignment->value);
         }
     }
 

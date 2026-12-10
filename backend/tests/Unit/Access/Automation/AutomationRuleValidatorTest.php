@@ -215,6 +215,33 @@ final class AutomationRuleValidatorTest extends AutomationTestCase
         self::assertStringContainsString('no se puede modificar desde una regla', $issues[0]);
     }
 
+    public function test_an_action_cell_must_name_an_existing_column_and_a_hex_color(): void
+    {
+        $this->metas->addMeta(new \Xplaya\Core\Access\Meta\EntityMeta(
+            name: 'Pedido', table: 'pedido', supportsOwnScope: false, supportsTeamScope: false,
+            fields: [
+                new \Xplaya\Core\Access\Meta\FieldDefinition('id', 'id', \Xplaya\Core\Access\Meta\FieldType::Id, \Xplaya\Core\Access\Meta\FieldVisibility::System, nullable: false),
+                new \Xplaya\Core\Access\Meta\FieldDefinition('actions', 'actions', \Xplaya\Core\Access\Meta\FieldType::Matrix, matrixColumns: [...\Xplaya\Core\Access\Meta\MatrixColumn::actionBase(), new \Xplaya\Core\Access\Meta\MatrixColumn('color', 'Color')], matrixActions: true),
+            ],
+            relations: [],
+            layout: new \Xplaya\Core\Access\Meta\Layout(listFields: ['id'], detailFields: ['id']),
+        ));
+        $set = static fn (string $field, mixed $value): array => [['type' => 'updateRecord', 'set' => [['field' => $field, 'value' => $value]]]];
+
+        self::assertSame([], $this->issues([], $set('actions.approve.color', '#2fb344'), 'Pedido'));
+
+        $missing = $this->issues([], $set('actions.approve.note', 'x'), 'Pedido');
+        self::assertCount(1, $missing);
+        self::assertStringContainsString('Agrégala desde Editar campo', $missing[0]);
+
+        $word = $this->issues([], $set('actions.approve.color', 'green'), 'Pedido');
+        self::assertCount(1, $word);
+        self::assertStringContainsString('color hexadecimal', $word[0]);
+
+        $base = $this->issues([], $set('actions.approve.selected', true), 'Pedido');
+        self::assertStringContainsString('no se puede modificar desde una regla', $base[0]);
+    }
+
     public function test_two_actions_cannot_share_a_created_name(): void
     {
         $issues = $this->issues([], [

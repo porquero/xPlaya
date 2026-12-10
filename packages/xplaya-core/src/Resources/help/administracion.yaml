@@ -251,7 +251,7 @@
         Para llenar una columna extra de una acción, usa `"field": "actions.approve.value"` (campo, código de la acción y columna) con `"value"` o `"formula"`. Va en una asignación de «actualizar registro» **después** de ofrecer las acciones, y solo cambia esa celda. `code` y `selected` no se pueden modificar desde una regla.
       context: Admin.automation_new
     - text: >-
-        Para dar color a un botón, crea el campo con la columna `color,Color` y asigna `"field": "actions.approve.color", "value": "#2fb344"`. Sin color, el botón se ve gris.
+        Para dar color a un botón, crea el campo con la columna `color,Color` y asigna `"field": "actions.approve.color", "value": "#2fb344"`. El color va en hexadecimal (no valen nombres como «green»). Si el campo ya existe sin la columna `color`, agrégala desde **Editar campo**. Sin color, el botón se ve gris.
       context: Admin.automation_new
     - text: >-
         **Reaccionar a la respuesta:** en una condición de tipo `formula` usa `chosenAction(actions)`, que da el código del botón pulsado (o nada mientras no hay respuesta): `{"operator": "formula", "expression": "chosenAction(actions) == 'approve'"}`. Con `actionCell(actions, 'approve', 'value')` lees una celda de una acción.
