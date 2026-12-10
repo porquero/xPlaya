@@ -15,7 +15,7 @@ pendiente). La entrega 2 construye encima el modo «Botones de acción».
   mantiene): la matriz es una sola columna `JSON`, anulable, sin `DEFAULT`.
 - **Columnas con nombre**, no posiciones: cada fila es `{code, label, …}`
   y se accede por nombre. Las columnas se definen al crear el campo
-  (`nombre,Etiqueta,tipo`, tipos texto/número/sí-no, hasta 8) y quedan
+  (`nombre,Etiqueta,tipo`, tipos text/number/boolean, hasta 8) y quedan
   congeladas, igual que el tipo (regla 11).
 - **Validación única** en `Access\MatrixValue::normalize()`: sin columnas
   desconocidas, números como números, sí/no como booleanos, filas vacías

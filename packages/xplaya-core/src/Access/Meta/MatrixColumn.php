@@ -42,7 +42,7 @@ final class MatrixColumn
     /**
      * Reads the columns as an administrator types them: one per line,
      * `name,Label,type` (the label and the type are optional; the type is
-     * text, number or bool, or its Spanish name).
+     * text, number or boolean; the old Spanish names are still read).
      *
      * @return list<self>
      * @throws \InvalidArgumentException With a message for the person who typed it.
@@ -68,7 +68,7 @@ final class MatrixColumn
 
             $type = self::typeFrom($parts[2] ?? '');
             if ($type === null) {
-                throw new \InvalidArgumentException(sprintf('Columna %d: el tipo «%s» no existe (usa texto, número o sí/no).', $number + 1, $parts[2]));
+                throw new \InvalidArgumentException(sprintf('Columna %d: el tipo «%s» no existe (usa text, number o boolean).', $number + 1, $parts[2]));
             }
             $columns[] = new self($name, ($parts[1] ?? '') !== '' ? $parts[1] : $name, $type);
         }
@@ -86,7 +86,7 @@ final class MatrixColumn
     /** @param list<self> $columns */
     public static function toLines(array $columns): string
     {
-        return implode("\n", array_map(static fn (self $c): string => $c->name . ',' . $c->label . ',' . $c->type->value, $columns));
+        return implode("\n", array_map(static fn (self $c): string => $c->name . ',' . $c->label . ',' . $c->type->keyword(), $columns));
     }
 
     /**
@@ -124,7 +124,7 @@ final class MatrixColumn
         return match (mb_strtolower($text)) {
             '', 'text', 'texto' => MatrixColumnType::Text,
             'number', 'numero', 'número', 'num' => MatrixColumnType::Number,
-            'bool', 'booleano', 'si/no', 'sí/no', 'sino' => MatrixColumnType::Bool,
+            'boolean', 'bool', 'booleano', 'si/no', 'sí/no', 'sino' => MatrixColumnType::Bool,
             default => null,
         };
     }

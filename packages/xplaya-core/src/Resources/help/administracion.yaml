@@ -229,7 +229,7 @@
       context: Admin.automation_edit
 
 - key: admin-botones-de-accion
-  version: 2
+  version: 3
   title: Botones de acción
   summary: Qué son, para qué sirven y cómo ponerlos en un registro, paso a paso.
   roles: [role-admin]
@@ -242,7 +242,7 @@
         **Paso 1: crea el campo.** En **Tipo** elige **Botones de acción**, escribe un nombre (por ejemplo «Acciones») y pulsa **Agregar campo**. No hace falta llenar «Datos extra de cada botón»: los botones los define la regla del paso 2.
       context: Admin.schema_field_new
     - text: >-
-        «Datos extra de cada botón» es opcional. Úsalo solo si cada botón debe llevar un dato propio, una línea por dato con el formato `nombre,Etiqueta,tipo`: por ejemplo `color,Color` para pintar el botón o `value,Valor,número` para guardar un monto. Se pueden cambiar después desde **Editar campo**.
+        «Datos extra de cada botón» es opcional. Úsalo solo si cada botón debe llevar un dato propio, una línea por dato con el formato `nombre,Etiqueta,tipo` (el tipo es `text`, `number` o `boolean`; si lo omites es `text`): por ejemplo `color,Color` para pintar el botón o `value,Valor,number` para guardar un monto. Se pueden cambiar después desde **Editar campo**.
       context: Admin.schema_field_new
     - text: >-
         **Paso 2: crea la regla que muestra los botones.** Pulsa **Nueva regla**, elige la entidad que tiene el campo y, en **Cuándo corre**, «Después de crear»: así cada registro nuevo nace con sus botones.

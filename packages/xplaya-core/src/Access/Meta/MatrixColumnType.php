@@ -16,6 +16,16 @@ enum MatrixColumnType: string
     case Number = 'number';
     case Bool = 'bool';
 
+    /** The word an administrator writes for this type: the same in every language. */
+    public function keyword(): string
+    {
+        return match ($this) {
+            self::Text => 'text',
+            self::Number => 'number',
+            self::Bool => 'boolean',
+        };
+    }
+
     public function label(): string
     {
         return match ($this) {
