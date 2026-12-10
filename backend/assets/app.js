@@ -1657,18 +1657,36 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // El filtro vive fuera de lo que se vuelve a pintar, para no perder el foco al escribir.
+    var filterWrap = el('div', 'xplaya-help-filter-wrap');
     var filter = el('input', 'form-control form-control-sm xplaya-help-filter');
+    var filterLabel = panel.dataset.filterPlaceholder || 'Filtrar los pasos';
     filter.type = 'search';
-    filter.placeholder = 'Filtrar los pasos';
-    filter.setAttribute('aria-label', 'Filtrar los pasos');
+    filter.placeholder = filterLabel;
+    filter.setAttribute('aria-label', filterLabel);
     filter.autocomplete = 'off';
+    var clearFilter = el('button', 'xplaya-help-filter-clear');
+    clearFilter.type = 'button';
+    clearFilter.hidden = true;
+    clearFilter.setAttribute('aria-label', panel.dataset.clearLabel || 'Limpiar filtro');
+    clearFilter.title = panel.dataset.clearLabel || 'Limpiar filtro';
+    clearFilter.appendChild(el('i', 'ti ti-x'));
     filter.addEventListener('input', function () {
         query = filter.value;
+        clearFilter.hidden = filter.value === '';
         render();
     });
+    clearFilter.addEventListener('click', function () {
+        filter.value = '';
+        query = '';
+        clearFilter.hidden = true;
+        render();
+        filter.focus();
+    });
+    filterWrap.appendChild(filter);
+    filterWrap.appendChild(clearFilter);
     var results = el('div');
     body.textContent = '';
-    body.appendChild(filter);
+    body.appendChild(filterWrap);
     body.appendChild(results);
 
     var closingTimer = null;

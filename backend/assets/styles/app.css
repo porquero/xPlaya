@@ -767,7 +767,11 @@ html[data-bs-theme="dark"] {
 .xplaya-help-panel code { color: var(--help-gold); background: rgba(255, 255, 255, .08); padding: .05rem .3rem; border-radius: 3px; }
 .xplaya-help-panel a { color: var(--help-gold); }
 .xplaya-help-panel { cursor: default; }
-.xplaya-help-filter { margin-bottom: 1rem; background: var(--help-surface); border-color: var(--help-line); color: var(--help-text); }
+.xplaya-help-filter-wrap { position: relative; margin-bottom: 1rem; }
+.xplaya-help-filter::-webkit-search-cancel-button { display: none; }
+.xplaya-help-filter-clear { position: absolute; top: 50%; right: .4rem; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--help-muted); }
+.xplaya-help-filter-clear:hover, .xplaya-help-filter-clear:focus-visible { color: var(--help-gold); background: var(--help-line); outline: none; }
+.xplaya-help-filter { margin-bottom: 0; padding-right: 2rem; background: var(--help-surface); border-color: var(--help-line); color: var(--help-text); }
 .xplaya-help-filter::placeholder { color: var(--help-muted); }
 .xplaya-help-filter:focus { background: var(--help-surface); color: var(--help-text); border-color: var(--help-accent); box-shadow: none; }
 .xplaya-help-mark { background: var(--help-gold); color: var(--help-bg); padding: 0 .1rem; border-radius: 2px; }

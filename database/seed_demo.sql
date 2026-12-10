@@ -1135,3 +1135,8 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-bcf157a215820721', 'Ui.crear', 'en_US', 'Create'),
     ('en-330c74d07be827af', 'Ui.iniciarSesion', 'en_US', 'Log in'),
     ('en-76b0bbf2d415921d', 'Ui.emailOContrasenaIncorrectos', 'en_US', 'Incorrect email or password.');
+
+-- Filtro del panel de ayuda.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-4dc876700a265d3d', 'Ui.filtrarLosPasos', 'en_US', 'Filter the steps'),
+    ('en-3a6a859299b060ba', 'Ui.limpiarFiltro', 'en_US', 'Clear filter');
