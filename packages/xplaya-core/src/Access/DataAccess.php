@@ -582,19 +582,34 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
     public function update(string $entityType, string $id, array $changes, UserContext $actor): void
     {
+        $this->performUpdate($entityType, $id, $changes, $actor, false);
+    }
+
+    public function answerAction(string $entityType, string $id, array $changes, UserContext $actor): void
+    {
+        if (!$this->globalPermissions->grants($actor, GlobalPermission::ActionAnswer)) {
+            throw new AccessDeniedException($entityType, Action::Edit, $id);
+        }
+
+        $this->performUpdate($entityType, $id, $changes, $actor, true);
+    }
+
+    private function performUpdate(string $entityType, string $id, array $changes, UserContext $actor, bool $answering): void
+    {
         if (SystemRecords::isProtected($entityType, $id)) {
             throw new ProtectedRecordException($entityType, $id);
         }
 
         $meta = $this->entities->get($entityType);
-        $predicate = $this->requireAccess($actor, $entityType, Action::Edit);
+        $access = $answering ? Action::Read : Action::Edit;
+        $predicate = $this->requireAccess($actor, $entityType, $access);
 
         $row = $this->gateway->fetchRow($meta->table, $id, $predicate->where);
         if ($row === null) {
-            throw new AccessDeniedException($entityType, Action::Edit, $id);
+            throw new AccessDeniedException($entityType, $access, $id);
         }
 
-        $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($actor, $entityType, Action::Edit, $row);
+        $rolesWithAccess = $this->scopeResolver->rolesWithAccessToRow($actor, $entityType, $access, $row);
         if ($rolesWithAccess === []) {
             throw new AccessDeniedException($entityType, Action::Edit, $id);
         }
@@ -608,7 +623,9 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // exactamente como estaba, mismo principio que resolveTeams() usa
         // para equipos - solo un valor PRESENTE-pero-vacío en $changes
         // dispara la validación, adentro del propio toColumns().
-        $editableForUpdate = $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor);
+        $editableForUpdate = $answering
+            ? $this->answerFieldNames($meta, $this->fieldSecurity->readableFields($rolesWithAccess, $entityType))
+            : $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor);
 
         // Dependencias: se comparan el estado antes y después de este
         // cambio. Solo se vacía u obliga lo que el propio cambio provoca (o
@@ -678,6 +695,28 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         });
 
         $this->runEventualRules($meta, ChangeKind::Updated, $id, $this->logicalRecordFrom($meta, $row) + ['id' => $id]);
+    }
+
+    /**
+     * The fields an action answer may write: the button fields themselves
+     * and the answer field they point to, limited to what the actor can read.
+     *
+     * @param array<int, string> $readable
+     * @return array<int, string>
+     */
+    private function answerFieldNames(EntityMeta $meta, array $readable): array
+    {
+        $names = [];
+        foreach ($meta->fields as $field) {
+            if ($field->matrixActions) {
+                $names[] = $field->logicalName;
+            }
+            if ($field->actionsTarget !== null) {
+                $names[] = $field->actionsTarget;
+            }
+        }
+
+        return array_values(array_intersect(array_unique($names), $readable));
     }
 
     /**

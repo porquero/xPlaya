@@ -65,6 +65,7 @@ final class EntityDetailPageController
 
     public function __construct(
         private readonly DataAccessInterface $dataAccess,
+        private readonly \Xplaya\Core\Access\GlobalPermissionResolver $globalPermissions,
         private readonly EntityMetaProviderInterface $entities,
         private readonly UserContextFactory $userContexts,
         private readonly TokenStorageInterface $tokenStorage,
@@ -140,7 +141,7 @@ final class EntityDetailPageController
                 $this->actionFieldNames($meta),
                 array_column($parentLinks, 'typeField'),
             ),
-            'actionPanels' => $this->actionPanels($meta, $row, $editableFields),
+            'actionPanels' => $this->actionPanels($meta, $row, $editableFields, $this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)),
             'activity' => $this->activityFeed->build($meta, $type, $id, $row, $actor, $activity),
         ]));
     }
@@ -176,7 +177,7 @@ final class EntityDetailPageController
      * @param array<int, string> $editableFields
      * @return array<int, array{field: string, title?: ?string, buttons: array<int, array{value: string, label: string, bg: string, fg: string}>, answer: ?array{label: string, bg: string, fg: string}, canAnswer: bool}>
      */
-    private function actionPanels(EntityMeta $meta, array $row, array $editableFields): array
+    private function actionPanels(EntityMeta $meta, array $row, array $editableFields, bool $mayAnswerWithoutEdit): array
     {
         $panels = [];
         foreach ($meta->fields as $matrix) {
@@ -215,7 +216,7 @@ final class EntityDetailPageController
                 'title' => $title,
                 'buttons' => $buttons,
                 'answer' => $answer,
-                'canAnswer' => $answer === null && in_array($matrix->logicalName, $editableFields, true),
+                'canAnswer' => $answer === null && ($mayAnswerWithoutEdit || in_array($matrix->logicalName, $editableFields, true)),
             ];
         }
 
@@ -255,7 +256,7 @@ final class EntityDetailPageController
                 'field' => $palette->logicalName,
                 'buttons' => $buttons,
                 'answer' => $answer,
-                'canAnswer' => $answerValue === null && in_array($palette->actionsTarget, $editableFields, true),
+                'canAnswer' => $answerValue === null && ($mayAnswerWithoutEdit || in_array($palette->actionsTarget, $editableFields, true)),
             ];
         }
 

@@ -63,6 +63,11 @@ final class FakeDataAccess implements DataAccessInterface, NumericAdjusterInterf
         return $id;
     }
 
+    public function answerAction(string $entityType, string $id, array $changes, UserContext $actor): void
+    {
+        $this->update($entityType, $id, $changes, $actor);
+    }
+
     public function update(string $entityType, string $id, array $changes, UserContext $actor): void
     {
         $this->beforeWrite('update', $entityType, $id);

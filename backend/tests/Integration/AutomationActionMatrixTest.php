@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
+use Xplaya\Core\Access\MatrixValue;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\AutomationRuleGatewayInterface;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
@@ -22,6 +23,7 @@ final class AutomationActionMatrixTest extends KernelTestCase
     private DataAccessInterface $dataAccess;
     private AutomationRuleGatewayInterface $rules;
     private UserContext $camila;
+    private Connection $connection;
 
     protected function setUp(): void
     {
@@ -30,6 +32,7 @@ final class AutomationActionMatrixTest extends KernelTestCase
 
         /** @var Connection $connection */
         $connection = $container->get('test.xplaya.connection');
+        $this->connection = $connection;
         $this->dataAccess = $container->get(DataAccessInterface::class);
         $this->rules = $container->get(AutomationRuleGatewayInterface::class);
 
@@ -170,5 +173,42 @@ final class AutomationActionMatrixTest extends KernelTestCase
     private function synchronizer(): \Xplaya\Core\Admin\SchemaSynchronizer
     {
         return self::getContainer()->get('test.xplaya.schema_synchronizer');
+    }
+
+    public function test_the_action_answer_permission_lets_a_reader_press_buttons_without_editing(): void
+    {
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1', 'estado' => 'Nuevo'], $this->camila);
+        $rows = [['code' => 'approve', 'label' => 'Aprobar', 'selected' => false, 'color' => null, 'value' => null]];
+        $this->dataAccess->update('Pedido', $id, ['actions' => $rows], $this->camila);
+
+        $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access) VALUES ('role-reader', 'Reader', 'x', 0, 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted) VALUES ('role-reader', 'Pedido', 'read', 'all', NOW(), NOW(), 0)");
+        $reader = new UserContext('user-reader', ['role-reader'], [], UserType::Regular);
+        $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access) VALUES ('role-answerer', 'Answerer', 'x', 0, 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted) VALUES ('role-answerer', 'Pedido', 'read', 'all', NOW(), NOW(), 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_role_permission_global (role_id, permission, value) VALUES ('role-answerer', 'actionAnswer', 'yes')");
+        $answerer = new UserContext('user-answerer', ['role-answerer'], [], UserType::Regular);
+
+        $answer = MatrixValue::withSelected(MatrixValue::decode($this->dataAccess->find('Pedido', $id, $reader)['actions']), 'approve');
+
+        // Without the role permission the reader cannot answer, either way.
+        try {
+            $this->dataAccess->answerAction('Pedido', $id, ['actions' => $answer], $reader);
+            self::fail('answerAction should need the role permission');
+        } catch (\Xplaya\Core\Access\Exception\AccessException) {
+            self::assertTrue(true);
+        }
+
+        // Other fields stay off limits: this is not an edit permission.
+        try {
+            $this->dataAccess->answerAction('Pedido', $id, ['estado' => 'Hackeado'], $answerer);
+            self::fail('only the action fields may be written');
+        } catch (\Xplaya\Core\Access\Exception\AccessException) {
+            self::assertTrue(true);
+        }
+
+        $this->dataAccess->answerAction('Pedido', $id, ['actions' => $answer], $answerer);
+        self::assertSame('approve', MatrixValue::selectedCode(MatrixValue::decode($this->dataAccess->find('Pedido', $id, $this->camila)['actions'])));
+        self::assertSame('Nuevo', $this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
     }
 }

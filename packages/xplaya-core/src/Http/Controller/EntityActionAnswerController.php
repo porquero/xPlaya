@@ -39,6 +39,7 @@ final class EntityActionAnswerController
         private readonly TokenStorageInterface $tokenStorage,
         private readonly UrlGeneratorInterface $router,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly \Xplaya\Core\Access\GlobalPermissionResolver $globalPermissions,
     ) {
     }
 
@@ -69,7 +70,7 @@ final class EntityActionAnswerController
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
 
         try {
-            $this->dataAccess->update($type, $id, [$palette->actionsTarget => $value], $actor);
+            $this->write($type, $id, [$palette->actionsTarget => $value], $actor);
         } catch (AccessException $e) {
             $request->getSession()->getFlashBag()->add('error', $e->getMessage());
 
@@ -79,6 +80,24 @@ final class EntityActionAnswerController
         $request->getSession()->getFlashBag()->add('success', 'Respuesta registrada.');
 
         return $back;
+    }
+
+    /**
+     * With the role permission to answer actions the answer is written
+     * without needing edit access to the entity; otherwise it is an ordinary
+     * edit, as before.
+     *
+     * @param array<string, mixed> $changes
+     */
+    private function write(string $type, string $id, array $changes, \Xplaya\Core\Access\UserContext $actor): void
+    {
+        if ($this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)) {
+            $this->dataAccess->answerAction($type, $id, $changes, $actor);
+
+            return;
+        }
+
+        $this->dataAccess->update($type, $id, $changes, $actor);
     }
 
     private function answerMatrix(string $type, string $id, string $field, string $code, Request $request, RedirectResponse $back): RedirectResponse
@@ -91,7 +110,7 @@ final class EntityActionAnswerController
             if ($rows === null) {
                 throw new NotFoundHttpException('Esa acción no se ofrece en este registro.');
             }
-            $this->dataAccess->update($type, $id, [$field => $rows], $actor);
+            $this->write($type, $id, [$field => $rows], $actor);
         } catch (AccessException $e) {
             $request->getSession()->getFlashBag()->add('error', $e->getMessage());
 

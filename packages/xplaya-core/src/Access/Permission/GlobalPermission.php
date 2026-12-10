@@ -93,6 +93,14 @@ enum GlobalPermission: string
      */
     case MenuManage = 'menuManage';
 
+    /**
+     * Press the action buttons of a record (and so give its answer) without
+     * needing permission to edit the entity: reading the record is enough.
+     * yes/no. ENFORCED - see DataAccess::answerAction(). Without it, buttons
+     * are pressed by whoever may edit the button field, as before.
+     */
+    case ActionAnswer = 'actionAnswer';
+
     /** Mass-update records. yes/no. Not enforced yet: there is no mass update. */
     case MassUpdate = 'massUpdate';
 
@@ -132,7 +140,7 @@ enum GlobalPermission: string
     {
         return match ($this) {
             self::Assignment, self::DataPrivacy, self::Export, self::Print, self::HelpManage, self::LockRecord,
-            self::PrintTemplateManage, self::AutomationManage, self::MenuManage => true,
+            self::PrintTemplateManage, self::AutomationManage, self::MenuManage, self::ActionAnswer => true,
             default => false,
         };
     }

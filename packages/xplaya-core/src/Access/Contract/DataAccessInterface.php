@@ -59,6 +59,16 @@ interface DataAccessInterface
     public function update(string $entityType, string $id, array $changes, UserContext $actor): void;
 
     /**
+     * Gives the answer to an action-button field. Needs the role permission
+     * `actionAnswer` and only READ access to the record (no edit permission
+     * on the entity); only the answer field of an action-button field may be
+     * in $changes. Everything else update() checks still applies.
+     *
+     * @param array<string, mixed> $changes
+     */
+    public function answerAction(string $entityType, string $id, array $changes, UserContext $actor): void;
+
+    /**
      * Which of $entityType's Standard fields this actor may EDIT on THIS
      * row right now - the exact permission update() itself enforces
      * (row-scoped roles), exposed read-only so a form can
