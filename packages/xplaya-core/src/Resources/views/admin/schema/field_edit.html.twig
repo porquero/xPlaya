@@ -3,22 +3,20 @@
 {% block title %}Editar {{ label(entity ~ '.' ~ field) }} · {{ label(entity) }} — xPlaya{% endblock %}
 
 {% block page_title %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> / Editar {{ label(entity ~ '.' ~ field) }}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="text-secondary">{{ label(entity) }}</a> {{ label('Ui.editar2', '/ Editar') }} {{ label(entity ~ '.' ~ field) }}
 {% endblock %}
 
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions %}
-    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">Cancelar</a>
-    <button type="submit" form="admin-form" class="btn btn-primary">Guardar</button>
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: entity }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 
 {% block content %}
     {% if deprecated|default(false) %}
         <div class="alert alert-warning" role="alert">
-            <strong>{{ field }}</strong> está deprecated (cambio de tipo) — su columna y sus
-            datos siguen ahí, pero ya no se puede editar. Si necesitas cambiar algo, es sobre el campo
-            nuevo que lo reemplazó.
+            <strong>{{ field }}</strong> {{ label('Ui.estaDeprecatedCambioDeTipoSu', 'está deprecated (cambio de tipo) — su columna y sus datos siguen ahí, pero ya no se puede editar. Si necesitas cambiar algo, es sobre el campo nuevo que lo reemplazó.') }}
         </div>
     {% elseif error %}
         <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -41,16 +39,18 @@
     <div class="card"{% if deprecated|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-body">
             <div class="row mb-3">
-                <div class="col-auto"><span class="text-secondary">Etiqueta:</span> {{ label(entity ~ '.' ~ field) }}</div>
-                <div class="col-auto"><span class="text-secondary">Nombre lógico:</span> <code>{{ field }}</code></div>
-                <div class="col-auto"><span class="text-secondary">Columna:</span> <code>{{ current.columnName }}</code></div>
-                <div class="col-auto"><span class="text-secondary">Tipo:</span> <code>{{ current.type }}</code></div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.etiqueta2', 'Etiqueta:') }}</span> {{ label(entity ~ '.' ~ field) }}</div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.nombreLogico2', 'Nombre lógico:') }}</span> <code>{{ field }}</code></div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.columna', 'Columna:') }}</span> <code>{{ current.columnName }}</code></div>
+                <div class="col-auto"><span class="text-secondary">{{ label('Ui.tipo', 'Tipo:') }}</span> <code>{{ current.type }}</code></div>
             </div>
 
             <form method="post" action="{{ path('xplaya_admin_schema_field_edit', { entity: entity, field: field }) }}" id="admin-form">
                 <div class="mb-3">
-                    <label for="field-helpText" class="form-label">Texto de ayuda (opcional)</label>
+                    <label for="field-helpText" class="form-label">{{ label('Ui.textoDeAyudaOpcional', 'Texto de ayuda (opcional)') }}</label>
                     <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>
+                </div>
+
                 {% if current.type == 'matrix' %}
                     <div class="mb-3">
                         <label for="field-matrixColumns" class="form-label">{{ label('Ui.columnasDeLaMatriz', 'Columnas de la matriz') }}{% if current.matrixActions %} <span class="badge bg-blue-lt">{{ label('Ui.botonesDeAccion', 'Botones de acción') }}</span>{% endif %}</label>
@@ -62,25 +62,23 @@
                     </div>
                 {% endif %}
 
-                </div>
-
                 {% if current.type in ['string', 'text'] %}
                     <div class="mb-3">
-                        <label for="field-validationPattern" class="form-label">Patrón de validación (opcional)</label>
+                        <label for="field-validationPattern" class="form-label">{{ label('Ui.patronDeValidacionOpcional', 'Patrón de validación (opcional)') }}</label>
                         <input type="text" id="field-validationPattern" name="validationPattern" class="form-control font-monospace" maxlength="255" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">
                     </div>
                 {% endif %}
 
                 <div class="mb-3">
-                    <label for="field-defaultExpression" class="form-label">Valor por defecto calculado (opcional)</label>
+                    <label for="field-defaultExpression" class="form-label">{{ label('Ui.valorPorDefectoCalculadoOpcional', 'Valor por defecto calculado (opcional)') }}</label>
                     <textarea id="field-defaultExpression" name="defaultExpression" class="form-control font-monospace" rows="2" maxlength="500" placeholder="lookup('Proyecto', {assignedUserId: currentUser(), estado: 'activo'})">{{ values.defaultExpression }}</textarea>
                     {% if field in formulaTargets %}
-                        <small class="form-hint d-block mt-1">Este campo lo calcula la <a href="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}">fórmula de la entidad</a>: si dejas de marcarlo, las personas podrán editarlo, pero la fórmula lo sobrescribirá al guardar.</small>
+                        <small class="form-hint d-block mt-1">{{ label('Ui.esteCampoLoCalculaLa', 'Este campo lo calcula la') }} <a href="{{ path('xplaya_admin_schema_entity_formula', { entity: entity }) }}">{{ label('Ui.formulaDeLaEntidad', 'fórmula de la entidad') }}</a>{{ label('Ui.siDejasDeMarcarloLasPersonas', ': si dejas de marcarlo, las personas podrán editarlo, pero la fórmula lo sobrescribirá al guardar.') }}</small>
                     {% endif %}
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-default" class="form-label">Valor por defecto</label>
+                    <label for="field-default" class="form-label">{{ label('Ui.valorPorDefecto', 'Valor por defecto') }}</label>
                     <input type="text" id="field-default" name="default" class="form-control" value="{{ values.default }}" {% if noDbDefault %}disabled{% endif %}>
                     {% if noDbDefault %}
                     {% else %}
@@ -90,26 +88,26 @@
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="readOnly" value="1" {% if values.readOnly %}checked{% endif %}>
-                        <span class="form-check-label">Solo lectura</span>
+                        <span class="form-check-label">{{ label('Ui.soloLectura', 'Solo lectura') }}</span>
                     </label>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" name="personalData" value="1" {% if values.personalData %}checked{% endif %}>
-                        <span class="form-check-label">Dato personal</span>
+                        <span class="form-check-label">{{ label('Ui.datoPersonal', 'Dato personal') }}</span>
                     </label>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-check">
                         <input type="checkbox" class="form-check-input" id="field-required" name="required" value="1" {% if values.required %}checked{% endif %}>
-                        <span class="form-check-label">Requerido</span>
+                        <span class="form-check-label">{{ label('Ui.requerido', 'Requerido') }}</span>
                     </label>
                 </div>
 
                 <div class="mb-3">
-                    <label for="field-requiredDefault" class="form-label">Valor de respaldo (opcional)</label>
+                    <label for="field-requiredDefault" class="form-label">{{ label('Ui.valorDeRespaldoOpcional', 'Valor de respaldo (opcional)') }}</label>
                     <input type="text" id="field-requiredDefault" name="requiredDefault" class="form-control" value="{{ values.requiredDefault }}">
                 </div>
 
