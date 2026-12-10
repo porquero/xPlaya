@@ -73,3 +73,17 @@ Migración: `database/migraciones/107-matriz-como-botones-de-accion.sql`.
 Setup IA todavía no conoce el tipo Matriz ni el modo acciones; lo leen las
 fórmulas como un array pero no hay aún una sintaxis `actions.approve.value`
 de lectura dentro de una fórmula.
+
+
+## Leer la acción elegida (fórmulas y condiciones)
+
+Dos funciones puras, disponibles en fórmulas de entidad y en reglas de
+automatización:
+
+- `chosenAction(actions)`: código del botón pulsado, o `null` mientras no hay respuesta.
+- `actionCell(actions, 'approve', 'value')`: una celda de una acción (`null` si la acción no existe).
+
+Ejemplo de condición: `{"operator": "formula", "expression": "chosenAction(actions) == 'approve'"}`,
+junto con `{"field": "actions", "operator": "changed"}` para que corra solo al responder.
+Un botón puede llevar color con la columna extra opcional `color` (`#RRGGBB`).
+Cubierto por `AutomationActionMatrixTest`.

@@ -6,6 +6,8 @@ namespace Xplaya\Core\Infrastructure\Formula;
 
 use Symfony\Component\ExpressionLanguage\ExpressionFunction;
 use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
+use Xplaya\Core\Access\MatrixValue;
+use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Access\Text\TextOps;
 
 /**
@@ -53,6 +55,30 @@ final class ComputedFieldFunctions implements ExpressionFunctionProviderInterfac
                 static fn (array $values): string => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
             ),
             ...$this->textFunctions(),
+            ...$this->actionFunctions(),
+        ];
+    }
+
+    /**
+     * Reading an action matrix: chosenAction(actions) is the code of the button
+     * that was pressed (null while none is), and actionCell(actions, 'approve',
+     * 'value') is one cell of one action (null when there is no such action).
+     *
+     * @return list<ExpressionFunction>
+     */
+    private function actionFunctions(): array
+    {
+        return [
+            self::textFunction('chosenAction', static fn (array $values, mixed $rows = null): ?string => MatrixValue::selectedCode(MatrixValue::decode($rows))),
+            self::textFunction('actionCell', static function (array $values, mixed $rows = null, mixed $code = null, mixed $column = null): mixed {
+                foreach (MatrixValue::decode($rows) as $row) {
+                    if (($row[MatrixColumn::ACTION_CODE] ?? null) === $code) {
+                        return $row[(string) $column] ?? null;
+                    }
+                }
+
+                return null;
+            }),
         ];
     }
 

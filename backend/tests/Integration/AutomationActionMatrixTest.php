@@ -51,7 +51,8 @@ final class AutomationActionMatrixTest extends KernelTestCase
         $synchronizer = $container->get('test.xplaya.schema_synchronizer');
         $synchronizer->createEntity('Pedido', 'pedido');
         $synchronizer->addField('Pedido', 'estado', 'estado', FieldType::String, nullable: true);
-        $synchronizer->addField('Pedido', 'actions', 'actions', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines('value,Valor,numero'), matrixActions: true);
+        $synchronizer->addField('Pedido', 'actions', 'actions', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::parseLines("color,Color\nvalue,Valor,numero"), matrixActions: true);
+        $synchronizer->addField('Pedido', 'discount', 'discount', FieldType::Decimal, nullable: true);
 
         $this->camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
     }
@@ -72,5 +73,58 @@ final class AutomationActionMatrixTest extends KernelTestCase
         self::assertSame(['approve', 'reject'], array_column($rows, 'code'));
         self::assertEquals(15, $rows[0]['value']);
         self::assertNull($rows[1]['value']);
+    }
+
+    public function test_offers_actions_with_a_pending_value_on_create_and_refreshes_it_on_update(): void
+    {
+        $this->rules->insert('offer', 'Ofrecer', 'Pedido', 'afterCreate', 'atomic', true, [
+            ['field' => 'discount', 'operator' => 'notEmpty'],
+        ], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]],
+            ['type' => 'updateRecord', 'set' => [
+                ['field' => 'actions.approve.color', 'value' => '#2fb344'],
+                ['field' => 'actions.reject.color', 'value' => '#d63939'],
+                ['field' => 'actions.approve.value', 'formula' => 'discount'],
+            ]],
+        ], 'manual', 0);
+        $this->rules->insert('refresh', 'Actualizar', 'Pedido', 'afterUpdate', 'atomic', true, [
+            ['field' => 'discount', 'operator' => 'changed'],
+            ['field' => 'actions', 'operator' => 'notEmpty'],
+        ], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions.approve.value', 'formula' => 'discount']]],
+        ], 'manual', 0);
+
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1', 'discount' => '15'], $this->camila);
+        $rows = $this->dataAccess->find('Pedido', $id, $this->camila)['actions'];
+        self::assertSame(['approve', 'reject'], array_column($rows, 'code'));
+        self::assertSame(['#2fb344', '#d63939'], array_column($rows, 'color'));
+        self::assertEquals(15, $rows[0]['value']);
+
+        $this->dataAccess->update('Pedido', $id, ['discount' => '20'], $this->camila);
+        self::assertEquals(20, $this->dataAccess->find('Pedido', $id, $this->camila)['actions'][0]['value']);
+    }
+
+    public function test_a_rule_reacts_to_the_chosen_action_and_reads_its_cells(): void
+    {
+        $this->rules->insert('offer', 'Ofrecer', 'Pedido', 'afterCreate', 'atomic', true, [
+            ['field' => 'discount', 'operator' => 'notEmpty'],
+        ], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]],
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions.approve.value', 'formula' => 'discount']]],
+        ], 'manual', 0);
+        $this->rules->insert('approved', 'Aprobado', 'Pedido', 'afterUpdate', 'atomic', true, [
+            ['operator' => 'formula', 'expression' => "chosenAction(actions) == 'approve'"],
+            ['field' => 'actions', 'operator' => 'changed'],
+        ], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'estado', 'formula' => "'Aprobado: ' ~ actionCell(actions, 'approve', 'value')"]]],
+        ], 'manual', 0);
+
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1', 'discount' => '15'], $this->camila);
+        self::assertNull($this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
+
+        $rows = $this->dataAccess->find('Pedido', $id, $this->camila)['actions'];
+        $this->dataAccess->update('Pedido', $id, ['actions' => \Xplaya\Core\Access\MatrixValue::withSelected($rows, 'approve')], $this->camila);
+
+        self::assertSame('Aprobado: 15', $this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
     }
 }

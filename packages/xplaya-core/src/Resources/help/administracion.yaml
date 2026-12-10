@@ -42,7 +42,7 @@
       context: Admin.schema_entity_options
 
 - key: admin-esquema-campos
-  version: 1
+  version: 2
   title: Agregar y editar campos
   summary: Tipos de campo, validaciones, valores de lista y cambio de tipo.
   roles: [role-admin]
@@ -73,6 +73,12 @@
         Un campo de **solo lectura** se ve pero las personas no lo editan, y una integración externa que intente escribirlo se rechaza. Las fórmulas y las reglas automáticas sí pueden escribirlo; sirve para lo que calcula o mantiene el sistema. Se puede cambiar en cualquier momento.
       context: Admin.schema_field_new
     - text: >-
+        El tipo **Botones de acción** guarda en un solo campo los botones que se ofrecen en el detalle de cada registro y cuál se pulsó. Se agregan solas las columnas `code` (identifica la acción), `label` (el texto del botón) y `selected` (la elegida); en «Columnas adicionales» puedes sumar otras, una por línea (`nombre,Etiqueta,tipo`).
+      context: Admin.schema_field_new
+    - text: >-
+        Una columna adicional sirve, por ejemplo, para guardar un descuento pendiente (`value,Valor,número`) o pintar cada botón (`color,Color`, con un valor como `#2fb344`). Las columnas se pueden cambiar después desde **Editar campo**. Qué botones ofrece cada registro lo decide una regla de automatización.
+      context: Admin.schema_field_new
+    - text: >-
         El **texto de ayuda** aparece como un ícono "?" junto al campo en el formulario de un registro. No toca ninguna columna ni valida datos ya guardados, así que se puede cambiar cuando quieras.
       context: Admin.schema_field_edit
     - text: >-
@@ -100,7 +106,7 @@
         Con una **entidad de origen**, el desplegable del campo se llena en vivo con sus registros (hasta 200) en vez del catálogo manual. Volver a **Catálogo manual** no borra nada: los valores cargados siguen ahí.
       context: Admin.schema_field_enum_values
     - text: >-
-        Al elegir un campo de texto en **Botones de acción**, los valores de la lista aparecen como botones en el detalle de cada registro. Al pulsar uno, su valor se guarda en ese campo y los botones dejan de estar disponibles para ese registro. Qué ofrece cada registro lo define una regla de automatización. Volver a **Lista común** no borra ningún valor.
+        Esta es la forma anterior de botones de acción; para campos nuevos usa el tipo **Botones de acción** al agregar el campo. Al elegir un campo de texto en **Botones de acción**, los valores de la lista aparecen como botones en el detalle de cada registro. Al pulsar uno, su valor se guarda en ese campo y los botones dejan de estar disponibles para ese registro. Qué ofrece cada registro lo define una regla de automatización. Volver a **Lista común** no borra ningún valor.
       context: Admin.schema_field_enum_values
     - text: >-
         El **código** de un valor es lo que se guarda de verdad y no se puede cambiar después: para corregirlo, borra el valor y carga uno nuevo. Se autocompleta desde la etiqueta, pero puedes editarlo antes de guardar. Déjalo vacío, junto con la etiqueta, si solo quieres guardar cambios en las etiquetas de arriba.
@@ -194,7 +200,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 4
+  version: 5
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -219,34 +225,37 @@
         Las acciones se ejecutan en orden y debe haber al menos una. Cada asignación lleva `"value"` (literal) o `"formula"` (expresión), nunca las dos. En las fórmulas, `previous('campo')` es el valor antes de este guardado. En una regla atómica, pon `reject` antes de las acciones que escriben.
       context: Admin.automation_new
     - text: >-
-        **Antes de usar «ofrecer acciones»** prepara dos campos en la entidad: uno de tipo **Lista**, cuyos valores serán los botones (por ejemplo «Aprobar» y «Rechazar»), y uno de **Texto** donde se guardará la respuesta de quien pulse el botón. Créalos desde **Agregar campo** en el detalle de la entidad.
+        **Botones de acción:** crea en la entidad un campo de tipo **Botones de acción** (desde **Agregar campo**). Una regla lo llena con «ofrecer acciones»: `{"field": "actions", "value": ["approve", "reject"]}`. Cada código crea una fila y un botón; la etiqueta sale del código. Quien pulse un botón deja esa fila como elegida (`selected`) y ya no puede cambiarla.
       context: Admin.automation_new
     - text: >-
-        Luego abre **Valores** del campo de tipo Lista, y en **Botones de acción** elige el campo de texto en **Guardar la respuesta en**. Sin ese paso el campo sigue siendo una lista común y no se muestran botones. Estos dos campos no aparecen en el formulario del registro.
+        Para llenar una columna extra de una acción, usa `"field": "actions.approve.value"` (campo, código de la acción y columna) con `"value"` o `"formula"`. Va en una asignación de «actualizar registro» **después** de ofrecer las acciones, y solo cambia esa celda. `code` y `selected` no se pueden modificar desde una regla.
       context: Admin.automation_new
     - text: >-
-        Para ofrecer botones de acción usa «ofrecer acciones»: en `"field"` va el campo de botones y en `"value"` la lista de valores del catálogo que se ofrecen en ese registro (se configura en **Valores** del campo).
+        Para dar color a un botón, crea el campo con la columna `color,Color` y asigna `"field": "actions.approve.color", "value": "#2fb344"`. Sin color, el botón se ve gris.
       context: Admin.automation_new
     - text: >-
-        **Alternativa con una matriz (un solo campo):** en **Agregar campo** elige el tipo **Botones de acción**. Se agregan solas las columnas `code`, `label` y `selected`; en «Columnas adicionales» puedes sumar otras, una por línea (`value,Valor,número`), por ejemplo para guardar un descuento pendiente de aprobar. No necesitas campo de respuesta.
+        **Reaccionar a la respuesta:** en una condición de tipo `formula` usa `chosenAction(actions)`, que da el código del botón pulsado (o nada mientras no hay respuesta): `{"operator": "formula", "expression": "chosenAction(actions) == 'approve'"}`. Con `actionCell(actions, 'approve', 'value')` lees una celda de una acción.
       context: Admin.automation_new
     - text: >-
-        Con una matriz, «ofrecer acciones» asigna al campo la lista de códigos: `{"field": "actions", "value": ["approve", "reject"]}`. Cada código crea una fila y un botón; la etiqueta sale del código. La fila elegida queda con `selected` en sí y ya no cambia.
+        Combina esa condición con `{"field": "actions", "operator": "changed"}` para que la regla corra solo cuando alguien responde. `chosenAction` y `actionCell` funcionan también dentro de las fórmulas de las asignaciones.
       context: Admin.automation_new
     - text: >-
-        Para llenar una columna extra de una acción, usa `"field": "actions.approve.value"` (campo, código de la acción y columna) con `"value"` o `"formula"`. Va en una asignación de «actualizar registro», después de ofrecer las acciones, y solo cambia esa celda. `code` y `selected` no se pueden modificar desde una regla.
+        **Forma anterior (Lista + texto):** también puedes usar un campo de tipo **Lista**, cuyos valores serán los botones, y un campo de **Texto** donde se guarda la respuesta. En **Valores** de la lista, en **Botones de acción**, elige el campo de texto en **Guardar la respuesta en**; sin ese paso la lista sigue siendo común.
+      context: Admin.automation_new
+    - text: >-
+        En la forma anterior, «ofrecer acciones» recibe en `"value"` los valores del catálogo que se ofrecen en ese registro. Para campos nuevos conviene el tipo **Botones de acción**, que necesita un solo campo.
       context: Admin.automation_new
     - text: >-
         En la **Vista del flujo** haz clic en un elemento para seleccionarlo y poder eliminarlo.
       context: Admin.automation_new
     - text: >-
-        Si la regla ofrece acciones, el campo de lista con los botones y el campo de texto de la respuesta deben existir antes, y el primero debe tener elegida la respuesta en **Valores** > **Botones de acción**.
+        Si la regla escribe una celda de una acción (por ejemplo `actions.approve.value`), esas acciones deben haberse ofrecido antes, en esta regla o en otra; si no existe la acción, la regla falla. No vuelvas a ofrecer las acciones después de que alguien respondió: la respuesta no se puede cambiar y daría error.
       context: Admin.automation_edit
     - text: >-
-        Si usas una matriz de botones de acción, el campo debe haberse creado con el tipo **Botones de acción** y las acciones deben ofrecerse antes de escribir una celda como `actions.approve.value`; si no existe esa acción, la regla falla.
+        Para que una regla corra cuando alguien pulsa un botón, usa el evento «después de actualizar», la condición `{"field": "actions", "operator": "changed"}` y, para distinguir qué botón fue, `chosenAction(actions) == 'approve'` en una condición de tipo `formula`.
       context: Admin.automation_edit
     - text: >-
-        Para colorear un botón, crea el campo con la columna extra `color,Color` y asígnale un valor hexadecimal: `"field": "actions.approve.color", "value": "#2fb344"`. Sin color, el botón se ve gris.
+        Si usas la forma anterior (Lista + texto), el campo de lista con los botones y el campo de texto de la respuesta deben existir antes, y la lista debe tener elegida la respuesta en **Valores** > **Botones de acción**.
       context: Admin.automation_edit
     - text: >-
         Una regla que ya existe se edita igual que una nueva. Las condiciones se cumplen todas a la vez; las acciones se ejecutan en orden, y en una regla atómica `reject` va antes de las que escriben.
