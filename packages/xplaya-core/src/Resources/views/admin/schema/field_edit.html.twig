@@ -53,12 +53,12 @@
 
                 {% if current.type == 'matrix' %}
                     <div class="mb-3">
-                        <label for="field-matrixColumns" class="form-label">{{ label('Ui.columnasDeLaMatriz', 'Columnas de la matriz') }}{% if current.matrixActions %} <span class="badge bg-blue-lt">{{ label('Ui.botonesDeAccion', 'Botones de acción') }}</span>{% endif %}</label>
+                        <label for="field-matrixColumns" class="form-label">{% if current.matrixActions %}{{ label('Ui.datosExtraDeCadaBoton', 'Datos extra de cada botón (opcional)') }}{% else %}{{ label('Ui.columnasDeLaMatriz', 'Columnas de la matriz') }}{% endif %}</label>
                         {% if current.matrixActions %}
-                            <div class="text-secondary small mb-1">{{ label('Ui.siempreIncluye', 'Siempre incluye') }} <code>code</code>, <code>label</code> y <code>selected</code>{{ label('Ui.aquiVanSoloLasColumnasExtra', '. Aquí van solo las columnas extra.') }}</div>
+                            <div class="text-secondary small mb-1">{{ label('Ui.botonesSiempreIncluye', 'Siempre incluye code, label y selected; aquí van solo los datos extra. Los botones se ofrecen con una regla automática.') }}</div>
                         {% endif %}
                         <textarea id="field-matrixColumns" name="matrixColumns" rows="5" class="form-control font-monospace">{{ values.matrixColumns }}</textarea>
-                        <div class="form-hint">{{ label('Ui.unaColumnaPorLineaNombreEtiqueta', 'Una columna por línea: nombre,Etiqueta,tipo (texto, número o sí/no). Para agregar, escribe una línea nueva; para borrar, quita su línea (sus datos dejan de mostrarse). Cambiar la etiqueta conserva los datos; cambiar el nombre equivale a borrar y agregar. El tipo de una columna existente no cambia.') }}</div>
+                        <div class="form-hint">{{ label('Ui.datosExtraEditarAyuda', 'Una línea por dato: nombre,Etiqueta,tipo (texto, número o sí/no). Para agregar, escribe una línea nueva; para borrar, quita su línea (sus datos dejan de mostrarse). Cambiar la etiqueta conserva los datos; cambiar el nombre equivale a borrar y agregar. El tipo de una columna existente no cambia.') }}</div>
                     </div>
                 {% endif %}
 

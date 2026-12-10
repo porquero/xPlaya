@@ -63,9 +63,10 @@
                 </div>
 
                 <div class="mb-3" id="matrix-columns-wrapper">
-                    <label for="field-matrixColumns" class="form-label">Columnas adicionales (opcional)</label>
-                    <textarea id="field-matrixColumns" name="matrixColumns" rows="3" class="form-control font-monospace" placeholder="color,Color&#10;value,Valor,número">{{ values.matrixColumns|default('') }}</textarea>
-                    <div class="form-hint">Los botones se guardan en este campo con las columnas <code>code</code>, <code>label</code> y <code>selected</code>, que se agregan solas. Aquí puedes sumar columnas extra, una por línea: nombre,Etiqueta,tipo (texto, número o sí/no). El nombre se escribe en inglés y sin espacios. Para colorear los botones agrega la columna <code>color,Color</code> (valor en hexadecimal, p. ej. <code>#2fb344</code>).</div>
+                    <div class="alert alert-info">{{ label('Ui.botonesIntro', 'Los botones de acción aparecen arriba del detalle del registro para que alguien responda con un clic (aprobar, rechazar…). Después de crear el campo, una regla automática decide qué botones se muestran. No necesitas escribir nada más aquí.') }}</div>
+                    <label for="field-matrixColumns" class="form-label">{{ label('Ui.datosExtraDeCadaBoton', 'Datos extra de cada botón (opcional)') }}</label>
+                    <textarea id="field-matrixColumns" name="matrixColumns" rows="3" class="form-control font-monospace" placeholder="color,Color">{{ values.matrixColumns|default('') }}</textarea>
+                    <div class="form-hint">{{ label('Ui.datosExtraAyuda1', 'Solo si cada botón debe guardar un dato propio. Escribe una línea por dato: nombre,Etiqueta,tipo (texto, número o sí/no). Por ejemplo') }} <code>color,Color</code> {{ label('Ui.datosExtraAyuda2', 'para pintar el botón, o') }} <code>value,Valor,número</code> {{ label('Ui.datosExtraAyuda3', 'para guardar un monto. Los botones en sí no se escriben aquí.') }}</div>
                 </div>
 
                 <div class="mb-3" id="date-precision-wrapper">
