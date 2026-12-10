@@ -770,6 +770,9 @@ CREATE TABLE xplaya_system_setting (
     date_format       VARCHAR(10) NULL,
     time_format       VARCHAR(10) NULL,
     time_zone         VARCHAR(64) NULL,
+    ai_provider       VARCHAR(20) NULL,
+    ai_model          VARCHAR(100) NULL,
+    ai_api_key        VARCHAR(1000) NULL,
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id)

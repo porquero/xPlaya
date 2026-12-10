@@ -130,6 +130,54 @@ final class PdoSystemSettingGateway implements SystemSettingGatewayInterface
         return is_string($value) && $value !== '' ? $value : null;
     }
 
+    public function findAiProvider(): ?string
+    {
+        return $this->findColumn('ai_provider');
+    }
+
+    public function findAiModel(): ?string
+    {
+        return $this->findColumn('ai_model');
+    }
+
+    public function findAiApiKey(): ?string
+    {
+        return $this->findColumn('ai_api_key');
+    }
+
+    public function saveAiSettings(?string $provider, ?string $model, ?string $encryptedApiKey): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('system_setting')}
+                (id, ai_provider, ai_model, ai_api_key, created_at, modified_at)
+             VALUES (:id, :provider, :model, :apiKey, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE
+                ai_provider = VALUES(ai_provider),
+                ai_model = VALUES(ai_model),
+                ai_api_key = VALUES(ai_api_key),
+                modified_at = NOW()"
+        );
+        $stmt->execute([
+            'id' => self::SINGLETON_ID,
+            'provider' => $provider,
+            'model' => $model,
+            'apiKey' => $encryptedApiKey,
+        ]);
+    }
+
+    private function findColumn(string $column): ?string
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT {$column}
+             FROM {$this->naming->physical('system_setting')}
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => self::SINGLETON_ID]);
+        $value = $stmt->fetchColumn();
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
     public function saveTimeZone(?string $timeZone): void
     {
         $stmt = $this->pdo->prepare(

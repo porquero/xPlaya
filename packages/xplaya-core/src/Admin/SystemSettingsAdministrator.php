@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Admin;
 
+use Xplaya\Core\Access\Contract\AiConfigurationInterface;
+use Xplaya\Core\Access\Contract\SecretCipherInterface;
 use Xplaya\Core\Access\Contract\SystemSettingGatewayInterface;
 use Xplaya\Core\Access\Meta\DateDisplayFormat;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
@@ -38,11 +40,74 @@ use Xplaya\Core\Access\Meta\TimeDisplayFormat;
  * borrado externo directo a la base queda, a proposito, como caso
  * limite no manejado, igual que en el resto del motor.
  */
-final class SystemSettingsAdministrator
+final class SystemSettingsAdministrator implements AiConfigurationInterface
 {
+    /** Suggested model per provider, only a hint in the screen. */
+    public const AI_SUGGESTED_MODELS = ['claude' => 'claude-sonnet-5-5', 'openrouter' => 'anthropic/claude-sonnet-4.6'];
+    public const AI_PROVIDERS = ['claude' => 'Claude (Anthropic)', 'openrouter' => 'OpenRouter'];
+
     public function __construct(
         private readonly SystemSettingGatewayInterface $settings,
+        private readonly SecretCipherInterface $cipher,
     ) {
+    }
+
+    public function provider(): ?string
+    {
+        $value = $this->settings->findAiProvider();
+
+        return $value !== null && isset(self::AI_PROVIDERS[$value]) ? $value : null;
+    }
+
+    public function model(): ?string
+    {
+        return $this->settings->findAiModel();
+    }
+
+    public function apiKey(): ?string
+    {
+        $stored = $this->settings->findAiApiKey();
+
+        return $stored === null ? null : $this->cipher->decrypt($stored);
+    }
+
+    public function hasAiApiKey(): bool
+    {
+        return $this->settings->findAiApiKey() !== null;
+    }
+
+    /**
+     * Saves provider, model and key. A blank key keeps the one already saved
+     * (the screen never shows it back); $clearKey removes it.
+     */
+    public function setAiSettings(?string $provider, ?string $model, ?string $apiKey, bool $clearKey = false): void
+    {
+        $provider = $provider === null ? '' : trim($provider);
+        $model = $model === null ? '' : trim($model);
+        $apiKey = $apiKey === null ? '' : trim($apiKey);
+
+        if ($provider !== '' && !isset(self::AI_PROVIDERS[$provider])) {
+            throw new \InvalidArgumentException(sprintf('Proveedor de IA desconocido: "%s".', $provider));
+        }
+        if (mb_strlen($model) > 100) {
+            throw new \InvalidArgumentException('El modelo no puede superar 100 caracteres.');
+        }
+        if (preg_match('/\s/', $apiKey) === 1) {
+            throw new \InvalidArgumentException('La clave no puede contener espacios.');
+        }
+        if (mb_strlen($apiKey) > 500) {
+            throw new \InvalidArgumentException('La clave es demasiado larga.');
+        }
+
+        if ($clearKey) {
+            $stored = null;
+        } elseif ($apiKey !== '') {
+            $stored = $this->cipher->encrypt($apiKey);
+        } else {
+            $stored = $this->settings->findAiApiKey();
+        }
+
+        $this->settings->saveAiSettings($provider === '' ? null : $provider, $model === '' ? null : $model, $stored);
     }
 
     /** Null si nunca se configuro ninguna moneda base. */

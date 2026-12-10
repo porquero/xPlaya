@@ -772,6 +772,16 @@ services:
             $claude: '@Xplaya\Core\Infrastructure\Ai\AnthropicCompletion'
             $openRouter: '@Xplaya\Core\Infrastructure\Ai\OpenRouterCompletion'
             $provider: '%env(default::AI_PROVIDER)%'
+            $saved: '@Xplaya\Core\Access\Contract\AiConfigurationInterface'
+            $http: '@http_client'
+            $effort: '%env(default::SETUP_IA_EFFORT)%'
+    Xplaya\Core\Access\Contract\AiConfigurationInterface:
+        alias: Xplaya\Core\Admin\SystemSettingsAdministrator
+    Xplaya\Core\Access\Contract\SecretCipherInterface:
+        alias: Xplaya\Core\Infrastructure\Crypto\OpenSslSecretCipher
+    Xplaya\Core\Infrastructure\Crypto\OpenSslSecretCipher:
+        arguments:
+            $secret: '%env(APP_SECRET)%'
     Xplaya\Core\Access\Contract\AiCompletionInterface:
         alias: Xplaya\Core\Infrastructure\Ai\ConfiguredAiCompletion
     # Lo que la pantalla muestra como "IA: proveedor · modelo".

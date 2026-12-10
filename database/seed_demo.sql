@@ -1151,3 +1151,13 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-fa6ccf621f4e9bdc', 'Ui.botonesSiempreIncluye', 'en_US', 'It always includes code, label and selected, only the extra data goes here. The buttons are offered by an automation rule.'),
     ('en-820c610ff37f9292', 'Ui.datosExtraEditarAyuda', 'en_US', 'One line per item: name,Label,type (text, number or boolean). To add one, write a new line, to delete one, remove its line (its data stops being shown). Changing the label keeps the data, changing the name is the same as deleting and adding. The type of an existing column does not change.'),
     ('en-e5bbb88cfa14bce4', 'Ui.columnasDeLaMatriz', 'en_US', 'Matrix columns');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-6f817f64f852db18', 'Ui.inteligenciaArtificial', 'en_US', 'Artificial intelligence'),
+    ('en-62ebc02e97f7ede9', 'Ui.proveedorDeIa', 'en_US', 'Provider'),
+    ('en-e623d0289565aa36', 'Ui.modeloDeIa', 'en_US', 'Model'),
+    ('en-e3cbfc3ff3b0127e', 'Ui.claveDeApi', 'en_US', 'Key (API key)'),
+    ('en-cb55562559ba96ad', 'Ui.claveGuardada', 'en_US', 'Key saved - type another one to replace it'),
+    ('en-e618501a80b7a0f4', 'Ui.pegaLaClave', 'en_US', 'Paste the key here'),
+    ('en-e10125869fcd5439', 'Ui.borrarLaClaveGuardada', 'en_US', 'Delete the saved key'),
+    ('en-4e095101f5f9977b', 'Ui.iaAyuda', 'en_US', 'Used by Setup IA. The key is stored encrypted and is never shown again. Until you save a key here, the one configured on the server is used.');

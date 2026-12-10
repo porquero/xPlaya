@@ -233,4 +233,35 @@ final class SystemSettingsTest extends KernelTestCase
         self::assertSame('moneda-clp', $this->administrator->getBaseCurrencyId());
         self::assertSame(DateDisplayFormat::Dmy, $this->administrator->getDateFormat());
     }
+
+    public function test_ai_settings_store_the_key_encrypted_and_keep_it_when_left_blank(): void
+    {
+        self::assertNull($this->administrator->apiKey());
+        self::assertFalse($this->administrator->hasAiApiKey());
+
+        $this->administrator->setAiSettings('openrouter', 'anthropic/claude-sonnet-4.6', 'sk-test-123');
+        self::assertSame('openrouter', $this->administrator->provider());
+        self::assertSame('sk-test-123', $this->administrator->apiKey());
+        self::assertNotSame('sk-test-123', $this->gateway->findAiApiKey(), 'la clave no debe quedar en claro');
+
+        $this->administrator->setAiSettings('claude', 'otro-modelo', '');
+        self::assertSame('sk-test-123', $this->administrator->apiKey(), 'una clave en blanco conserva la guardada');
+        self::assertSame('otro-modelo', $this->administrator->model());
+
+        $this->administrator->setAiSettings('claude', '', '', clearKey: true);
+        self::assertNull($this->administrator->apiKey());
+        self::assertNull($this->administrator->model());
+    }
+
+    public function test_ai_settings_reject_an_unknown_provider_and_a_key_with_spaces(): void
+    {
+        try {
+            $this->administrator->setAiSettings('otro', null, null);
+            self::fail('debía rechazar el proveedor');
+        } catch (\InvalidArgumentException) {
+            self::addToAssertionCount(1);
+        }
+        $this->expectException(\InvalidArgumentException::class);
+        $this->administrator->setAiSettings('claude', null, 'dos palabras');
+    }
 }

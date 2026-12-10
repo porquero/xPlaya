@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Infrastructure\Ai;
 
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Xplaya\Core\Access\Contract\AiCompletionInterface;
+use Xplaya\Core\Access\Contract\AiConfigurationInterface;
 use Xplaya\Core\Access\Contract\AiProviderInfoInterface;
 use Xplaya\Core\Access\Exception\AiUnavailableException;
 
@@ -28,6 +30,9 @@ final class ConfiguredAiCompletion implements AiCompletionInterface, AiProviderI
         private readonly AiCompletionInterface $claude,
         private readonly AiCompletionInterface $openRouter,
         private readonly ?string $provider = null,
+        private readonly ?AiConfigurationInterface $saved = null,
+        private readonly ?HttpClientInterface $http = null,
+        private readonly ?string $effort = null,
     ) {
     }
 
@@ -49,6 +54,19 @@ final class ConfiguredAiCompletion implements AiCompletionInterface, AiProviderI
 
     private function resolve(): AiCompletionInterface
     {
+        // What an administrator saved in the settings screen wins over the
+        // server environment, but only once a key was saved there.
+        $key = $this->saved?->apiKey();
+        if ($key !== null && $key !== '' && $this->http !== null) {
+            $model = $this->saved->model();
+            $name = $this->saved->provider() ?? self::PROVIDER_CLAUDE;
+
+            return match ($name) {
+                self::PROVIDER_OPENROUTER => new OpenRouterCompletion($this->http, $key, $model),
+                default => new AnthropicCompletion($this->http, $key, $model, effort: $this->effort),
+            };
+        }
+
         $name = $this->provider === null || trim($this->provider) === ''
             ? self::PROVIDER_CLAUDE
             : strtolower(trim($this->provider));

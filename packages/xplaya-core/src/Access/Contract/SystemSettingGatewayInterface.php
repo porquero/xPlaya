@@ -53,4 +53,15 @@ interface SystemSettingGatewayInterface
 
     /** Upsert de la fila única (id=1) - null vuelve a la zona del servidor. */
     public function saveTimeZone(?string $timeZone): void;
+
+    /** AI provider chosen in the settings screen ('claude'/'openrouter'), or null. */
+    public function findAiProvider(): ?string;
+
+    public function findAiModel(): ?string;
+
+    /** The key as stored (already encrypted), or null. */
+    public function findAiApiKey(): ?string;
+
+    /** One upsert for the three values; null clears each. The key must arrive already encrypted. */
+    public function saveAiSettings(?string $provider, ?string $model, ?string $encryptedApiKey): void;
 }

@@ -92,6 +92,52 @@
         </div>
     </div>
 
+    <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.inteligenciaArtificial', 'Inteligencia artificial') }}</h3></div>
+        <div class="card-body">
+            <form method="post" action="{{ path('xplaya_admin_settings') }}" class="row g-3" autocomplete="off">
+                <div class="col-auto" style="min-width: 220px;">
+                    <label for="ai-provider" class="form-label">{{ label('Ui.proveedorDeIa', 'Proveedor') }}</label>
+                    <select id="ai-provider" name="aiProvider" class="form-select">
+                        <option value="">{{ label('Ui.sinConfigurar', '— Sin configurar —') }}</option>
+                        {% for value, name in aiProviders %}
+                            <option value="{{ value }}" {% if value == aiProvider %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto" style="min-width: 300px;">
+                    <label for="ai-model" class="form-label">{{ label('Ui.modeloDeIa', 'Modelo') }}</label>
+                    <input id="ai-model" type="text" name="aiModel" value="{{ aiModel }}" class="form-control" maxlength="100"
+                           list="ai-model-options" placeholder="{{ aiDefaultModels[aiProvider ?: 'claude'] }}">
+                    <datalist id="ai-model-options">
+                        {% for model in aiDefaultModels %}<option value="{{ model }}"></option>{% endfor %}
+                    </datalist>
+                </div>
+                <div class="col-auto" style="min-width: 320px;">
+                    <label for="ai-api-key" class="form-label">{{ label('Ui.claveDeApi', 'Clave (API key)') }}</label>
+                    <input id="ai-api-key" type="password" name="aiApiKey" value="" class="form-control" maxlength="500" autocomplete="new-password"
+                           placeholder="{{ aiHasKey ? label('Ui.claveGuardada', 'Clave guardada — escribe otra para reemplazarla') : label('Ui.pegaLaClave', 'Pega aquí la clave') }}">
+                    {% if aiHasKey %}
+                        <label class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="aiClearKey" value="1">
+                            <span class="form-check-label">{{ label('Ui.borrarLaClaveGuardada', 'Borrar la clave guardada') }}</span>
+                        </label>
+                    {% endif %}
+                </div>
+                <input type="hidden" name="aiForm" value="1">
+                <input type="hidden" name="baseCurrencyId" value="{{ baseCurrencyId }}">
+                <input type="hidden" name="dateFormat" value="{{ dateFormat.value }}">
+                <input type="hidden" name="timeFormat" value="{{ timeFormat.value }}">
+                <input type="hidden" name="timeZone" value="{{ timeZone }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_settings') }}">
+                <div class="col-auto d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+                </div>
+            </form>
+            <small class="form-hint d-block mt-2">{{ label('Ui.iaAyuda', 'Se usa en Setup IA. La clave se guarda cifrada y no se vuelve a mostrar. Mientras no guardes una clave aquí, se usa la configurada en el servidor.') }}</small>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-header"><h3 class="card-title">{{ label('Ui.proximamente', 'Próximamente') }}</h3></div>
         <div class="card-body">

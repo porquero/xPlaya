@@ -90,6 +90,11 @@ final class SystemSettingsPageController
                 'timeFormatOptions' => TimeDisplayFormat::cases(),
                 'timeZone' => $this->settings->getTimeZone(),
                 'timeZoneGroups' => $this->timeZoneGroups(),
+                'aiProvider' => $this->settings->provider(),
+                'aiModel' => $this->settings->model(),
+                'aiHasKey' => $this->settings->hasAiApiKey(),
+                'aiProviders' => SystemSettingsAdministrator::AI_PROVIDERS,
+                'aiDefaultModels' => SystemSettingsAdministrator::AI_SUGGESTED_MODELS,
                 'error' => null,
             ]));
         }
@@ -113,6 +118,15 @@ final class SystemSettingsPageController
                 $this->settings->setTimeZone((string) $request->request->get('timeZone'));
             }
 
+            if ($request->request->has('aiForm')) {
+                $this->settings->setAiSettings(
+                    (string) $request->request->get('aiProvider', ''),
+                    (string) $request->request->get('aiModel', ''),
+                    (string) $request->request->get('aiApiKey', ''),
+                    $request->request->getBoolean('aiClearKey'),
+                );
+            }
+
             return new RedirectResponse($this->router->generate('xplaya_admin_settings'));
         } catch (\LogicException|\InvalidArgumentException $e) {
             return new Response($this->twig->render('@XplayaCore/admin/settings/index.html.twig', [
@@ -124,6 +138,11 @@ final class SystemSettingsPageController
                 'timeFormatOptions' => TimeDisplayFormat::cases(),
                 'timeZone' => $this->settings->getTimeZone(),
                 'timeZoneGroups' => $this->timeZoneGroups(),
+                'aiProvider' => $this->settings->provider(),
+                'aiModel' => $this->settings->model(),
+                'aiHasKey' => $this->settings->hasAiApiKey(),
+                'aiProviders' => SystemSettingsAdministrator::AI_PROVIDERS,
+                'aiDefaultModels' => SystemSettingsAdministrator::AI_SUGGESTED_MODELS,
                 'error' => $e->getMessage(),
             ]));
         }
