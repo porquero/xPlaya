@@ -336,6 +336,41 @@
         La entidad de una plantilla no cambia, y el texto usa los campos de esa entidad. El nombre del archivo, la cabecera y el pie son opcionales, como al crearla.
       context: Admin.print_template_edit
 
+- key: admin-formulas
+  version: 1
+  title: Fórmulas
+  summary: Qué son, dónde se escriben y todas las funciones que puedes usar.
+  roles: [role-admin]
+  sort_order: 109
+  steps:
+    - text: >-
+        Una **fórmula** es una expresión que calcula un valor a partir de los campos del registro: un total, un código, un texto armado. Se escribe en cuatro lugares: la **fórmula de la entidad** (`campo: expresión`, una línea por campo calculado), el **valor por defecto calculado** de un campo, las **condiciones** de una regla automática (operador «fórmula») y las **asignaciones** de una regla (`"formula"` en vez de `"value"`).
+      context: Admin.schema_entity_formula
+    - text: >-
+        **Lo básico.** Escribe el nombre lógico de un campo para usar su valor: `precio * cantidad`. Operadores: `+ - * / % **`, `~` para unir textos (`'Hola ' ~ nombre`), comparaciones (`== != < > <= >=`), `and`, `or`, `not`, condicional `a ? b : c`, `??` (si es nulo), `in`, `contains`, `starts with`, `ends with` y `matches`. Los textos van entre **comillas simples**; en una regla escrita como JSON, las dobles romperían el JSON.
+      context: Admin.schema_entity_formula
+    - text: >-
+        **Funciones de número y general:** `round(n, decimales)`, `abs(n)`, `coalesce(a, b, ...)` (el primer valor que no esté vacío), `now()` (fecha y hora actual, para campos Fecha y hora) y `upper(texto)`, `lower(texto)`, `trim(texto)`. Se pueden combinar: `round(precio * 1.19, 0)`.
+      context: Admin.schema_entity_formula
+    - text: >-
+        **Funciones de texto:** `left(texto, n)` primeros n caracteres, `substr(texto, inicio, largo)` (el inicio cuenta desde 0), `word(texto, n)` la palabra n (desde 1), `len(texto)` el largo, `replace(texto, buscar, reemplazo)` (texto literal, sin expresiones regulares) y `alnum(texto)` solo letras y dígitos sin tildes. Con un valor vacío devuelven vacío, nunca error.
+      context: Admin.schema_entity_formula
+    - text: >-
+        **Leer otro registro.** `related('relación')` devuelve el registro al otro lado de una relación «muchos a uno» o de un campo Lista con entidad fuente; sus campos se leen con corchetes: `related('cliente')['name']`. Si aún no hay selección devuelve nada, así que protégelo: `related('cliente') ? related('cliente')['name'] : null`. Úsala en la fórmula de la entidad, en el valor por defecto y en las reglas.
+      context: Admin.schema_entity_formula
+    - text: >-
+        **Buscar un registro.** `lookup('Entidad', {campo: valor}, 'campoADevolver')` devuelve el campo del registro más reciente que cumpla los filtros y que quien guarda pueda leer; sin el tercer argumento devuelve el registro completo. Vale en el **valor por defecto** de un campo y en las **reglas**. `currentUser()` es la persona que está guardando y solo vale en el valor por defecto: `lookup('Proyecto', {owner: currentUser(), active: true}, 'id')`.
+      context: Admin.schema_field_edit
+    - text: >-
+        **Solo en reglas automáticas:** `previous('campo')` es el valor que tenía el campo antes de este guardado (para detectar cambios), `target('campo')` vuelve a leer el registro que disparó la regla (útil dentro de «para cada relacionado»), `id` es el del registro actual y `created['nombre']` es el id de un registro creado antes en la misma regla con `"as": "nombre"`.
+      context: Admin.automation_new
+    - text: >-
+        **Botones de acción:** `chosenAction(campo)` devuelve el código del botón que se pulsó (nada mientras no se responde) y `actionCell(campo, 'accept', 'value')` lee una columna de un botón. Sirven en condiciones y asignaciones de reglas; para escribir una celda se usa la ruta `campo.codigo.columna` como campo de la asignación. Mira la guía **Botones de acción**.
+      context: Admin.automation_new
+    - text: >-
+        **Qué no hace una fórmula.** Calcula valores del propio registro (y de los que `related()` y `lookup()` le dan): no suma ni cuenta registros hijos ni actualiza otra entidad; para eso usa una regla automática. La fórmula de la entidad **sobrescribe** siempre los campos que asigna, al crear y al guardar: no marques «Requerido» un campo que calcula una fórmula.
+      context: Admin.schema_entity_formula
+
 - key: admin-ajustes-y-ayuda
   version: 1
   title: Ajustes generales, Setup IA y ayuda
