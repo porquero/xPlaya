@@ -257,7 +257,7 @@ final class SetupPlanValidator
         [$type, $format] = self::FIELD_TYPES[$uiType];
         $sim->addField($entity, $sim->newField($name, $column, $type, $format, $this->bool($op, 'nullable', true)));
         if ($uiType === 'actions') {
-            $sim->setMatrixActions($entity, $name, [...MatrixColumn::actionBase(), ...$this->extraColumns($op) ?? []]);
+            $sim->setMatrixActions($entity, $name, [...MatrixColumn::actionBase(), ...MatrixColumn::withActionDefaults($this->extraColumns($op) ?? [])]);
         }
     }
 
@@ -289,7 +289,7 @@ final class SetupPlanValidator
                 return null;
             }
         }
-        if (count($columns) + count($base) > MatrixColumn::MAX_COLUMNS) {
+        if (count(MatrixColumn::withActionDefaults($columns)) + count($base) > MatrixColumn::MAX_COLUMNS) {
             $this->fail($op, 'V10', sprintf('"extraColumns": máximo %d columnas en total, contando code, label y selected.', MatrixColumn::MAX_COLUMNS));
 
             return null;

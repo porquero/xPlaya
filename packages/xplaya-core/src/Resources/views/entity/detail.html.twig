@@ -198,11 +198,12 @@
     {% for panel in actionPanels ?? [] %}
         <div class="card mb-3">
             <div class="card-body d-flex flex-wrap align-items-center gap-2">
+                {% if panel.title|default %}<b class="w-100">{{ panel.title }}</b>{% endif %}
                 {% if panel.answer %}
                     <b>{{ label('Ui.respuesta', 'Respuesta:') }}</b>
                     <span class="badge" style="background-color: {{ panel.answer.bg }}; color: {{ panel.answer.fg }};">{{ panel.answer.label }}</span>
                 {% elseif panel.canAnswer %}
-                    <b>{{ label('Ui.eligeUnaAccion', 'Elige una acción:') }}</b>
+                    {% if not panel.title|default %}<b>{{ label('Ui.eligeUnaAccion', 'Elige una acción:') }}</b>{% endif %}
                     <form method="post" action="{{ path('xplaya_entity_answer', {type: type, id: id}) }}" class="d-flex flex-wrap gap-2 m-0">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_answer') }}">
                         <input type="hidden" name="field" value="{{ panel.field }}">

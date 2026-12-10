@@ -147,7 +147,7 @@ final class SetupPlanExecutor
                     validationPattern: $this->text($a, 'validationPattern'),
                     helpText: $this->text($a, 'helpText'),
                     datePrecision: $this->text($a, 'datePrecision') !== null ? DatePrecision::from((string) $this->text($a, 'datePrecision')) : null,
-                    matrixColumns: $isActions && $this->text($a, 'extraColumns') !== null ? MatrixColumn::parseLines((string) $this->text($a, 'extraColumns')) : [],
+                    matrixColumns: $isActions ? MatrixColumn::withActionDefaults($this->text($a, 'extraColumns') !== null ? MatrixColumn::parseLines((string) $this->text($a, 'extraColumns')) : []) : [],
                     matrixActions: $isActions,
                 );
                 break;

@@ -104,6 +104,10 @@ final class MatrixValue
                     }
                 }
             }
+            $title = $field->matrixActions ? ($clean[MatrixColumn::ACTION_TITLE] ?? null) : null;
+            if (is_string($title) && mb_strlen($title) > MatrixColumn::ACTION_TITLE_MAX) {
+                throw new InvalidMatrixValueException($field->logicalName, sprintf('la fila %d: el título no puede superar %d caracteres.', $position + 1, MatrixColumn::ACTION_TITLE_MAX));
+            }
             if (array_filter($clean, static fn (mixed $v): bool => $v !== null && $v !== '' && $v !== false) !== []) {
                 $rows[] = $clean;
             }

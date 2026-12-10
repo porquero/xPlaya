@@ -153,4 +153,22 @@ final class AutomationActionMatrixTest extends KernelTestCase
         $this->dataAccess->update('Pedido', $id, ['actions' => \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'accept')], $this->camila);
         self::assertEquals(15, $this->dataAccess->find('Pedido', $id, $this->camila)['discount']);
     }
+
+    public function test_a_button_title_is_stored_and_must_stay_short(): void
+    {
+        $this->synchronizer()->addField('Pedido', 'withTitle', 'with_title', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::withActionDefaults([]), matrixActions: true);
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1'], $this->camila);
+        $rows = [['code' => 'accept', 'label' => 'Aceptar', 'selected' => false, 'color' => '#2fb344', 'title' => 'Solicitado 15% de descuento']];
+        $this->dataAccess->update('Pedido', $id, ['withTitle' => $rows], $this->camila);
+        self::assertSame('Solicitado 15% de descuento', $this->dataAccess->find('Pedido', $id, $this->camila)['withTitle'][0]['title']);
+
+        $rows[0]['title'] = str_repeat('x', 201);
+        $this->expectException(\Xplaya\Core\Access\Exception\InvalidMatrixValueException::class);
+        $this->dataAccess->update('Pedido', $id, ['withTitle' => $rows], $this->camila);
+    }
+
+    private function synchronizer(): \Xplaya\Core\Admin\SchemaSynchronizer
+    {
+        return self::getContainer()->get('test.xplaya.schema_synchronizer');
+    }
 }

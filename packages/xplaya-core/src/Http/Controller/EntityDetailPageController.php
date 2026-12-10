@@ -173,7 +173,7 @@ final class EntityDetailPageController
      *
      * @param array<string, mixed> $row
      * @param array<int, string> $editableFields
-     * @return array<int, array{field: string, buttons: array<int, array{value: string, label: string, bg: string, fg: string}>, answer: ?array{label: string, bg: string, fg: string}, canAnswer: bool}>
+     * @return array<int, array{field: string, title?: ?string, buttons: array<int, array{value: string, label: string, bg: string, fg: string}>, answer: ?array{label: string, bg: string, fg: string}, canAnswer: bool}>
      */
     private function actionPanels(EntityMeta $meta, array $row, array $editableFields): array
     {
@@ -191,7 +191,12 @@ final class EntityDetailPageController
             $gray = ['bg' => EnumColor::GRAY, 'fg' => EnumColor::textColorFor(EnumColor::GRAY)];
             $buttons = [];
             $answer = null;
+            $title = null;
             foreach ($rows as $actionRow) {
+                $rowTitle = $actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_TITLE] ?? null;
+                if ($title === null && is_string($rowTitle) && trim($rowTitle) !== '') {
+                    $title = trim($rowTitle);
+                }
                 $code = (string) ($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE] ?? '');
                 $label = (string) ($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_LABEL] ?? $code);
                 $color = $actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_COLOR] ?? null;
@@ -206,6 +211,7 @@ final class EntityDetailPageController
 
             $panels[] = [
                 'field' => $matrix->logicalName,
+                'title' => $title,
                 'buttons' => $buttons,
                 'answer' => $answer,
                 'canAnswer' => $answer === null && in_array($matrix->logicalName, $editableFields, true),

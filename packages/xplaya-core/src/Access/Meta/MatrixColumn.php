@@ -29,6 +29,29 @@ final class MatrixColumn
     /** Optional extra column of an action matrix: the button's color, as '#RRGGBB'. */
     public const ACTION_COLOR = 'color';
 
+    /** Optional extra column of an action matrix: the question shown above the buttons (the first one found is used). */
+    public const ACTION_TITLE = 'title';
+    public const ACTION_TITLE_MAX = 200;
+
+    /**
+     * The extra columns every action field made by Setup IA carries: the
+     * color and the title of the buttons, added when not already declared.
+     *
+     * @param list<self> $extras
+     * @return list<self>
+     */
+    public static function withActionDefaults(array $extras): array
+    {
+        $have = array_map(static fn (self $c): string => $c->name, $extras);
+        foreach ([[self::ACTION_COLOR, 'Color'], [self::ACTION_TITLE, 'Título']] as [$name, $label]) {
+            if (!in_array($name, $have, true)) {
+                $extras[] = new self($name, $label);
+            }
+        }
+
+        return $extras;
+    }
+
     /** @return list<self> */
     public static function actionBase(): array
     {

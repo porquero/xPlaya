@@ -483,7 +483,7 @@ final class SetupPlanValidatorTest extends TestCase
         $issues = $this->validatePlan([
             $field([]),
             ['op2', 'addAutomationRule', ['entity' => 'Account', 'name' => 'R', 'event' => 'afterCreate', 'conditions' => [], 'actions' => [
-                ['type' => 'updateRecord', 'set' => [['field' => 'acciones.approve.color', 'value' => '#2fb344']]],
+                ['type' => 'updateRecord', 'set' => [['field' => 'acciones.approve.value', 'value' => '5']]],
             ]]],
         ]);
         self::assertNotSame([], $issues, 'una columna que el campo no declaró debe rechazarse');

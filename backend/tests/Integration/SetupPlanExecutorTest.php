@@ -138,7 +138,7 @@ final class SetupPlanExecutorTest extends KernelTestCase
         $field = $this->entities->get('Solicitud')->fieldByLogicalName('acciones');
         self::assertNotNull($field);
         self::assertTrue($field->matrixActions);
-        self::assertSame(['code', 'label', 'selected', 'color', 'value'], array_map(static fn ($c) => $c->name, $field->matrixColumns));
+        self::assertSame(['code', 'label', 'selected', 'color', 'value', 'title'], array_map(static fn ($c) => $c->name, $field->matrixColumns));
     }
 
     public function test_butcher_shop_plan_runs_end_to_end(): void
