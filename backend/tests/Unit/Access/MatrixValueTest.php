@@ -31,6 +31,21 @@ final class MatrixValueTest extends TestCase
         self::assertEquals($columns, MatrixColumn::fromStored(MatrixColumn::toStored($columns)));
     }
 
+    public function test_an_action_matrix_accepts_a_hex_color_column_and_rejects_anything_else(): void
+    {
+        $field = new FieldDefinition(
+            'actions', 'actions', FieldType::Matrix, FieldVisibility::Standard,
+            matrixColumns: [...MatrixColumn::actionBase(), ...MatrixColumn::parseLines('color,Color')],
+            matrixActions: true,
+        );
+
+        $rows = MatrixValue::normalize($field, [['code' => 'approve', 'label' => 'Approve', 'color' => '#2FB344']]);
+        self::assertSame('#2fb344', $rows[0]['color']);
+
+        $this->expectException(InvalidMatrixValueException::class);
+        MatrixValue::normalize($field, [['code' => 'reject', 'label' => 'Reject', 'color' => 'rojo']]);
+    }
+
     public function test_it_rejects_repeated_or_malformed_column_names(): void
     {
         $this->expectException(\InvalidArgumentException::class);

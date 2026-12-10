@@ -194,9 +194,13 @@ final class EntityDetailPageController
             foreach ($rows as $actionRow) {
                 $code = (string) ($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE] ?? '');
                 $label = (string) ($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_LABEL] ?? $code);
-                $buttons[] = ['value' => $code, 'label' => $label] + $gray;
+                $color = $actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_COLOR] ?? null;
+                $style = is_string($color) && $color !== ''
+                    ? ['bg' => $color, 'fg' => EnumColor::textColorFor($color)]
+                    : $gray;
+                $buttons[] = ['value' => $code, 'label' => $label] + $style;
                 if (($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_SELECTED] ?? false) === true) {
-                    $answer = ['label' => $label] + $gray;
+                    $answer = ['label' => $label] + $style;
                 }
             }
 

@@ -26,6 +26,9 @@ final class MatrixColumn
     public const ACTION_LABEL = 'label';
     public const ACTION_SELECTED = 'selected';
 
+    /** Optional extra column of an action matrix: the button's color, as '#RRGGBB'. */
+    public const ACTION_COLOR = 'color';
+
     /** @return list<self> */
     public static function actionBase(): array
     {

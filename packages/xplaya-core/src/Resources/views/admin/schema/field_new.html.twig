@@ -64,8 +64,8 @@
 
                 <div class="mb-3" id="matrix-columns-wrapper">
                     <label for="field-matrixColumns" class="form-label">Columnas adicionales (opcional)</label>
-                    <textarea id="field-matrixColumns" name="matrixColumns" rows="3" class="form-control font-monospace" placeholder="value,Valor,número">{{ values.matrixColumns|default('') }}</textarea>
-                    <div class="form-hint">Los botones se guardan en este campo con las columnas <code>code</code>, <code>label</code> y <code>selected</code>, que se agregan solas. Aquí puedes sumar columnas extra, una por línea: nombre,Etiqueta,tipo (texto, número o sí/no). El nombre se escribe en inglés y sin espacios.</div>
+                    <textarea id="field-matrixColumns" name="matrixColumns" rows="3" class="form-control font-monospace" placeholder="color,Color&#10;value,Valor,número">{{ values.matrixColumns|default('') }}</textarea>
+                    <div class="form-hint">Los botones se guardan en este campo con las columnas <code>code</code>, <code>label</code> y <code>selected</code>, que se agregan solas. Aquí puedes sumar columnas extra, una por línea: nombre,Etiqueta,tipo (texto, número o sí/no). El nombre se escribe en inglés y sin espacios. Para colorear los botones agrega la columna <code>color,Color</code> (valor en hexadecimal, p. ej. <code>#2fb344</code>).</div>
                 </div>
 
                 <div class="mb-3" id="date-precision-wrapper">

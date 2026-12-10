@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access;
 
 use Xplaya\Core\Access\Exception\InvalidMatrixValueException;
+use Xplaya\Core\Access\Meta\EnumColor;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Access\Meta\MatrixColumnType;
@@ -95,6 +96,13 @@ final class MatrixValue
             $clean = [];
             foreach ($columns as $name => $column) {
                 $clean[$name] = self::cell($field, $position + 1, $column->label, $column->type, $row[$name] ?? null);
+                if ($field->matrixActions && $name === MatrixColumn::ACTION_COLOR && $clean[$name] !== null && $clean[$name] !== '') {
+                    try {
+                        $clean[$name] = EnumColor::normalize((string) $clean[$name]);
+                    } catch (\InvalidArgumentException) {
+                        throw new InvalidMatrixValueException($field->logicalName, sprintf('la fila %d: «%s» debe ser un color hexadecimal, p. ej. #1a73e8.', $position + 1, $column->label));
+                    }
+                }
             }
             if (array_filter($clean, static fn (mixed $v): bool => $v !== null && $v !== '' && $v !== false) !== []) {
                 $rows[] = $clean;

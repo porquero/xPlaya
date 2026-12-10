@@ -194,7 +194,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 3
+  version: 4
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -244,6 +244,9 @@
       context: Admin.automation_edit
     - text: >-
         Si usas una matriz de botones de acción, el campo debe haberse creado con el tipo **Botones de acción** y las acciones deben ofrecerse antes de escribir una celda como `actions.approve.value`; si no existe esa acción, la regla falla.
+      context: Admin.automation_edit
+    - text: >-
+        Para colorear un botón, crea el campo con la columna extra `color,Color` y asígnale un valor hexadecimal: `"field": "actions.approve.color", "value": "#2fb344"`. Sin color, el botón se ve gris.
       context: Admin.automation_edit
     - text: >-
         Una regla que ya existe se edita igual que una nueva. Las condiciones se cumplen todas a la vez; las acciones se ejecutan en orden, y en una regla atómica `reject` va antes de las que escriben.
