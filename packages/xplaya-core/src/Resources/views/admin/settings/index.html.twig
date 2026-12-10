@@ -138,6 +138,73 @@
         </div>
     </div>
 
+    <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.almacenamientoDeArchivos', 'Almacenamiento de archivos') }}</h3></div>
+        <div class="card-body">
+            <form method="post" action="{{ path('xplaya_admin_settings') }}" class="row g-3" autocomplete="off">
+                <div class="col-auto" style="min-width: 240px;">
+                    <label for="st-driver" class="form-label">{{ label('Ui.destinoDeArchivos', 'Dónde se guardan') }}</label>
+                    <select id="st-driver" name="storageDriver" class="form-select">
+                        <option value="local" {% if storage.driver == 'local' %}selected{% endif %}>{{ label('Ui.carpetaDelServidor', 'Carpeta del servidor') }}</option>
+                        <option value="s3" {% if storage.driver == 's3' %}selected{% endif %}>{{ label('Ui.amazonS3', 'Amazon S3 o compatible') }}</option>
+                    </select>
+                </div>
+                <div class="col-auto" style="min-width: 140px;">
+                    <label for="st-max" class="form-label">{{ label('Ui.tamanoMaximoMb', 'Tamaño máximo (MB)') }}</label>
+                    <input id="st-max" type="number" min="1" max="100" name="storageMaxMb" value="{{ storage.maxMb }}" class="form-control">
+                </div>
+                <div class="col-12 col-lg-6">
+                    <label for="st-ext" class="form-label">{{ label('Ui.tiposPermitidos', 'Tipos de archivo permitidos') }}</label>
+                    <input id="st-ext" type="text" name="storageExtensions" value="{{ storage.extensions }}" class="form-control" maxlength="255" placeholder="pdf, docx, xlsx, png, jpg">
+                    <small class="form-hint">{{ label('Ui.tiposPermitidosAyuda', 'Extensiones separadas por coma. Vacío usa una lista segura por defecto.') }}</small>
+                </div>
+                <div class="w-100"></div>
+                <div class="col-auto" style="min-width: 220px;">
+                    <label for="st-bucket" class="form-label">{{ label('Ui.bucket', 'Bucket') }}</label>
+                    <input id="st-bucket" type="text" name="storageBucket" value="{{ storage.bucket }}" class="form-control" maxlength="200">
+                </div>
+                <div class="col-auto" style="min-width: 160px;">
+                    <label for="st-region" class="form-label">{{ label('Ui.regionS3', 'Región') }}</label>
+                    <input id="st-region" type="text" name="storageRegion" value="{{ storage.region }}" class="form-control" maxlength="60" placeholder="us-east-1">
+                </div>
+                <div class="col-auto" style="min-width: 260px;">
+                    <label for="st-endpoint" class="form-label">{{ label('Ui.endpointOpcional', 'Endpoint (solo si no es Amazon)') }}</label>
+                    <input id="st-endpoint" type="text" name="storageEndpoint" value="{{ storage.endpoint }}" class="form-control" maxlength="255" placeholder="https://...">
+                </div>
+                <div class="col-auto" style="min-width: 160px;">
+                    <label for="st-prefix" class="form-label">{{ label('Ui.carpetaPrefijo', 'Carpeta dentro del bucket') }}</label>
+                    <input id="st-prefix" type="text" name="storagePrefix" value="{{ storage.prefix }}" class="form-control" maxlength="100">
+                </div>
+                <div class="w-100"></div>
+                <div class="col-auto" style="min-width: 260px;">
+                    <label for="st-key" class="form-label">{{ label('Ui.claveDeAcceso', 'Clave de acceso') }}</label>
+                    <input id="st-key" type="text" name="storageAccessKey" value="{{ storage.accessKey }}" class="form-control" maxlength="255" autocomplete="off">
+                </div>
+                <div class="col-auto" style="min-width: 320px;">
+                    <label for="st-secret" class="form-label">{{ label('Ui.claveSecreta', 'Clave secreta') }}</label>
+                    <input id="st-secret" type="password" name="storageSecret" value="" class="form-control" maxlength="500" autocomplete="new-password"
+                           placeholder="{{ storage.hasSecret ? label('Ui.claveGuardada', 'Clave guardada — escribe otra para reemplazarla') : label('Ui.pegaLaClave', 'Pega aquí la clave') }}">
+                    {% if storage.hasSecret %}
+                        <label class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="storageClearSecret" value="1">
+                            <span class="form-check-label">{{ label('Ui.borrarLaClaveGuardada', 'Borrar la clave guardada') }}</span>
+                        </label>
+                    {% endif %}
+                </div>
+                <input type="hidden" name="storageForm" value="1">
+                <input type="hidden" name="baseCurrencyId" value="{{ baseCurrencyId }}">
+                <input type="hidden" name="dateFormat" value="{{ dateFormat.value }}">
+                <input type="hidden" name="timeFormat" value="{{ timeFormat.value }}">
+                <input type="hidden" name="timeZone" value="{{ timeZone }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_settings') }}">
+                <div class="col-auto d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+                </div>
+            </form>
+            <small class="form-hint d-block mt-2">{{ label('Ui.almacenamientoAyuda', 'Aplica a los campos de tipo Archivo. Con "Carpeta del servidor" los archivos quedan fuera de la carpeta pública. La clave secreta se guarda cifrada y no se vuelve a mostrar.') }}</small>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-header"><h3 class="card-title">{{ label('Ui.proximamente', 'Próximamente') }}</h3></div>
         <div class="card-body">

@@ -1161,3 +1161,21 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-e618501a80b7a0f4', 'Ui.pegaLaClave', 'en_US', 'Paste the key here'),
     ('en-e10125869fcd5439', 'Ui.borrarLaClaveGuardada', 'en_US', 'Delete the saved key'),
     ('en-4e095101f5f9977b', 'Ui.iaAyuda', 'en_US', 'Used by Setup IA. The key is stored encrypted and is never shown again. Until you save a key here, the one configured on the server is used.');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-91cc10818359109b', 'Ui.archivoSubiendo', 'en_US', 'Uploading...'),
+    ('en-bb387d09a13084ff', 'Ui.archivoQuitar', 'en_US', 'Remove file'),
+    ('en-ff14fc86c38e1c36', 'Ui.almacenamientoDeArchivos', 'en_US', 'File storage'),
+    ('en-973a207a34843e9a', 'Ui.destinoDeArchivos', 'en_US', 'Where files are kept'),
+    ('en-8f2954b402bd069b', 'Ui.carpetaDelServidor', 'en_US', 'Server folder'),
+    ('en-2fd718f305670dd3', 'Ui.amazonS3', 'en_US', 'Amazon S3 or compatible'),
+    ('en-e5f5f68145527d13', 'Ui.tamanoMaximoMb', 'en_US', 'Maximum size (MB)'),
+    ('en-bf6c286f23428691', 'Ui.tiposPermitidos', 'en_US', 'Allowed file types'),
+    ('en-59439ef49871551a', 'Ui.tiposPermitidosAyuda', 'en_US', 'Extensions separated by commas. Empty uses a safe default list.'),
+    ('en-4b8974c5a3baa4f4', 'Ui.bucket', 'en_US', 'Bucket'),
+    ('en-c996f9802cb0a855', 'Ui.regionS3', 'en_US', 'Region'),
+    ('en-052fb86c765e62e3', 'Ui.endpointOpcional', 'en_US', 'Endpoint (only if not Amazon)'),
+    ('en-1327d7c74d6f2cd8', 'Ui.carpetaPrefijo', 'en_US', 'Folder inside the bucket'),
+    ('en-24aa077aa92c7514', 'Ui.claveDeAcceso', 'en_US', 'Access key'),
+    ('en-4cddfc43f1fe98f9', 'Ui.claveSecreta', 'en_US', 'Secret key'),
+    ('en-2e26189255a68a0b', 'Ui.almacenamientoAyuda', 'en_US', 'Applies to File fields. With Server folder the files stay outside the public folder. The secret key is stored encrypted and is never shown again.');

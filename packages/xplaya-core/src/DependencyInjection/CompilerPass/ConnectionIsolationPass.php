@@ -45,6 +45,10 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'xplaya.pdo'
             => 'PDO handle derived from the DBAL connection',
 
+        // Metadata of uploaded files (one small table, fixed queries).
+        'Xplaya\Core\Infrastructure\Persistence\PdoFileGateway'
+            => 'file metadata gateway',
+
         // Reads the permission engine's own three tables (role_permission,
         // role_permission_field, entity_team) with fixed queries.
         'Xplaya\Core\Infrastructure\Persistence\PdoPermissionGateway'

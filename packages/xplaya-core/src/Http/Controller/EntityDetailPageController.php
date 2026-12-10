@@ -130,6 +130,7 @@ final class EntityDetailPageController
             'enumColors' => $this->enumColors($meta),
             'numberFields' => NumberFields::of($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
+            'fileFields' => $this->fileFieldNames($meta),
             'relationTargets' => $this->relationTargets($meta),
             'parentLinks' => $parentLinks,
             'relationBlocks' => $this->relatedBlocks->build($meta, $type, $id, $actor, $row),
@@ -840,5 +841,18 @@ final class EntityDetailPageController
         }
 
         return $result;
+    }
+
+    /** @return list<string> logical names of the entity's file fields */
+    private function fileFieldNames(EntityMeta $meta): array
+    {
+        $names = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type === FieldType::File) {
+                $names[] = $field->logicalName;
+            }
+        }
+
+        return $names;
     }
 }

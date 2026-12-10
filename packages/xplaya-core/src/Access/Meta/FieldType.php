@@ -41,4 +41,7 @@ enum FieldType: string
     case Time = 'time';
     case Enum = 'enum';
     case Matrix = 'matrix';
+
+    /** One uploaded file: the column holds the id of its row in the file table. */
+    case File = 'file';
 }

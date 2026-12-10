@@ -291,6 +291,9 @@
                                                 {%- else -%}
                                                     {{ enumLabels[cell.name][value] }}
                                                 {%- endif -%}
+                                            {%- elseif fileFields is defined and cell.name in fileFields and file_info(value) -%}
+                                                {%- set fileInfo = file_info(value) -%}
+                                                <a href="{{ path('xplaya_file_download', { id: value }) }}"><i class="ti ti-paperclip"></i> {{ fileInfo.originalName }}</a> <span class="text-secondary">({{ fileInfo.sizeText }})</span>
                                             {%- elseif parentLinks[cell.name] is defined -%}
                                                 <span class="text-secondary">{{ label(parentLinks[cell.name].type, parentLinks[cell.name].type) }}:</span>
                                                 <a href="{{ path('xplaya_entity_detail', { type: parentLinks[cell.name].type, id: parentLinks[cell.name].id }) }}">{{ parentLinks[cell.name].label }}</a>

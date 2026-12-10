@@ -538,6 +538,11 @@ final class SchemaSynchronizer
             $datePrecision ??= DatePrecision::Full;
         }
 
+        // Un archivo guarda solo el id de su fila de archivo: siempre anulable y sin DEFAULT.
+        if ($type === FieldType::File && (!$nullable || $defaultValue !== null)) {
+            throw new \InvalidArgumentException('Un campo de archivo no puede ser NOT NULL ni tener un valor por defecto de columna: déjalo anulable.');
+        }
+
         // Una matriz necesita sus columnas (y solo ella las lleva); como una
         // columna JSON no admite DEFAULT, siempre es anulable.
         if ($matrixActions && $type !== FieldType::Matrix) {

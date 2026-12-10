@@ -186,6 +186,17 @@ services:
         alias: Xplaya\Core\Admin\SystemSettingsAdministrator
         public: true
 
+    # Campo Archivo: el test sube y consulta archivos directamente.
+    test.xplaya.file_uploads:
+        alias: Xplaya\Core\Access\FileUploads
+        public: true
+    Xplaya\Core\Access\Contract\FileGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoFileGateway
+        public: true
+    Xplaya\Core\Access\Contract\FileStorageInterface:
+        alias: Xplaya\Core\Infrastructure\Storage\ConfiguredFileStorage
+        public: true
+
     # Motor de reglas automaticas: el test de integracion necesita los dos
     # gateways directamente, igual que SystemSettingGatewayInterface arriba.
     Xplaya\Core\Access\Contract\AutomationRuleGatewayInterface:

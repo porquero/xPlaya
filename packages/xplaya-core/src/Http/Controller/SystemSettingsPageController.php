@@ -95,6 +95,7 @@ final class SystemSettingsPageController
                 'aiHasKey' => $this->settings->hasAiApiKey(),
                 'aiProviders' => SystemSettingsAdministrator::AI_PROVIDERS,
                 'aiDefaultModels' => SystemSettingsAdministrator::AI_SUGGESTED_MODELS,
+                'storage' => $this->settings->storageForm(),
                 'error' => null,
             ]));
         }
@@ -127,6 +128,21 @@ final class SystemSettingsPageController
                 );
             }
 
+            if ($request->request->has('storageForm')) {
+                $this->settings->setStorageSettings(
+                    (string) $request->request->get('storageDriver', 'local'),
+                    (string) $request->request->get('storageBucket', ''),
+                    (string) $request->request->get('storageRegion', ''),
+                    (string) $request->request->get('storageEndpoint', ''),
+                    (string) $request->request->get('storageAccessKey', ''),
+                    (string) $request->request->get('storageSecret', ''),
+                    (string) $request->request->get('storagePrefix', ''),
+                    (string) $request->request->get('storageMaxMb', ''),
+                    (string) $request->request->get('storageExtensions', ''),
+                    $request->request->getBoolean('storageClearSecret'),
+                );
+            }
+
             return new RedirectResponse($this->router->generate('xplaya_admin_settings'));
         } catch (\LogicException|\InvalidArgumentException $e) {
             return new Response($this->twig->render('@XplayaCore/admin/settings/index.html.twig', [
@@ -143,6 +159,7 @@ final class SystemSettingsPageController
                 'aiHasKey' => $this->settings->hasAiApiKey(),
                 'aiProviders' => SystemSettingsAdministrator::AI_PROVIDERS,
                 'aiDefaultModels' => SystemSettingsAdministrator::AI_SUGGESTED_MODELS,
+                'storage' => $this->settings->storageForm(),
                 'error' => $e->getMessage(),
             ]));
         }

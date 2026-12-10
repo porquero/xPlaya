@@ -54,6 +54,18 @@ interface SystemSettingGatewayInterface
     /** Upsert de la fila única (id=1) - null vuelve a la zona del servidor. */
     public function saveTimeZone(?string $timeZone): void;
 
+    /**
+     * The file storage settings as stored (the secret already encrypted):
+     * driver, bucket, region, endpoint, accessKey, secret, prefix, maxMb and
+     * extensions. A key is null when it was never set.
+     *
+     * @return array{driver: ?string, bucket: ?string, region: ?string, endpoint: ?string, accessKey: ?string, secret: ?string, prefix: ?string, maxMb: ?int, extensions: ?string}
+     */
+    public function findStorageSettings(): array;
+
+    /** @param array{driver: ?string, bucket: ?string, region: ?string, endpoint: ?string, accessKey: ?string, secret: ?string, prefix: ?string, maxMb: ?int, extensions: ?string} $settings */
+    public function saveStorageSettings(array $settings): void;
+
     /** AI provider chosen in the settings screen ('claude'/'openrouter'), or null. */
     public function findAiProvider(): ?string;
 

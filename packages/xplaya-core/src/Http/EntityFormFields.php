@@ -242,6 +242,7 @@ final class EntityFormFields
                 FieldType::Date => ($field->datePrecision ?? DatePrecision::Full) === DatePrecision::MonthYear ? 'month' : 'date',
                 FieldType::Time => 'time',
                 FieldType::Matrix => 'matrix',
+                FieldType::File => 'file',
                 // Enum sin catálogo cargado (o hardcodeado en código, ver
                 // el comentario de arriba) cae acá, igual que antes.
                 FieldType::Enum, FieldType::String, FieldType::Id => 'text',

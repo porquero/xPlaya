@@ -130,6 +130,62 @@ final class PdoSystemSettingGateway implements SystemSettingGatewayInterface
         return is_string($value) && $value !== '' ? $value : null;
     }
 
+    public function findStorageSettings(): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT storage_driver, storage_bucket, storage_region, storage_endpoint, storage_access_key, storage_secret, storage_prefix, file_max_mb, file_extensions
+             FROM {$this->naming->physical('system_setting')}
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => self::SINGLETON_ID]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $text = static fn (string $key): ?string => isset($row[$key]) && $row[$key] !== '' ? (string) $row[$key] : null;
+
+        return [
+            'driver' => $text('storage_driver'),
+            'bucket' => $text('storage_bucket'),
+            'region' => $text('storage_region'),
+            'endpoint' => $text('storage_endpoint'),
+            'accessKey' => $text('storage_access_key'),
+            'secret' => $text('storage_secret'),
+            'prefix' => $text('storage_prefix'),
+            'maxMb' => isset($row['file_max_mb']) && $row['file_max_mb'] !== null ? (int) $row['file_max_mb'] : null,
+            'extensions' => $text('file_extensions'),
+        ];
+    }
+
+    public function saveStorageSettings(array $settings): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('system_setting')}
+                (id, storage_driver, storage_bucket, storage_region, storage_endpoint, storage_access_key, storage_secret, storage_prefix, file_max_mb, file_extensions, created_at, modified_at)
+             VALUES (:id, :driver, :bucket, :region, :endpoint, :accessKey, :secret, :prefix, :maxMb, :extensions, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE
+                storage_driver = VALUES(storage_driver),
+                storage_bucket = VALUES(storage_bucket),
+                storage_region = VALUES(storage_region),
+                storage_endpoint = VALUES(storage_endpoint),
+                storage_access_key = VALUES(storage_access_key),
+                storage_secret = VALUES(storage_secret),
+                storage_prefix = VALUES(storage_prefix),
+                file_max_mb = VALUES(file_max_mb),
+                file_extensions = VALUES(file_extensions),
+                modified_at = NOW()"
+        );
+        $stmt->execute([
+            'id' => self::SINGLETON_ID,
+            'driver' => $settings['driver'],
+            'bucket' => $settings['bucket'],
+            'region' => $settings['region'],
+            'endpoint' => $settings['endpoint'],
+            'accessKey' => $settings['accessKey'],
+            'secret' => $settings['secret'],
+            'prefix' => $settings['prefix'],
+            'maxMb' => $settings['maxMb'],
+            'extensions' => $settings['extensions'],
+        ]);
+    }
+
     public function findAiProvider(): ?string
     {
         return $this->findColumn('ai_provider');

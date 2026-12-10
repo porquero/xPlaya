@@ -200,6 +200,7 @@ final class DataPrivacy implements DataPrivacyInterface
             FieldType::Date => '1970-01-01',
             FieldType::Time => '00:00:00',
             FieldType::Matrix => null,
+            FieldType::File => null,
             default => sprintf('[Anonymized:%s]', $id),
         };
     }

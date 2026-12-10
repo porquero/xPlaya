@@ -402,3 +402,20 @@
     - text: >-
         Cada guardado manual suma una edición: una actualización posterior del archivo semilla no pisará lo que cambies aquí.
       context: Admin.help_edit
+
+- key: admin-campo-archivo
+  version: 1
+  title: Campo de archivo
+  summary: Cómo agregar un campo para adjuntar archivos y dónde se guardan.
+  roles: [role-admin]
+  sort_order: 110
+  steps:
+    - text: >-
+        Elige **dónde se guardan** los archivos en **Configuración general**, tarjeta **Almacenamiento de archivos**: **Carpeta del servidor** (no necesita nada más) o **Amazon S3 o compatible** (indica bucket, región, clave de acceso y clave secreta; si usas otro proveedor, agrega su endpoint). También defines el tamaño máximo y los tipos permitidos.
+      context: Admin.settings
+    - text: >-
+        En **Agregar campo** elige el tipo **Archivo**. El campo guarda un archivo por registro y aparece en el formulario con un selector.
+      context: Admin.schema_field_new
+    - text: >-
+        Quien edita el registro elige el archivo y se sube al instante; al guardar queda asociado. Para reemplazarlo elige otro, y con la **x** se quita. En el detalle se muestra un enlace de descarga que solo ven quienes pueden leer ese campo.
+      context: Admin.schema_field_new

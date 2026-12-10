@@ -6,6 +6,7 @@ namespace Xplaya\Core\Admin;
 
 use Xplaya\Core\Access\Contract\AiConfigurationInterface;
 use Xplaya\Core\Access\Contract\SecretCipherInterface;
+use Xplaya\Core\Access\Contract\StorageConfigurationInterface;
 use Xplaya\Core\Access\Contract\SystemSettingGatewayInterface;
 use Xplaya\Core\Access\Meta\DateDisplayFormat;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
@@ -40,8 +41,11 @@ use Xplaya\Core\Access\Meta\TimeDisplayFormat;
  * borrado externo directo a la base queda, a proposito, como caso
  * limite no manejado, igual que en el resto del motor.
  */
-final class SystemSettingsAdministrator implements AiConfigurationInterface
+final class SystemSettingsAdministrator implements AiConfigurationInterface, StorageConfigurationInterface
 {
+    public const DEFAULT_MAX_FILE_MB = 10;
+    public const MAX_FILE_MB_LIMIT = 100;
+
     /** Suggested model per provider, only a hint in the screen. */
     public const AI_SUGGESTED_MODELS = ['claude' => 'claude-sonnet-5-5', 'openrouter' => 'anthropic/claude-sonnet-4.6'];
     public const AI_PROVIDERS = ['claude' => 'Claude (Anthropic)', 'openrouter' => 'OpenRouter'];
@@ -69,6 +73,103 @@ final class SystemSettingsAdministrator implements AiConfigurationInterface
         $stored = $this->settings->findAiApiKey();
 
         return $stored === null ? null : $this->cipher->decrypt($stored);
+    }
+
+    public function storageDriver(): string
+    {
+        return $this->settings->findStorageSettings()['driver'] === 's3' ? 's3' : 'local';
+    }
+
+    public function s3Settings(): array
+    {
+        $stored = $this->settings->findStorageSettings();
+
+        return [
+            'bucket' => $stored['bucket'],
+            'region' => $stored['region'],
+            'endpoint' => $stored['endpoint'],
+            'accessKey' => $stored['accessKey'],
+            'secret' => $stored['secret'] === null ? null : $this->cipher->decrypt($stored['secret']),
+            'prefix' => $stored['prefix'],
+        ];
+    }
+
+    public function maxFileMegabytes(): int
+    {
+        $value = $this->settings->findStorageSettings()['maxMb'];
+
+        return $value !== null && $value >= 1 && $value <= self::MAX_FILE_MB_LIMIT ? $value : self::DEFAULT_MAX_FILE_MB;
+    }
+
+    public function allowedExtensions(): array
+    {
+        return self::parseExtensions((string) $this->settings->findStorageSettings()['extensions']);
+    }
+
+    /** What the screen shows back: everything but the secret. */
+    public function storageForm(): array
+    {
+        $stored = $this->settings->findStorageSettings();
+
+        return [
+            'driver' => $this->storageDriver(),
+            'bucket' => $stored['bucket'],
+            'region' => $stored['region'],
+            'endpoint' => $stored['endpoint'],
+            'accessKey' => $stored['accessKey'],
+            'hasSecret' => $stored['secret'] !== null,
+            'prefix' => $stored['prefix'],
+            'maxMb' => $this->maxFileMegabytes(),
+            'extensions' => implode(', ', $this->allowedExtensions()),
+        ];
+    }
+
+    /** A blank secret keeps the one already saved; $clearSecret removes it. */
+    public function setStorageSettings(string $driver, ?string $bucket, ?string $region, ?string $endpoint, ?string $accessKey, ?string $secret, ?string $prefix, ?string $maxMb, ?string $extensions, bool $clearSecret = false): void
+    {
+        $driver = trim($driver);
+        if ($driver !== '' && !in_array($driver, ['local', 's3'], true)) {
+            throw new \InvalidArgumentException(sprintf('Almacenamiento desconocido: "%s".', $driver));
+        }
+        $clean = static fn (?string $v): ?string => $v === null || trim($v) === '' ? null : trim($v);
+        $endpoint = $clean($endpoint);
+        if ($endpoint !== null && preg_match('#^https?://[^\s]+$#i', $endpoint) !== 1) {
+            throw new \InvalidArgumentException('El endpoint debe empezar con http:// o https://.');
+        }
+        $prefix = $clean($prefix);
+        if ($prefix !== null && preg_match('#^[A-Za-z0-9._/-]+$#', $prefix) !== 1) {
+            throw new \InvalidArgumentException('La carpeta (prefijo) solo admite letras, números, punto, guion y barra.');
+        }
+        $mb = $clean($maxMb);
+        if ($mb !== null && (!ctype_digit($mb) || (int) $mb < 1 || (int) $mb > self::MAX_FILE_MB_LIMIT)) {
+            throw new \InvalidArgumentException(sprintf('El tamaño máximo debe estar entre 1 y %d MB.', self::MAX_FILE_MB_LIMIT));
+        }
+        $extensions = self::parseExtensions((string) $extensions);
+
+        $stored = $this->settings->findStorageSettings();
+        $secret = $secret === null ? '' : trim($secret);
+        $secretStored = $clearSecret ? null : ($secret !== '' ? $this->cipher->encrypt($secret) : $stored['secret']);
+
+        $this->settings->saveStorageSettings([
+            'driver' => $driver === '' ? null : $driver,
+            'bucket' => $clean($bucket),
+            'region' => $clean($region),
+            'endpoint' => $endpoint,
+            'accessKey' => $clean($accessKey),
+            'secret' => $secretStored,
+            'prefix' => $prefix,
+            'maxMb' => $mb === null ? null : (int) $mb,
+            'extensions' => $extensions === [] ? null : implode(',', $extensions),
+        ]);
+    }
+
+    /** @return array<int, string> */
+    private static function parseExtensions(string $text): array
+    {
+        $parts = preg_split('/[\s,;]+/', strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $parts = array_map(static fn (string $p): string => ltrim($p, '.'), $parts);
+
+        return array_values(array_unique(array_filter($parts, static fn (string $p): bool => preg_match('/^[a-z0-9]{1,10}$/', $p) === 1)));
     }
 
     public function hasAiApiKey(): bool

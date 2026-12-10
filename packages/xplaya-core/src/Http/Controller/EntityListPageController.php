@@ -116,6 +116,7 @@ final class EntityListPageController
             'enumColors' => $this->enumColors($meta),
             'enumSourceLabels' => $this->enumSourceLabels($meta, $result->rows, $actor),
             'relationLabels' => $this->relationLabels($meta, $result->rows, $actor),
+            'fileFields' => $this->fileFieldNames($meta),
             'relationTargets' => $this->relationTargets($meta),
             'dateDisplayValues' => $this->dateDisplayValues($meta, $result->rows),
             // B003: "Nuevo"/"Editar" ya no se muestran siempre - antes el
@@ -492,5 +493,18 @@ final class EntityListPageController
         }
 
         return $row;
+    }
+
+    /** @return list<string> logical names of the entity's file fields */
+    private function fileFieldNames(EntityMeta $meta): array
+    {
+        $names = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type === FieldType::File) {
+                $names[] = $field->logicalName;
+            }
+        }
+
+        return $names;
     }
 }

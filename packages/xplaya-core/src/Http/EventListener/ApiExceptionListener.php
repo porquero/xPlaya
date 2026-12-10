@@ -14,6 +14,7 @@ use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\FormulaException;
 use Xplaya\Core\Access\Exception\InvalidActionResponseException;
 use Xplaya\Core\Access\Exception\InvalidEnumValueException;
+use Xplaya\Core\Access\Exception\InvalidFileException;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
 use Xplaya\Core\Access\Exception\AutomationRuleException;
@@ -76,6 +77,7 @@ final class ApiExceptionListener implements EventSubscriberInterface
             // RequiredFieldMissingException de al lado).
             $e instanceof InvalidFieldFormatException,
             $e instanceof InvalidEnumValueException,
+            $e instanceof InvalidFileException,
             $e instanceof RequiredFieldMissingException,
             $e instanceof ConditionalRequiredFieldException,
             $e instanceof InvalidActionResponseException,

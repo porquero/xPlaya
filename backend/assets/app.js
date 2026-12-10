@@ -2082,3 +2082,68 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 })();
+
+// Campo Archivo: sube el archivo elegido al instante y deja su id en el campo oculto.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-file-field]').forEach(function (box) {
+        var input = box.querySelector('[data-file-input]');
+        var value = box.querySelector('[data-file-value]');
+        var current = box.querySelector('[data-file-current]');
+        var nameEl = box.querySelector('[data-file-name]');
+        var errorEl = box.querySelector('[data-file-error]');
+        var form = box.closest('form');
+
+        function showError(message) {
+            errorEl.textContent = message || '';
+            errorEl.hidden = !message;
+        }
+
+        box.querySelector('[data-file-clear]').addEventListener('click', function () {
+            value.value = '';
+            current.hidden = true;
+            input.value = '';
+            showError('');
+        });
+
+        input.addEventListener('change', function () {
+            var file = input.files[0];
+            if (!file) {
+                return;
+            }
+            showError('');
+            var data = new FormData();
+            data.append('file', file);
+            data.append('entity', box.dataset.entity);
+            data.append('field', box.dataset.field);
+            data.append('recordId', box.dataset.record);
+            data.append('_csrf_token', box.dataset.token);
+            nameEl.textContent = box.dataset.uploading;
+            current.hidden = false;
+            box.dataset.busy = '1';
+            fetch(box.dataset.uploadUrl, { method: 'POST', body: data, credentials: 'same-origin' })
+                .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+                .then(function (result) {
+                    if (!result.ok) {
+                        throw new Error(result.body.error || 'No se pudo subir el archivo.');
+                    }
+                    value.value = result.body.id;
+                    nameEl.textContent = result.body.name;
+                })
+                .catch(function (error) {
+                    value.value = '';
+                    current.hidden = true;
+                    input.value = '';
+                    showError(error.message);
+                })
+                .finally(function () { delete box.dataset.busy; });
+        });
+
+        if (form) {
+            form.addEventListener('submit', function (event) {
+                if (box.dataset.busy) {
+                    event.preventDefault();
+                }
+            });
+        }
+    });
+});

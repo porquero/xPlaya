@@ -75,6 +75,9 @@
                                         {{ field.value ? 'Sí' : 'No' }}
                                     {% elseif field.widget == 'relation' %}
                                         {{ field.relationLabel ?? field.value ?? '—' }}
+                                    {% elseif field.widget == 'file' %}
+                                        {% set fileInfo = file_info(field.value) %}
+                                        {% if fileInfo %}<a href="{{ path('xplaya_file_download', { id: field.value }) }}"><i class="ti ti-paperclip"></i> {{ fileInfo.originalName }}</a> <span class="text-secondary">({{ fileInfo.sizeText }})</span>{% else %}—{% endif %}
                                     {% elseif field.widget == 'matrix' %}
                                         {% include '@XplayaCore/entity/_matrix_table.html.twig' with { columns: field.options, rows: field.value } only %}
                                     {% elseif field.widget == 'select' %}
@@ -179,7 +182,18 @@
                             <div class="mb-3">
                                 <label for="field-{{ field.name }}" class="form-label">{{ field.label }}{{ _self.required_mark(field) }}{{ _self.help_icon(field) }}</label>
 
-                                {% if field.widget == 'matrix' %}
+                                {% if field.widget == 'file' %}
+                                    {% set fileInfo = file_info(field.value) %}
+                                    <div class="file-field" data-file-field data-entity="{{ type|default('') }}" data-field="{{ field.name }}" data-record="{{ id|default('') }}" data-upload-url="{{ path('xplaya_file_upload') }}" data-token="{{ csrf_token('xplaya_file_upload') }}" data-uploading="{{ label('Ui.archivoSubiendo', 'Subiendo…') }}">
+                                        <input type="hidden" name="{{ field.name }}" value="{{ field.value }}" data-file-value>
+                                        <div class="mb-2" data-file-current{% if not fileInfo %} hidden{% endif %}>
+                                            <i class="ti ti-paperclip"></i> <span data-file-name>{{ fileInfo ? fileInfo.originalName ~ ' (' ~ fileInfo.sizeText ~ ')' : '' }}</span>
+                                            <button type="button" class="btn btn-sm btn-ghost-danger" data-file-clear title="{{ label('Ui.archivoQuitar', 'Quitar archivo') }}"><i class="ti ti-x"></i></button>
+                                        </div>
+                                        <input type="file" id="field-{{ field.name }}" class="form-control" data-file-input>
+                                        <div class="form-hint text-danger" data-file-error hidden></div>
+                                    </div>
+                                {% elseif field.widget == 'matrix' %}
                                     <div class="matrix-editor" data-matrix-editor data-name="{{ field.name }}">
                                         <input type="hidden" name="{{ field.name }}__present" value="1">
                                         <table class="table table-sm mb-2">

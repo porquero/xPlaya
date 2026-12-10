@@ -773,6 +773,15 @@ CREATE TABLE xplaya_system_setting (
     ai_provider       VARCHAR(20) NULL,
     ai_model          VARCHAR(100) NULL,
     ai_api_key        VARCHAR(1000) NULL,
+    storage_driver VARCHAR(10) NULL,
+    storage_bucket VARCHAR(200) NULL,
+    storage_region VARCHAR(60) NULL,
+    storage_endpoint VARCHAR(255) NULL,
+    storage_access_key VARCHAR(255) NULL,
+    storage_secret VARCHAR(1000) NULL,
+    storage_prefix VARCHAR(100) NULL,
+    file_max_mb SMALLINT UNSIGNED NULL,
+    file_extensions VARCHAR(255) NULL,
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
@@ -1493,4 +1502,25 @@ INSERT INTO xplaya_role_permission_global (role_id, permission, value) VALUES ('
 -- Historial de actividad: las entidades de catalogo sembradas arriba no lo
 -- llevan (ver records_history en xplaya_entity_definition).
 -- ------------------------------------------------------------
-UPDATE xplaya_entity_definition SET records_history = 0 WHERE name IN ('Moneda', 'Parameter');
+UPDATE xplaya_entity_definition SET records_history = 0 WHERE name IN ('Moneda', 'Parameter');
+
+-- ------------------------------------------------------------
+-- Archivos subidos a un campo de tipo Archivo. Los bytes viven en el
+-- almacenamiento configurado (servidor o S3), aqui solo los metadatos.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_file (
+    id             VARCHAR(24)  NOT NULL,
+    entity_name    VARCHAR(60)  NOT NULL,
+    field_name     VARCHAR(60)  NOT NULL,
+    record_id      VARCHAR(24)  NULL,
+    original_name  VARCHAR(200) NOT NULL,
+    mime_type      VARCHAR(150) NOT NULL,
+    size_bytes     BIGINT UNSIGNED NOT NULL,
+    storage_key    VARCHAR(200) NOT NULL,
+    uploaded_by_id VARCHAR(24)  NOT NULL,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted        TINYINT(1)   NOT NULL DEFAULT 0,
+    deleted_at     DATETIME     NULL,
+    PRIMARY KEY (id),
+    KEY idx_file_record (entity_name, record_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

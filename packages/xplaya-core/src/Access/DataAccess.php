@@ -103,6 +103,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         private readonly FieldDependencyEvaluator $dependencyEvaluator = new FieldDependencyEvaluator(),
         private readonly ?ActivityRecorderInterface $activity = null,
         private readonly ?RecordLockGatewayInterface $locks = null,
+        private readonly ?FileReferenceGuard $files = null,
     ) {
     }
 
@@ -480,6 +481,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $columns = $this->mapper->toColumns($meta, $data, $editableForCreate, enforceMissingRequired: true, hiddenFields: $dependencyState->hiddenNames());
         $this->assertConditionalRequired($meta, $dependencyState, $editableForCreate, $columns, null, null);
         $this->assertActionResponse($meta, $columns, null);
+        $this->files?->assertReferences($meta, $columns, null, $actor);
 
         $id = $this->ids->generate();
         $columns['id'] = $id;
@@ -514,6 +516,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
         $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id, $actor): void {
             $this->gateway->insert($meta->table, $columns);
+            $this->files?->attach($meta, $columns, $id, null);
 
             if ($teams !== null) {
                 $this->gateway->replaceTeams($entityType, $id, $teams);
@@ -633,6 +636,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $columns = $this->mapper->toColumns($meta, $changes, $editableForUpdate, hiddenFields: $hiddenNow);
         $this->assertConditionalRequired($meta, $dependencyAfter, $editableForUpdate, $columns, $row, [$dependencyBefore, $changes]);
         $this->assertActionResponse($meta, $columns, $row);
+        $this->files?->assertReferences($meta, $columns, $row, $actor);
         if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
         }
@@ -650,6 +654,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
         $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType, $row, $actor): void {
             $this->gateway->update($meta->table, $id, $columns);
+            $this->files?->attach($meta, $columns, $id, $row);
 
             if ($teams !== null) {
                 $this->gateway->replaceTeams($entityType, $id, $teams);
