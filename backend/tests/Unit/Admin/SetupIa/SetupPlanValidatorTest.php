@@ -457,6 +457,20 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame([], self::keys($issues), self::messages($issues));
     }
 
+    public function testButtonsOfferedAsJsonTextAndNumbersAsTextAreAccepted(): void
+    {
+        $issues = $this->validatePlan([
+            ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions', 'extraColumns' => 'value,Valor,number']],
+            ['op2', 'addField', ['entity' => 'Account', 'name' => 'descuento', 'column' => 'descuento', 'type' => 'decimal']],
+            ['op3', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Ofrecer', 'event' => 'afterUpdate', 'conditions' => [], 'actions' => [
+                ['type' => 'updateRecord', 'set' => [['field' => 'acciones', 'value' => '["accept","reject"]']]],
+                ['type' => 'updateRecord', 'set' => [['field' => 'descuento', 'value' => '0']]],
+            ]]],
+        ]);
+
+        self::assertSame([], self::keys($issues), self::messages($issues));
+    }
+
     public function testAnActionsFieldRejectsBadOptionsAndAnUndeclaredColumn(): void
     {
         $field = static fn (array $extra): array => ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions'] + $extra];

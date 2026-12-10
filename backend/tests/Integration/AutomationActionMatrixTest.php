@@ -127,4 +127,30 @@ final class AutomationActionMatrixTest extends KernelTestCase
 
         self::assertSame('Aprobado: 15', $this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
     }
+
+    public function test_the_plan_flow_works_with_json_text_and_numbers_written_as_text(): void
+    {
+        $this->rules->insert('offer', 'Ofrecer', 'Pedido', 'afterCreate', 'atomic', true, [
+            ['operator' => 'formula', 'expression' => 'discount > 10'],
+            ['field' => 'actions', 'operator' => 'empty'],
+        ], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions', 'value' => '["accept","reject"]']]],
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions.accept.value', 'formula' => 'discount']]],
+            ['type' => 'updateRecord', 'set' => [['field' => 'discount', 'value' => '0']]],
+        ], 'manual', 0);
+        $this->rules->insert('accepted', 'Aceptar', 'Pedido', 'afterUpdate', 'atomic', true, [
+            ['field' => 'actions', 'operator' => 'changed'],
+            ['operator' => 'formula', 'expression' => "chosenAction(actions) == 'accept'"],
+        ], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'discount', 'formula' => "actionCell(actions, 'accept', 'value')"]]],
+        ], 'manual', 0);
+
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1', 'discount' => '15'], $this->camila);
+        $row = $this->dataAccess->find('Pedido', $id, $this->camila);
+        self::assertEquals(0, $row['discount']);
+        self::assertSame(['accept', 'reject'], array_column($row['actions'], 'code'));
+
+        $this->dataAccess->update('Pedido', $id, ['actions' => \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'accept')], $this->camila);
+        self::assertEquals(15, $this->dataAccess->find('Pedido', $id, $this->camila)['discount']);
+    }
 }
