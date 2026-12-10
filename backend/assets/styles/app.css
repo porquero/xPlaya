@@ -385,6 +385,26 @@ body .page-body a:not(.btn):not(.nav-link):not(.dropdown-item):not(.card-link):n
     .alert {
         animation: xp-fade-down .2s ease-out backwards;
     }
+    /* Éxito: sube desde abajo con fundido. Error: sacudida corta. */
+    .alert-success {
+        animation: xp-alert-rise .55s cubic-bezier(.2, .8, .2, 1) backwards;
+    }
+    .alert-danger {
+        animation: xp-alert-shake .5s cubic-bezier(.36, .07, .19, .97) .05s backwards;
+    }
+    @keyframes xp-alert-rise {
+        from { opacity: 0; transform: translateY(18px); }
+        to   { opacity: 1; transform: none; }
+    }
+    @keyframes xp-alert-shake {
+        0%, 100% { transform: none; }
+        15% { transform: translateX(-7px); }
+        30% { transform: translateX(6px); }
+        45% { transform: translateX(-5px); }
+        60% { transform: translateX(4px); }
+        75% { transform: translateX(-2px); }
+        90% { transform: translateX(1px); }
+    }
     /* Solo opacidad en menús: Popper posiciona con transform y no hay que pisarlo. */
     @keyframes xp-fade-in {
         from { opacity: 0; }
@@ -935,4 +955,22 @@ html[data-bs-theme="dark"] {
 .page-wrapper { transition: margin-right .44s ease; }
 @media (prefers-reduced-motion: reduce) {
     .xplaya-help-panel, .page-wrapper { transition: none; }
+}
+
+/* Mensajes de éxito y error más llamativos: borde de color a la izquierda,
+   fondo más lleno y sombra suave. */
+.alert-success, .alert-danger {
+    border-left-width: 5px;
+    font-weight: 500;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
+}
+.alert-success {
+    background-color: rgba(47, 179, 68, .16);
+    border-color: #2fb344;
+    border-left-color: #2fb344;
+}
+.alert-danger {
+    background-color: rgba(214, 57, 57, .14);
+    border-color: #d63939;
+    border-left-color: #d63939;
 }
