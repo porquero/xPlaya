@@ -70,10 +70,13 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, help_text, date_precision, default_expression, read_only, actions_target, matrix_columns, matrix_actions
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
-             ORDER BY created_at ASC, id ASC"
+             ORDER BY created_at ASC, (logical_name = 'name') DESC, (logical_name = 'detail') DESC, id ASC"
         );
         $stmt->execute(['entityDefinitionId' => $entityDefinitionId]);
 
+        // 'name' y 'detail' nacen juntos al crear la entidad, en el mismo
+        // segundo: sin este desempate el orden lo decidía el id aleatorio
+        // y el detalle mostraba Detalle antes que Nombre.
         $rows = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $rows[] = [
