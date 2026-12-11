@@ -787,6 +787,20 @@ html[data-bs-theme="dark"] {
 .xplaya-help-panel code { color: var(--help-gold); background: rgba(255, 255, 255, .08); padding: .05rem .3rem; border-radius: 3px; }
 .xplaya-help-panel a { color: var(--help-gold); }
 .xplaya-help-panel { cursor: default; }
+/* Los enlaces, títulos y textos secundarios que Tabler pinta para fondo claro
+   quedan casi invisibles sobre el panel oscuro: se fijan claros, en ambos temas. */
+.xplaya-help-panel h1, .xplaya-help-panel h2, .xplaya-help-panel h3, .xplaya-help-panel h4, .xplaya-help-panel h5 { color: var(--help-text); }
+.xplaya-help-panel .btn-link {
+    --tblr-btn-color: var(--help-gold);
+    --tblr-btn-hover-color: #fff;
+    color: var(--help-gold);
+    font-weight: 600;
+    text-align: left;
+    white-space: normal;
+    text-decoration: none;
+}
+.xplaya-help-panel .btn-link:hover, .xplaya-help-panel .btn-link:focus-visible { color: #fff; text-decoration: underline; }
+.xplaya-help-panel .text-secondary, .xplaya-help-panel .text-muted { color: var(--help-muted) !important; }
 .xplaya-help-filter-wrap { position: relative; margin-bottom: 1rem; }
 .xplaya-help-filter::-webkit-search-cancel-button { display: none; }
 .xplaya-help-filter-clear { position: absolute; top: 50%; right: .4rem; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--help-muted); }
@@ -981,3 +995,10 @@ html[data-bs-theme="dark"] {
 .xp-brand-logo-dark { display: none; }
 html[data-bs-theme="dark"] .xp-brand-logo-light { display: none; }
 html[data-bs-theme="dark"] .xp-brand-logo-dark { display: inline-block; }
+
+/* Editores JSON (reglas automáticas, Setup IA): botón para editar con toda la ventana. */
+.json-editor .json-editor-expand { position: absolute; top: .35rem; right: 1.1rem; z-index: 3; opacity: .7; background: var(--tblr-bg-surface, #fff); border: 1px solid var(--tblr-border-color, #e6e7e9); }
+.json-editor .json-editor-expand:hover, .json-editor .json-editor-expand:focus-visible { opacity: 1; }
+.json-editor.is-fullscreen { position: fixed; inset: 0; z-index: 1080; border-radius: 0; padding: .5rem; background: var(--tblr-bg-forms, var(--bs-body-bg)); }
+.json-editor.is-fullscreen textarea { height: calc(100vh - 1rem) !important; resize: none; }
+body.json-editor-open { overflow: hidden; }

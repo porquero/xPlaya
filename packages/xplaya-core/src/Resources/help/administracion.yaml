@@ -194,7 +194,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 8
+  version: 9
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -236,6 +236,30 @@
     - text: >-
         Una regla que ya existe se edita igual que una nueva. Las condiciones se cumplen todas a la vez; las acciones se ejecutan en orden, y en una regla atómica `reject` va antes de las que escriben.
       context: Admin.automation_edit
+    - text: >-
+        **Operadores de condición:** `equals`, `notEquals`, `empty`, `notEmpty`, `changed` y `notChanged` (si el campo cambió en este guardado), `was` y `wasNot` (el valor que tenía **antes**), y `formula` con una expresión, por ejemplo `{"operator": "formula", "expression": "total > 1000"}`.
+      context: Admin.automation_new
+    - text: >-
+        **Crear un registro** (`createRecord`): `{"type": "createRecord", "entity": "Salida", "as": "salida", "set": [...]}`. Con `as` le das un nombre y después usas su id en otras acciones con `created['salida']`. Para no duplicar, agrega `"uniqueBy": ["campo"]`: si ya existe uno con el mismo valor, no crea otro.
+      context: Admin.automation_new
+    - text: >-
+        **Actualizar** (`updateRecord`) asigna campos en el registro de la regla o, con `"relation": "cliente"`, en el registro relacionado. Si la relación está vacía la acción falla, salvo que agregues `"ifMissing": "skip"`. Una relación «a muchos» sin registros no es un error.
+      context: Admin.automation_new
+    - text: >-
+        **Sumar o restar** (`adjustField`): `{"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"}`. Es seguro con dos ventas a la vez; no lo reemplaces por un `updateRecord` con el valor calculado.
+      context: Admin.automation_new
+    - text: >-
+        **Repetir sobre los relacionados** (`forEachRelated`): `{"type": "forEachRelated", "relation": "lineas", "actions": [...]}` ejecuta las acciones una vez por cada registro de la relación. Dentro, los campos son los de cada línea y `target('campo')` lee el registro que disparó la regla. Hasta 3 niveles.
+      context: Admin.automation_new
+    - text: >-
+        **Comentar** (`addComment`) deja un comentario en el historial del registro con el nombre de la regla: `{"type": "addComment", "text": "Venta pagada."}`, o `"formula"` en vez de `text`. La entidad debe llevar historial. **Bloquear** (`lockRecord`) impide que las personas editen o borren el registro; `unlockRecord` lo libera. Las reglas sí pueden seguir escribiendo.
+      context: Admin.automation_new
+    - text: >-
+        En los editores de condiciones y acciones, el botón de la esquina superior derecha **edita a pantalla completa**; vuelve con el mismo botón o con Esc. Debajo de cada editor hay plantillas que se insertan al final.
+      context: Admin.automation_new
+    - text: >-
+        En la lista, una regla programada tiene el botón **Ejecutar ahora** para probarla sin esperar la hora. **Ejecuciones** muestra cada vez que corrió y su resultado.
+      context: Admin.automations
 
 - key: admin-botones-de-accion
   version: 7

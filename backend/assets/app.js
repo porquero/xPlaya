@@ -2147,3 +2147,45 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
+
+// JSON editors: a button makes the editor fill the whole window; Escape or the same button goes back.
+(function () {
+    function setFull(editor, full) {
+        editor.classList.toggle('is-fullscreen', full);
+        document.body.classList.toggle('json-editor-open', full);
+        var button = editor.querySelector('[data-json-expand]');
+        if (button) {
+            var text = full ? button.dataset.labelExit : button.dataset.labelEnter;
+            button.title = text;
+            button.setAttribute('aria-label', text);
+            var icon = button.querySelector('i');
+            if (icon) {
+                icon.className = full ? 'ti ti-arrows-minimize' : 'ti ti-arrows-maximize';
+            }
+        }
+        var area = editor.querySelector('textarea');
+        if (area) {
+            area.focus();
+            area.dispatchEvent(new Event('scroll'));
+        }
+    }
+
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest ? event.target.closest('[data-json-expand]') : null;
+        if (!button) {
+            return;
+        }
+        var editor = button.closest('.json-editor');
+        setFull(editor, !editor.classList.contains('is-fullscreen'));
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') {
+            return;
+        }
+        var open = document.querySelector('.json-editor.is-fullscreen');
+        if (open) {
+            setFull(open, false);
+        }
+    });
+})();

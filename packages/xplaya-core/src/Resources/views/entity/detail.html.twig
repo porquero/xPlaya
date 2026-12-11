@@ -10,7 +10,7 @@
        puede leer. #}
     <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-outline-secondary">
         <i class="ti ti-arrow-left"></i>
-        {{ label('Ui.volver', 'Volver') }}
+        {{ label('Ui.volverAlListado', 'Volver al listado') }}
     </a>
     {% if neighbours.previous %}
         <a href="{{ path('xplaya_entity_detail', { type: type, id: neighbours.previous }) }}" class="btn btn-outline-secondary" title="{{ label('Ui.registroAnterior', 'Registro anterior') }}" aria-label="{{ label('Ui.registroAnterior', 'Registro anterior') }}">&lt;</a>
