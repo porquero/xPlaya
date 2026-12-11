@@ -76,4 +76,15 @@ interface SystemSettingGatewayInterface
 
     /** One upsert for the three values; null clears each. The key must arrive already encrypted. */
     public function saveAiSettings(?string $provider, ?string $model, ?string $encryptedApiKey): void;
+
+    /**
+     * Storage keys of the uploaded brand images; a key is null while the
+     * default image shipped with the system is the one in use.
+     *
+     * @return array{logoLight: ?string, logoDark: ?string, favicon: ?string}
+     */
+    public function findBranding(): array;
+
+    /** @param array{logoLight: ?string, logoDark: ?string, favicon: ?string} $branding */
+    public function saveBranding(array $branding): void;
 }

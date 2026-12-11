@@ -574,6 +574,7 @@ services:
 
     Xplaya\Core\Http\Twig\LabelExtension: ~
     Xplaya\Core\Http\Twig\FileExtension: ~
+    Xplaya\Core\Http\Twig\BrandingExtension: ~
 
     # Arma el arbol del sidebar a partir de xplaya_menu_item.
     Xplaya\Core\Http\Menu\DataAccessEntityVisibility: ~
@@ -603,6 +604,8 @@ services:
     Xplaya\Core\Http\Controller\EntityExportController: ~
     Xplaya\Core\Http\Controller\FileUploadController: ~
     Xplaya\Core\Http\Controller\FileDownloadController: ~
+    Xplaya\Core\Http\Controller\BrandingAssetController: ~
+    Xplaya\Core\Http\Controller\BrandingSaveController: ~
 
     # Franja fija de auditoría del detalle: reasignar "Usuario asignado" y
     # reemplazar "Equipos" sin pasar por el formulario de edición completo.
@@ -733,6 +736,9 @@ services:
     Xplaya\Core\Access\Automation\AutomationRuleValidator: ~
     Xplaya\Core\Admin\AutomationAdministrator: ~
     Xplaya\Core\Admin\SystemSettingsAdministrator: ~
+    Xplaya\Core\Admin\BrandingAdministrator:
+        arguments:
+            $defaultsDirectory: '%kernel.project_dir%/vendor/playa/xplaya-core/src/Resources/branding'
 
     # Setup IA (B049): foto del esquema + lectura y validacion de un plan.
     # Solo lectura - ninguno de los tres escribe en la base ni llama a

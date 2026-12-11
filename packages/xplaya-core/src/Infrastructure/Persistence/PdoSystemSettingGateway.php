@@ -249,4 +249,42 @@ final class PdoSystemSettingGateway implements SystemSettingGatewayInterface
             'timeZone' => $timeZone,
         ]);
     }
+
+    public function findBranding(): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT logo_light_key, logo_dark_key, favicon_key
+             FROM {$this->naming->physical('system_setting')}
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => self::SINGLETON_ID]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $clean = static fn (mixed $v): ?string => is_string($v) && $v !== '' ? $v : null;
+
+        return [
+            'logoLight' => $clean($row['logo_light_key'] ?? null),
+            'logoDark' => $clean($row['logo_dark_key'] ?? null),
+            'favicon' => $clean($row['favicon_key'] ?? null),
+        ];
+    }
+
+    public function saveBranding(array $branding): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('system_setting')}
+                (id, logo_light_key, logo_dark_key, favicon_key, created_at, modified_at)
+             VALUES (:id, :light, :dark, :favicon, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE
+                logo_light_key = VALUES(logo_light_key),
+                logo_dark_key = VALUES(logo_dark_key),
+                favicon_key = VALUES(favicon_key),
+                modified_at = NOW()"
+        );
+        $stmt->execute([
+            'id' => self::SINGLETON_ID,
+            'light' => $branding['logoLight'],
+            'dark' => $branding['logoDark'],
+            'favicon' => $branding['favicon'],
+        ]);
+    }
 }

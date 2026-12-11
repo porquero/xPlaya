@@ -782,6 +782,9 @@ CREATE TABLE xplaya_system_setting (
     storage_prefix VARCHAR(100) NULL,
     file_max_mb SMALLINT UNSIGNED NULL,
     file_extensions VARCHAR(255) NULL,
+    logo_light_key VARCHAR(200) NULL,
+    logo_dark_key VARCHAR(200) NULL,
+    favicon_key VARCHAR(200) NULL,
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
