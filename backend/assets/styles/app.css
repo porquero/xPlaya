@@ -976,8 +976,8 @@ html[data-bs-theme="dark"] {
 }
 
 /* Logo de la aplicación (configurable en Configuración general). El del inicio de
-   sesión cambia con el tema; el del menú lateral es siempre la variante oscura. */
+   sesión y el del menú lateral cambian con el tema de la página. */
 .xp-brand-logo { height: 2.1rem; width: auto; }
 .xp-brand-logo-dark { display: none; }
-[data-bs-theme="dark"] .xp-brand-logo-light { display: none; }
-[data-bs-theme="dark"] .xp-brand-logo-dark { display: inline-block; }
+html[data-bs-theme="dark"] .xp-brand-logo-light { display: none; }
+html[data-bs-theme="dark"] .xp-brand-logo-dark { display: inline-block; }

@@ -210,7 +210,7 @@
         <div class="card-body">
             <form method="post" action="{{ path('xplaya_admin_settings_branding') }}" enctype="multipart/form-data" class="row g-3">
                 {% for item in [
-                    {kind: 'logo', title: label('Ui.logoFondoClaro', 'Logo (fondo claro)'), help: label('Ui.logoFondoClaroAyuda', 'Se usa en la pantalla de inicio de sesión con tema claro.'), light: true},
+                    {kind: 'logo', title: label('Ui.logoFondoClaro', 'Logo (fondo claro)'), help: label('Ui.logoFondoClaroAyuda', 'Se usa en el menú lateral y en el inicio de sesión con tema claro.'), light: true},
                     {kind: 'logo-oscuro', title: label('Ui.logoFondoOscuro', 'Logo (fondo oscuro)'), help: label('Ui.logoFondoOscuroAyuda', 'Se usa en el menú lateral y en el inicio de sesión con tema oscuro.'), light: false},
                     {kind: 'favicon', title: label('Ui.favicon', 'Favicon'), help: label('Ui.faviconAyuda', 'El ícono de la pestaña del navegador. Mejor si es cuadrado.'), light: true}
                 ] %}

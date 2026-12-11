@@ -10,7 +10,7 @@ ALTER TABLE xplaya_system_setting
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-679f60a3fe29f7b4', 'Ui.logoYFavicon', 'en_US', 'Logo and favicon'),
     ('en-a31bdd5647ba90d8', 'Ui.logoFondoClaro', 'en_US', 'Logo (light background)'),
-    ('en-18debafef6f9e456', 'Ui.logoFondoClaroAyuda', 'en_US', 'Used on the sign-in screen with the light theme.'),
+    ('en-18debafef6f9e456', 'Ui.logoFondoClaroAyuda', 'en_US', 'Used in the side menu and on the sign-in screen with the light theme.'),
     ('en-54f69ee08fd8effc', 'Ui.logoFondoOscuro', 'en_US', 'Logo (dark background)'),
     ('en-66f3ce0b80d0981e', 'Ui.logoFondoOscuroAyuda', 'en_US', 'Used in the side menu and on the sign-in screen with the dark theme.'),
     ('en-971e1be524e060ea', 'Ui.favicon', 'en_US', 'Favicon'),
