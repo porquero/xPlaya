@@ -208,7 +208,9 @@
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_answer') }}">
                         <input type="hidden" name="field" value="{{ panel.field }}">
                         {% for button in panel.buttons %}
-                            <button type="submit" name="value" value="{{ button.value }}" class="btn" style="background-color: {{ button.bg }}; color: {{ button.fg }};">{{ button.label }}</button>
+                            {% if button.allowed|default(true) %}
+                                <button type="submit" name="value" value="{{ button.value }}" class="btn" style="background-color: {{ button.bg }}; color: {{ button.fg }};">{{ button.label }}</button>
+                            {% endif %}
                         {% endfor %}
                     </form>
                 {% else %}

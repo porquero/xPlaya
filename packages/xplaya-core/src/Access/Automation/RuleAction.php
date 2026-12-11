@@ -39,6 +39,15 @@ final class RuleAction
         public readonly array $uniqueWhileEmpty = [],
         /** addComment only: the text, a literal or a formula (an Assignment whose field is unused). */
         public readonly ?Assignment $comment = null,
+        /**
+         * updateRecord only: who may answer the buttons this action offers.
+         * Keys: all (bool), roles (list of ids), users (list of ids),
+         * usersFormula (an expression giving a user id or a list of them).
+         * Null means administrators only.
+         *
+         * @var ?array{all: bool, roles: array<int, string>, users: array<int, string>, usersFormula: ?string}
+         */
+        public readonly ?array $answerBy = null,
     ) {
     }
 }

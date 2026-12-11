@@ -23,6 +23,7 @@ final class AutomationActionMatrixTest extends KernelTestCase
     private DataAccessInterface $dataAccess;
     private AutomationRuleGatewayInterface $rules;
     private UserContext $camila;
+    private UserContext $admin;
     private Connection $connection;
 
     protected function setUp(): void
@@ -58,6 +59,7 @@ final class AutomationActionMatrixTest extends KernelTestCase
         $synchronizer->addField('Pedido', 'discount', 'discount', FieldType::Decimal, nullable: true);
 
         $this->camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $this->admin = new UserContext('user-admin', ['role-admin'], [], UserType::Regular, isPlatformAdmin: true);
     }
 
     public function test_a_rule_offers_the_actions_and_sets_one_cell_by_action_code(): void
@@ -126,7 +128,7 @@ final class AutomationActionMatrixTest extends KernelTestCase
         self::assertNull($this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
 
         $rows = $this->dataAccess->find('Pedido', $id, $this->camila)['actions'];
-        $this->dataAccess->update('Pedido', $id, ['actions' => \Xplaya\Core\Access\MatrixValue::withSelected($rows, 'approve')], $this->camila);
+        $this->dataAccess->update('Pedido', $id, ['actions' => \Xplaya\Core\Access\MatrixValue::withSelected($rows, 'approve')], $this->admin);
 
         self::assertSame('Aprobado: 15', $this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
     }
@@ -153,7 +155,7 @@ final class AutomationActionMatrixTest extends KernelTestCase
         self::assertEquals(0, $row['discount']);
         self::assertSame(['accept', 'reject'], array_column($row['actions'], 'code'));
 
-        $this->dataAccess->update('Pedido', $id, ['actions' => \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'accept')], $this->camila);
+        $this->dataAccess->update('Pedido', $id, ['actions' => \Xplaya\Core\Access\MatrixValue::withSelected($row['actions'], 'accept')], $this->admin);
         self::assertEquals(15, $this->dataAccess->find('Pedido', $id, $this->camila)['discount']);
     }
 
@@ -162,12 +164,12 @@ final class AutomationActionMatrixTest extends KernelTestCase
         $this->synchronizer()->addField('Pedido', 'withTitle', 'with_title', FieldType::Matrix, nullable: true, matrixColumns: MatrixColumn::withActionDefaults([]), matrixActions: true);
         $id = $this->dataAccess->create('Pedido', ['name' => 'P1'], $this->camila);
         $rows = [['code' => 'accept', 'label' => 'Aceptar', 'selected' => false, 'color' => '#2fb344', 'title' => 'Solicitado 15% de descuento']];
-        $this->dataAccess->update('Pedido', $id, ['withTitle' => $rows], $this->camila);
+        $this->dataAccess->update('Pedido', $id, ['withTitle' => $rows], $this->admin);
         self::assertSame('Solicitado 15% de descuento', $this->dataAccess->find('Pedido', $id, $this->camila)['withTitle'][0]['title']);
 
         $rows[0]['title'] = str_repeat('x', 201);
         $this->expectException(\Xplaya\Core\Access\Exception\InvalidMatrixValueException::class);
-        $this->dataAccess->update('Pedido', $id, ['withTitle' => $rows], $this->camila);
+        $this->dataAccess->update('Pedido', $id, ['withTitle' => $rows], $this->admin);
     }
 
     private function synchronizer(): \Xplaya\Core\Admin\SchemaSynchronizer
@@ -179,7 +181,7 @@ final class AutomationActionMatrixTest extends KernelTestCase
     {
         $id = $this->dataAccess->create('Pedido', ['name' => 'P1', 'estado' => 'Nuevo'], $this->camila);
         $rows = [['code' => 'approve', 'label' => 'Aprobar', 'selected' => false, 'color' => null, 'value' => null]];
-        $this->dataAccess->update('Pedido', $id, ['actions' => $rows], $this->camila);
+        $this->dataAccess->update('Pedido', $id, ['actions' => $rows], $this->admin);
 
         $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access) VALUES ('role-reader', 'Reader', 'x', 0, 0)");
         $this->connection->executeStatement("INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted) VALUES ('role-reader', 'Pedido', 'read', 'all', NOW(), NOW(), 0)");
@@ -223,5 +225,123 @@ final class AutomationActionMatrixTest extends KernelTestCase
         $this->dataAccess->answerAction('Pedido', $id, ['actions' => $answer], $answerer);
         self::assertSame('approve', MatrixValue::selectedCode(MatrixValue::decode($this->dataAccess->find('Pedido', $id, $this->camila)['actions'])));
         self::assertSame('Nuevo', $this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
+    }
+
+    /** @return array{0: string, 1: UserContext, 2: UserContext, 3: UserContext} the record, a manager, a user named in the rule and someone else */
+    private function offeredWith(array $answerBy): array
+    {
+        $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access) VALUES ('role-manager', 'Manager', 'x', 0, 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access) VALUES ('role-clerk', 'Clerk', 'x', 0, 0)");
+        foreach (['role-manager', 'role-clerk'] as $role) {
+            $this->connection->executeStatement("INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted) VALUES ('{$role}', 'Pedido', 'read', 'all', NOW(), NOW(), 0)");
+        }
+        $action = ['type' => 'updateRecord', 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]];
+        if ($answerBy !== []) {
+            $action['answerBy'] = $answerBy;
+        }
+        $this->rules->insert('offer', 'Ofrecer', 'Pedido', 'afterCreate', 'atomic', true, [], [$action], 'manual', 0);
+
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1', 'estado' => 'Nuevo'], $this->camila);
+
+        return [
+            $id,
+            new UserContext('user-manager', ['role-manager'], [], UserType::Regular),
+            new UserContext('user-named', ['role-clerk'], [], UserType::Regular),
+            new UserContext('user-other', ['role-clerk'], [], UserType::Regular),
+        ];
+    }
+
+    private function answers(string $id, UserContext $who): bool
+    {
+        $rows = MatrixValue::decode($this->dataAccess->find('Pedido', $id, $who)['actions']);
+        try {
+            $this->dataAccess->answerAction('Pedido', $id, ['actions' => MatrixValue::withSelected($rows, 'approve')], $who);
+
+            return true;
+        } catch (\Xplaya\Core\Access\Exception\AccessException) {
+            return false;
+        }
+    }
+
+    public function test_buttons_are_offered_to_administrators_only_unless_the_rule_says_otherwise(): void
+    {
+        [$id, $manager] = $this->offeredWith([]);
+
+        self::assertSame(['admins', 'admins'], array_column($this->dataAccess->find('Pedido', $id, $this->admin)['actions'], 'who'));
+        self::assertFalse($this->answers($id, $manager));
+        self::assertTrue($this->answers($id, $this->admin));
+    }
+
+    public function test_a_rule_can_open_the_buttons_to_a_role_and_to_named_users(): void
+    {
+        [$id, $manager, , $other] = $this->offeredWith(['roles' => ['role-manager'], 'users' => ['user-named']]);
+
+        self::assertSame('role:role-manager,user:user-named', $this->dataAccess->find('Pedido', $id, $this->admin)['actions'][0]['who']);
+        self::assertFalse($this->answers($id, $other));
+        self::assertTrue($this->answers($id, $manager));
+    }
+
+    public function test_a_named_user_can_answer_and_everyone_can_when_the_rule_says_all(): void
+    {
+        [$id, , $named, $other] = $this->offeredWith(['users' => ['user-named']]);
+        self::assertFalse($this->answers($id, $other));
+        self::assertTrue($this->answers($id, $named));
+    }
+
+    public function test_all_opens_the_buttons_to_anyone_who_can_read_the_record(): void
+    {
+        [$id, , , $other] = $this->offeredWith(['all' => true]);
+        self::assertTrue($this->answers($id, $other));
+    }
+
+    public function test_the_audience_can_come_from_a_formula_and_never_widens_when_it_finds_nobody(): void
+    {
+        $this->connection->executeStatement("INSERT INTO xplaya_role (id, name, description, is_synthetic, grants_full_entity_access) VALUES ('role-clerk', 'Clerk', 'x', 0, 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted) VALUES ('role-clerk', 'Pedido', 'read', 'all', NOW(), NOW(), 0)");
+        $this->rules->insert('offer', 'Ofrecer', 'Pedido', 'afterCreate', 'atomic', true, [], [
+            ['type' => 'updateRecord', 'answerBy' => ['usersFormula' => 'assignedUserId'], 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]],
+        ], 'manual', 0);
+
+        $withOwner = $this->dataAccess->create('Pedido', ['name' => 'P1', 'assignedUserId' => 'user-named'], $this->camila);
+        $withoutOwner = $this->dataAccess->create('Pedido', ['name' => 'P2'], $this->camila);
+        $named = new UserContext('user-named', ['role-clerk'], [], UserType::Regular);
+
+        self::assertTrue($this->answers($withOwner, $named));
+        self::assertFalse($this->answers($withoutOwner, $named));
+    }
+
+    public function test_nobody_but_an_administrator_can_change_who_answers(): void
+    {
+        [$id, , $named] = $this->offeredWith(['users' => ['user-named']]);
+        $rows = MatrixValue::decode($this->dataAccess->find('Pedido', $id, $this->admin)['actions']);
+        $rows[0]['who'] = 'all';
+
+        $this->connection->executeStatement("INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted) VALUES ('role-clerk', 'Pedido', 'edit', 'all', NOW(), NOW(), 0)");
+        try {
+            $this->dataAccess->update('Pedido', $id, ['actions' => $rows], $named);
+            self::fail('an editor must not widen the audience');
+        } catch (\Xplaya\Core\Access\Exception\AccessException) {
+            self::assertTrue(true);
+        }
+        try {
+            $this->dataAccess->answerAction('Pedido', $id, ['actions' => $rows], $named);
+            self::fail('an answer must not widen the audience');
+        } catch (\Xplaya\Core\Access\Exception\AccessException) {
+            self::assertTrue(true);
+        }
+
+        $this->dataAccess->update('Pedido', $id, ['actions' => $rows], $this->admin);
+        self::assertSame('all', $this->dataAccess->find('Pedido', $id, $this->admin)['actions'][0]['who']);
+    }
+
+    public function test_a_button_can_have_its_own_audience(): void
+    {
+        $this->rules->insert('offer', 'Ofrecer', 'Pedido', 'afterCreate', 'atomic', true, [], [
+            ['type' => 'updateRecord', 'answerBy' => ['all' => true], 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]],
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions.approve.who', 'value' => 'role:role-manager']]],
+        ], 'manual', 0);
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1'], $this->camila);
+
+        self::assertSame(['role:role-manager', 'all'], array_column($this->dataAccess->find('Pedido', $id, $this->admin)['actions'], 'who'));
     }
 }

@@ -148,12 +148,68 @@ final class ActionRunner
         $changes = $this->evaluate($action->assignments, $scope, $context);
 
         foreach ($this->targets($action, $scope, $context) as [$entity, $id]) {
-            $this->dataAccess->update($entity, $id, $this->withCellChanges($entity, $id, $changes, $context), $context->actor);
+            $withAudience = $this->withAudience($entity, $changes, $action, $scope, $context);
+            $this->dataAccess->update($entity, $id, $this->withCellChanges($entity, $id, $withAudience, $context), $context->actor);
         }
 
         if ($action->relation === null) {
             $this->refresh($scope, $context);
         }
+    }
+
+    /**
+     * Every button a rule offers leaves with the audience that may answer it
+     * (administrators only unless the action says otherwise), written into
+     * the button's own row so editing the rule later changes nothing already
+     * offered. A cell assignment such as "campo.codigo.who" overrides it for
+     * one button.
+     *
+     * @param array<string, mixed> $changes
+     * @return array<string, mixed>
+     */
+    private function withAudience(string $entity, array $changes, RuleAction $action, Scope $scope, ExecutionContext $context): array
+    {
+        $meta = $this->entities->get($entity);
+        $who = null;
+
+        foreach ($changes as $name => $value) {
+            $field = str_contains((string) $name, '.') ? null : $meta->fieldByLogicalName((string) $name);
+            if ($field === null || !$field->matrixActions || $value === null || $value === '' || $value === []) {
+                continue;
+            }
+
+            $who ??= $this->audienceFor($action, $scope, $context);
+            $rows = \Xplaya\Core\Access\MatrixValue::normalize($field, $value);
+            foreach ($rows as $n => $row) {
+                if (!is_string($row[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_WHO] ?? null) || $row[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_WHO] === '') {
+                    $rows[$n][\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_WHO] = $who;
+                }
+            }
+            $changes[$name] = $rows;
+        }
+
+        return $changes;
+    }
+
+    private function audienceFor(RuleAction $action, Scope $scope, ExecutionContext $context): string
+    {
+        $by = $action->answerBy;
+        if ($by === null) {
+            return \Xplaya\Core\Access\ActionAudience::ADMINS;
+        }
+
+        $users = $by['users'];
+        if ($by['usersFormula'] !== null) {
+            $result = $this->expressions->evaluateExpression($by['usersFormula'], $this->entities->get($scope->entityName), $scope->record, $context->expressionContext());
+            foreach (is_array($result) ? $result : [$result] as $id) {
+                if (is_string($id) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) === 1) {
+                    $users[] = $id;
+                }
+            }
+        }
+
+        // A formula that finds nobody leaves administrators only, never everyone.
+        return \Xplaya\Core\Access\ActionAudience::compose($by['all'], $by['roles'], $users);
     }
 
     /**

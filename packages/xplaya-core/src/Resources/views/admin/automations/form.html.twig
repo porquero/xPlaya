@@ -456,7 +456,7 @@
                 unlockRecord: '{\n  "type": "unlockRecord"\n}',
                 createRecord: '{\n  "type": "createRecord",\n  "entity": "Entidad",\n  "set": [\n    { "field": "campo", "value": "valor" }\n  ]\n}',
                 updateRecord: '{\n  "type": "updateRecord",\n  "set": [\n    { "field": "campo", "value": "valor" }\n  ]\n}',
-                offerActions: '{\n  "type": "updateRecord",\n  "set": [\n    { "field": "campoDeBotones", "value": ["accion1", "accion2"] }\n  ]\n}',
+                offerActions: '{\n  "type": "updateRecord",\n  "answerBy": { "roles": ["id-del-rol"] },\n  "set": [\n    { "field": "campoDeBotones", "value": ["accion1", "accion2"] }\n  ]\n}',
                 adjustField: '{\n  "type": "adjustField",\n  "field": "campo",\n  "by": "cantidad"\n}',
                 forEachRelated: '{\n  "type": "forEachRelated",\n  "relation": "relacion",\n  "actions": [\n    {\n      "type": "updateRecord",\n      "set": [\n        { "field": "campo", "value": "valor" }\n      ]\n    }\n  ]\n}',
                 addComment: '{\n  "type": "addComment",\n  "text": "Texto del comentario"\n}',

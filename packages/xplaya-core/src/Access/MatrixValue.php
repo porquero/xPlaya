@@ -78,7 +78,7 @@ final class MatrixValue
         }
 
         $columns = [];
-        foreach ($field->matrixColumns as $column) {
+        foreach ($field->effectiveMatrixColumns() as $column) {
             $columns[$column->name] = $column;
         }
 

@@ -110,7 +110,8 @@ final class EntityActionAnswerController
             if ($rows === null) {
                 throw new NotFoundHttpException('Esa acción no se ofrece en este registro.');
             }
-            $this->write($type, $id, [$field => $rows], $actor);
+            // Who may answer is checked inside, button by button.
+            $this->dataAccess->answerAction($type, $id, [$field => $rows], $actor);
         } catch (AccessException $e) {
             $request->getSession()->getFlashBag()->add('error', $e->getMessage());
 

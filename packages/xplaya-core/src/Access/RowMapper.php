@@ -388,7 +388,7 @@ final class RowMapper
         return match ($field->type) {
             FieldType::Bool => (bool) $value,
             FieldType::Int => (int) $value,
-            FieldType::Matrix => MatrixValue::decode($value, array_map(static fn (MatrixColumn $c): string => $c->name, $field->matrixColumns)),
+            FieldType::Matrix => MatrixValue::decode($value, array_map(static fn (MatrixColumn $c): string => $c->name, $field->effectiveMatrixColumns())),
             // Decimal stays a string on purpose: creditLimit is money, and
             // a float would quietly lose cents on the way out.
             default => $value,

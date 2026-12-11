@@ -59,7 +59,7 @@ final class PermissionRolePageController
         'printTemplateManage' => 'Administrar plantillas de impresión',
         'automationManage' => 'Administrar Automations',
         'menuManage' => 'Administrar el menú de navegación',
-        'actionAnswer' => 'Responder botones de acción',
+        'actionAnswer' => 'Responder botones de acción antiguos (los nuevos se configuran en la regla que los ofrece)',
         'massUpdate' => 'Actualización masiva',
         'groupEmailAccount' => 'Cuentas de correo grupales',
         'followerManagement' => 'Gestión de seguidores',

@@ -171,6 +171,20 @@ final class AutomationRuleValidator
         if ($target !== null) {
             $this->checkAssignments($action->assignments, $target, $scope, $path, $issues);
         }
+
+        if ($action->answerBy !== null) {
+            $offers = false;
+            foreach ($action->assignments as $assignment) {
+                $field = $target?->fieldByLogicalName($assignment->field);
+                $offers = $offers || ($field !== null && $field->matrixActions);
+            }
+            if ($target !== null && !$offers) {
+                $issues[] = sprintf('%s.answerBy: va en la acción que ofrece los botones, es decir, la que asigna la lista de códigos (por ejemplo {"field": "acciones", "value": ["aprobar", "rechazar"]}). Esta acción no la asigna: muévele answerBy a aquella y deja aquí solo las celdas (label, color, title).', $path);
+            }
+            if ($action->answerBy['usersFormula'] !== null) {
+                $this->checkExpression($action->answerBy['usersFormula'], $scope, "{$path}.answerBy.usersFormula", $issues);
+            }
+        }
     }
 
     /** @param array<int, string> $issues */
@@ -320,7 +334,7 @@ final class AutomationRuleValidator
             return;
         }
 
-        $columns = array_map(static fn (\Xplaya\Core\Access\Meta\MatrixColumn $c): string => $c->name, $field->matrixColumns);
+        $columns = array_map(static fn (\Xplaya\Core\Access\Meta\MatrixColumn $c): string => $c->name, $field->effectiveMatrixColumns());
         if (in_array($parts[2], [\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE, \Xplaya\Core\Access\Meta\MatrixColumn::ACTION_SELECTED], true)) {
             $issues[] = sprintf('%s.set[%d].field: la columna "%s" no se puede modificar desde una regla.', $path, $i, $parts[2]);
 
@@ -330,6 +344,9 @@ final class AutomationRuleValidator
             $issues[] = sprintf('%s.set[%d].field: la columna "%s" no existe en %s. Agrégala desde Editar campo (por ejemplo "%s,%s"); las columnas actuales son: %s.', $path, $i, $parts[2], $parts[0], $parts[2], ucfirst($parts[2]), implode(', ', $columns));
 
             return;
+        }
+        if ($parts[2] === \Xplaya\Core\Access\Meta\MatrixColumn::ACTION_WHO && !$assignment->isFormula && (!is_string($assignment->value) || !\Xplaya\Core\Access\ActionAudience::isValid($assignment->value))) {
+            $issues[] = sprintf('%s.set[%d].value: "who" debe ser admins, all, o una lista de role:ID y user:ID separados por coma.', $path, $i);
         }
         if ($parts[2] === \Xplaya\Core\Access\Meta\MatrixColumn::ACTION_COLOR && !$assignment->isFormula && is_string($assignment->value) && $assignment->value !== ''
             && preg_match('/^#[0-9a-fA-F]{6}$/', $assignment->value) !== 1) {

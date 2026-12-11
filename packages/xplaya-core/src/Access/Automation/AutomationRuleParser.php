@@ -57,7 +57,7 @@ final class AutomationRuleParser
 
     private const ACTION_KEYS = [
         'createRecord' => ['type', 'entity', 'set', 'as', 'uniqueBy', 'uniqueWhileEmpty'],
-        'updateRecord' => ['type', 'relation', 'entity', 'set', 'ifMissing'],
+        'updateRecord' => ['type', 'relation', 'entity', 'set', 'ifMissing', 'answerBy'],
         'adjustField' => ['type', 'relation', 'entity', 'field', 'by', 'ifMissing'],
         'forEachRelated' => ['type', 'relation', 'entity', 'actions', 'ifMissing'],
         'addComment' => ['type', 'relation', 'entity', 'text', 'formula', 'ifMissing'],
@@ -259,6 +259,7 @@ final class AutomationRuleParser
                 relation: $this->optionalString($raw, 'relation', $path, $issues),
                 assignments: $this->parseAssignments($raw['set'] ?? null, "{$path}.set", true, $issues),
                 skipIfMissing: $skipIfMissing,
+                answerBy: $this->parseAnswerBy($raw, $path, $issues),
             ),
             ActionType::AdjustField => new RuleAction(
                 ActionType::AdjustField,
@@ -408,6 +409,55 @@ final class AutomationRuleParser
         }
 
         return new RuleAction(ActionType::ForEachRelated, entity: $entity, relation: $relation, skipIfMissing: $skipIfMissing, actions: $nested);
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     * @return ?array{all: bool, roles: array<int, string>, users: array<int, string>, usersFormula: ?string}
+     */
+    private function parseAnswerBy(array $raw, string $path, array &$issues): ?array
+    {
+        if (!array_key_exists('answerBy', $raw) || $raw['answerBy'] === null) {
+            return null;
+        }
+
+        $at = "{$path}.answerBy";
+        $value = $raw['answerBy'];
+        if (!is_array($value) || array_is_list($value)) {
+            $issues[] = "{$at}: debe ser un objeto, por ejemplo {\"roles\": [\"role-gerencia\"]} o {\"all\": true}.";
+
+            return null;
+        }
+        $this->rejectUnknownKeys($value, ['all', 'roles', 'users', 'usersFormula'], $at, $issues);
+
+        $all = $value['all'] ?? false;
+        if (!is_bool($all)) {
+            $issues[] = "{$at}.all: debe ser true o false.";
+            $all = false;
+        }
+
+        $lists = [];
+        foreach (['roles', 'users'] as $key) {
+            $items = $value[$key] ?? [];
+            if (!is_array($items) || !array_is_list($items)) {
+                $issues[] = "{$at}.{$key}: debe ser una lista de ids.";
+                $items = [];
+            }
+            foreach ($items as $n => $id) {
+                if (!is_string($id) || preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) !== 1) {
+                    $issues[] = "{$at}.{$key}[{$n}]: debe ser un id (letras, números, guiones).";
+                }
+            }
+            $lists[$key] = array_values(array_filter($items, 'is_string'));
+        }
+
+        $formula = $this->optionalString($value, 'usersFormula', $at, $issues);
+        if ($all && ($lists['roles'] !== [] || $lists['users'] !== [] || $formula !== null)) {
+            $issues[] = "{$at}: con \"all\": true no se indican roles ni usuarios.";
+        }
+
+        return ['all' => $all, 'roles' => $lists['roles'], 'users' => $lists['users'], 'usersFormula' => $formula];
     }
 
     /**

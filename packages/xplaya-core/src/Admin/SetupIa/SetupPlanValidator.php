@@ -1106,7 +1106,12 @@ final class SetupPlanValidator
     {
         $offered = [];
         $written = [];
-        $this->collectButtonWrites($sim, $entity, $actions, $offered, $written);
+        $noAudience = [];
+        $this->collectButtonWrites($sim, $entity, $actions, $offered, $written, $noAudience);
+
+        foreach ($noAudience as $field => $unused) {
+            $this->fail($op, 'V17', sprintf('La regla ofrece los botones de "%s" pero no dice quién puede responderlos: agrega "answerBy" a esa acción, por ejemplo {"roles": ["role-id"]}, {"users": ["user-id"]}, {"usersFormula": "assignedUserId"} o {"all": true}. Pregunta o decide la audiencia; no la dejes por omisión.', $field));
+        }
 
         foreach ($offered as $field => $codes) {
             foreach ($codes as $code) {
@@ -1132,8 +1137,9 @@ final class SetupPlanValidator
      * @param array<int, RuleAction> $actions
      * @param array<string, array<int, string>> $offered field => button codes
      * @param array<string, true> $written "field.code.column" => true
+     * @param array<string, true> $noAudience fields offered by an action that names no audience
      */
-    private function collectButtonWrites(SimulatedSchema $sim, string $entity, array $actions, array &$offered, array &$written): void
+    private function collectButtonWrites(SimulatedSchema $sim, string $entity, array $actions, array &$offered, array &$written, array &$noAudience = []): void
     {
         foreach ($actions as $action) {
             $target = $action->relation === null ? ($action->entity ?? $entity) : null;
@@ -1150,9 +1156,12 @@ final class SetupPlanValidator
                 $list = is_string($assignment->value) ? json_decode($assignment->value, true) : $assignment->value;
                 if (is_array($list) && $list !== []) {
                     $offered[$assignment->field] = array_values(array_filter($list, 'is_string'));
+                    if ($action->answerBy === null) {
+                        $noAudience[$assignment->field] = true;
+                    }
                 }
             }
-            $this->collectButtonWrites($sim, $entity, $action->actions, $offered, $written);
+            $this->collectButtonWrites($sim, $entity, $action->actions, $offered, $written, $noAudience);
         }
     }
 

@@ -238,7 +238,7 @@
       context: Admin.automation_edit
 
 - key: admin-botones-de-accion
-  version: 6
+  version: 7
   title: Botones de acción
   summary: Qué son, para qué sirven y cómo ponerlos en un registro, paso a paso.
   roles: [role-admin]
@@ -278,8 +278,8 @@
         En **Editar campo** de un campo de botones puedes agregar, quitar o renombrar los datos extra de cada botón. `code`, `label` y `selected` siempre existen y no se editan.
       context: Admin.schema_field_edit
     - text: >-
-        **Quién puede pulsar los botones.** Por defecto, quien puede editar ese campo del registro. Para que un rol pueda responder **sin permiso de edición** (por ejemplo, quien solo aprueba), actívale el permiso global **Responder botones de acción** en **Permisos**. Esa persona solo necesita poder leer el registro y solo puede escribir la respuesta, ningún otro campo.
-      context: Admin.permissions_role
+        **Quién puede pulsar los botones.** Lo decide la regla que los ofrece: en esa acción agrega `"answerBy": {"roles": ["id-del-rol"]}`, o `"users": ["id-del-usuario"]`, o `"usersFormula": "assignedUserId"` (quien está asignado al registro), o `"all": true` (cualquiera que pueda leerlo). Sin `answerBy`, solo responden los administradores. La audiencia queda guardada con cada botón.
+      context: Admin.automation_new
 - key: admin-informes-y-tableros
   version: 1
   title: Crear informes y tableros

@@ -141,7 +141,7 @@ final class EntityDetailPageController
                 $this->actionFieldNames($meta),
                 array_column($parentLinks, 'typeField'),
             ),
-            'actionPanels' => $this->actionPanels($meta, $row, $editableFields, $this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)),
+            'actionPanels' => $this->actionPanels($meta, $row, $editableFields, $actor, $this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)),
             'activity' => $this->activityFeed->build($meta, $type, $id, $row, $actor, $activity),
         ]));
     }
@@ -177,7 +177,7 @@ final class EntityDetailPageController
      * @param array<int, string> $editableFields
      * @return array<int, array{field: string, title?: ?string, buttons: array<int, array{value: string, label: string, bg: string, fg: string}>, answer: ?array{label: string, bg: string, fg: string}, canAnswer: bool}>
      */
-    private function actionPanels(EntityMeta $meta, array $row, array $editableFields, bool $mayAnswer): array
+    private function actionPanels(EntityMeta $meta, array $row, array $editableFields, \Xplaya\Core\Access\UserContext $actor, bool $mayAnswer): array
     {
         $panels = [];
         foreach ($meta->fields as $matrix) {
@@ -205,7 +205,10 @@ final class EntityDetailPageController
                 $style = is_string($color) && $color !== ''
                     ? ['bg' => $color, 'fg' => EnumColor::textColorFor($color)]
                     : $gray;
-                $buttons[] = ['value' => $code, 'label' => $label] + $style;
+                // A button carries who may answer it; one offered before that existed falls back to the role permission.
+                $who = $actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_WHO] ?? null;
+                $allowed = is_string($who) && $who !== '' ? \Xplaya\Core\Access\ActionAudience::allows($actor, $who) : $mayAnswer;
+                $buttons[] = ['value' => $code, 'label' => $label, 'allowed' => $allowed] + $style;
                 if (($actionRow[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_SELECTED] ?? false) === true) {
                     $answer = ['label' => $label] + $style;
                 }
@@ -216,7 +219,7 @@ final class EntityDetailPageController
                 'title' => $title,
                 'buttons' => $buttons,
                 'answer' => $answer,
-                'canAnswer' => $answer === null && $mayAnswer,
+                'canAnswer' => $answer === null && array_filter($buttons, static fn (array $b): bool => $b['allowed']) !== [],
             ];
         }
 

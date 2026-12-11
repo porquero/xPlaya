@@ -29,6 +29,12 @@ final class MatrixColumn
     /** Optional extra column of an action matrix: the button's color, as '#RRGGBB'. */
     public const ACTION_COLOR = 'color';
 
+    /**
+     * Implicit column of every action matrix, never declared by hand: who may
+     * answer this button (see ActionAudience).
+     */
+    public const ACTION_WHO = 'who';
+
     /** Optional extra column of an action matrix: the question shown above the buttons (the first one found is used). */
     public const ACTION_TITLE = 'title';
     public const ACTION_TITLE_MAX = 200;
@@ -50,6 +56,27 @@ final class MatrixColumn
         }
 
         return $extras;
+    }
+
+    /**
+     * The columns of a matrix field as the engine reads and writes them: the
+     * declared ones, plus the implicit audience column of an action matrix.
+     *
+     * @param list<self> $declared
+     * @return list<self>
+     */
+    public static function effective(array $declared, bool $matrixActions): array
+    {
+        if (!$matrixActions) {
+            return $declared;
+        }
+        foreach ($declared as $column) {
+            if ($column->name === self::ACTION_WHO) {
+                return $declared;
+            }
+        }
+
+        return [...$declared, new self(self::ACTION_WHO, 'Quién responde')];
     }
 
     /** @return list<self> */

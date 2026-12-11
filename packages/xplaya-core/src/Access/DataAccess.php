@@ -587,10 +587,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
     public function answerAction(string $entityType, string $id, array $changes, UserContext $actor): void
     {
-        if (!$this->globalPermissions->grants($actor, GlobalPermission::ActionAnswer)) {
-            throw new AccessDeniedException($entityType, Action::Edit, $id);
-        }
-
+        // Who may answer is decided per button (see assertMayAnswer), so
+        // there is nothing to ask up front.
         $this->performUpdate($entityType, $id, $changes, $actor, true);
     }
 
@@ -1906,34 +1904,71 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
      * @param ?array<string, mixed> $row Fila actual (null en un alta)
      */
     /**
-     * Giving an answer to action buttons needs the role permission
-     * `actionAnswer`, however the write arrives (screen, API). Offering the
-     * buttons is not answering them, and the system actor (the rules) is
-     * exempt.
+     * Who may answer an action button is written next to the button (see
+     * ActionAudience), however the write arrives (screen, API). Offering the
+     * buttons is not answering them: the system actor (the rules) is exempt.
+     * A button offered before audiences existed carries none, and keeps
+     * needing the role permission `actionAnswer`, as does the older kind of
+     * button (a list in a text field).
+     *
+     * Nobody but an administrator may change a button's audience, and an
+     * answer may change nothing but which button is chosen.
      *
      * @param array<string, mixed> $columns
      * @param array<string, mixed> $row
      */
     private function assertMayAnswer(EntityMeta $meta, array $columns, array $row, UserContext $actor, bool $answering): void
     {
-        if ($answering || $actor->userId === SystemRecords::USER_ID || $this->globalPermissions->grants($actor, GlobalPermission::ActionAnswer)) {
+        if ($actor->userId === SystemRecords::USER_ID) {
             return;
         }
 
+        $deny = static fn (): never => throw new AccessDeniedException($meta->name, Action::Edit, (string) ($row['id'] ?? ''));
+        $hasPermission = fn (): bool => $this->globalPermissions->grants($actor, GlobalPermission::ActionAnswer);
+
         foreach ($meta->fields as $field) {
             if ($field->matrixActions && array_key_exists($field->column, $columns)) {
-                $before = MatrixValue::selectedCode(MatrixValue::decode($row[$field->column] ?? null));
-                if (MatrixValue::selectedCode(MatrixValue::decode($columns[$field->column])) !== $before) {
-                    throw new AccessDeniedException($meta->name, Action::Edit, (string) ($row['id'] ?? ''));
+                $beforeRows = MatrixValue::decode($row[$field->column] ?? null);
+                $afterRows = MatrixValue::decode($columns[$field->column]);
+
+                if (!$actor->isPlatformAdmin && ActionAudience::byCode($beforeRows) !== ActionAudience::byCode($afterRows)) {
+                    $deny();
+                }
+                if ($answering && !$actor->isPlatformAdmin && $this->buttonIdentity($beforeRows) !== $this->buttonIdentity($afterRows)) {
+                    $deny();
+                }
+
+                $before = MatrixValue::selectedCode($beforeRows);
+                $after = MatrixValue::selectedCode($afterRows);
+                if ($after !== null && $after !== $before) {
+                    $who = ActionAudience::byCode($afterRows)[$after] ?? null;
+                    if (!($who !== null ? ActionAudience::allows($actor, $who) : $hasPermission())) {
+                        $deny();
+                    }
                 }
             }
             if ($field->actionsTarget !== null) {
                 $target = $meta->fieldByLogicalName($field->actionsTarget);
-                if ($target !== null && array_key_exists($target->column, $columns) && ($columns[$target->column] ?? null) !== ($row[$target->column] ?? null)) {
-                    throw new AccessDeniedException($meta->name, Action::Edit, (string) ($row['id'] ?? ''));
+                if ($target !== null && array_key_exists($target->column, $columns) && ($columns[$target->column] ?? null) !== ($row[$target->column] ?? null) && !$hasPermission()) {
+                    $deny();
                 }
             }
         }
+    }
+
+    /**
+     * What identifies a button apart from its choice: code, label and audience.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return list<array{string, string, ?string}>
+     */
+    private function buttonIdentity(array $rows): array
+    {
+        return array_map(static fn (array $r): array => [
+            (string) ($r[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_CODE] ?? ''),
+            (string) ($r[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_LABEL] ?? ''),
+            is_string($r[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_WHO] ?? null) ? $r[\Xplaya\Core\Access\Meta\MatrixColumn::ACTION_WHO] : null,
+        ], $rows);
     }
 
     private function assertActionResponse(EntityMeta $meta, array $columns, ?array $row): void

@@ -417,7 +417,7 @@ final class SetupPlanValidatorTest extends TestCase
 
     public function testAnActionsFieldWithItsRulesIsAccepted(): void
     {
-        $offer = ['type' => 'updateRecord', 'set' => [['field' => 'acciones', 'value' => ['approve', 'reject']]]];
+        $offer = ['type' => 'updateRecord', 'answerBy' => ['all' => true], 'set' => [['field' => 'acciones', 'value' => ['approve', 'reject']]]];
         $cells = ['type' => 'updateRecord', 'set' => [
             ['field' => 'acciones.approve.color', 'value' => '#2fb344'],
             ['field' => 'acciones.approve.value', 'formula' => 'name'],
@@ -444,7 +444,7 @@ final class SetupPlanValidatorTest extends TestCase
                 ['operator' => 'formula', 'expression' => 'descuento > 10'],
                 ['field' => 'acciones', 'operator' => 'empty'],
             ], 'actions' => [
-                $set([['field' => 'acciones', 'value' => ['accept', 'reject']]]),
+                ['type' => 'updateRecord', 'answerBy' => ['usersFormula' => 'name'], 'set' => [['field' => 'acciones', 'value' => ['accept', 'reject']]]],
                 $set([['field' => 'acciones.accept.value', 'formula' => 'descuento']]),
                 $set([['field' => 'descuento', 'value' => 0]]),
                 self::presentation('acciones', ['accept', 'reject']),
@@ -458,13 +458,27 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame([], self::keys($issues), self::messages($issues));
     }
 
+    public function testOfferingButtonsWithoutSayingWhoMayAnswerIsRejected(): void
+    {
+        $issues = $this->validatePlan([
+            ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions', 'extraColumns' => 'value,Valor,number']],
+            ['op2', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Ofrecer', 'event' => 'afterUpdate', 'conditions' => [], 'actions' => [
+                ['type' => 'updateRecord', 'set' => [['field' => 'acciones', 'value' => ['accept', 'reject']]]],
+                self::presentation('acciones', ['accept', 'reject']),
+            ]]],
+        ]);
+
+        self::assertSame(['op2:V17'], self::keys($issues), self::messages($issues));
+        self::assertStringContainsString('answerBy', self::messages($issues));
+    }
+
     public function testButtonsOfferedAsJsonTextAndNumbersAsTextAreAccepted(): void
     {
         $issues = $this->validatePlan([
             ['op1', 'addField', ['entity' => 'Account', 'name' => 'acciones', 'column' => 'acciones', 'type' => 'actions', 'extraColumns' => 'value,Valor,number']],
             ['op2', 'addField', ['entity' => 'Account', 'name' => 'descuento', 'column' => 'descuento', 'type' => 'decimal']],
             ['op3', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Ofrecer', 'event' => 'afterUpdate', 'conditions' => [], 'actions' => [
-                ['type' => 'updateRecord', 'set' => [['field' => 'acciones', 'value' => '["accept","reject"]']]],
+                ['type' => 'updateRecord', 'answerBy' => ['roles' => ['role-admin']], 'set' => [['field' => 'acciones', 'value' => '["accept","reject"]']]],
                 ['type' => 'updateRecord', 'set' => [['field' => 'descuento', 'value' => '0']]],
                 self::presentation('acciones', ['accept', 'reject']),
             ]]],

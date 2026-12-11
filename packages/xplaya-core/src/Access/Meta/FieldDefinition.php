@@ -232,4 +232,10 @@ final class FieldDefinition
         public readonly bool $matrixActions = false,
     ) {
     }
+
+    /** The matrix columns the engine works with: the declared ones plus, for action buttons, the audience. */
+    public function effectiveMatrixColumns(): array
+    {
+        return MatrixColumn::effective($this->matrixColumns, $this->matrixActions);
+    }
 }
