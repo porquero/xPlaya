@@ -203,8 +203,7 @@ final class EntityEditPageController
         }
 
         if ($this->dataAccess->isLocked($type, $id, $actor)) {
-            $request->getSession()->getFlashBag()->add('error', 'Este registro está bloqueado: no se puede modificar hasta que se desbloquee.');
-
+            // The detail page already shows the lock notice; a second error would repeat it.
             return new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
         }
 
