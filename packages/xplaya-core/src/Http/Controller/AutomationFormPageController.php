@@ -43,6 +43,7 @@ final class AutomationFormPageController
         private readonly Environment $twig,
         private readonly UrlGeneratorInterface $router,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly \Xplaya\Core\Admin\SystemSettingsAdministrator $settings,
     ) {
     }
 
@@ -166,6 +167,9 @@ final class AutomationFormPageController
 
         return new Response($this->twig->render('@XplayaCore/admin/automations/form.html.twig', [
             'form' => $form,
+            'zoneName' => $this->settings->timeZone(),
+            'nextRunLocal' => $this->settings->localMoment($existing['nextRunAt'] ?? null),
+            'lastRunLocal' => $this->settings->localMoment($existing['lastRunAt'] ?? null),
             'issues' => $issues,
             'existing' => $existing,
             'entityNames' => $entityNames,

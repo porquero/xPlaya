@@ -33,3 +33,6 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-b83b8a9249178c3e', 'Ui.proxima', 'en_US', 'Next'),
     ('en-f4d81b8e04ee7cdf', 'Ui.ejecutarAhora', 'en_US', 'Run now'),
     ('en-26e11f6b74e4519b', 'Ui.ejecutarAhoraConfirmar', 'en_US', 'It will run now over all the records that meet the conditions. Continue?');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-22032300ca65b213', 'Ui.zonaHorariaDeLaRegla', 'en_US', 'Times are read in the system time zone:');

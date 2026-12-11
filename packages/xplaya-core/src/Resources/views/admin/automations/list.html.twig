@@ -46,7 +46,7 @@
                         <tr>
                             <td><a href="{{ path('xplaya_admin_automation_edit', { id: rule.id }) }}"><strong>{{ rule.name }}</strong></a></td>
                             <td>{{ rule.entityName }}</td>
-                            <td><code>{{ rule.event }}</code>{% if rule.event == 'scheduled' %}<div class="small text-secondary"><code>{{ rule.schedule }}</code>{% if rule.isActive and rule.nextRunAt %} · {{ label('Ui.proxima', 'Próxima') }}: {{ rule.nextRunAt }} UTC{% endif %}</div>{% endif %}</td>
+                            <td><code>{{ rule.event }}</code>{% if rule.event == 'scheduled' %}<div class="small text-secondary"><code>{{ rule.schedule }}</code>{% if rule.isActive and rule.nextRunLocal %} · {{ label('Ui.proxima', 'Próxima') }}: {{ rule.nextRunLocal }} ({{ zoneName }}){% endif %}</div>{% endif %}</td>
                             <td>{{ rule.executionMode == 'atomic' ? 'Atómica' : 'Eventual' }}</td>
                             <td>{{ rule.origin == 'setupIa' ? 'Setup IA' : 'Manual' }}</td>
                             <td>

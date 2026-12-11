@@ -94,10 +94,10 @@
                                 </select>
                             </div>
                             <div class="col-12 small text-secondary">
-                                {{ label('Ui.programadaAyuda', 'Corre sola, sin que nadie guarde nada, sobre todos los registros de la entidad que cumplan las condiciones. Para condiciones de tiempo usa una fórmula, por ejemplo now() > fechaLimite.') }}
+                                {{ label('Ui.zonaHorariaDeLaRegla', 'Las horas se interpretan en la zona horaria del sistema:') }} <strong>{{ zoneName }}</strong>. {{ label('Ui.programadaAyuda', 'Corre sola, sin que nadie guarde nada, sobre todos los registros de la entidad que cumplan las condiciones. Para condiciones de tiempo usa una fórmula, por ejemplo now() > fechaLimite.') }}
                                 {% if existing and existing.event == 'scheduled' %}
-                                    <br>{{ label('Ui.proximaEjecucion', 'Próxima ejecución') }}: <strong>{{ existing.nextRunAt ? existing.nextRunAt ~ ' UTC' : '—' }}</strong>
-                                    · {{ label('Ui.ultimaEjecucion', 'Última ejecución') }}: <strong>{{ existing.lastRunAt ? existing.lastRunAt ~ ' UTC' : '—' }}</strong>
+                                    <br>{{ label('Ui.proximaEjecucion', 'Próxima ejecución') }}: <strong>{{ nextRunLocal ?? '—' }}</strong>
+                                    · {{ label('Ui.ultimaEjecucion', 'Última ejecución') }}: <strong>{{ lastRunLocal ?? '—' }}</strong>
                                 {% endif %}
                             </div>
                         </div>

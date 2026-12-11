@@ -24,6 +24,10 @@ La `trigger_key` del disparo hace que `xplaya_automation_run` (único por regla,
 
 `AutomationRuleValidator`: una regla programada debe ser eventual y no admite `changed`, `notChanged`, `was` ni `wasNot` (no hay un guardado anterior). Para condiciones de tiempo se usa la fórmula `now() > campoFecha`. `AutomationAdministrator` exige una expresión cron válida (`ScheduleCalculatorInterface`, implementada con `dragonmantank/cron-expression`) y calcula `next_run_at` en la zona horaria de Configuración general.
 
+## Zona horaria
+
+La programación se escribe y se muestra en la zona horaria de Configuración general (si no hay, la del servidor). Internamente `next_run_at` y `last_run_at` se guardan en UTC y se convierten al mostrarlos.
+
 ## Pantallas
 
 - Formulario de regla: opción «Programada», lista de programaciones comunes, expresión editable, política de repetición, próxima y última ejecución.

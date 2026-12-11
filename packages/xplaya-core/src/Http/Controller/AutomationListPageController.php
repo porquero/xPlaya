@@ -32,11 +32,12 @@ final class AutomationListPageController
     #[IsGranted('xplaya.automationManage')]
     public function __invoke(): Response
     {
-        $rules = $this->automations->all();
+        $rules = array_map(fn (array $r): array => $r + ['nextRunLocal' => $this->settings->localMoment($r['nextRunAt'] ?? null)], $this->automations->all());
         $hasScheduled = array_filter($rules, static fn (array $r): bool => $r['event'] === 'scheduled' && $r['isActive']) !== [];
 
         return new Response($this->twig->render('@XplayaCore/admin/automations/list.html.twig', [
             'rules' => $rules,
+            'zoneName' => $this->settings->timeZone(),
             'schedulerStalled' => $hasScheduled && !$this->settings->schedulerRanWithin(300),
         ]));
     }

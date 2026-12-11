@@ -296,6 +296,18 @@ final class SystemSettingsAdministrator implements AiConfigurationInterface, Sto
         return $tick !== null && (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->getTimestamp() - (new \DateTimeImmutable($tick, new \DateTimeZone('UTC')))->getTimestamp() <= $seconds;
     }
 
+    /** A stored UTC moment ('Y-m-d H:i:s') as the instance's own clock shows it, or null. */
+    public function localMoment(?string $utc): ?string
+    {
+        if ($utc === null || $utc === '') {
+            return null;
+        }
+
+        return (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))
+            ->setTimezone(new \DateTimeZone($this->timeZone()))
+            ->format('Y-m-d H:i');
+    }
+
     public function timeZone(): string
     {
         return $this->getTimeZone() ?? date_default_timezone_get();
