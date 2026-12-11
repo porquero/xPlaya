@@ -42,6 +42,10 @@ final class Labels
     /** Campo O relacion de $entityType - ambos comparten el mismo namespace de claves. */
     public function field(string $entityType, string $logicalName): string
     {
+        if ($logicalName === \Xplaya\Core\Access\Meta\FieldDependency::RECORD_STATE) {
+            return $this->resolve('Ui.estadoDelRegistro', 'Estado del registro');
+        }
+
         return $this->resolve($entityType . '.' . $logicalName, self::humanize($logicalName));
     }
 

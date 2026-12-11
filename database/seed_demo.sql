@@ -1219,6 +1219,12 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-22032300ca65b213', 'Ui.zonaHorariaDeLaRegla', 'en_US', 'Times are read in the system time zone:');
 
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-d59d2973dd1cae03', 'Ui.estadoDelRegistro', 'en_US', 'Record state'),
+    ('en-9a0d55de874d8870', 'Ui.registroRecienCreado', 'en_US', 'Just created (not saved yet)'),
+    ('en-9869fe8afcf024b9', 'Ui.registroYaGuardado', 'en_US', 'Already saved'),
+    ('en-e16a8035c8581974', 'Ui.ocultar', 'en_US', 'Hide');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-1ebb65849f70d491', 'Ui.pantallaCompleta', 'en_US', 'Full screen'),
     ('en-c1bada26731d5d72', 'Ui.salirDePantallaCompleta', 'en_US', 'Exit full screen'),
     ('en-82d2e80394759a95', 'Ui.volverAlListado', 'en_US', 'Back to list');

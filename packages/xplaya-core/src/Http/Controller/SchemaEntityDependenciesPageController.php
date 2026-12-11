@@ -21,6 +21,7 @@ use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\DependencyOperator;
+use Xplaya\Core\Access\Meta\FieldDependency;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -238,7 +239,18 @@ final class SchemaEntityDependenciesPageController
      */
     private function candidates(EntityMeta $meta, UserContext $actor): array
     {
-        $result = [];
+        // Primera opción: no depende de ningún campo sino de si el registro
+        // se está creando o ya se guardó.
+        $result = [[
+            'name' => FieldDependency::RECORD_STATE,
+            'label' => $this->labels->resolve('Ui.estadoDelRegistro', 'Estado del registro'),
+            'isTarget' => false,
+            'operators' => [DependencyOperator::Equals->value],
+            'options' => [
+                ['value' => FieldDependency::STATE_NEW, 'label' => $this->labels->resolve('Ui.registroRecienCreado', 'Recién creado (aún sin guardar)')],
+                ['value' => FieldDependency::STATE_SAVED, 'label' => $this->labels->resolve('Ui.registroYaGuardado', 'Ya guardado')],
+            ],
+        ]];
         foreach ($meta->fields as $field) {
             if ($field->visibility !== FieldVisibility::Standard) {
                 continue;

@@ -136,10 +136,14 @@ Marca un campo como **solo lectura para las personas y las integraciones externa
 
 Hace que un campo **se muestre**, sea **obligatorio** o quede de **solo lectura** solo cuando otro campo tiene cierto valor. Es lo que se usa para "si el estado es Rechazado, aparece el motivo y es obligatorio". La operación **reemplaza todas** las dependencias de la entidad: inclúyelas todas en una sola operación.
 
-Cada regla: `{"field": "motivo", "effect": "visible" | "required" | "readonly", "whenField": "estado", "operator": "...", "values": [...]}`. `field` es el campo afectado y `whenField` el de referencia. Solo se compara contra el conjunto posible del campo de referencia:
+Cada regla: `{"field": "motivo", "effect": "visible" | "hidden" | "required" | "readonly", "whenField": "estado", "operator": "...", "values": [...]}`. `field` es el campo afectado y `whenField` el de referencia. Solo se compara contra el conjunto posible del campo de referencia:
 - Lista con valores propios: `equals` (un valor), `in`, `notIn` (varios) con valores de esa lista, o `empty` / `notEmpty`.
 - Sí/No: `equals` con `"1"` (Sí) o `"0"` (No).
 - Cualquier otro campo (texto, número, fecha, relación, lista con entidad fuente): solo `empty` o `notEmpty`, sin valores.
+
+**Solo al crear o solo después de guardar**: usa `"whenField": "@record"` con `"operator": "equals"` y `"values": ["new"]` (el registro se está creando, aún sin guardar) o `["saved"]` (ya guardado). Sirve para ocultar o bloquear un campo en el alta y dejarlo editable después (`readonly` + `new`), o mostrarlo solo después de guardar (`visible` + `saved`). Nunca inventes un campo "esNuevo".
+
+`visible` muestra el campo **solo** cuando se cumple la condición; `hidden` lo **oculta** mientras se cumple (y se ve en cualquier otro caso). Si hay de los dos, `hidden` gana.
 
 Un campo de solo lectura se muestra pero la persona no lo puede modificar (las fórmulas y reglas automáticas sí lo escriben; lo que se envíe se ignora). Un campo oculto no se guarda y nunca es obligatorio ni de solo lectura; un campo oculto cuenta como vacío para quien dependa de él. Varias reglas del mismo campo y el mismo efecto se combinan con "o". Un campo no puede depender de sí mismo ni formar un ciclo, y no se puede usar un campo calculado como afectado. Va **después** de crear los campos y los valores de lista que nombra. No existe: condiciones con "y", comparar con `>` o `<`, ni referirse a campos de otra entidad.
 

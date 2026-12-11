@@ -33,12 +33,15 @@ final class FieldDependencyEvaluator
             return new DependencyState();
         }
 
+        // Quien no indica el estado del registro evalúa uno ya guardado.
+        $record[FieldDependency::RECORD_STATE] ??= FieldDependency::STATE_SAVED;
+
         $visibleRules = [];
         $requiredRules = [];
         $readOnlyRules = [];
         foreach ($rules as $rule) {
             match ($rule->effect) {
-                DependencyEffect::Visible => $visibleRules[$rule->targetField][] = $rule,
+                DependencyEffect::Visible, DependencyEffect::Hidden => $visibleRules[$rule->targetField][] = $rule,
                 DependencyEffect::Required => $requiredRules[$rule->targetField][] = $rule,
                 DependencyEffect::ReadOnly => $readOnlyRules[$rule->targetField][] = $rule,
             };
@@ -98,14 +101,21 @@ final class FieldDependencyEvaluator
         }
 
         $inProgress[$field] = true;
-        $visible = false;
+        // "Mostrar": visible solo si alguna se cumple. "Ocultar": oculto si
+        // alguna se cumple. Si hay de las dos, ocultar gana.
+        $hasShow = false;
+        $shown = false;
+        $hiddenByRule = false;
         foreach ($visibleRules[$field] as $rule) {
-            if ($this->holds($rule, $this->effectiveValue($rule->controllerField, $visibleRules, $record, $memo, $inProgress))) {
-                $visible = true;
-
-                break;
+            $holds = $this->holds($rule, $this->effectiveValue($rule->controllerField, $visibleRules, $record, $memo, $inProgress));
+            if ($rule->effect === DependencyEffect::Hidden) {
+                $hiddenByRule = $hiddenByRule || $holds;
+            } else {
+                $hasShow = true;
+                $shown = $shown || $holds;
             }
         }
+        $visible = !$hiddenByRule && (!$hasShow || $shown);
         unset($inProgress[$field]);
 
         return $memo[$field] = $visible;

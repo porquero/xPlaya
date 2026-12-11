@@ -346,6 +346,53 @@ final class FieldDependencyTest extends KernelTestCase
         self::assertNull($this->dataAccess->find('Claim', $noWrite, $this->camila())['priority'], 'tampoco se escribe al crear');
     }
 
+    public function test_a_field_can_be_locked_only_while_the_record_is_being_created(): void
+    {
+        $this->synchronizer->setFieldDependencies('Claim', [
+            ['targetField' => 'priority', 'effect' => 'readonly', 'controllerField' => '@record', 'operator' => 'equals', 'values' => ['new']],
+        ]);
+
+        $id = $this->dataAccess->create('Claim', ['status' => 'open', 'priority' => 'alta'], $this->camila());
+        self::assertNull($this->dataAccess->find('Claim', $id, $this->camila())['priority'], 'al crear el campo está bloqueado');
+
+        $this->dataAccess->update('Claim', $id, ['priority' => 'media'], $this->camila());
+        self::assertSame('media', $this->dataAccess->find('Claim', $id, $this->camila())['priority'], 'después de guardar se puede editar');
+    }
+
+    public function test_a_field_can_be_hidden_until_the_record_is_saved(): void
+    {
+        $this->synchronizer->setFieldDependencies('Claim', [
+            ['targetField' => 'reason', 'effect' => 'visible', 'controllerField' => '@record', 'operator' => 'equals', 'values' => ['saved']],
+        ]);
+
+        $id = $this->dataAccess->create('Claim', ['status' => 'open', 'reason' => 'x'], $this->camila());
+        self::assertNull($this->dataAccess->find('Claim', $id, $this->camila())['reason']);
+
+        $this->dataAccess->update('Claim', $id, ['reason' => 'y'], $this->camila());
+        self::assertSame('y', $this->dataAccess->find('Claim', $id, $this->camila())['reason']);
+    }
+
+    public function test_a_field_can_be_hidden_while_a_condition_holds(): void
+    {
+        $this->synchronizer->setFieldDependencies('Claim', [
+            ['targetField' => 'reason', 'effect' => 'hidden', 'controllerField' => 'status', 'operator' => 'equals', 'values' => ['closed']],
+        ]);
+
+        $open = $this->dataAccess->create('Claim', ['status' => 'open', 'reason' => 'a'], $this->camila());
+        self::assertSame('a', $this->dataAccess->find('Claim', $open, $this->camila())['reason']);
+
+        $closed = $this->dataAccess->create('Claim', ['status' => 'closed', 'reason' => 'b'], $this->camila());
+        self::assertNull($this->dataAccess->find('Claim', $closed, $this->camila())['reason']);
+    }
+
+    public function test_the_record_state_only_accepts_new_or_saved(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setFieldDependencies('Claim', [
+            ['targetField' => 'priority', 'effect' => 'readonly', 'controllerField' => '@record', 'operator' => 'equals', 'values' => ['maybe']],
+        ]);
+    }
+
     public function test_the_system_actor_can_still_write_a_field_read_only_by_dependency(): void
     {
         $this->synchronizer->setFieldDependencies('Claim', $this->readOnlyRule());

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Http;
 
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDependency;
 use Xplaya\Core\Access\Meta\FieldType;
 
 /**
@@ -19,7 +20,7 @@ final class FormDependencyRules
     }
 
     /** @return array<int, array{targetField: string, effect: string, controllerField: string, operator: string, values: array<int, string>}> */
-    public static function of(EntityMeta $meta): array
+    public static function of(EntityMeta $meta, string $recordState = FieldDependency::STATE_SAVED): array
     {
         // Las reglas que apuntan a una relación (registros relacionados) no
         // son del formulario: el detalle las aplica y el servidor las exige.
@@ -28,7 +29,14 @@ final class FormDependencyRules
             static fn ($rule): bool => $meta->fieldByLogicalName($rule->targetField) !== null,
         );
 
-        return array_values(array_map(static fn ($rule): array => $rule->toStoredArray(), $fieldRules));
+        return array_values(array_map(static function ($rule) use ($recordState): array {
+            $stored = $rule->toStoredArray();
+            if ($rule->controllerField === FieldDependency::RECORD_STATE) {
+                $stored['state'] = $recordState;
+            }
+
+            return $stored;
+        }, $fieldRules));
     }
 
     /**
@@ -44,6 +52,10 @@ final class FormDependencyRules
      */
     public static function valueLabels(EntityMeta $meta, string $controllerField, array $values, \Closure $sourceLabel): array
     {
+        if ($controllerField === FieldDependency::RECORD_STATE) {
+            return array_map(static fn (string $v): string => $v === FieldDependency::STATE_NEW ? 'recién creado' : 'ya guardado', $values);
+        }
+
         $field = $meta->fieldByLogicalName($controllerField);
         if ($field === null) {
             return $values;

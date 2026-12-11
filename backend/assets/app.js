@@ -1206,7 +1206,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var requiredRules = {};
     var readOnlyRules = {};
     rules.forEach(function (rule) {
-        var bucket = rule.effect === 'visible' ? visibleRules : (rule.effect === 'readonly' ? readOnlyRules : requiredRules);
+        var bucket = (rule.effect === 'visible' || rule.effect === 'hidden') ? visibleRules : (rule.effect === 'readonly' ? readOnlyRules : requiredRules);
         (bucket[rule.targetField] = bucket[rule.targetField] || []).push(rule);
     });
     var targets = Object.keys(Object.assign({}, visibleRules, requiredRules, readOnlyRules));
@@ -1232,7 +1232,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // undefined = el campo no está en este formulario (no se puede decidir aquí).
+    var recordState = (rules.filter(function (r) { return r.controllerField === '@record'; })[0] || {}).state;
+
     function rawValue(name) {
+        if (name === '@record') {
+            return recordState;
+        }
         var el = document.getElementById('field-' + name);
         if (!el) {
             return undefined;
@@ -1271,17 +1276,26 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             inProgress[field] = true;
             var decidable = true;
-            var visible = false;
+            var hasShow = false;
+            var shown = false;
+            var hiddenByRule = false;
             list.forEach(function (rule) {
                 var value = effective(rule.controllerField);
+                if (rule.effect !== 'hidden') {
+                    hasShow = true;
+                }
                 if (value === undefined) {
                     decidable = false;
                 } else if (holds(rule, value)) {
-                    visible = true;
+                    if (rule.effect === 'hidden') {
+                        hiddenByRule = true;
+                    } else {
+                        shown = true;
+                    }
                 }
             });
             delete inProgress[field];
-            memo[field] = decidable ? visible : true;
+            memo[field] = decidable ? (!hiddenByRule && (!hasShow || shown)) : true;
             return memo[field];
         }
 

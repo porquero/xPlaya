@@ -32,6 +32,7 @@ use Xplaya\Core\Access\Exception\RecordLockedException;
 use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDependency;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\JunctionNaming;
@@ -470,9 +471,10 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
         // Lo que una dependencia deja de solo lectura se ignora (salvo un
         // valor por defecto); se vuelve a evaluar sin esos valores.
-        $dependencyState = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $data);
+        $isNew = [FieldDependency::RECORD_STATE => FieldDependency::STATE_NEW];
+        $dependencyState = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $data + $isNew);
         if ($this->dropDependencyReadOnly($dependencyState, $data, $appliedDefaults, $actor)) {
-            $dependencyState = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $data);
+            $dependencyState = $this->dependencyEvaluator->evaluate($meta->fieldDependencies, $data + $isNew);
         }
 
         // enforceMissingRequired: true - un alta debe dejar resuelto todo

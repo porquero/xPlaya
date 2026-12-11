@@ -403,6 +403,17 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame([], self::keys($issues), self::messages($issues));
     }
 
+    public function testADependencyCanDependOnTheRecordState(): void
+    {
+        $rule = static fn (array $over): array => array_merge(['field' => 'detail', 'effect' => 'readonly', 'whenField' => '@record', 'operator' => 'equals', 'values' => ['new']], $over);
+
+        $ok = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [$rule([])]]]]);
+        self::assertSame([], self::keys($ok), self::messages($ok));
+
+        $bad = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [$rule(['values' => ['maybe']])]]]]);
+        self::assertSame(['op6:V14'], self::keys($bad));
+    }
+
     public function testReadOnlyEffectAndTheSetFieldReadOnlyOperationAreAccepted(): void
     {
         $issues = $this->validatePlan([...self::planWithStatusList(), ['op6', 'setFieldDependencies', ['entity' => 'Account', 'rules' => [

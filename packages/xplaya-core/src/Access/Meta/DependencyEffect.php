@@ -13,6 +13,8 @@ enum DependencyEffect: string
 {
     /** El campo solo se muestra (y solo se guarda) cuando se cumple la condición. */
     case Visible = 'visible';
+    /** Oculta el campo mientras la condición se cumple (lo contrario de Visible). */
+    case Hidden = 'hidden';
 
     /** El campo exige un valor cuando se cumple la condición. */
     case Required = 'required';

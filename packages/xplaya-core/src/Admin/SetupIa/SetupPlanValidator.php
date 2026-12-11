@@ -1274,13 +1274,30 @@ final class SetupPlanValidator
             $targetIsRelation = $targetName !== '' && $sim->field($entity, $targetName) === null && $this->isLockableRelation($sim->relation($entity, $targetName));
 
             foreach (['field' => $targetName, 'whenField' => $controllerName] as $key => $name) {
-                $known = $sim->field($entity, $name) !== null || ($key === 'field' && $targetIsRelation);
+                $known = $sim->field($entity, $name) !== null || ($key === 'field' && $targetIsRelation) || ($key === 'whenField' && $name === '@record');
                 if (($name === '' || !$known) && !isset($this->poisonedMembers[$entity . '.' . $name])) {
                     $this->fail($op, 'V14', sprintf('Regla %d: "%s" ("%s") no es un campo de "%s" en este punto del plan.', $n, $key, $name, $entity));
                 }
             }
 
             $target = $targetIsRelation ? [] : $sim->field($entity, $targetName);
+
+            // "@record": la condición es el estado del registro (recién creado o ya guardado), no un campo.
+            if ($controllerName === '@record') {
+                $values = array_values(is_array($rule['values'] ?? null) ? $rule['values'] : []);
+                if (($rule['operator'] ?? null) !== 'equals' || count($values) !== 1 || !in_array($values[0], ['new', 'saved'], true)) {
+                    $this->fail($op, 'V14', sprintf('Regla %d: con "@record" el operador es "equals" y el valor "new" (recién creado) o "saved" (ya guardado).', $n));
+                }
+                if ($target !== null && ($target['readOnly'] ?? false) === true && !in_array($rule['effect'] ?? null, ['visible', 'hidden'], true)) {
+                    $this->fail($op, 'V14', sprintf('Regla %d: "%s" es de solo lectura (fijo o calculado por la fórmula): solo admite los efectos "visible" y "hidden".', $n, $targetName));
+                }
+                if (!in_array($rule['effect'] ?? null, ['visible', 'hidden', 'required', 'readonly'], true)) {
+                    $this->fail($op, 'V14', sprintf('Regla %d: "effect" debe ser "visible", "hidden", "required" o "readonly".', $n));
+                }
+
+                continue;
+            }
+
             $controller = $sim->field($entity, $controllerName);
             if ($target === null || $controller === null) {
                 continue;
@@ -1294,13 +1311,13 @@ final class SetupPlanValidator
                 $this->fail($op, 'V14', sprintf('Regla %d: un campo no puede depender de sí mismo ("%s").', $n, $targetName));
                 continue;
             }
-            if (($target['readOnly'] ?? false) === true && ($rule['effect'] ?? null) !== 'visible') {
-                $this->fail($op, 'V14', sprintf('Regla %d: "%s" es de solo lectura (fijo o calculado por la fórmula): solo admite el efecto "visible".', $n, $targetName));
+            if (($target['readOnly'] ?? false) === true && !in_array($rule['effect'] ?? null, ['visible', 'hidden'], true)) {
+                $this->fail($op, 'V14', sprintf('Regla %d: "%s" es de solo lectura (fijo o calculado por la fórmula): solo admite los efectos "visible" y "hidden".', $n, $targetName));
             }
 
             $effect = $rule['effect'] ?? null;
-            if ($effect !== 'visible' && $effect !== 'required' && $effect !== 'readonly') {
-                $this->fail($op, 'V14', sprintf('Regla %d: "effect" debe ser "visible", "required" o "readonly".', $n));
+            if (!in_array($effect, ['visible', 'hidden', 'required', 'readonly'], true)) {
+                $this->fail($op, 'V14', sprintf('Regla %d: "effect" debe ser "visible", "hidden", "required" o "readonly".', $n));
             }
 
             $edges[$targetName][$controllerName] = true;

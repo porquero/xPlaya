@@ -17,6 +17,15 @@ namespace Xplaya\Core\Access\Meta;
 final class FieldDependency
 {
     /**
+     * Referencia especial en lugar de un campo: si el registro es nuevo (se
+     * está creando) o ya se guardó. Permite ocultar, bloquear o exigir algo
+     * solo en el alta, o solo después de guardar por primera vez.
+     */
+    public const RECORD_STATE = '@record';
+    public const STATE_NEW = 'new';
+    public const STATE_SAVED = 'saved';
+
+    /**
      * @param string $targetField Nombre lógico del campo afectado
      * @param string $controllerField Nombre lógico del campo de referencia
      * @param array<int, string> $values Valores de la condición, siempre como

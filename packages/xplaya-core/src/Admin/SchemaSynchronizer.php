@@ -29,6 +29,7 @@ use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DependencyEffect;
 use Xplaya\Core\Access\Meta\EnumColor;
 use Xplaya\Core\Access\Meta\DependencyOperator;
+use Xplaya\Core\Access\Meta\FieldDependency;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
@@ -2471,8 +2472,11 @@ final class SchemaSynchronizer
             throw new \LogicException(sprintf('Campo desconocido en "%s": "%s".', $meta->name, $targetName));
         }
 
-        $controller = $meta->fieldByLogicalName($controllerName)
-            ?? throw new \LogicException(sprintf('Campo desconocido en "%s": "%s".', $meta->name, $controllerName));
+        $byRecordState = $controllerName === FieldDependency::RECORD_STATE;
+        $controller = $byRecordState
+            ? null
+            : ($meta->fieldByLogicalName($controllerName)
+                ?? throw new \LogicException(sprintf('Campo desconocido en "%s": "%s".', $meta->name, $controllerName)));
 
         foreach ([$target, $controller] as $field) {
             if ($field !== null && $field->visibility !== FieldVisibility::Standard) {
@@ -2483,7 +2487,7 @@ final class SchemaSynchronizer
         // Un campo de solo lectura (fijo o calculado por la fórmula) nadie lo
         // rellena a mano ni se vuelve a dejar de solo lectura: solo se puede
         // mostrar u ocultar según otro campo.
-        if ($target !== null && $target->readOnly && ($rule['effect'] ?? '') !== DependencyEffect::Visible->value) {
+        if ($target !== null && $target->readOnly && !in_array($rule['effect'] ?? '', [DependencyEffect::Visible->value, DependencyEffect::Hidden->value], true)) {
             throw new \LogicException(sprintf('El campo "%s" es de solo lectura (fijo o calculado por la fórmula): solo se puede mostrar u ocultar según otro campo.', $targetName));
         }
 
@@ -2509,7 +2513,13 @@ final class SchemaSynchronizer
         }
         $values = array_values(array_unique($values));
 
-        $this->assertConditionFitsField($controller, $operator, $values);
+        if ($controller === null) {
+            if ($operator !== DependencyOperator::Equals || count($values) !== 1 || !in_array($values[0], [FieldDependency::STATE_NEW, FieldDependency::STATE_SAVED], true)) {
+                throw new \LogicException('La condición sobre el estado del registro debe ser "es" recién creado o "es" ya guardado.');
+            }
+        } else {
+            $this->assertConditionFitsField($controller, $operator, $values);
+        }
 
         return [
             'targetField' => $targetName,

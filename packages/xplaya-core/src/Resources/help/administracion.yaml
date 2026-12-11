@@ -110,7 +110,7 @@
       context: Admin.schema_field_enum_values
 
 - key: admin-esquema-diseno
-  version: 1
+  version: 3
   title: Diseñar pantallas, fórmulas y dependencias de una entidad
   summary: Los layouts de detalle, lista y lista compacta, la búsqueda, las fórmulas y las dependencias entre campos.
   roles: [role-admin]
@@ -153,10 +153,13 @@
         Las líneas se evalúan de arriba hacia abajo, así que un campo calculado se puede usar en una línea posterior. `related('relación')` lee con acceso elevado: el resultado no depende de quién crea o edita el registro.
       context: Admin.schema_entity_formula
     - text: >-
-        Una dependencia hace que un campo se muestre, sea obligatorio o quede de solo lectura solo cuando otro campo tiene cierto valor. Se compara contra los valores posibles del campo de referencia: los de una lista, Sí o No, o, para cualquier otro tipo, solo si tiene o no valor.
+        Una dependencia hace que un campo se muestre, se oculte, sea obligatorio o quede de solo lectura solo cuando otro campo tiene cierto valor. Se compara contra los valores posibles del campo de referencia: los de una lista, Sí o No, o, para cualquier otro tipo, solo si tiene o no valor.
       context: Admin.schema_entity_dependencies
     - text: >-
         Un campo de solo lectura se ve pero no se modifica (las reglas automáticas y las fórmulas sí lo escriben). Un campo oculto no se guarda y nunca es obligatorio. También puedes dejar de solo lectura **registros relacionados**: mientras se cumpla la condición no se podrán agregar, seleccionar, quitar ni modificar desde este registro, aunque el panel se sigue viendo.
+      context: Admin.schema_entity_dependencies
+    - text: >-
+        **Solo al crear o solo después de guardar.** En «Solo si el campo» elige la primera opción, **Estado del registro**, con **Recién creado** o **Ya guardado**. Ejemplos: efecto Solo lectura + Recién creado deja un campo bloqueado al crear y editable después; efecto Mostrar + Ya guardado oculta un campo en el alta y lo muestra una vez guardado.
       context: Admin.schema_entity_dependencies
 
 - key: admin-permisos

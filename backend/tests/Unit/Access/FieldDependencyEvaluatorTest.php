@@ -33,6 +33,20 @@ final class FieldDependencyEvaluatorTest extends TestCase
         self::assertFalse($this->state($rules, ['status' => 'rejected'])->isHidden('reason'));
     }
 
+    public function test_hidden_rule_hides_the_field_while_the_condition_holds_and_wins_over_visible(): void
+    {
+        $hide = $this->rule('reason', DependencyEffect::Hidden, 'status', DependencyOperator::Equals, ['closed']);
+
+        self::assertTrue($this->state([$hide], ['status' => 'closed'])->isHidden('reason'));
+        self::assertFalse($this->state([$hide], ['status' => 'open'])->isHidden('reason'));
+        self::assertFalse($this->state([$hide], [])->isHidden('reason'));
+
+        $show = $this->rule('reason', DependencyEffect::Visible, 'kind', DependencyOperator::Equals, ['a']);
+        self::assertFalse($this->state([$show, $hide], ['kind' => 'a', 'status' => 'open'])->isHidden('reason'));
+        self::assertTrue($this->state([$show, $hide], ['kind' => 'a', 'status' => 'closed'])->isHidden('reason'));
+        self::assertTrue($this->state([$show, $hide], ['kind' => 'b', 'status' => 'open'])->isHidden('reason'));
+    }
+
     public function test_in_and_not_in(): void
     {
         $in = [$this->rule('a', DependencyEffect::Visible, 'kind', DependencyOperator::In, ['x', 'y'])];

@@ -74,7 +74,7 @@
                     <i class="ti ti-lock"></i>
                     {{ label('Ui.estaRelacionEstaBloqueada', 'Esta relación está bloqueada') }}
                     {%- if section.lockedBy is not null %} {{ label('Ui.mientras', 'mientras') }}
-                        {{ label(type ~ '.' ~ section.lockedBy.field) }}
+                        {{ section.lockedBy.field == '@record' ? label('Ui.estadoDelRegistro', 'Estado del registro') : label(type ~ '.' ~ section.lockedBy.field) }}
                         {% set operatorTexts = { equals: 'es', in: 'es alguno de', notIn: 'no es ninguno de', empty: 'está vacío', notEmpty: 'tiene valor' } -%}
                         {{ operatorTexts[section.lockedBy.operator] }}
                         {%- if section.lockedBy.values is not empty %} {{ section.lockedBy.values|join(', ') }}{% endif %}
