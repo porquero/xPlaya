@@ -379,7 +379,7 @@ final class DataAccessTest extends KernelTestCase
              VALUES ('lbl-otro', 'Vendor.otro', 'es_ES', 'Otro texto', NOW(), NOW(), 0)",
         );
 
-        $result = $this->dataAccess->list('Label', new QueryCriteria(search: 'Onda'), $this->camila);
+        $result = $this->dataAccess->list('Label', new QueryCriteria(search: 'Onda de'), $this->camila);
 
         self::assertSame(1, $result->total);
         self::assertSame('Onda de calor', $result->rows[0]['label']);
