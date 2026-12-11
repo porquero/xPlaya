@@ -38,6 +38,9 @@ interface AutomationRuleGatewayInterface
         array $actions,
         string $origin,
         int $sortOrder,
+        ?string $schedule = null,
+        string $repeatPolicy = 'once',
+        ?string $nextRunAt = null,
     ): void;
 
     /**
@@ -57,6 +60,9 @@ interface AutomationRuleGatewayInterface
         array $conditions,
         array $actions,
         int $sortOrder,
+        ?string $schedule = null,
+        string $repeatPolicy = 'once',
+        ?string $nextRunAt = null,
     ): void;
 
     public function setActive(string $id, bool $isActive): void;
@@ -84,4 +90,18 @@ interface AutomationRuleGatewayInterface
      * @return array<int, Rule>
      */
     public function findActive(string $entityName, array $events): array;
+
+    /**
+     * The active scheduled rules whose next run is due at $now (a
+     * 'Y-m-d H:i:s' moment), oldest first.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findDueScheduled(string $now): array;
+
+    /**
+     * Moves a scheduled rule on to its next run, but only if nobody else did
+     * it first: true when this caller won the claim.
+     */
+    public function claimScheduledRun(string $id, ?string $expectedNextRunAt, string $lastRunAt, ?string $nextRunAt): bool;
 }

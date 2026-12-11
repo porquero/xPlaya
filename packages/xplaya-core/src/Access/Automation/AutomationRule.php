@@ -8,7 +8,14 @@ namespace Xplaya\Core\Access\Automation;
 final class AutomationRule
 {
     /** The events a rule can be bound to. */
-    public const EVENTS = ['afterCreate', 'afterUpdate', 'afterCreateOrUpdate', 'afterDelete'];
+    public const EVENTS = ['afterCreate', 'afterUpdate', 'afterCreateOrUpdate', 'afterDelete', 'scheduled'];
+
+    /**
+     * When a scheduled rule may act again on the same record: never again
+     * (once), at most once a day (daily), or every time the timetable fires
+     * (each_run).
+     */
+    public const REPEAT_POLICIES = ['once', 'daily', 'each_run'];
 
     /**
      * @param array<int, RuleCondition> $conditions

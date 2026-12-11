@@ -130,6 +130,25 @@ final class PdoSystemSettingGateway implements SystemSettingGatewayInterface
         return is_string($value) && $value !== '' ? $value : null;
     }
 
+    public function findSchedulerLastTick(): ?string
+    {
+        $stmt = $this->pdo->prepare("SELECT scheduler_last_tick FROM {$this->naming->physical('system_setting')} WHERE id = :id");
+        $stmt->execute(['id' => self::SINGLETON_ID]);
+        $value = $stmt->fetchColumn();
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    public function saveSchedulerLastTick(string $utcMoment): void
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO {$this->naming->physical('system_setting')} (id, scheduler_last_tick, created_at, modified_at)
+             VALUES (:id, :tick, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE scheduler_last_tick = VALUES(scheduler_last_tick)"
+        );
+        $stmt->execute(['id' => self::SINGLETON_ID, 'tick' => $utcMoment]);
+    }
+
     public function findStorageSettings(): array
     {
         $stmt = $this->pdo->prepare(

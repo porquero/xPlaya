@@ -782,6 +782,7 @@ CREATE TABLE xplaya_system_setting (
     storage_prefix VARCHAR(100) NULL,
     file_max_mb SMALLINT UNSIGNED NULL,
     file_extensions VARCHAR(255) NULL,
+    scheduler_last_tick DATETIME NULL,
     logo_light_key VARCHAR(200) NULL,
     logo_dark_key VARCHAR(200) NULL,
     favicon_key VARCHAR(200) NULL,
@@ -1284,11 +1285,16 @@ CREATE TABLE xplaya_automation_rule (
     actions        JSON         NOT NULL,
     origin         VARCHAR(20)  NOT NULL DEFAULT 'manual',
     sort_order     INT          NOT NULL DEFAULT 0,
+    schedule       VARCHAR(100) NULL,
+    repeat_policy  VARCHAR(10)  NOT NULL DEFAULT 'once',
+    next_run_at    DATETIME     NULL,
+    last_run_at    DATETIME     NULL,
     created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted        TINYINT(1)   NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
-    KEY idx_automation_rule_lookup (entity_name, event, is_active, deleted)
+    KEY idx_automation_rule_lookup (entity_name, event, is_active, deleted),
+    KEY idx_automation_rule_due (event, is_active, deleted, next_run_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------

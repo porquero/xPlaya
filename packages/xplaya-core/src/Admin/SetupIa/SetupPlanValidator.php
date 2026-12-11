@@ -110,6 +110,7 @@ final class SetupPlanValidator
         private readonly AutomationRuleParser $ruleParser = new AutomationRuleParser(),
         private readonly ?PrintTemplateRendererInterface $printRenderer = null,
         private readonly ?ReportAdministrator $reportAdmin = null,
+        private readonly ?\Xplaya\Core\Access\Contract\ScheduleCalculatorInterface $schedules = null,
     ) {
     }
 
@@ -1030,6 +1031,26 @@ final class SetupPlanValidator
             $this->fail($op, 'V17', '"name" no puede estar vacío.');
 
             return;
+        }
+
+        if ($event === 'scheduled') {
+            $schedule = $op->args['schedule'] ?? null;
+            if (!is_string($schedule) || trim($schedule) === '' || ($this->schedules !== null && !$this->schedules->isValid($schedule))) {
+                $this->fail($op, 'V17', 'Una regla programada necesita "schedule": cinco campos de cron, por ejemplo "0 8 * * 1-5".');
+
+                return;
+            }
+            $policy = $op->args['repeatPolicy'] ?? 'once';
+            if (!is_string($policy) || !in_array($policy, \Xplaya\Core\Access\Automation\AutomationRule::REPEAT_POLICIES, true)) {
+                $this->fail($op, 'V17', '"repeatPolicy" debe ser once, daily o each_run.');
+
+                return;
+            }
+            if ($mode !== 'eventual') {
+                $this->fail($op, 'V17', 'Una regla programada corre sola, sin un guardado que la espere: "executionMode" debe ser "eventual".');
+
+                return;
+            }
         }
 
         // Shape first, then the schema as the plan would have left it.

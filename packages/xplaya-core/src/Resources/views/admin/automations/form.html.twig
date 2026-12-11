@@ -59,14 +59,50 @@
                                 afterCreate: 'Después de crear',
                                 afterUpdate: 'Después de modificar',
                                 afterCreateOrUpdate: 'Después de crear o modificar',
-                                afterDelete: 'Después de borrar'
+                                afterDelete: 'Después de borrar',
+                                scheduled: 'Programada (a ciertas horas)'
                             } %}
                             {% for event in events %}
                                 <option value="{{ event }}" {% if event == form.event %}selected{% endif %}>{{ eventLabels[event] }} ({{ event }})</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12" id="rule-schedule-box" hidden>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label for="rule-preset" class="form-label">{{ label('Ui.programacion', 'Programación') }}</label>
+                                <select id="rule-preset" class="form-select">
+                                    <option value="*/15 * * * *">{{ label('Ui.cadaQuinceMinutos', 'Cada 15 minutos') }}</option>
+                                    <option value="0 * * * *">{{ label('Ui.cadaHora', 'Cada hora') }}</option>
+                                    <option value="0 8 * * *">{{ label('Ui.todosLosDiasA', 'Todos los días a las 08:00') }}</option>
+                                    <option value="0 8 * * 1-5">{{ label('Ui.deLunesAViernesA', 'De lunes a viernes a las 08:00') }}</option>
+                                    <option value="0 8 * * 1">{{ label('Ui.cadaLunesA', 'Cada lunes a las 08:00') }}</option>
+                                    <option value="0 8 1 * *">{{ label('Ui.elPrimeroDeCadaMes', 'El primero de cada mes a las 08:00') }}</option>
+                                    <option value="">{{ label('Ui.personalizada', 'Personalizada') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="rule-schedule" class="form-label">{{ label('Ui.expresionCron', 'Expresión (minuto hora día mes día-de-semana)') }}</label>
+                                <input type="text" id="rule-schedule" name="schedule" class="form-control font-monospace" value="{{ form.schedule }}" autocomplete="off" spellcheck="false">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="rule-repeat" class="form-label">{{ label('Ui.cuantasVecesPorRegistro', 'Cuántas veces actúa sobre cada registro') }}</label>
+                                <select id="rule-repeat" name="repeatPolicy" class="form-select">
+                                    <option value="once" {% if form.repeatPolicy == 'once' %}selected{% endif %}>{{ label('Ui.unaSolaVez', 'Una sola vez') }}</option>
+                                    <option value="daily" {% if form.repeatPolicy == 'daily' %}selected{% endif %}>{{ label('Ui.comoMaximoUnaVezAlDia', 'Como máximo una vez al día') }}</option>
+                                    <option value="each_run" {% if form.repeatPolicy == 'each_run' %}selected{% endif %}>{{ label('Ui.cadaVezQueLlegaLaHora', 'Cada vez que llega la hora') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-12 small text-secondary">
+                                {{ label('Ui.programadaAyuda', 'Corre sola, sin que nadie guarde nada, sobre todos los registros de la entidad que cumplan las condiciones. Para condiciones de tiempo usa una fórmula, por ejemplo now() > fechaLimite.') }}
+                                {% if existing and existing.event == 'scheduled' %}
+                                    <br>{{ label('Ui.proximaEjecucion', 'Próxima ejecución') }}: <strong>{{ existing.nextRunAt ? existing.nextRunAt ~ ' UTC' : '—' }}</strong>
+                                    · {{ label('Ui.ultimaEjecucion', 'Última ejecución') }}: <strong>{{ existing.lastRunAt ? existing.lastRunAt ~ ' UTC' : '—' }}</strong>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6" id="rule-mode-box">
                         <label for="rule-mode" class="form-label required">{{ label('Ui.modoDeEjecucion', 'Modo de ejecución') }}</label>
                         <select id="rule-mode" name="executionMode" class="form-select" required>
                             <option value="atomic" {% if form.executionMode == 'atomic' %}selected{% endif %}>{{ label('Ui.atomicaDentroDelGuardadoSiFalla', 'Atómica: dentro del guardado; si falla, se deshace todo') }}</option>
@@ -477,5 +513,32 @@
                 });
             });
         })();
+    </script>
+
+    <script>
+    (function () {
+        var event = document.getElementById('rule-event');
+        var box = document.getElementById('rule-schedule-box');
+        var modeBox = document.getElementById('rule-mode-box');
+        var mode = document.getElementById('rule-mode');
+        var preset = document.getElementById('rule-preset');
+        var cron = document.getElementById('rule-schedule');
+        if (!event || !box || !preset || !cron) { return; }
+        function syncEvent() {
+            var scheduled = event.value === 'scheduled';
+            box.hidden = !scheduled;
+            modeBox.hidden = scheduled;
+            if (scheduled) { mode.value = 'eventual'; }
+        }
+        function syncPreset() {
+            var found = false;
+            Array.prototype.forEach.call(preset.options, function (o) { if (o.value === cron.value.trim() && o.value !== '') { preset.value = o.value; found = true; } });
+            if (!found) { preset.value = ''; }
+        }
+        preset.addEventListener('change', function () { if (preset.value !== '') { cron.value = preset.value; } else { cron.focus(); } });
+        cron.addEventListener('input', syncPreset);
+        event.addEventListener('change', syncEvent);
+        syncEvent(); syncPreset();
+    })();
     </script>
 {% endblock %}

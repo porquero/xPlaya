@@ -702,6 +702,7 @@ services:
     Xplaya\Core\Http\Controller\AutomationListPageController: ~
     Xplaya\Core\Http\Controller\AutomationFormPageController: ~
     Xplaya\Core\Http\Controller\AutomationToggleController: ~
+    Xplaya\Core\Http\Controller\AutomationRunNowController: ~
     Xplaya\Core\Http\Controller\AutomationDeleteController: ~
     Xplaya\Core\Http\Controller\AutomationRunsPageController: ~
     Xplaya\Core\Http\Controller\AutomationRetryController: ~
@@ -735,6 +736,13 @@ services:
     Xplaya\Core\Admin\MenuAdministrator: ~
     Xplaya\Core\Access\Automation\AutomationRuleValidator: ~
     Xplaya\Core\Admin\AutomationAdministrator: ~
+    Xplaya\Core\Infrastructure\Schedule\CronScheduleCalculator: ~
+    Xplaya\Core\Access\Contract\ScheduleCalculatorInterface:
+        alias: Xplaya\Core\Infrastructure\Schedule\CronScheduleCalculator
+    Xplaya\Core\Access\Contract\TimeZoneProviderInterface:
+        alias: Xplaya\Core\Admin\SystemSettingsAdministrator
+    Xplaya\Core\Access\Automation\ScheduledRuleRunner: ~
+    Xplaya\Core\Command\RunScheduledRulesCommand: ~
     Xplaya\Core\Admin\SystemSettingsAdministrator: ~
     Xplaya\Core\Admin\BrandingAdministrator:
         arguments:

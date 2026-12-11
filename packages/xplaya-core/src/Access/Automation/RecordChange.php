@@ -39,6 +39,9 @@ final class RecordChange
         if ($kind === ChangeKind::Updated && ($before === null || $after === null)) {
             throw new \InvalidArgumentException('An update needs the record both before and after ($before and $after).');
         }
+        if ($kind === ChangeKind::Scheduled && ($before === null || $after === null)) {
+            throw new \InvalidArgumentException('A scheduled look at a record needs the record as it is now, as $before and $after.');
+        }
         if ($kind === ChangeKind::Deleted && $before === null) {
             throw new \InvalidArgumentException('A deletion needs the record as it was ($before).');
         }

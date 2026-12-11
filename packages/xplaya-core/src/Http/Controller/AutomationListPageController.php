@@ -10,6 +10,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Admin\AutomationAdministrator;
+use Xplaya\Core\Admin\SystemSettingsAdministrator;
 
 /**
  * GET /admin/automations - the automation rules, grouped by entity, with the
@@ -23,6 +24,7 @@ final class AutomationListPageController
     public function __construct(
         private readonly AutomationAdministrator $automations,
         private readonly Environment $twig,
+        private readonly SystemSettingsAdministrator $settings,
     ) {
     }
 
@@ -30,8 +32,12 @@ final class AutomationListPageController
     #[IsGranted('xplaya.automationManage')]
     public function __invoke(): Response
     {
+        $rules = $this->automations->all();
+        $hasScheduled = array_filter($rules, static fn (array $r): bool => $r['event'] === 'scheduled' && $r['isActive']) !== [];
+
         return new Response($this->twig->render('@XplayaCore/admin/automations/list.html.twig', [
-            'rules' => $this->automations->all(),
+            'rules' => $rules,
+            'schedulerStalled' => $hasScheduled && !$this->settings->schedulerRanWithin(300),
         ]));
     }
 }

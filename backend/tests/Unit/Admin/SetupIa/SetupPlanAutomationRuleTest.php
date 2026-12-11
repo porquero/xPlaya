@@ -102,7 +102,26 @@ final class SetupPlanAutomationRuleTest extends TestCase
     {
         self::assertTrue(OperationCatalog::has('addAutomationRule'));
         self::assertSame(['entity', 'name', 'event', 'conditions', 'actions'], array_keys(OperationCatalog::required('addAutomationRule')));
-        self::assertSame(['executionMode'], array_keys(OperationCatalog::optional('addAutomationRule')));
+        self::assertSame(['executionMode', 'schedule', 'repeatPolicy'], array_keys(OperationCatalog::optional('addAutomationRule')));
+    }
+
+    public function test_a_scheduled_rule_needs_a_schedule_and_eventual_mode(): void
+    {
+        $base = ['event' => 'scheduled', 'conditions' => [], 'executionMode' => 'eventual', 'schedule' => '0 8 * * *'];
+
+        self::assertSame([], self::messages($this->validate([...self::salesModel(), self::rule($base)])));
+
+        $noSchedule = self::messages($this->validate([...self::salesModel(), self::rule(['schedule' => null] + $base)]));
+        self::assertCount(1, $noSchedule);
+        self::assertStringContainsString('schedule', $noSchedule[0]);
+
+        $atomic = self::messages($this->validate([...self::salesModel(), self::rule(['executionMode' => 'atomic'] + $base)]));
+        self::assertCount(1, $atomic);
+        self::assertStringContainsString('eventual', $atomic[0]);
+
+        $changed = self::messages($this->validate([...self::salesModel(), self::rule(['conditions' => [['field' => 'estado', 'operator' => 'changed']]] + $base)]));
+        self::assertCount(1, $changed);
+        self::assertStringContainsString('no tiene guardado', $changed[0]);
     }
 
     public function test_a_plan_can_create_entities_and_the_rule_that_uses_them(): void

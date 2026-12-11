@@ -40,6 +40,8 @@ final class AutomationAdministrator
         private readonly AutomationRuleParser $parser,
         private readonly AutomationRuleValidator $validator,
         private readonly IdGeneratorInterface $ids,
+        private readonly ?\Xplaya\Core\Access\Contract\ScheduleCalculatorInterface $schedules = null,
+        private readonly ?\Xplaya\Core\Access\Contract\TimeZoneProviderInterface $zone = null,
     ) {
     }
 
@@ -58,16 +60,19 @@ final class AutomationAdministrator
         array $actions,
         string $origin = 'manual',
         bool $isActive = true,
+        ?string $schedule = null,
+        string $repeatPolicy = 'once',
     ): string {
         $name = trim($name);
         $this->assertValid($name, $entityName, $event, $executionMode, $conditions, $actions);
+        [$schedule, $repeatPolicy, $nextRunAt] = $this->scheduling($event, $schedule, $repeatPolicy);
 
         if (!in_array($origin, self::ORIGINS, true)) {
             throw new InvalidAutomationRuleException([sprintf('origin: "%s" no es un origen válido (%s).', $origin, implode(', ', self::ORIGINS))]);
         }
 
         $id = $this->ids->generate();
-        $this->rules->insert($id, $name, $entityName, $event, $executionMode, $isActive, $conditions, $actions, $origin, $this->nextSortOrder($entityName));
+        $this->rules->insert($id, $name, $entityName, $event, $executionMode, $isActive, $conditions, $actions, $origin, $this->nextSortOrder($entityName), $schedule, $repeatPolicy, $nextRunAt);
 
         return $id;
     }
@@ -82,13 +87,18 @@ final class AutomationAdministrator
      * @throws InvalidAutomationRuleException
      * @throws \LogicException When the rule does not exist.
      */
-    public function update(string $id, string $name, string $event, string $executionMode, array $conditions, array $actions): void
+    public function update(string $id, string $name, string $event, string $executionMode, array $conditions, array $actions, ?string $schedule = null, string $repeatPolicy = 'once'): void
     {
         $current = $this->find($id);
         $name = trim($name);
         $this->assertValid($name, $current['entityName'], $event, $executionMode, $conditions, $actions);
+        [$schedule, $repeatPolicy, $nextRunAt] = $this->scheduling($event, $schedule, $repeatPolicy);
+        // Keep the planned moment while the timetable is the same.
+        if ($event === 'scheduled' && $schedule === ($current['schedule'] ?? null) && ($current['nextRunAt'] ?? null) !== null) {
+            $nextRunAt = $current['nextRunAt'];
+        }
 
-        $this->rules->update($id, $name, $event, $executionMode, $current['isActive'], $conditions, $actions, $current['sortOrder']);
+        $this->rules->update($id, $name, $event, $executionMode, $current['isActive'], $conditions, $actions, $current['sortOrder'], $schedule, $repeatPolicy, $nextRunAt);
     }
 
     /**
@@ -104,6 +114,12 @@ final class AutomationAdministrator
         }
 
         $this->rules->setActive($id, $isActive);
+
+        // A rule switched on starts from its next moment, not from the ones it missed.
+        if ($isActive && $rule['event'] === 'scheduled') {
+            [, , $nextRunAt] = $this->scheduling('scheduled', $rule['schedule'] ?? null, $rule['repeatPolicy'] ?? 'once');
+            $this->rules->update($id, $rule['name'], $rule['event'], $rule['executionMode'], true, $rule['conditions'], $rule['actions'], $rule['sortOrder'], $rule['schedule'], $rule['repeatPolicy'] ?? 'once', $nextRunAt);
+        }
     }
 
     /**
@@ -177,6 +193,37 @@ final class AutomationAdministrator
         if ($issues !== []) {
             throw new InvalidAutomationRuleException($issues);
         }
+    }
+
+    /**
+     * The timetable of a scheduled rule, checked, and the first moment it
+     * fires (in UTC, as stored). Any other rule carries none.
+     *
+     * @return array{0: ?string, 1: string, 2: ?string}
+     * @throws InvalidAutomationRuleException
+     */
+    private function scheduling(string $event, ?string $schedule, string $repeatPolicy): array
+    {
+        if ($event !== 'scheduled') {
+            return [null, 'once', null];
+        }
+
+        $schedule = $schedule === null ? '' : trim($schedule);
+        $issues = [];
+        if ($this->schedules === null || $schedule === '' || !$this->schedules->isValid($schedule)) {
+            $issues[] = 'schedule: escribe una programación válida (cinco campos de cron, por ejemplo "0 8 * * 1-5").';
+        }
+        if (!in_array($repeatPolicy, AutomationRule::REPEAT_POLICIES, true)) {
+            $issues[] = sprintf('repeatPolicy: "%s" no es válida (%s).', $repeatPolicy, implode(', ', AutomationRule::REPEAT_POLICIES));
+        }
+        if ($issues !== []) {
+            throw new InvalidAutomationRuleException($issues);
+        }
+
+        $zone = $this->zone?->timeZone() ?? 'UTC';
+        $next = $this->schedules->nextRunAfter($schedule, new \DateTimeImmutable('now', new \DateTimeZone('UTC')), $zone);
+
+        return [$schedule, $repeatPolicy, $next->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')];
     }
 
     private function nextSortOrder(string $entityName): int

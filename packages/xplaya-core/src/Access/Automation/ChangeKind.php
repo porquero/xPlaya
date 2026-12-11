@@ -18,6 +18,9 @@ enum ChangeKind: string
     case Updated = 'updated';
     case Deleted = 'deleted';
 
+    /** Not a save: the scheduler looking at a record on its timetable. */
+    case Scheduled = 'scheduled';
+
     /**
      * The rule events that must be consulted when this kind of change happens.
      *
@@ -29,6 +32,7 @@ enum ChangeKind: string
             self::Created => ['afterCreate', 'afterCreateOrUpdate'],
             self::Updated => ['afterUpdate', 'afterCreateOrUpdate'],
             self::Deleted => ['afterDelete'],
+            self::Scheduled => ['scheduled'],
         };
     }
 }

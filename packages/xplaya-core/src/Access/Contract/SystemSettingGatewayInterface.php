@@ -51,6 +51,11 @@ interface SystemSettingGatewayInterface
     /** Identificador de zona horaria (por ejemplo "America/Santiago"), o null si nunca se configuró. */
     public function findTimeZone(): ?string;
 
+    /** When the scheduler last ran, in UTC ('Y-m-d H:i:s'), or null if it never has. */
+    public function findSchedulerLastTick(): ?string;
+
+    public function saveSchedulerLastTick(string $utcMoment): void;
+
     /** Upsert de la fila única (id=1) - null vuelve a la zona del servidor. */
     public function saveTimeZone(?string $timeZone): void;
 

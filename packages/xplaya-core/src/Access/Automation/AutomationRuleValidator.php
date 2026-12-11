@@ -52,6 +52,17 @@ final class AutomationRuleValidator
         $meta = $this->entities->get($entityName);
         $issues = [];
 
+        if ($event === 'scheduled') {
+            if ($mode !== AutomationMode::Eventual) {
+                $issues[] = 'executionMode: una regla programada corre sola, sin un guardado que la espere: debe ser eventual.';
+            }
+            foreach ($conditions as $i => $condition) {
+                if (in_array($condition->operator, [ConditionOperator::Changed, ConditionOperator::NotChanged, ConditionOperator::Was, ConditionOperator::WasNot], true)) {
+                    $issues[] = sprintf('conditions[%d]: "%s" compara con un guardado anterior y una regla programada no tiene guardado; usa una condición sobre el valor actual o una fórmula con now().', $i, $condition->operator->value);
+                }
+            }
+        }
+
         foreach ($conditions as $i => $condition) {
             $this->checkCondition($condition, $meta, "conditions[{$i}]", $issues);
         }

@@ -7,6 +7,7 @@ namespace Xplaya\Core\Admin;
 use Xplaya\Core\Access\Contract\AiConfigurationInterface;
 use Xplaya\Core\Access\Contract\SecretCipherInterface;
 use Xplaya\Core\Access\Contract\StorageConfigurationInterface;
+use Xplaya\Core\Access\Contract\TimeZoneProviderInterface;
 use Xplaya\Core\Access\Contract\SystemSettingGatewayInterface;
 use Xplaya\Core\Access\Meta\DateDisplayFormat;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
@@ -41,7 +42,7 @@ use Xplaya\Core\Access\Meta\TimeDisplayFormat;
  * borrado externo directo a la base queda, a proposito, como caso
  * limite no manejado, igual que en el resto del motor.
  */
-final class SystemSettingsAdministrator implements AiConfigurationInterface, StorageConfigurationInterface
+final class SystemSettingsAdministrator implements AiConfigurationInterface, StorageConfigurationInterface, TimeZoneProviderInterface
 {
     public const DEFAULT_MAX_FILE_MB = 10;
     public const MAX_FILE_MB_LIMIT = 100;
@@ -280,6 +281,24 @@ final class SystemSettingsAdministrator implements AiConfigurationInterface, Sto
             ?? throw new \InvalidArgumentException(sprintf('Formato de hora desconocido: "%s".', $format));
 
         $this->settings->saveTimeFormat($enum->value);
+    }
+
+    public function recordSchedulerTick(\DateTimeImmutable $now): void
+    {
+        $this->settings->saveSchedulerLastTick($now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'));
+    }
+
+    /** Whether the cron has run in the last $seconds (UTC clock). */
+    public function schedulerRanWithin(int $seconds): bool
+    {
+        $tick = $this->settings->findSchedulerLastTick();
+
+        return $tick !== null && (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->getTimestamp() - (new \DateTimeImmutable($tick, new \DateTimeZone('UTC')))->getTimestamp() <= $seconds;
+    }
+
+    public function timeZone(): string
+    {
+        return $this->getTimeZone() ?? date_default_timezone_get();
     }
 
     /** Null si nunca se configuró: el sistema usa entonces la zona del servidor. */

@@ -21,6 +21,12 @@
 
 {% block content %}
 
+    {% if schedulerStalled %}
+        <div class="alert alert-warning" role="alert">
+            {{ label('Ui.cronDetenido', 'El planificador no ha corrido en los últimos 5 minutos, así que las reglas programadas no se están ejecutando. Revisa que el cron del servidor llame a «php bin/console xplaya:automation:run-scheduled» cada minuto.') }}
+        </div>
+    {% endif %}
+
     <div class="card">
         <div class="table-responsive">
             <table class="table table-vcenter card-table" id="automations-table">
@@ -40,7 +46,7 @@
                         <tr>
                             <td><a href="{{ path('xplaya_admin_automation_edit', { id: rule.id }) }}"><strong>{{ rule.name }}</strong></a></td>
                             <td>{{ rule.entityName }}</td>
-                            <td><code>{{ rule.event }}</code></td>
+                            <td><code>{{ rule.event }}</code>{% if rule.event == 'scheduled' %}<div class="small text-secondary"><code>{{ rule.schedule }}</code>{% if rule.isActive and rule.nextRunAt %} · {{ label('Ui.proxima', 'Próxima') }}: {{ rule.nextRunAt }} UTC{% endif %}</div>{% endif %}</td>
                             <td>{{ rule.executionMode == 'atomic' ? 'Atómica' : 'Eventual' }}</td>
                             <td>{{ rule.origin == 'setupIa' ? 'Setup IA' : 'Manual' }}</td>
                             <td>
@@ -51,6 +57,13 @@
                                 {% endif %}
                             </td>
                             <td class="text-end">
+                                {% if rule.event == 'scheduled' %}
+                                    <form method="post" action="{{ path('xplaya_admin_automation_run_now', { id: rule.id }) }}" class="d-inline"
+                                          onsubmit="return confirm('{{ label('Ui.ejecutarAhoraConfirmar', 'Se ejecutará ahora sobre todos los registros que cumplan las condiciones. ¿Continuar?')|e('js') }}');">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_automation_run_now') }}">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm">{{ label('Ui.ejecutarAhora', 'Ejecutar ahora') }}</button>
+                                    </form>
+                                {% endif %}
                                 <form method="post" action="{{ path('xplaya_admin_automation_toggle', { id: rule.id }) }}" class="d-inline">
                                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_automation_toggle') }}">
                                     <button type="submit" class="btn btn-outline-secondary btn-sm">{{ rule.isActive ? 'Desactivar' : 'Activar' }}</button>

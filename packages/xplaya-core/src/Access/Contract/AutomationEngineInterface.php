@@ -56,4 +56,10 @@ interface AutomationEngineInterface
      *         retrying it.
      */
     public function retry(string $runId): RuleResult;
+
+    /**
+     * Runs one scheduled rule against one record, as the system actor and in
+     * its own transaction. The change must be of kind Scheduled.
+     */
+    public function runScheduled(string $ruleId, RecordChange $change): RuleResult;
 }

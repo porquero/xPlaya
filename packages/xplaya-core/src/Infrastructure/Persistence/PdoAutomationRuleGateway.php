@@ -18,7 +18,7 @@ final class PdoAutomationRuleGateway implements AutomationRuleGatewayInterface
 {
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
-    private const COLUMNS = 'id, name, entity_name, event, execution_mode, is_active, conditions, actions, origin, sort_order, created_at, modified_at';
+    private const COLUMNS = 'id, name, entity_name, event, execution_mode, is_active, conditions, actions, origin, sort_order, schedule, repeat_policy, next_run_at, last_run_at, created_at, modified_at';
 
     private const ORDER = 'sort_order ASC, created_at ASC, id ASC';
 
@@ -39,11 +39,14 @@ final class PdoAutomationRuleGateway implements AutomationRuleGatewayInterface
         array $actions,
         string $origin,
         int $sortOrder,
+        ?string $schedule = null,
+        string $repeatPolicy = 'once',
+        ?string $nextRunAt = null,
     ): void {
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->table()}
-                (id, name, entity_name, event, execution_mode, is_active, conditions, actions, origin, sort_order, created_at, modified_at, deleted)
-             VALUES (:id, :name, :entityName, :event, :executionMode, :isActive, :conditions, :actions, :origin, :sortOrder, NOW(), NOW(), 0)"
+                (id, name, entity_name, event, execution_mode, is_active, conditions, actions, origin, sort_order, schedule, repeat_policy, next_run_at, created_at, modified_at, deleted)
+             VALUES (:id, :name, :entityName, :event, :executionMode, :isActive, :conditions, :actions, :origin, :sortOrder, :schedule, :repeatPolicy, :nextRunAt, NOW(), NOW(), 0)"
         );
         $stmt->execute([
             'id' => $id,
@@ -56,6 +59,9 @@ final class PdoAutomationRuleGateway implements AutomationRuleGatewayInterface
             'actions' => json_encode($actions, self::JSON_FLAGS),
             'origin' => $origin,
             'sortOrder' => $sortOrder,
+            'schedule' => $schedule,
+            'repeatPolicy' => $repeatPolicy,
+            'nextRunAt' => $nextRunAt,
         ]);
     }
 
@@ -68,11 +74,15 @@ final class PdoAutomationRuleGateway implements AutomationRuleGatewayInterface
         array $conditions,
         array $actions,
         int $sortOrder,
+        ?string $schedule = null,
+        string $repeatPolicy = 'once',
+        ?string $nextRunAt = null,
     ): void {
         $stmt = $this->pdo->prepare(
             "UPDATE {$this->table()}
              SET name = :name, event = :event, execution_mode = :executionMode, is_active = :isActive,
-                 conditions = :conditions, actions = :actions, sort_order = :sortOrder, modified_at = NOW()
+                 conditions = :conditions, actions = :actions, sort_order = :sortOrder,
+                 schedule = :schedule, repeat_policy = :repeatPolicy, next_run_at = :nextRunAt, modified_at = NOW()
              WHERE id = :id AND deleted = 0"
         );
         $stmt->execute([
@@ -84,6 +94,9 @@ final class PdoAutomationRuleGateway implements AutomationRuleGatewayInterface
             'conditions' => json_encode($conditions, self::JSON_FLAGS),
             'actions' => json_encode($actions, self::JSON_FLAGS),
             'sortOrder' => $sortOrder,
+            'schedule' => $schedule,
+            'repeatPolicy' => $repeatPolicy,
+            'nextRunAt' => $nextRunAt,
         ]);
     }
 
@@ -140,6 +153,29 @@ final class PdoAutomationRuleGateway implements AutomationRuleGatewayInterface
         return array_map($this->hydrate(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
+    public function findDueScheduled(string $now): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT ' . self::COLUMNS . " FROM {$this->table()}
+             WHERE deleted = 0 AND is_active = 1 AND event = 'scheduled' AND next_run_at IS NOT NULL AND next_run_at <= :now
+             ORDER BY next_run_at ASC, id ASC"
+        );
+        $stmt->execute(['now' => $now]);
+
+        return array_map($this->hydrate(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    public function claimScheduledRun(string $id, ?string $expectedNextRunAt, string $lastRunAt, ?string $nextRunAt): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->table()} SET last_run_at = :last, next_run_at = :next
+             WHERE id = :id AND deleted = 0 AND next_run_at <=> :expected"
+        );
+        $stmt->execute(['id' => $id, 'last' => $lastRunAt, 'next' => $nextRunAt, 'expected' => $expectedNextRunAt]);
+
+        return $stmt->rowCount() === 1;
+    }
+
     private function table(): string
     {
         return $this->naming->physical('automation_rule');
@@ -162,6 +198,10 @@ final class PdoAutomationRuleGateway implements AutomationRuleGatewayInterface
             'actions' => $this->decode((string) $row['actions']),
             'origin' => (string) $row['origin'],
             'sortOrder' => (int) $row['sort_order'],
+            'schedule' => $row['schedule'] === null ? null : (string) $row['schedule'],
+            'repeatPolicy' => (string) $row['repeat_policy'],
+            'nextRunAt' => $row['next_run_at'] === null ? null : (string) $row['next_run_at'],
+            'lastRunAt' => $row['last_run_at'] === null ? null : (string) $row['last_run_at'],
             'createdAt' => (string) $row['created_at'],
             'modifiedAt' => (string) $row['modified_at'],
         ];

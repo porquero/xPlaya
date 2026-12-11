@@ -215,6 +215,8 @@ final class SetupPlanExecutor
                     $a['conditions'],
                     $a['actions'],
                     'setupIa',
+                    schedule: $this->text($a, 'schedule'),
+                    repeatPolicy: $this->text($a, 'repeatPolicy') ?? 'once',
                 );
                 break;
 

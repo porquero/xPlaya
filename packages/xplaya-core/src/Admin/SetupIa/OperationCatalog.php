@@ -85,7 +85,7 @@ final class OperationCatalog
         ],
         'addAutomationRule' => [
             'required' => ['entity' => 'string', 'name' => 'string', 'event' => 'string', 'conditions' => 'list', 'actions' => 'list'],
-            'optional' => ['executionMode' => 'string'],
+            'optional' => ['executionMode' => 'string', 'schedule' => 'string', 'repeatPolicy' => 'string'],
         ],
         'definePrintTemplate' => [
             'required' => ['entity' => 'string', 'name' => 'string', 'body' => 'string'],

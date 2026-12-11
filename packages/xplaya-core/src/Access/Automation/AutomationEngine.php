@@ -185,6 +185,14 @@ final class AutomationEngine implements AutomationEngineInterface
         return RuleResult::done($rule->id, $rule->name, count($rule->actions));
     }
 
+    public function runScheduled(string $ruleId, RecordChange $change): RuleResult
+    {
+        $row = $this->rules->find($ruleId)
+            ?? throw new \InvalidArgumentException('La regla no existe.');
+
+        return $this->runRule($row, $this->entities->get($change->entityName), $change, AutomationMode::Eventual, $this->systemActor->actor());
+    }
+
     public function retry(string $runId): RuleResult
     {
         $run = $this->runs->find($runId)

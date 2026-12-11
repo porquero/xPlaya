@@ -194,7 +194,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 7
+  version: 8
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -224,6 +224,15 @@
     - text: >-
         En la **Vista del flujo** haz clic en un elemento para seleccionarlo y poder eliminarlo.
       context: Admin.automation_new
+    - text: >-
+        Para que una regla corra **sola a ciertas horas** (avisos, recordatorios), elige en **Cuándo corre** la opción **Programada**. Escoge una programación de la lista (cada hora, todos los días a las 08:00…) o escribe la tuya con cinco campos de cron. Revisa todos los registros de la entidad que cumplan las condiciones.
+      context: Admin.automation_new
+    - text: >-
+        En **Cuántas veces actúa sobre cada registro** elige **Una sola vez** (lo habitual en un aviso), **Como máximo una vez al día** o **Cada vez que llega la hora**. Para condiciones de tiempo usa una fórmula, por ejemplo `now() > fechaVencimiento`; `changed` y `was` no se usan aquí porque no hay un guardado.
+      context: Admin.automation_new
+    - text: >-
+        Las reglas programadas necesitan que el servidor llame cada minuto a `php bin/console xplaya:automation:run-scheduled`. En Linux es una línea de cron: `* * * * * cd /ruta/al/proyecto/backend && php bin/console xplaya:automation:run-scheduled`; en cPanel, una tarea cron con esa misma línea. Si deja de correr, la lista de reglas muestra un aviso. **Ejecutar ahora** prueba una regla al instante.
+      context: Admin.automations
     - text: >-
         Una regla que ya existe se edita igual que una nueva. Las condiciones se cumplen todas a la vez; las acciones se ejecutan en orden, y en una regla atómica `reject` va antes de las que escriben.
       context: Admin.automation_edit

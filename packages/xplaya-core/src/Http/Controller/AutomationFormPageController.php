@@ -66,6 +66,8 @@ final class AutomationFormPageController
                 'entityName' => (string) $request->query->get('entity', ''),
                 'event' => 'afterUpdate',
                 'executionMode' => 'atomic',
+                'schedule' => '0 8 * * *',
+                'repeatPolicy' => 'once',
                 'conditions' => '[]',
                 'actions' => $this->pretty(self::EXAMPLE_ACTIONS),
             ] : [
@@ -73,6 +75,8 @@ final class AutomationFormPageController
                 'entityName' => $existing['entityName'],
                 'event' => $existing['event'],
                 'executionMode' => $existing['executionMode'],
+                'schedule' => (string) ($existing['schedule'] ?? '0 8 * * *'),
+                'repeatPolicy' => (string) ($existing['repeatPolicy'] ?? 'once'),
                 'conditions' => $this->pretty($existing['conditions']),
                 'actions' => $this->pretty($existing['actions']),
             ], [], $existing);
@@ -87,9 +91,16 @@ final class AutomationFormPageController
             'entityName' => $existing['entityName'] ?? (string) $request->request->get('entityName', ''),
             'event' => (string) $request->request->get('event', ''),
             'executionMode' => (string) $request->request->get('executionMode', ''),
+            'schedule' => trim((string) $request->request->get('schedule', '')),
+            'repeatPolicy' => (string) $request->request->get('repeatPolicy', 'once'),
             'conditions' => (string) $request->request->get('conditions', ''),
             'actions' => (string) $request->request->get('actions', ''),
         ];
+
+        // A scheduled rule has no save to wait for: it always runs after the fact.
+        if ($form['event'] === 'scheduled') {
+            $form['executionMode'] = 'eventual';
+        }
 
         $issues = [];
         $conditions = $this->decode($form['conditions'], 'conditions', $issues);
@@ -98,10 +109,10 @@ final class AutomationFormPageController
         if ($issues === []) {
             try {
                 if ($existing === null) {
-                    $this->automations->create($form['name'], $form['entityName'], $form['event'], $form['executionMode'], $conditions, $actions);
+                    $this->automations->create($form['name'], $form['entityName'], $form['event'], $form['executionMode'], $conditions, $actions, schedule: $form['schedule'], repeatPolicy: $form['repeatPolicy']);
                     $request->getSession()->getFlashBag()->add('success', 'Regla creada.');
                 } else {
-                    $this->automations->update($existing['id'], $form['name'], $form['event'], $form['executionMode'], $conditions, $actions);
+                    $this->automations->update($existing['id'], $form['name'], $form['event'], $form['executionMode'], $conditions, $actions, $form['schedule'], $form['repeatPolicy']);
                     $request->getSession()->getFlashBag()->add('success', 'Regla guardada.');
                 }
 
