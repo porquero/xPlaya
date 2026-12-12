@@ -64,6 +64,10 @@ services:
     # ------------------------------------------------------------------
     # PdoFactory no se registra como servicio: fromDbal() es estatica y la
     # factory de abajo la invoca por nombre de clase.
+    # Deja escribir DATABASE_URL con una contrasena sin escapar (#, [, }, ~ ...).
+    Xplaya\Core\Infrastructure\Persistence\DatabaseUrlEnvProcessor:
+        tags: ['container.env_var_processor']
+
     xplaya.pdo:
         class: PDO
         factory: ['Xplaya\Core\Infrastructure\Persistence\PdoFactory', 'fromDbal']

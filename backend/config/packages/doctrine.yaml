@@ -3,7 +3,7 @@
 # refuses to compile the container otherwise.
 doctrine:
     dbal:
-        url: '%env(resolve:DATABASE_URL)%'
+        url: '%env(xplaya_dsn:resolve:DATABASE_URL)%'
         charset: utf8mb4
         default_table_options:
             charset: utf8mb4

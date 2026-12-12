@@ -187,3 +187,13 @@ toque, es esta lista y no una improvisación:
 4. **Correr `deptrac.phar` real contra el árbol completo**, no la auditoría manual que se usó como sustituto en esta pasada por costo de transferencia - una migración de LTS es exactamente el momento de no atajar esto.
 5. **`vendor/bin/phpunit` en verde es la condición de cierre**, no un paso opcional al final. Ninguna migración de LTS se da por terminada con tests en rojo, sin importar cuán chico parezca el fallo.
 6. **Actualizar esta sección y `CLAUDE.md`** si algo del entorno cambió (versión de PHP requerida, nombres de paquetes apt, etc.) - para que la próxima subida de LTS parta de instrucciones vigentes, no de las de la vez anterior.
+
+## Contraseñas con caracteres especiales en `DATABASE_URL`
+
+Una URL no admite sin escapar `# ? / @ [ ] { } ~ %`; Doctrine fallaba con
+`Malformed parameter "url"` ante una contraseña como `sZ9~#1HbOIR}[WlP`. Desde ahora
+`config/packages/doctrine.yaml` pasa la variable por el procesador `xplaya_dsn`
+(`Infrastructure/Persistence/DatabaseUrlEnvProcessor.php`), que escapa usuario y contraseña
+antes de que Doctrine analice la URL: se puede pegar la contraseña tal cual. Si ya viene
+escapada (`%23`) se respeta. Único caso ambiguo: una contraseña con un `%` literal seguido de
+dos dígitos hexadecimales.
