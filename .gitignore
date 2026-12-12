@@ -33,3 +33,6 @@ Thumbs.db
 
 # Clon suelto que quedo de una prueba: no es un submodulo, no se versiona
 /xPlaya/
+
+# Paquetes para subir al servidor (scripts/empaquetar.ps1)
+/dist/
