@@ -193,7 +193,7 @@ toque, es esta lista y no una improvisación:
 Una URL no admite sin escapar `# ? / @ [ ] { } ~ %`; Doctrine fallaba con
 `Malformed parameter "url"` ante una contraseña como `sZ9~#1HbOIR}[WlP`. Desde ahora
 `config/packages/doctrine.yaml` pasa la variable por el procesador `xplaya_dsn`
-(`Infrastructure/Persistence/DatabaseUrlEnvProcessor.php`), que escapa usuario y contraseña
+(`Infrastructure/Persistence/DatabaseUrlEnvProcessor.php`, en el núcleo). Ojo: si el servidor tiene una copia vieja del núcleo en `vendor/`, `doctrine.yaml` pide un procesador que no existe y falla con `Unsupported env var prefix`; hay que refrescar esa copia (`composer reinstall playa/xplaya-core`), que escapa usuario y contraseña
 antes de que Doctrine analice la URL: se puede pegar la contraseña tal cual. Si ya viene
 escapada (`%23`) se respeta. Único caso ambiguo: una contraseña con un `%` literal seguido de
 dos dígitos hexadecimales.
