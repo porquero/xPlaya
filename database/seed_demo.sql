@@ -1228,3 +1228,6 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-1ebb65849f70d491', 'Ui.pantallaCompleta', 'en_US', 'Full screen'),
     ('en-c1bada26731d5d72', 'Ui.salirDePantallaCompleta', 'en_US', 'Exit full screen'),
     ('en-82d2e80394759a95', 'Ui.volverAlListado', 'en_US', 'Back to list');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-431662172fa17772', 'Ui.hechoATuMedida', 'en_US', 'Made to measure, with');

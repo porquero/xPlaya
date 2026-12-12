@@ -1002,3 +1002,9 @@ html[data-bs-theme="dark"] .xp-brand-logo-dark { display: inline-block; }
 .json-editor.is-fullscreen { position: fixed; inset: 0; z-index: 1080; border-radius: 0; padding: .5rem; background: var(--tblr-bg-forms, var(--bs-body-bg)); }
 .json-editor.is-fullscreen textarea { height: calc(100vh - 1rem) !important; resize: none; }
 body.json-editor-open { overflow: hidden; }
+
+/* Pie de página: texto suave pero legible; se acentúa al pasar el cursor. */
+.xp-footer-note, .xp-footer-note a { color: #7b8794; transition: color .15s ease; }
+.xp-footer-note:hover, .xp-footer-note:hover a { color: #1f2937; }
+html[data-bs-theme="dark"] .xp-footer-note, html[data-bs-theme="dark"] .xp-footer-note a { color: #8b97a6; }
+html[data-bs-theme="dark"] .xp-footer-note:hover, html[data-bs-theme="dark"] .xp-footer-note:hover a { color: #f1f5f9; }
