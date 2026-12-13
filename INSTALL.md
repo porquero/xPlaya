@@ -36,11 +36,15 @@ El motor vive en `packages/xplaya-core` y `backend/` lo toma como paquete local,
 
 ### Actualizar una instancia que ya existía
 
-Después de traer cambios (`git pull`), antes de probar nada:
+Después de traer cambios (`git pull`), desde `backend/` y en este orden:
 
-1. Ejecuta de nuevo `composer install` en `backend/`. Cada versión puede sumar dependencias; por ejemplo, la impresión de registros a PDF usa `dompdf/dompdf`, y sin instalarla la vista previa falla con `Attempted to load class "Options" from namespace "Dompdf"`. Para comprobarlo: `composer show dompdf/dompdf`.
-2. Aplica, en orden, los archivos nuevos de `database/migraciones/` que tu base aún no tenga (la impresión de registros trae `98-impresion-de-registros.sql`).
-3. Vacía la caché: `php bin/console cache:clear`. La impresión escribe en `var/cache/<entorno>/xplaya_print`, así que `var/` debe ser escribible por el usuario del servidor web.
+1. **Dependencias:** `composer install` (con `--no-dev --optimize-autoloader` en producción). Cada versión puede sumar dependencias; por ejemplo, la impresión de registros a PDF usa `dompdf/dompdf`, y sin instalarla la vista previa falla con `Attempted to load class "Options" from namespace "Dompdf"`. Para comprobarlo: `composer show dompdf/dompdf`.
+2. **Copia del núcleo:** si `vendor/playa/xplaya-core` es una carpeta y no un enlace (`ls -la vendor/playa/`), `composer install` no la vuelve a copiar aunque el núcleo haya cambiado. Refréscala con `composer reinstall playa/xplaya-core`. Si no lo haces, el servidor sigue con el núcleo viejo y aparecen errores como `Unsupported env var prefix "xplaya_dsn"` o cambios de plantillas que no se ven.
+3. **Migraciones:** aplica, en orden, los archivos nuevos de `database/migraciones/` que tu base aún no tenga (por ejemplo `98-impresion-de-registros.sql` o `115-dependencias-por-estado-del-registro.sql`). Cada uno está pensado para correrse una sola vez, y algunos (los que cambian o borran columnas) fallan si se repiten.
+4. **Ayuda:** si cambió `packages/xplaya-core/src/Resources/help/administracion.yaml`, impórtala: `php bin/console xplaya:help:import ../packages/xplaya-core/src/Resources/help/administracion.yaml`. Una guía solo se actualiza si subió su `version`; las que ya existen y no cambiaron se dejan igual. Con `--dry-run` ves qué haría sin escribir nada.
+5. **Assets:** si cambió algo en `backend/assets/` y la instancia es de producción, vuelve a compilar: `php bin/console asset-map:compile`.
+6. **Caché:** `php bin/console cache:clear` (en producción, `--env=prod`). Las plantillas Twig y el catálogo de esquema se guardan compilados y un cambio de código no los vacía por sí solo; sin este paso puedes ver la versión anterior de una pantalla (el pie de página, por ejemplo). La impresión escribe en `var/cache/<entorno>/xplaya_print`, así que `var/` debe ser escribible por el usuario del servidor web.
+7. **Navegador:** recarga sin caché (Ctrl+F5) para tomar el CSS y el JS nuevos.
 
 ## 2. Crear las bases de datos
 
@@ -79,7 +83,8 @@ DATABASE_URL="mysql://xplaya:CAMBIA_ESTA_CLAVE@127.0.0.1:3306/xplaya?serverVersi
 - `APP_DEBUG=1` es necesario en desarrollo para ver los estilos y scripts: en modo `dev`, AssetMapper solo sirve los assets si el debug está encendido. Sin él, la pantalla carga pero todos los `/assets/...` responden 404.
 - Una forma de generar `APP_SECRET`: `php -r "echo bin2hex(random_bytes(16));"`.
 - Ajusta `serverVersion` a tu servidor (por ejemplo `8.0.36` para MySQL 8).
-- `backend/.env` trae valores de ejemplo (`USUARIO`, `BASEDATOS`). `.env.local` los reemplaza, así que no necesitas editar `.env`.
+- Si tu copia no trae `backend/.env`, créalo vacío (`APP_ENV=dev`) o define esas variables en `.env.local`: Symfony y phpunit lo leen al arrancar. No pongas ahí claves reales.
+- La clave de `DATABASE_URL` se puede escribir tal cual, con caracteres como `# ? / @ [ ] { } ~`: xPlaya los escapa antes de leer la URL.
 - Para los tests de integración, `backend/.env.test` apunta a la base `xplaya_test`. Ajusta ahí el usuario y la clave de tu entorno, sin subir tu clave real a Git.
 
 ## 4. Descargar los assets de la interfaz
@@ -177,9 +182,7 @@ En producción AssetMapper no sirve los assets en caliente: hay que compilarlos 
 
 5. Apunta el servidor web (Apache, nginx) a `backend/public` como raíz del sitio, con reescritura de las rutas que no son archivos hacia `index.php`. `php -S` es solo para desarrollo.
 
-Después de cada despliegue:
-- Ejecuta `php bin/console cache:clear`. En producción el catálogo de esquema se guarda en una caché de archivos que un cambio de código no vacía por sí solo.
-- Si cambió algo en `assets/`, vuelve a ejecutar `asset-map:compile`.
+Después de cada despliegue, repite los pasos de [Actualizar una instancia que ya existía](#actualizar-una-instancia-que-ya-existía): dependencias, copia del núcleo, migraciones, ayuda, assets y caché.
 
 Para volver a desarrollo en la misma carpeta, borra `public/assets/`: si queda, tapa lo que AssetMapper serviría en `dev`.
 
@@ -194,4 +197,8 @@ Para volver a desarrollo en la misma carpeta, borra `public/assets/`: si queda, 
 | El login rechaza a un usuario del seed | Asígnale contraseña con `xplaya:user:set-password` (paso 5). |
 | `/admin/...` responde acceso denegado | Falta `xplaya:user:set-admin` para ese usuario (paso 5). |
 | Error de conexión a la base | Revisa `DATABASE_URL` en `.env.local`: usuario, clave, nombre de la base y `serverVersion`. |
+| `Unsupported env var prefix "xplaya_dsn"` | El servidor tiene una copia vieja del núcleo en `vendor/`. Ejecuta `composer reinstall playa/xplaya-core` y `php bin/console cache:clear --env=prod`. |
+| `Malformed parameter "url"` | Tu versión no trae el escape automático de `DATABASE_URL`: actualiza (ver arriba) o escapa a mano la clave (`#` → `%23`, `}` → `%7D`, `[` → `%5B`). |
+| Subí cambios y no se ven en el navegador | `cache:clear` (plantillas compiladas), `asset-map:compile` si tocaste CSS o JS, y Ctrl+F5. |
+| Una pantalla de ayuda no muestra lo nuevo | Falta `xplaya:help:import` (la guía solo se actualiza si subió su `version`). |
 | El menú lateral aparece vacío | Falta cargar `seed_demo.sql` (paso 2). |
