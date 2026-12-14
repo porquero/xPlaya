@@ -78,6 +78,21 @@ final class ActivityAdminScreenTest extends KernelTestCase
         self::assertStringNotContainsString('Revisar', $html);
     }
 
+    public function test_a_deleted_record_shows_its_id_marked_as_deleted(): void
+    {
+        $container = self::getContainer();
+        $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
+        $dataAccess = $container->get(DataAccessInterface::class);
+        $id = $dataAccess->create('Account', ['name' => 'Se va'], $camila);
+        $dataAccess->delete('Account', $id, $camila);
+
+        $html = $this->render(['entity' => 'Account']);
+
+        self::assertStringContainsString($id, $html);
+        self::assertStringContainsString('Eliminado', $html);
+        self::assertStringNotContainsString('/entities/Account/' . $id, $html);
+    }
+
     public function test_an_unknown_filter_value_is_ignored(): void
     {
         $html = $this->render(['entity' => 'NoExiste', 'kind' => 'rara', 'page' => '-3']);

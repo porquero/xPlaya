@@ -1231,6 +1231,10 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-e16a8035c8581974', 'Ui.ocultar', 'en_US', 'Hide');
 
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-ac98e493a7c61f75', 'Ui.registroEliminado', 'en_US', 'Deleted'),
+    ('en-b1e222246c79afa2', 'Ui.registroNoDisponible', 'en_US', 'Not available');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-a4118eeeb0bda8c3', 'Ui.actividad', 'en_US', 'Activity'),
     ('en-4b653f1da63a4fcf', 'Ui.actividadDeLosRegistros', 'en_US', 'Record activity'),
     ('en-ca3921073b0e784a', 'Ui.comentario', 'en_US', 'Comment'),

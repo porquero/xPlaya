@@ -135,6 +135,7 @@ final class ActivityAdminPageController
 
         /** @var array<string, ?array<string, mixed>> $rows La fila legible de cada registro, una sola consulta por registro */
         $rows = [];
+        $gone = [];
         $actors = [];
         $ruleNames = [];
         $result = [];
@@ -154,6 +155,15 @@ final class ActivityAdminPageController
                 }
             }
             $row = $rows[$key];
+
+            // Sin fila legible: si el historial del propio registro muestra que
+            // se eliminó, se dice así; si no, solo que no está disponible.
+            if ($row === null && !array_key_exists($key, $gone)) {
+                $gone[$key] = array_filter(
+                    $this->activityLog->entriesFor($entry->parentType, $entry->parentId, 100),
+                    static fn (ActivityEntry $e): bool => $e->kind === ActivityEntry::DELETED,
+                ) !== [];
+            }
 
             // Sin acceso (o borrado): solo un administrador de plataforma lo ve.
             if ($row === null && !$actor->isPlatformAdmin) {
@@ -190,6 +200,7 @@ final class ActivityAdminPageController
                 'recordId' => $entry->parentId,
                 'recordLabel' => $row === null ? $entry->parentId : RecordLabel::of($meta, $row, $entry->parentId),
                 'canOpen' => $row !== null,
+                'recordState' => $row !== null ? 'available' : (($gone[$key] ?? false) ? 'deleted' : 'unavailable'),
                 'fields' => array_map(fn (string $name): string => $this->labels->field($entry->parentType, $name), $fields),
                 'body' => $entry->body,
             ];
