@@ -1,0 +1,79 @@
+{# Requisitos del servidor: solo lectura, sin formulario. #}
+{% set groups = {
+    php: label('Ui.reqGrupoPhp', 'PHP'),
+    extensions: label('Ui.reqGrupoExtensiones', 'Extensiones de PHP'),
+    limits: label('Ui.reqGrupoLimites', 'Límites'),
+    folders: label('Ui.reqGrupoCarpetas', 'Carpetas'),
+    mode: label('Ui.reqGrupoEntorno', 'Entorno'),
+} %}
+{% set words = {
+    'Instalada': label('Ui.reqPalabraInstalada', 'Instalada'),
+    'Falta': label('Ui.reqPalabraFalta', 'Falta'),
+    'Sin límite': label('Ui.reqPalabraSinLimite', 'Sin límite'),
+    'Permitido': label('Ui.reqPalabraPermitido', 'Permitido'),
+    'Desactivado por el servidor': label('Ui.reqPalabraDesactivado', 'Desactivado por el servidor'),
+    'Con permiso de escritura': label('Ui.reqPalabraEscribible', 'Con permiso de escritura'),
+    'Sin permiso de escritura': label('Ui.reqPalabraNoEscribible', 'Sin permiso de escritura'),
+    'prod + debug': label('Ui.reqPalabraProdDebug', 'prod + depuración'),
+    'dev + debug': label('Ui.reqPalabraDevDebug', 'dev + depuración'),
+} %}
+{% set summary = requirements.summary %}
+<div class="card mb-3" id="system-requirements">
+    <div class="card-header">
+        <h3 class="card-title">{{ label('Ui.requisitosDelSistema', 'Requisitos del sistema') }}</h3>
+        <div class="card-actions">
+            <a href="{{ path('xplaya_admin_settings') }}#system-requirements" class="btn btn-sm btn-outline-secondary">{{ label('Ui.revisarDeNuevo', 'Revisar de nuevo') }}</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <p class="mb-3">
+            {% if summary.error > 0 %}
+                <span class="badge bg-danger text-white">{{ label('Ui.reqHayErrores', 'Hay requisitos que faltan') }}</span>
+            {% elseif summary.warning > 0 %}
+                <span class="badge bg-warning text-dark">{{ label('Ui.reqHayAvisos', 'Funciona, pero conviene ajustar algo') }}</span>
+            {% else %}
+                <span class="badge bg-success text-white">{{ label('Ui.reqTodoCorrecto', 'El servidor cumple todo') }}</span>
+            {% endif %}
+            <span class="text-secondary ms-2">
+                {{ summary.ok }} {{ label('Ui.reqCorrectos', 'correctos') }} ·
+                {{ summary.warning }} {{ label('Ui.reqAvisos', 'avisos') }} ·
+                {{ summary.error }} {{ label('Ui.reqErrores', 'errores') }}
+            </span>
+        </p>
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>{{ label('Ui.reqRequisito', 'Requisito') }}</th>
+                        <th>{{ label('Ui.reqActual', 'Actual') }}</th>
+                        <th>{{ label('Ui.reqEsperado', 'Esperado') }}</th>
+                        <th>{{ label('Ui.reqEstado', 'Estado') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for groupKey, groupLabel in groups %}
+                    <tr><th colspan="4" class="bg-body-tertiary text-uppercase small">{{ groupLabel }}</th></tr>
+                    {% for check in requirements.checks %}{% if check.group == groupKey %}
+                        <tr class="{{ check.status == 'error' ? 'table-danger' : (check.status == 'warning' ? 'table-warning' : '') }}">
+                            <td>
+                                {% if groupKey == 'extensions' or groupKey == 'folders' %}<code>{{ check.title }}</code>{% else %}{{ label('Ui.reqTitulo_' ~ check.id, check.title) }}{% endif %}
+                                {% if check.status != 'ok' %}
+                                    <div class="text-secondary small">{{ label('Ui.reqAyuda_' ~ check.id, check.hint) }}</div>
+                                {% endif %}
+                            </td>
+                            <td>{{ words[check.current] ?? check.current }}</td>
+                            <td>{{ words[check.expected] ?? check.expected }}</td>
+                            <td>
+                                {% if check.status == 'ok' %}<span class="badge bg-success text-white">{{ label('Ui.reqCorrecto', 'Correcto') }}</span>
+                                {% elseif check.status == 'warning' %}<span class="badge bg-warning text-dark">{{ label('Ui.reqAviso', 'Aviso') }}</span>
+                                {% else %}<span class="badge bg-danger text-white">{{ label('Ui.reqError', 'Falta') }}</span>{% endif %}
+                            </td>
+                        </tr>
+                    {% endif %}{% endfor %}
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <small class="form-hint d-block mt-2">{{ label('Ui.reqAyudaGeneral', 'Esto lee la configuración de PHP del servidor; no la cambia. Los límites de PHP los modifica tu proveedor de hosting o el archivo php.ini.') }}</small>
+    </div>
+</div>

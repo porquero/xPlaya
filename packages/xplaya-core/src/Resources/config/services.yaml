@@ -748,6 +748,14 @@ services:
     Xplaya\Core\Access\Automation\ScheduledRuleRunner: ~
     Xplaya\Core\Command\RunScheduledRulesCommand: ~
     Xplaya\Core\Admin\SystemSettingsAdministrator: ~
+    # Revision de requisitos del servidor (tarjeta de Configuracion general):
+    # solo lee el entorno de PHP, nunca escribe.
+    Xplaya\Core\Admin\SystemRequirements:
+        factory: ['Xplaya\Core\Admin\SystemRequirements', 'native']
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+            $environment: '%kernel.environment%'
+            $debug: '%kernel.debug%'
     Xplaya\Core\Admin\BrandingAdministrator:
         arguments:
             $defaultsDirectory: '%kernel.project_dir%/vendor/playa/xplaya-core/src/Resources/branding'

@@ -23,6 +23,7 @@ use Xplaya\Core\Access\Meta\DateDisplayFormat;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
+use Xplaya\Core\Admin\SystemRequirements;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
@@ -71,6 +72,7 @@ final class SystemSettingsPageController
         private readonly Environment $twig,
         private readonly UrlGeneratorInterface $router,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly SystemRequirements $requirements,
     ) {
     }
 
@@ -96,6 +98,7 @@ final class SystemSettingsPageController
                 'aiProviders' => SystemSettingsAdministrator::AI_PROVIDERS,
                 'aiDefaultModels' => SystemSettingsAdministrator::AI_SUGGESTED_MODELS,
                 'storage' => $this->settings->storageForm(),
+                'requirements' => $this->requirementsView(),
                 'error' => null,
             ]));
         }
@@ -160,9 +163,23 @@ final class SystemSettingsPageController
                 'aiProviders' => SystemSettingsAdministrator::AI_PROVIDERS,
                 'aiDefaultModels' => SystemSettingsAdministrator::AI_SUGGESTED_MODELS,
                 'storage' => $this->settings->storageForm(),
+                'requirements' => $this->requirementsView(),
                 'error' => $e->getMessage(),
             ]));
         }
+    }
+
+    /**
+     * Revisión de requisitos del servidor para la tarjeta "Requisitos del
+     * sistema": cada revisión más cuántas hay de cada estado.
+     *
+     * @return array{checks: array<int, array<string, string>>, summary: array{ok: int, warning: int, error: int}}
+     */
+    private function requirementsView(): array
+    {
+        $checks = $this->requirements->checks();
+
+        return ['checks' => $checks, 'summary' => SystemRequirements::summary($checks)];
     }
 
     /**

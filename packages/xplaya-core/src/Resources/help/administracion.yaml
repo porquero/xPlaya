@@ -410,7 +410,7 @@
       context: Admin.schema_entity_formula
 
 - key: admin-ajustes-y-ayuda
-  version: 1
+  version: 2
   title: Ajustes generales, Setup IA y ayuda
   summary: Moneda base, formatos de fecha y hora, configuración asistida y administración de la ayuda.
   roles: [role-admin]
@@ -418,6 +418,9 @@
   steps:
     - text: >-
         Cada moneda define cuántas unidades de la moneda base equivalen a una unidad de ella; se carga y edita desde **Monedas**, junto con el resto de sus datos.
+      context: Admin.settings
+    - text: >-
+        Al final de **Configuración general** está **Requisitos del sistema**: revisa la versión de PHP, las extensiones, el tiempo máximo de ejecución, la memoria, los límites de subida y las carpetas con permiso de escritura. Si algo marca Aviso o Falta, junto al requisito dice cómo corregirlo. Solo lee el servidor: los límites de PHP los cambia tu proveedor de hosting.
       context: Admin.settings
     - text: >-
         El formato decide cómo se muestran los campos **Fecha**, **Hora** y **Fecha y hora** en los listados y en el detalle; nunca en el formulario de alta y edición, que usa el selector del navegador. Sin configurar se usa Año-Mes-Día y 24 horas.
