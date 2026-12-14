@@ -400,6 +400,12 @@ INSERT INTO xplaya_menu_item
 VALUES
     ('menu-admin-automations', 'menu-admin', 'route', NULL, 'xplaya_admin_automations', 'xplaya_admin_automation', 'Admin.automations', 'Reglas automáticas', 'bolt', 1, 1, 7);
 
+-- Actividad de todos los registros (solo administradores).
+INSERT IGNORE INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
+VALUES
+    ('menu-admin-activity', 'menu-admin', 'route', NULL, 'xplaya_admin_activity', 'xplaya_admin_activity', 'Admin.activity', 'Actividad', 'history', 1, 1, 12);
+
 -- Plantillas de impresion: la pantalla donde un administrador define, por
 -- entidad, las plantillas que imprimen un registro a PDF. active_route_prefix
 -- cubre todas sus rutas.
@@ -1223,6 +1229,16 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-9a0d55de874d8870', 'Ui.registroRecienCreado', 'en_US', 'Just created (not saved yet)'),
     ('en-9869fe8afcf024b9', 'Ui.registroYaGuardado', 'en_US', 'Already saved'),
     ('en-e16a8035c8581974', 'Ui.ocultar', 'en_US', 'Hide');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-a4118eeeb0bda8c3', 'Ui.actividad', 'en_US', 'Activity'),
+    ('en-4b653f1da63a4fcf', 'Ui.actividadDeLosRegistros', 'en_US', 'Record activity'),
+    ('en-ca3921073b0e784a', 'Ui.comentario', 'en_US', 'Comment'),
+    ('en-a265b738b6dc824c', 'Ui.comentarioDeRegla', 'en_US', 'Comment from a rule'),
+    ('en-03da5cc482bdae10', 'Ui.filtrar', 'en_US', 'Filter'),
+    ('en-e50be46276f2d6a2', 'Ui.movimiento', 'en_US', 'Action'),
+    ('en-f5b4704f27e09661', 'Ui.persona', 'en_US', 'Person'),
+    ('en-a2ba0f974b9ade16', 'Admin.activity', 'en_US', 'Activity');
 
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-cca17d4418b637f6', 'Ui.requisitosDelSistema', 'en_US', 'System requirements'),

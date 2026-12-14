@@ -410,7 +410,7 @@
       context: Admin.schema_entity_formula
 
 - key: admin-ajustes-y-ayuda
-  version: 2
+  version: 3
   title: Ajustes generales, Setup IA y ayuda
   summary: Moneda base, formatos de fecha y hora, configuración asistida y administración de la ayuda.
   roles: [role-admin]
@@ -443,6 +443,9 @@
     - text: >-
         Cada guardado manual suma una edición: una actualización posterior del archivo semilla no pisará lo que cambies aquí.
       context: Admin.help_edit
+    - text: >-
+        En **Administración > Actividad** ves el historial de todos los registros, de lo más nuevo a lo más antiguo. Filtra por **Entidad**, **Persona** y **Movimiento** (creó, actualizó, eliminó o comentario) y abre el registro desde su nombre. De un cambio solo aparecen los campos que puedes leer.
+      context: Admin.activity
 
 - key: admin-campo-archivo
   version: 1

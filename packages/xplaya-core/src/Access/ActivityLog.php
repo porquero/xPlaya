@@ -152,6 +152,39 @@ final class ActivityLog implements ActivityRecorderInterface
         return $entries;
     }
 
+    /**
+     * Entradas de todos los registros (vista global de administración).
+     * Quien la usa debe comprobar el acceso de cada una a su registro.
+     *
+     * @return array<int, ActivityEntry>
+     */
+    public function search(?string $entityType, ?string $actorUserId, ?string $kind, int $limit, int $offset = 0): array
+    {
+        $entries = [];
+        foreach ($this->reader->search($entityType, $actorUserId, $kind, $limit, $offset) as $row) {
+            $decoded = $row['changedFields'] !== null ? json_decode($row['changedFields'], true) : null;
+            $entries[] = new ActivityEntry(
+                $row['id'],
+                $row['kind'],
+                $row['actorUserId'],
+                $row['ruleId'],
+                $row['body'],
+                is_array($decoded) ? array_values(array_map('strval', $decoded)) : [],
+                $row['createdAt'],
+                $row['parentType'],
+                $row['parentId'],
+            );
+        }
+
+        return $entries;
+    }
+
+    /** @return array<int, string> */
+    public function actorIds(): array
+    {
+        return $this->reader->actorIds();
+    }
+
     /** @param array<int, string>|null $changedFields */
     private function write(EntityMeta $meta, string $id, string $kind, UserContext $actor, ?array $changedFields = null, ?string $body = null): void
     {

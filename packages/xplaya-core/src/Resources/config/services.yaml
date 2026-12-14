@@ -692,6 +692,9 @@ services:
     # igual que el resto de Admin: [Access, Schema] arriba.
     Xplaya\Core\Http\Controller\SystemSettingsPageController: ~
 
+    # Historial de todos los registros (solo administradores).
+    Xplaya\Core\Http\Controller\ActivityAdminPageController: ~
+
     # Administracion de permisos (B002): matriz entidad x accion x
     # alcance por rol, excepciones de campo, permisos globales - gateado
     # por ROLE_ADMIN igual que el resto de Admin: [Access, Schema] arriba.

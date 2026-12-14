@@ -77,6 +77,38 @@ final class RecordActivityTest extends KernelTestCase
         return $this->dataAccess->create('Task', ['name' => 'Revisar', 'status' => 'not_started'], $this->camila);
     }
 
+    public function test_the_global_search_filters_by_entity_person_and_kind(): void
+    {
+        $this->newTask();
+        $this->dataAccess->create('Account', ['name' => 'Cliente'], $this->camila);
+        $other = new UserContext('user-system', ['role-admin'], [], UserType::Regular, isPlatformAdmin: true);
+        $this->dataAccess->create('Account', ['name' => 'Otro'], $other);
+
+        self::assertCount(3, $this->activityLog->search(null, null, null, 50));
+
+        $accounts = $this->activityLog->search('Account', null, null, 50);
+        self::assertCount(2, $accounts);
+        self::assertSame('Account', $accounts[0]->parentType);
+        self::assertNotSame('', $accounts[0]->parentId);
+
+        $byCamila = $this->activityLog->search(null, 'user-camila', null, 50);
+        self::assertCount(2, $byCamila);
+
+        self::assertCount(0, $this->activityLog->search(null, null, 'deleted', 50));
+        self::assertCount(1, $this->activityLog->search('Account', 'user-system', 'created', 50));
+    }
+
+    public function test_the_global_search_pages_and_lists_the_authors(): void
+    {
+        $this->newTask();
+        $this->newTask();
+        $this->newTask();
+
+        self::assertCount(2, $this->activityLog->search(null, null, null, 2));
+        self::assertCount(1, $this->activityLog->search(null, null, null, 2, 2));
+        self::assertSame(['user-camila'], $this->activityLog->actorIds());
+    }
+
     public function test_creating_a_record_leaves_a_created_entry_by_its_actor(): void
     {
         $id = $this->newTask();

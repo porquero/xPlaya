@@ -27,6 +27,8 @@ final class ActivityEntry
         public readonly ?string $body,
         public readonly array $changedFields,
         public readonly string $createdAt,
+        public readonly string $parentType = '',
+        public readonly string $parentId = '',
     ) {
     }
 }

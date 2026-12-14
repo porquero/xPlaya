@@ -1,0 +1,109 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ label('Ui.actividad', 'Actividad') }} — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.actividadDeLosRegistros', 'Actividad de los registros') }}{% endblock %}
+
+{% block content %}
+    {% set kindLabels = {
+        created: label('Ui.creo', 'creó'),
+        updated: label('Ui.actualizo', 'actualizó'),
+        deleted: label('Ui.elimino', 'eliminó'),
+        comment: label('Ui.comentario', 'Comentario'),
+        automation_comment: label('Ui.comentarioDeRegla', 'Comentario de una regla'),
+    } %}
+    {% set tones = { created: 'bg-success text-white', updated: 'bg-orange text-white', deleted: 'bg-danger text-white', comment: 'bg-warning text-dark', automation_comment: 'bg-primary text-white' } %}
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="get" action="{{ path('xplaya_admin_activity') }}" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label" for="activity-entity">{{ label('Ui.entidad', 'Entidad') }}</label>
+                    <select name="entity" id="activity-entity" class="form-select">
+                        <option value="">{{ label('Ui.todas', 'Todas') }}</option>
+                        {% for option in entityOptions %}
+                            <option value="{{ option.value }}" {{ entity == option.value ? 'selected' }}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="activity-actor">{{ label('Ui.persona', 'Persona') }}</label>
+                    <select name="actor" id="activity-actor" class="form-select">
+                        <option value="">{{ label('Ui.todas', 'Todas') }}</option>
+                        {% for option in personOptions %}
+                            <option value="{{ option.value }}" {{ person == option.value ? 'selected' }}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="activity-kind">{{ label('Ui.movimiento', 'Movimiento') }}</label>
+                    <select name="kind" id="activity-kind" class="form-select">
+                        <option value="">{{ label('Ui.todos', 'Todos') }}</option>
+                        {% for k in kinds %}
+                            <option value="{{ k }}" {{ kind == k ? 'selected' }}>{{ kindLabels[k] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">{{ label('Ui.filtrar', 'Filtrar') }}</button>
+                    <a href="{{ path('xplaya_admin_activity') }}" class="btn btn-outline-secondary">{{ label('Ui.limpiar', 'Limpiar') }}</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>{{ label('Ui.cuando', 'Cuándo') }}</th>
+                        <th>{{ label('Ui.persona', 'Persona') }}</th>
+                        <th>{{ label('Ui.movimiento', 'Movimiento') }}</th>
+                        <th>{{ label('Ui.registro', 'Registro') }}</th>
+                        <th>{{ label('Ui.detalle', 'Detalle') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in entries %}
+                        <tr>
+                            <td class="text-nowrap">{{ item.when }}</td>
+                            <td>
+                                {{ item.actor }}
+                                {% if item.ruleName %}<div class="text-secondary small">{{ label('Ui.porLaRegla', 'por la regla «') }}{{ item.ruleName }}»</div>{% endif %}
+                            </td>
+                            <td><span class="badge {{ tones[item.kind] ?? 'bg-secondary text-white' }}">{{ kindLabels[item.kind] ?? item.kind }}</span></td>
+                            <td>
+                                <span class="text-secondary">{{ item.entityLabel }}:</span>
+                                {% if item.canOpen %}
+                                    <a href="{{ path('xplaya_entity_detail', { type: item.entityType, id: item.recordId }) }}">{{ item.recordLabel }}</a>
+                                {% else %}
+                                    {{ item.recordLabel }}
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if item.kind == 'updated' %}
+                                    {% for field in item.fields %}<span class="badge bg-secondary-lt me-1">{{ field }}</span>{% endfor %}
+                                {% elseif item.body %}
+                                    <span style="overflow-wrap: anywhere;">{{ item.body|nl2br }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="5" class="text-center text-secondary py-4">{{ label('Ui.sinActividadTodavia', 'Sin actividad todavía.') }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page > 1 or hasMore %}
+            <div class="card-footer d-flex justify-content-between">
+                {% if page > 1 %}
+                    <a href="{{ path('xplaya_admin_activity', { entity: entity, actor: person, kind: kind, page: page - 1 }) }}" class="btn btn-sm">{{ label('Ui.anterior', 'Anterior') }}</a>
+                {% else %}<span></span>{% endif %}
+                {% if hasMore %}
+                    <a href="{{ path('xplaya_admin_activity', { entity: entity, actor: person, kind: kind, page: page + 1 }) }}" class="btn btn-sm">{{ label('Ui.siguiente', 'Siguiente') }}</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -52,6 +52,58 @@ final class PdoActivityGateway implements ActivityGatewayInterface
         return $rows;
     }
 
+    public function search(?string $parentType, ?string $actorUserId, ?string $kind, int $limit, int $offset): array
+    {
+        $where = ['deleted = 0'];
+        $params = [];
+        foreach (['parent_type' => $parentType, 'actor_user_id' => $actorUserId, 'kind' => $kind] as $column => $value) {
+            if ($value !== null && $value !== '') {
+                $where[] = "{$column} = :{$column}";
+                $params[$column] = $value;
+            }
+        }
+
+        $stmt = $this->pdo->prepare(
+            "SELECT id, parent_type, parent_id, kind, actor_user_id, rule_id, body, changed_fields, created_at
+             FROM {$this->naming->physical('record_activity')}
+             WHERE " . implode(' AND ', $where) . '
+             ORDER BY created_at DESC, id DESC
+             LIMIT :limit OFFSET :offset'
+        );
+        foreach ($params as $name => $value) {
+            $stmt->bindValue($name, $value);
+        }
+        $stmt->bindValue('limit', max(1, $limit), PDO::PARAM_INT);
+        $stmt->bindValue('offset', max(0, $offset), PDO::PARAM_INT);
+        $stmt->execute();
+
+        $rows = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $rows[] = [
+                'id' => $row['id'],
+                'parentType' => $row['parent_type'],
+                'parentId' => $row['parent_id'],
+                'kind' => $row['kind'],
+                'actorUserId' => $row['actor_user_id'],
+                'ruleId' => $row['rule_id'],
+                'body' => $row['body'],
+                'changedFields' => $row['changed_fields'],
+                'createdAt' => $row['created_at'],
+            ];
+        }
+
+        return $rows;
+    }
+
+    public function actorIds(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT DISTINCT actor_user_id FROM {$this->naming->physical('record_activity')} WHERE deleted = 0"
+        );
+
+        return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     public function deleteComment(string $commentId, string $parentType, string $parentId, string $actorUserId): bool
     {
         $stmt = $this->pdo->prepare(
