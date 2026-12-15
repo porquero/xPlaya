@@ -123,7 +123,22 @@ esCorporativo: correo ends with '@playa.cl'
 | `replace(texto, buscar, reemplazo)` | reemplazo literal, nunca una expresión regular: `replace('a-b', '-', '')` da `ab` |
 | `alnum(texto)` | solo letras y dígitos, sin tildes, espacios ni símbolos: `alnum('Ñandú-Ú 1/2')` da `NanduU12` |
 | `now()` | fecha y hora actual, formato `2026-10-03 14:30:00` |
+| `addMinutes(fecha, n)` / `addHours(fecha, n)` | la fecha con `n` minutos u horas más (`n` negativo resta): `addMinutes(creadaAt, 30)` da el plazo de 30 minutos |
+| `addDays(fecha, n)` | la fecha con `n` días más; una fecha sola sigue siendo fecha, una con hora conserva la hora |
+| `diffMinutes(desde, hasta)` | minutos enteros de `desde` a `hasta`, negativo si `hasta` es anterior: `diffMinutes(creadaAt, atendidaAt)` es el tiempo de respuesta |
+| `diffDays(desde, hasta)` | días de calendario entre dos fechas, sin mirar la hora |
 | `related(nombre)` | trae un valor de un registro relacionado (ver abajo) |
+
+### Funciones de fecha
+
+Las cinco funciones de fecha tampoco lanzan error: si una fecha está vacía o no
+se puede leer, el resultado queda vacío. Reciben y devuelven el formato de la
+base (`2026-03-01` o `2026-03-01 10:30:00`) y usan la zona horaria del
+servidor, la misma de `now()`. Sirven en fórmulas y en las condiciones de las
+reglas; por ejemplo, `venceAt: addMinutes(creadaAt, 30)` fija un plazo y
+`atrasada: atendidaAt != null and diffMinutes(venceAt, atendidaAt) > 0` marca
+si se pasó. Para el promedio de un tiempo de respuesta en un informe, usa la
+medida «Promedio de minutos entre dos fechas».
 
 ### Funciones de texto
 

@@ -52,6 +52,23 @@ final class ReportFormParserTest extends TestCase
         self::assertNull($list->periodField);
     }
 
+    public function test_an_average_of_minutes_keeps_its_start_field_and_survives_the_round_trip(): void
+    {
+        $posted = ['chart' => 'kpi', 'measures' => [['function' => 'avgMinutes', 'alias' => 'Respuesta', 'field' => 'createdAt', 'fromField' => 'modifiedAt']]];
+
+        $definition = ReportFormParser::definitionFrom($posted, $this->meta());
+        $measure = $definition->measures[0];
+        self::assertSame(MeasureFunction::AvgMinutes, $measure->function);
+        self::assertSame('modifiedAt', $measure->fromField);
+        self::assertSame('createdAt', $measure->field);
+
+        $again = \Xplaya\Core\Access\Dashboard\ReportDefinition::fromArray($definition->toArray());
+        self::assertSame('modifiedAt', $again->measures[0]->fromField);
+
+        $other = ReportFormParser::definitionFrom(['measures' => [['function' => 'sum', 'field' => 'amount', 'fromField' => 'modifiedAt']]] + $posted, $this->meta());
+        self::assertNull($other->measures[0]->fromField);
+    }
+
     public function test_a_granularity_is_kept_only_on_a_date_field(): void
     {
         $meta = $this->meta();

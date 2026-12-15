@@ -125,6 +125,18 @@ curl -X PUT "http://localhost:8000/api/entities/Ticket/external/codigoExterno/EX
 | 7.3 | Si tienes generación con IA: pide "avisar al sistema de tickets cuando se cierre un ticket". | El plan usa `tickets`/`cambiarEstado` tal como existen, sin inventar conectores ni direcciones. |
 | 7.4 | Revisa el texto enviado a la IA (el esquema actual). | Lista el conector con sus operaciones de envío y parámetros, y **no** muestra la dirección, el secreto ni la lectura `traerTickets`. |
 
+## 7b. Fases 2 y 3: importación de CSV y tiempos
+
+| # | Paso | Resultado esperado |
+|---|---|---|
+| 7b.1 | Sin el permiso global `import`, abre `/entities/Ticket/import`. | Acceso denegado (403); el listado no muestra «Importar». |
+| 7b.2 | Activa `import` en el rol de prueba. En el listado de Ticket aparece «Importar». | Abre la pantalla con el selector de campo identificador. |
+| 7b.3 | «Descargar plantilla», agrega 3 filas (una con un valor inválido, por ejemplo una fecha mal escrita) e impórtala. | 2 creadas, 1 rechazada con su número de fila y el motivo; los registros buenos existen. |
+| 7b.4 | Vuelve a importar el mismo archivo eligiendo `codigoExterno` como campo identificador. | 0 creadas y las filas buenas actualizadas; no hay duplicados. |
+| 7b.5 | Pon `codigoExterno` repetido en dos Ticket a mano y reimporta una fila con ese valor. | Esa fila se rechaza por tener más de un registro; no se actualiza ninguno. |
+| 7b.6 | En Ticket, crea una fórmula `minutosRespuesta: diffMinutes(creadaAt, atendidaAt)` (dos campos fecha y hora) y guarda un registro con ambas fechas. | El campo calcula los minutos; sin fecha de término queda vacío, sin error. |
+| 7b.7 | Crea un informe contador con la medida «Promedio de minutos entre dos fechas» (inicio `creadaAt`, término `atendidaAt`) y compáralo con el cálculo a mano de 3 registros; suma uno sin `atendidaAt`. | El promedio coincide y el registro sin fecha de término no lo cambia. |
+
 ## 8. Cierre
 
 1. Agrega al cron del servidor real, y confirma que corren: `xplaya:connector:dispatch` y `xplaya:connector:pull` cada minuto, `xplaya:connector:purge --days=90` una vez al día.

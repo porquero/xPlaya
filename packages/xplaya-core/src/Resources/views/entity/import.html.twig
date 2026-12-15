@@ -1,0 +1,89 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ label('Ui.importar', 'Importar') }} · {{ label(type ~ '.plural', type) }} — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.importar', 'Importar') }} · {{ label(type ~ '.plural', type) }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_entity_list', { type: type }) }}" class="btn btn-outline-secondary">{{ label('Ui.volver', 'Volver') }}</a>
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+        {% if ignored is defined and ignored %}
+            <p class="text-muted">{{ label('Ui.encabezadosSinCampo', 'Encabezados sin campo:') }} {{ ignored|join(', ') }}</p>
+        {% endif %}
+    {% endif %}
+
+    {% if report %}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.resultadoDeLaImportacion', 'Resultado de la importación') }}</h3></div>
+            <div class="card-body">
+                <div class="row text-center mb-3">
+                    <div class="col"><div class="h2 mb-0">{{ rowsRead }}</div><div class="text-muted">{{ label('Ui.filasLeidas', 'Filas leídas') }}</div></div>
+                    <div class="col"><div class="h2 mb-0 text-green">{{ report.created }}</div><div class="text-muted">{{ label('Ui.registrosCreados', 'Creados') }}</div></div>
+                    <div class="col"><div class="h2 mb-0 text-blue">{{ report.updated }}</div><div class="text-muted">{{ label('Ui.registrosActualizados', 'Actualizados') }}</div></div>
+                    <div class="col"><div class="h2 mb-0 {{ report.failed ? 'text-red' : '' }}">{{ report.failed }}</div><div class="text-muted">{{ label('Ui.filasRechazadas', 'Rechazadas') }}</div></div>
+                </div>
+                {% if report.ignoredColumns %}
+                    <div class="alert alert-warning">
+                        {{ label('Ui.columnasIgnoradas', 'Estas columnas no coinciden con ningún campo y no se importaron:') }}
+                        <strong>{{ report.ignoredColumns|join(', ') }}</strong>
+                    </div>
+                {% endif %}
+                {% if report.errors %}
+                    <h4>{{ label('Ui.filasRechazadasDetalle', 'Filas rechazadas') }}</h4>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-vcenter">
+                            <thead><tr><th style="width: 90px">{{ label('Ui.fila', 'Fila') }}</th><th>{{ label('Ui.motivo', 'Motivo') }}</th></tr></thead>
+                            <tbody>
+                                {% for e in report.errors|slice(0, 200) %}
+                                    <tr><td>{{ e.row }}</td><td>{{ e.message }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if report.errors|length > 200 %}
+                        <p class="text-muted">{{ label('Ui.soloPrimerasRechazadas', 'Se muestran las primeras 200.') }}</p>
+                    {% endif %}
+                    <p class="text-muted mb-0">{{ label('Ui.corrigeYVuelveAImportar', 'Corrige esas filas y vuelve a importar el archivo: si indicas un campo que identifica el registro, las filas ya cargadas se actualizan y no se duplican.') }}</p>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.cargarDesdeCsv', 'Cargar desde un archivo CSV') }}</h3></div>
+        <div class="card-body">
+            <form method="post" action="{{ path('xplaya_entity_import', { type: type }) }}" enctype="multipart/form-data" class="row g-3">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_import') }}">
+                <div class="col-md-6">
+                    <label class="form-label" for="import-file">{{ label('Ui.archivoCsv', 'Archivo CSV') }}</label>
+                    <input id="import-file" type="file" name="file" class="form-control" accept=".csv,text/csv" required>
+                    <div class="form-hint">{{ label('Ui.importarAyudaArchivo', 'La primera fila son los encabezados. Se reconocen por el nombre visible del campo. Hasta %d filas por archivo.')|format(maxRows) }}</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="import-key">{{ label('Ui.campoQueIdentificaElRegistro', 'Campo que identifica el registro (opcional)') }}</label>
+                    <select id="import-key" name="keyField" class="form-select">
+                        <option value="">{{ label('Ui.siempreCrearRegistros', 'Ninguno: siempre crear registros nuevos') }}</option>
+                        {% for f in fields %}
+                            <option value="{{ f.name }}" {{ keyField == f.name ? 'selected' }}>{{ f.label }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-hint">{{ label('Ui.importarAyudaClave', 'Si lo eliges, una fila cuyo valor ya existe actualiza ese registro en vez de crear otro.') }}</div>
+                </div>
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="ti ti-upload"></i> {{ label('Ui.importar', 'Importar') }}</button>
+                    <a href="{{ path('xplaya_entity_import_template', { type: type }) }}" class="btn btn-outline-secondary"><i class="ti ti-download"></i> {{ label('Ui.descargarPlantilla', 'Descargar plantilla') }}</a>
+                </div>
+            </form>
+            <hr>
+            <ul class="text-muted mb-0">
+                <li>{{ label('Ui.importarNota1', 'Una celda vacía no borra el valor que ya tiene el registro.') }}</li>
+                <li>{{ label('Ui.importarNota2', 'En un campo de lista puedes escribir el nombre visible o el código; en uno de sí/no, «sí» o «no»; las fechas pueden ir como 31-12-2026 o 2026-12-31.') }}</li>
+                <li>{{ label('Ui.importarNota3', 'Cada fila se guarda con tus permisos, igual que si la escribieras a mano. Las filas con error se informan y el resto se carga.') }}</li>
+            </ul>
+        </div>
+    </div>
+{% endblock %}

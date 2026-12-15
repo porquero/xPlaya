@@ -359,6 +359,22 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             $seen[$measure->alias] = true;
 
             $column = null;
+            $fromColumn = null;
+            if ($measure->function === MeasureFunction::AvgMinutes) {
+                if ($measure->field === null || $measure->fromField === null) {
+                    throw new \InvalidArgumentException(sprintf("Measure '%s' needs a start and an end date field.", $measure->alias));
+                }
+
+                foreach ([$measure->fromField, $measure->field] as $name) {
+                    $type = $meta->fieldByLogicalName($name)?->type;
+                    if ($type !== FieldType::DateTime && $type !== FieldType::Date) {
+                        throw new \InvalidArgumentException(sprintf("Field '%s' is not a date.", $name));
+                    }
+                }
+                $fromColumn = $this->mapper->columnForReadableField($meta, $measure->fromField, $readable);
+                $column = $this->mapper->columnForReadableField($meta, $measure->field, $readable);
+            }
+
             if ($measure->function === MeasureFunction::Sum || $measure->function === MeasureFunction::Avg) {
                 if ($measure->field === null) {
                     throw new \InvalidArgumentException(sprintf("Measure '%s' needs a numeric field.", $measure->alias));
@@ -375,6 +391,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
                 'alias' => $measure->alias,
                 'function' => $measure->function->value,
                 'column' => $column,
+                'fromColumn' => $fromColumn,
                 'filters' => $this->aggregateFilters($meta, $measure->filters, $readable),
                 'denominatorFilters' => $this->aggregateFilters($meta, $measure->denominatorFilters, $readable),
             ];

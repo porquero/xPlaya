@@ -26,7 +26,7 @@
 {% macro field_options(fields, selected, kind) %}
     <option value="">—</option>
     {% for field in fields %}
-        {% if kind == 'any' or (kind == 'numeric' and field.numeric) or (kind == 'date' and field.date) %}
+        {% if kind == 'any' or (kind == 'numeric' and field.numeric) or (kind == 'measurable' and (field.numeric or field.date)) or (kind == 'date' and field.date) %}
             <option value="{{ field.name }}" {% if field.name == selected %}selected{% endif %}>{{ field.label }}</option>
         {% endif %}
     {% endfor %}
@@ -63,9 +63,13 @@
             </select>
         </div>
         <div class="col-md-3">
-            <label class="form-label">{{ label('Ui.campoNumericoSumAvg', 'Campo numérico (SUM / AVG)') }}</label>
+            <label class="form-label">{{ label('Ui.campoNumericoSumAvgFin', 'Campo numérico (SUM / AVG) o fecha de término') }}</label>
             <select name="measures[{{ i }}][field]" class="form-select">
-                {{ m.field_options(fields, slot.field, 'numeric') }}
+                {{ m.field_options(fields, slot.field, 'measurable') }}
+            </select>
+            <label class="form-label mt-2">{{ label('Ui.fechaDeInicioPromedioMinutos', 'Fecha de inicio (solo promedio de minutos)') }}</label>
+            <select name="measures[{{ i }}][fromField]" class="form-select">
+                {{ m.field_options(fields, slot.fromField|default(''), 'date') }}
             </select>
         </div>
         <div class="col-md-3">
@@ -171,7 +175,7 @@
                         {% endfor %}
                     </div>
                     <template id="measure-template">
-                        {{ m.measure_row({ function: '', field: '', alias: '', format: 'number', filterField: '', filterValue: '', totalField: '', totalValue: '' }, '__i__', fields, functions, formats, true) }}
+                        {{ m.measure_row({ function: '', field: '', fromField: '', alias: '', format: 'number', filterField: '', filterValue: '', totalField: '', totalValue: '' }, '__i__', fields, functions, formats, true) }}
                     </template>
                     <button type="button" id="measure-add" class="btn btn-outline-secondary btn-sm" data-max="{{ maxMeasures }}">
                         <i class="ti ti-plus"></i>

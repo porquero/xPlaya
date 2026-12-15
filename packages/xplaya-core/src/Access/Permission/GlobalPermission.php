@@ -52,6 +52,13 @@ enum GlobalPermission: string
     case Export = 'export';
 
     /**
+     * Load records from a CSV file. yes/no. ENFORCED - see
+     * Http\Controller\EntityImportPageController. Every row still goes
+     * through the ordinary create/update permissions of the person importing.
+     */
+    case Import = 'import';
+
+    /**
      * Print a record to PDF with one of the entity's print templates.
      * yes/no. ENFORCED - see Http\Controller\EntityPrintController. Being
      * able to print also requires being able to read the record.
@@ -146,7 +153,7 @@ enum GlobalPermission: string
     public function isEnforced(): bool
     {
         return match ($this) {
-            self::Assignment, self::DataPrivacy, self::Export, self::Print, self::HelpManage, self::LockRecord,
+            self::Assignment, self::DataPrivacy, self::Export, self::Import, self::Print, self::HelpManage, self::LockRecord,
             self::PrintTemplateManage, self::AutomationManage, self::ConnectorManage, self::MenuManage, self::ActionAnswer => true,
             default => false,
         };

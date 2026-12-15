@@ -53,6 +53,7 @@ final class PermissionRolePageController
         'user' => 'Ver actividad de otros usuarios',
         'dataPrivacy' => 'Ver/anonimizar datos personales',
         'export' => 'Exportar registros',
+        'import' => 'Importar registros desde un archivo CSV',
         'print' => 'Imprimir registros (PDF)',
         'helpManage' => 'Administrar la ayuda contextual',
         'lockRecord' => 'Bloquear y desbloquear registros',

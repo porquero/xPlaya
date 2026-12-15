@@ -291,6 +291,13 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
                     ? sprintf('%s(%s)', $aggregate, $value)
                     : sprintf('%s(IF(%s, %s, NULL))', $aggregate, $when, $value);
 
+            case 'avgMinutes':
+                $value = sprintf('TIMESTAMPDIFF(SECOND, %s.%s, %s.%s) / 60', $table, $measure['fromColumn'], $table, $measure['column']);
+
+                return $when === null
+                    ? sprintf('AVG(%s)', $value)
+                    : sprintf('AVG(IF(%s, %s, NULL))', $when, $value);
+
             case 'ratio':
                 $denominator = $this->conditionSql($table, $measure['denominatorFilters'], $prefix . 'd', $params);
 

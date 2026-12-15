@@ -249,6 +249,17 @@ final class ReportAdministrator
             }
             $aliases[$measure->alias] = true;
 
+            if ($measure->function === MeasureFunction::AvgMinutes) {
+                foreach ([[$measure->fromField, 'la fecha de inicio'], [$measure->field, 'la fecha de término']] as [$name, $what]) {
+                    $field = $this->field($meta, $name);
+                    if ($field === null) {
+                        $issues[] = sprintf('%s: elige %s.', $label, $what);
+                    } elseif ($field->type !== FieldType::DateTime && $field->type !== FieldType::Date) {
+                        $issues[] = sprintf('%s: "%s" no es un campo de fecha.', $label, $name);
+                    }
+                }
+            }
+
             if ($measure->function === MeasureFunction::Sum || $measure->function === MeasureFunction::Avg) {
                 $field = $this->field($meta, $measure->field);
                 if ($field === null) {

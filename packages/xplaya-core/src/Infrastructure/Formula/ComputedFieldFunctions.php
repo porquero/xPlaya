@@ -8,6 +8,7 @@ use Symfony\Component\ExpressionLanguage\ExpressionFunction;
 use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
 use Xplaya\Core\Access\MatrixValue;
 use Xplaya\Core\Access\Meta\MatrixColumn;
+use Xplaya\Core\Access\Text\DateOps;
 use Xplaya\Core\Access\Text\TextOps;
 
 /**
@@ -55,6 +56,7 @@ final class ComputedFieldFunctions implements ExpressionFunctionProviderInterfac
                 static fn (array $values): string => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
             ),
             ...$this->textFunctions(),
+            ...$this->dateFunctions(),
             ...$this->actionFunctions(),
         ];
     }
@@ -79,6 +81,23 @@ final class ComputedFieldFunctions implements ExpressionFunctionProviderInterfac
 
                 return null;
             }),
+        ];
+    }
+
+    /**
+     * Date arithmetic; the behaviour lives in DateOps. diffMinutes(from, to)
+     * and diffDays(from, to) are positive when `to` is later than `from`.
+     *
+     * @return list<ExpressionFunction>
+     */
+    private function dateFunctions(): array
+    {
+        return [
+            self::textFunction('addMinutes', static fn (array $values, mixed $date = null, mixed $n = null): ?string => DateOps::addMinutes($date, $n)),
+            self::textFunction('addHours', static fn (array $values, mixed $date = null, mixed $n = null): ?string => DateOps::addHours($date, $n)),
+            self::textFunction('addDays', static fn (array $values, mixed $date = null, mixed $n = null): ?string => DateOps::addDays($date, $n)),
+            self::textFunction('diffMinutes', static fn (array $values, mixed $from = null, mixed $to = null): ?int => DateOps::diffMinutes($from, $to)),
+            self::textFunction('diffDays', static fn (array $values, mixed $from = null, mixed $to = null): ?int => DateOps::diffDays($from, $to)),
         ];
     }
 

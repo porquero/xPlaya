@@ -163,6 +163,7 @@ final class EntityListPageController
             // con 403 al hacer clic.
             'canLock' => $this->lockAccess->canLock(),
             'canExport' => $this->globalPermissions->grants($actor, GlobalPermission::Export),
+            'canImport' => $this->globalPermissions->grants($actor, GlobalPermission::Import) && $this->dataAccess->creatableFieldNames($type, $actor) !== [],
         ]));
 
         if ($searchGiven) {

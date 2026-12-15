@@ -20,6 +20,7 @@ final class AggregateMeasure
      * @param ?string $field Logical numeric field; required for sum and avg, ignored otherwise.
      * @param array<string, mixed> $filters
      * @param array<string, mixed> $denominatorFilters Ratio only.
+     * @param ?string $fromField Logical date-time field where the interval starts; avgMinutes only (`field` is where it ends).
      */
     public function __construct(
         public readonly string $alias,
@@ -27,6 +28,7 @@ final class AggregateMeasure
         public readonly ?string $field = null,
         public readonly array $filters = [],
         public readonly array $denominatorFilters = [],
+        public readonly ?string $fromField = null,
     ) {
     }
 }

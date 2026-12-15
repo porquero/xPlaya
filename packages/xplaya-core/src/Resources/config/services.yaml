@@ -455,6 +455,7 @@ services:
     Xplaya\Core\Access\Contract\PullGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoPullGateway
     Xplaya\Core\Access\Connector\PullRunner: ~
+    Xplaya\Core\Access\Import\CsvImporter: ~
     Xplaya\Core\Command\PullConnectorsCommand: ~
     Xplaya\Core\Http\Controller\ConnectorPullsPageController: ~
     Xplaya\Core\Http\Controller\ConnectorPullRunController: ~
@@ -656,6 +657,8 @@ services:
     Xplaya\Core\Http\Controller\EntityCommentController: ~
     Xplaya\Core\Http\Controller\EntityCommentDeleteController: ~
     Xplaya\Core\Http\Controller\EntityExportController: ~
+    Xplaya\Core\Http\Controller\EntityImportPageController: ~
+    Xplaya\Core\Http\Controller\EntityImportTemplateController: ~
     Xplaya\Core\Http\Controller\FileUploadController: ~
     Xplaya\Core\Http\Controller\FileDownloadController: ~
     Xplaya\Core\Http\Controller\BrandingAssetController: ~

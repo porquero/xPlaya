@@ -16,6 +16,12 @@
             {{ label('Ui.nuevo', 'Nuevo') }}
         </a>
     {% endif %}
+    {% if canImport %}
+        <a href="{{ path('xplaya_entity_import', { type: type }) }}" class="btn btn-outline-secondary">
+            <i class="ti ti-upload"></i>
+            {{ label('Ui.importar', 'Importar') }}
+        </a>
+    {% endif %}
 {% endblock %}
 
 {% block page_actions_left %}

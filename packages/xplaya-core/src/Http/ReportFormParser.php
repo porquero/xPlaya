@@ -31,7 +31,7 @@ final class ReportFormParser
 
     public const FILTER_SLOTS = 10;
 
-    public const BLANK_MEASURE = ['function' => '', 'field' => '', 'alias' => '', 'format' => 'number', 'filterField' => '', 'filterValue' => '', 'totalField' => '', 'totalValue' => ''];
+    public const BLANK_MEASURE = ['function' => '', 'field' => '', 'fromField' => '', 'alias' => '', 'format' => 'number', 'filterField' => '', 'filterValue' => '', 'totalField' => '', 'totalValue' => ''];
 
     /**
      * @param array<string, mixed> $form As posted: name, chart, format, measures[], groupBy, ...
@@ -60,6 +60,7 @@ final class ReportFormParser
                     $field === '' ? null : $field,
                     self::filtersFrom([[$slot['filterField'] ?? '', $slot['filterValue'] ?? '']]),
                     $function === MeasureFunction::Ratio ? self::filtersFrom([[$slot['totalField'] ?? '', $slot['totalValue'] ?? '']]) : [],
+                    $function === MeasureFunction::AvgMinutes && trim((string) ($slot['fromField'] ?? '')) !== '' ? trim((string) $slot['fromField']) : null,
                 );
             }
         }
@@ -142,6 +143,7 @@ final class ReportFormParser
             $measures[] = [
                 'function' => $measure->function->value,
                 'field' => (string) $measure->field,
+                'fromField' => (string) $measure->fromField,
                 'alias' => $measure->alias,
                 'format' => $definition->formatOf($measure->alias),
                 'filterField' => $filterField,

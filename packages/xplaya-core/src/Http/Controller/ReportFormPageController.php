@@ -54,6 +54,7 @@ final class ReportFormPageController
         'count' => 'Conteo (COUNT)',
         'sum' => 'Suma (SUM)',
         'avg' => 'Promedio (AVG)',
+        'avgMinutes' => 'Promedio de minutos entre dos fechas',
         'ratio' => 'Razón (numerador / denominador)',
     ];
 

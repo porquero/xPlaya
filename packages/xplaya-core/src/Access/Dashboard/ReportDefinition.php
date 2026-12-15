@@ -134,6 +134,7 @@ final class ReportDefinition
                 'alias' => $m->alias,
                 'function' => $m->function->value,
                 'field' => $m->field,
+                'fromField' => $m->fromField,
                 'filters' => $m->filters,
                 'denominatorFilters' => $m->denominatorFilters,
             ], $this->measures),
@@ -172,6 +173,7 @@ final class ReportDefinition
                 $field === null || $field === '' ? null : (string) $field,
                 (array) ($measure['filters'] ?? []),
                 (array) ($measure['denominatorFilters'] ?? []),
+                ($measure['fromField'] ?? '') === '' ? null : (string) $measure['fromField'],
             );
         }
 
