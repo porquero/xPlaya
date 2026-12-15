@@ -31,14 +31,17 @@ final class SchemaSnapshot
         public readonly bool $baseCurrencyConfigured,
         /** @var array<int, string> */
         public readonly array $reservedTables,
+        /** @var array<int, array<string, mixed>> */
+        public readonly array $connectors = [],
     ) {
     }
 
     /**
      * @param array<int, array<string, mixed>> $entities
      * @param array<int, string> $reservedTables
+     * @param array<int, array<string, mixed>> $connectors
      */
-    public static function fromEntities(array $entities, bool $baseCurrencyConfigured = false, array $reservedTables = []): self
+    public static function fromEntities(array $entities, bool $baseCurrencyConfigured = false, array $reservedTables = [], array $connectors = []): self
     {
         $byName = [];
         foreach ($entities as $entity) {
@@ -49,7 +52,7 @@ final class SchemaSnapshot
         $reservedTables = array_values(array_unique($reservedTables));
         sort($reservedTables);
 
-        return new self($byName, $baseCurrencyConfigured, $reservedTables);
+        return new self($byName, $baseCurrencyConfigured, $reservedTables, $connectors);
     }
 
     /** @return array<string, array<string, mixed>> */
@@ -70,7 +73,7 @@ final class SchemaSnapshot
             'baseCurrencyConfigured' => $this->baseCurrencyConfigured,
             'reservedTables' => $this->reservedTables,
             'entities' => array_values($this->entitiesByName),
-        ];
+        ] + ($this->connectors === [] ? [] : ['connectors' => $this->connectors]);
     }
 
     public function toJson(): string

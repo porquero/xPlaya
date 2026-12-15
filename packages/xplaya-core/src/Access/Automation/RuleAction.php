@@ -48,6 +48,9 @@ final class RuleAction
          * @var ?array{all: bool, roles: array<int, string>, users: array<int, string>, usersFormula: ?string}
          */
         public readonly ?array $answerBy = null,
+        public readonly ?string $connector = null,
+        public readonly ?string $operation = null,
+        public readonly array $onSuccess = [],
     ) {
     }
 }

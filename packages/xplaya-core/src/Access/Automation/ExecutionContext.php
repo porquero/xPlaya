@@ -17,6 +17,11 @@ final class ExecutionContext
 {
     public int $actionsRun = 0;
 
+    /** The rule being run and the 1-based step inside it: they tell apart the calls to an external system that different steps queue. */
+    public string $ruleId = '';
+
+    public int $step = 0;
+
     /** @var array<string, string> alias => id of the record a createRecord created. */
     public array $created = [];
 

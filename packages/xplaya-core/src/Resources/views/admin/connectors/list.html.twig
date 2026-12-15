@@ -1,0 +1,89 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Conectores · Administración — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.conectores', 'Conectores') }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_connector_pulls') }}" class="btn btn-outline-secondary">
+        <i class="ti ti-download"></i>
+        {{ label('Ui.lecturasProgramadas', 'Lecturas programadas') }}
+    </a>
+    <a href="{{ path('xplaya_admin_connector_calls') }}" class="btn btn-outline-secondary">
+        <i class="ti ti-send"></i>
+        {{ label('Ui.llamadasSalientes', 'Llamadas salientes') }}
+    </a>
+    <a href="{{ path('xplaya_admin_connector_new') }}" class="btn btn-primary">
+        <i class="ti ti-plus"></i>
+        {{ label('Ui.nuevoConector', 'Nuevo conector') }}
+    </a>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>{{ label('Ui.conector', 'Conector') }}</th>
+                        <th>{{ label('Ui.direccion', 'Dirección') }}</th>
+                        <th>{{ label('Ui.red', 'Red') }}</th>
+                        <th>{{ label('Ui.autenticacion', 'Autenticación') }}</th>
+                        <th>{{ label('Ui.operaciones', 'Operaciones') }}</th>
+                        <th>{{ label('Ui.estado', 'Estado') }}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for connector in connectors %}
+                        <tr>
+                            <td>
+                                <a href="{{ path('xplaya_admin_connector_edit', { id: connector.id }) }}"><strong>{{ connector.label }}</strong></a>
+                                <div class="text-secondary"><code>{{ connector.name }}</code></div>
+                            </td>
+                            <td class="text-break">{{ connector.baseUrl }}</td>
+                            <td>
+                                {% if connector.network.value == 'private' %}
+                                    <span class="badge bg-orange-lt">{{ label('Ui.redPrivada', 'Privada') }}</span>
+                                {% else %}
+                                    <span class="badge bg-blue-lt">{{ label('Ui.redPublica', 'Pública') }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if connector.authType.value == 'bearer' %}{{ label('Ui.authBearer', 'Token (Bearer)') }}
+                                {% elseif connector.authType.value == 'apiKey' %}{{ label('Ui.authApiKey', 'Clave en cabecera') }}
+                                {% elseif connector.authType.value == 'basic' %}{{ label('Ui.authBasic', 'Usuario y contraseña') }}
+                                {% else %}{{ label('Ui.authNinguna', 'Ninguna') }}{% endif %}
+                            </td>
+                            <td>{{ operationCounts[connector.id]|default(0) }}</td>
+                            <td>
+                                {% if connector.isActive %}
+                                    <span class="badge bg-green-lt">{{ label('Ui.activo', 'Activo') }}</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-lt">{{ label('Ui.desactivado', 'Desactivado') }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <a href="{{ path('xplaya_admin_connector_edit', { id: connector.id }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.editar', 'Editar') }}</a>
+                                <form method="post" action="{{ path('xplaya_admin_connector_delete', { id: connector.id }) }}" class="d-inline"
+                                      onsubmit="return confirm('{{ label('Ui.borrarElConector', '¿Borrar el conector y todas sus operaciones?')|e('js') }}');">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_connector_delete') }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.borrar', 'Borrar') }}</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty">
+                                    <p class="empty-title">{{ label('Ui.todaviaNoHayConectores', 'Todavía no hay conectores') }}</p>
+                                    <p class="empty-subtitle text-secondary">{{ label('Ui.conectorAyuda', 'Un conector es un sistema externo con el que xPlaya puede hablar. Lo declaras una vez, con su dirección, su credencial y las operaciones permitidas.') }}</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

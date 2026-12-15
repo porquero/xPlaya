@@ -1,0 +1,173 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ existing ? 'Editar operación' : 'Nueva operación' }} · {{ connector.label }} — xPlaya{% endblock %}
+
+{% block page_title %}{{ existing ? label('Ui.editarOperacion', 'Editar operación') : label('Ui.nuevaOperacion', 'Nueva operación') }} · {{ connector.label }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_connector_edit', { id: connector.id }) }}" class="btn btn-outline-secondary">{{ label('Ui.volver', 'Volver') }}</a>
+    <button type="submit" form="operation-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+{% endblock %}
+
+{% block content %}
+    {% if issues %}
+        <div class="alert alert-danger" role="alert">
+            <strong>{{ label('Ui.laOperacionNoSeGuardo', 'La operación no se guardó:') }}</strong>
+            <ul class="mb-0">
+                {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <form id="operation-form" method="post" action="{{ existing ? path('xplaya_admin_connector_operation_edit', { id: existing.id }) : path('xplaya_admin_connector_operation_new', { connectorId: connector.id }) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_connector_operation_form') }}">
+
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="row g-3">
+                            {% if existing is null %}
+                                <div class="col-12">
+                                    <label for="op-kind" class="form-label required">{{ label('Ui.tipoDeOperacion', 'Tipo de operación') }}</label>
+                                    <select id="op-kind" name="kind" class="form-select">
+                                        <option value="call" {{ form.kind == 'call' ? 'selected' }}>{{ label('Ui.operacionDeEnvio', 'Envío: una regla la pide para avisar al otro sistema') }}</option>
+                                        <option value="pull" {{ form.kind == 'pull' ? 'selected' }}>{{ label('Ui.operacionDeLectura', 'Lectura programada: trae registros desde el otro sistema') }}</option>
+                                    </select>
+                                    <div class="form-hint">{{ label('Ui.tipoDeOperacionAyuda', 'No se puede cambiar después.') }}</div>
+                                </div>
+                            {% endif %}
+                            <div class="col-md-6">
+                                <label for="op-code" class="form-label required">{{ label('Ui.codigoTecnico', 'Código técnico') }}</label>
+                                {% if existing %}
+                                    <input id="op-code" type="text" class="form-control" value="{{ form.code }}" disabled>
+                                {% else %}
+                                    <input id="op-code" type="text" name="code" class="form-control" maxlength="60" value="{{ form.code }}" placeholder="actualizarEstado" required>
+                                {% endif %}
+                                <div class="form-hint">{{ label('Ui.codigoTecnicoAyuda', 'Es el que nombran las reglas. No se puede cambiar después.') }}</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="op-label" class="form-label required">{{ label('Ui.etiqueta', 'Etiqueta') }}</label>
+                                <input id="op-label" type="text" name="label" class="form-control" maxlength="150" value="{{ form.label }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="op-method" class="form-label required">{{ label('Ui.metodo', 'Método') }}</label>
+                                <select id="op-method" name="method" class="form-select">
+                                    {% for method in methods %}
+                                        <option value="{{ method }}" {% if method == form.method %}selected{% endif %}>{{ method }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-9">
+                                <label for="op-path" class="form-label required">{{ label('Ui.ruta', 'Ruta') }}</label>
+                                <input id="op-path" type="text" name="pathTemplate" class="form-control font-monospace" maxlength="500" value="{{ form.pathTemplate }}" placeholder="/recursos/{id}/estado" required>
+                                <div class="form-hint">{{ label('Ui.rutaAyuda', 'Empieza con "/". Lo que va entre llaves es un parámetro.') }}</div>
+                            </div>
+                            <div class="col-12">
+                                <label for="op-params" class="form-label">{{ label('Ui.parametros', 'Parámetros') }}</label>
+                                <textarea id="op-params" name="params" class="form-control font-monospace" rows="4" placeholder="id,string&#10;estado,string&#10;prioridad,number,optional">{{ form.params }}</textarea>
+                                <div class="form-hint">{{ label('Ui.parametrosAyuda', 'Una línea por parámetro: nombre,tipo (string, number o boolean). Agrega ,optional si puede faltar.') }}</div>
+                            </div>
+                            <div class="col-12">
+                                <label for="op-query" class="form-label">{{ label('Ui.parametrosDeUrl', 'Parámetros de URL') }}</label>
+                                <textarea id="op-query" name="query" class="form-control font-monospace" rows="3" placeholder="desde={desde}">{{ form.query }}</textarea>
+                                <div class="form-hint">{{ label('Ui.parametrosDeUrlAyuda', 'Una línea por parámetro: nombre=valor. Un valor que es solo {parametro} no se envía si viene vacío.') }}</div>
+                            </div>
+                            <div class="col-12">
+                                <label for="op-body" class="form-label">{{ label('Ui.cuerpoJson', 'Cuerpo (JSON)') }}</label>
+                                <textarea id="op-body" name="body" class="form-control font-monospace" rows="4" placeholder="estado={estado}&#10;origen=xplaya&#10;recurso.id={id}">{{ form.body }}</textarea>
+                                <div class="form-hint">{{ label('Ui.cuerpoJsonAyuda', 'Una línea por dato: ruta=valor. Los puntos arman niveles (recurso.id). Un valor que es solo {parametro} conserva su tipo; si lleva más texto, es un texto. Solo para POST, PUT y PATCH.') }}</div>
+                            </div>
+                            <div class="col-12" id="op-pull-box" {{ form.kind == 'pull' ? '' : 'hidden' }}>
+                                <label for="op-pull" class="form-label">{{ label('Ui.configuracionDeLectura', 'Configuración de la lectura (JSON)') }}</label>
+                                <textarea id="op-pull" name="pullConfig" class="form-control font-monospace" rows="14" placeholder='{&#10;  "schedule": "*/5 * * * *",&#10;  "itemsPath": "data.tickets",&#10;  "entity": "Ticket",&#10;  "externalIdField": "codigoExterno",&#10;  "externalIdPath": "id",&#10;  "mapping": [&#10;    {"field": "name", "path": "titulo"},&#10;    {"field": "prioridad", "path": "prioridad.codigo", "valueMap": {"1": "alta", "2": "media"}}&#10;  ],&#10;  "sinceParam": "desde",&#10;  "pageParam": "pagina",&#10;  "maxPages": 20&#10;}'>{{ form.pullConfig }}</textarea>
+                                <div class="form-hint">{{ label('Ui.configuracionDeLecturaAyuda', 'Cada elemento se crea o se actualiza buscando por el identificador externo. Un valor sin traducción en valueMap no se guarda y queda como advertencia. Esta operación debe ser GET y no lleva parámetros.') }}</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="op-codes" class="form-label">{{ label('Ui.codigosDeExito', 'Códigos de éxito') }}</label>
+                                <input id="op-codes" type="text" name="successCodes" class="form-control" value="{{ form.successCodes }}" placeholder="200, 201, 204">
+                                <div class="form-hint">{{ label('Ui.codigosDeExitoAyuda', 'En blanco: cualquier 2xx.') }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="col-lg-5">
+            {% if existing %}
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">{{ label('Ui.probarOperacion', 'Probar la operación') }}</h3></div>
+                    <div class="card-body">
+                        {% if testIssues|default([]) %}
+                            <div class="alert alert-danger" role="alert">
+                                <ul class="mb-0">{% for issue in testIssues %}<li>{{ issue }}</li>{% endfor %}</ul>
+                            </div>
+                        {% endif %}
+                        <form method="post" action="{{ path('xplaya_admin_connector_operation_test', { id: existing.id }) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_connector_operation_test') }}">
+                            {% for param in existing.params %}
+                                <div class="mb-2">
+                                    <label class="form-label">{{ param.name }} <span class="text-secondary">({{ param.type }}{{ param.required ? '' : ', opcional' }})</span></label>
+                                    <input type="text" name="values[{{ param.name }}]" class="form-control" value="{{ test ? test.values[param.name]|default('') : '' }}">
+                                </div>
+                            {% else %}
+                                <p class="text-secondary">{{ label('Ui.sinParametros', 'Esta operación no recibe parámetros.') }}</p>
+                            {% endfor %}
+                            <div class="btn-list mt-3">
+                                <button type="submit" name="mode" value="preview" class="btn btn-outline-secondary">
+                                    <i class="ti ti-eye"></i>
+                                    {{ label('Ui.vistaPrevia', 'Vista previa') }}
+                                </button>
+                                {% if existing.method == 'GET' %}
+                                    <button type="submit" name="mode" value="send" class="btn btn-outline-primary">
+                                        <i class="ti ti-send"></i>
+                                        {{ label('Ui.enviarDePrueba', 'Enviar de prueba') }}
+                                    </button>
+                                {% endif %}
+                            </div>
+                            <div class="form-hint mt-2">{{ label('Ui.probarOperacionAyuda', 'La vista previa muestra lo que se enviaría, sin enviarlo. Solo las operaciones GET se pueden enviar de prueba, para no cambiar nada del otro lado.') }}</div>
+                        </form>
+
+                        {% if test and test.request %}
+                            <hr>
+                            <h4>{{ test.sent ? label('Ui.seEnvio', 'Se envió') : label('Ui.seEnviaria', 'Se enviaría') }}</h4>
+                            <pre class="mb-2"><code>{{ test.request.method }} {{ test.request.url }}
+{% for name, value in test.request.headers %}{{ name }}: {{ value }}
+{% endfor %}{% if test.request.body %}
+
+{{ test.request.body }}{% endif %}</code></pre>
+                            {% if test.response %}
+                                <h4>{{ label('Ui.respuesta', 'Respuesta') }}</h4>
+                                {% if test.response.gotAnswer %}
+                                    <p><span class="badge {{ test.response.statusCode < 400 ? 'bg-green-lt' : 'bg-orange-lt' }}">{{ test.response.statusCode }}</span> · {{ test.response.durationMs }} ms</p>
+                                    <pre class="mb-0"><code>{{ test.response.bodyExcerpt }}</code></pre>
+                                {% else %}
+                                    <div class="alert alert-danger mb-0">{{ test.response.error }}</div>
+                                {% endif %}
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var kind = document.getElementById('op-kind');
+            var box = document.getElementById('op-pull-box');
+            var method = document.getElementById('op-method');
+            if (!kind || !box) { return; }
+            function sync() {
+                var pull = kind.value === 'pull';
+                box.hidden = !pull;
+                if (pull && method) { method.value = 'GET'; }
+            }
+            kind.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+{% endblock %}

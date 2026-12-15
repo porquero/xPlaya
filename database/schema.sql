@@ -1325,6 +1325,134 @@ CREATE TABLE xplaya_print_template (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- Conectores con sistemas externos: la direccion, la forma de autenticarse y
+-- las operaciones con nombre que una regla puede pedir. La credencial va
+-- cifrada en auth_secret y nunca se devuelve a ninguna pantalla. network
+-- ('public' o 'private') la fija solo un administrador de la plataforma: decide
+-- si el conector puede llegar a direcciones de la red interna. Sin FK (regla 8);
+-- los nombres son unicos entre los no borrados, lo verifica la capa de
+-- administracion.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_connector (
+    id               VARCHAR(24)   NOT NULL,
+    name             VARCHAR(60)   NOT NULL,
+    label            VARCHAR(150)  NOT NULL,
+    base_url         VARCHAR(500)  NOT NULL,
+    network          VARCHAR(10)   NOT NULL DEFAULT 'public',
+    auth_type        VARCHAR(20)   NOT NULL DEFAULT 'none',
+    auth_header_name VARCHAR(100)  NULL,
+    auth_username    VARCHAR(190)  NULL,
+    auth_secret      TEXT          NULL,
+    test_path        VARCHAR(300)  NULL,
+    static_headers   TEXT          NULL,
+    timeout_seconds  INT           NOT NULL DEFAULT 15,
+    max_attempts     INT           NOT NULL DEFAULT 6,
+    is_active        TINYINT(1)    NOT NULL DEFAULT 1,
+    created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted          TINYINT(1)    NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_connector_name (name, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_connector_operation (
+    id             VARCHAR(24)   NOT NULL,
+    connector_id   VARCHAR(24)   NOT NULL,
+    code           VARCHAR(60)   NOT NULL,
+    label          VARCHAR(150)  NOT NULL,
+    kind           VARCHAR(10)   NOT NULL DEFAULT 'call',
+    method         VARCHAR(10)   NOT NULL,
+    path_template  VARCHAR(500)  NOT NULL,
+    query_template TEXT          NULL,
+    body_template  TEXT          NULL,
+    params         TEXT          NULL,
+    success_codes  VARCHAR(100)  NULL,
+    pull_config    TEXT          NULL,
+    sort_order     INT           NOT NULL DEFAULT 0,
+    created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted        TINYINT(1)    NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_connector_operation_connector (connector_id, code, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Cola de llamadas salientes: lo que la accion callConnector de una regla
+-- encola y el despachador del cron envia. idempotency_key es unica: encolar
+-- dos veces lo mismo es un no-op. seq da el orden de llegada, que se respeta
+-- por conector y registro. Nunca guarda credenciales. Sin FK (regla 8).
+-- ------------------------------------------------------------
+CREATE TABLE falla si se corre dos
+-- veces. Requiere haber corrido antes 120-conectores-salientes.sql.
+-- Despues, el cron del servidor debe agregar una linea por minuto:
+--   php bin/console xplaya:connector:dispatch
+
+CREATE TABLE xplaya_outbound_call (
+    id              VARCHAR(24)   NOT NULL,
+    seq             BIGINT        NOT NULL AUTO_INCREMENT,
+    connector_id    VARCHAR(24)   NOT NULL,
+    operation_code  VARCHAR(60)   NOT NULL,
+    rule_id         VARCHAR(24)   NULL,
+    entity_name     VARCHAR(100)  NOT NULL,
+    record_id       VARCHAR(24)   NOT NULL,
+    idempotency_key VARCHAR(100)  NOT NULL,
+    request_path    VARCHAR(1000) NOT NULL,
+    request_body    MEDIUMTEXT    NULL,
+    on_success      TEXT          NULL,
+    status          VARCHAR(10)   NOT NULL DEFAULT 'pending',
+    attempts        INT           NOT NULL DEFAULT 0,
+    next_attempt_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    locked_until    DATETIME      NULL,
+    http_status     INT           NULL,
+    response_excerpt TEXT         NULL,
+    error_message   TEXT          NULL,
+    created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at     DATETIME      NULL,
+    purged_at       DATETIME      NULL,
+    deleted         TINYINT(1)    NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_outbound_call_seq (seq),
+    UNIQUE KEY uq_outbound_call_key (idempotency_key),
+    KEY idx_outbound_call_due (status, next_attempt_at),
+    KEY idx_outbound_call_record (connector_id, entity_name, record_id, seq)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Lecturas programadas: horario, cursor e historial de lo que se trae
+-- desde un sistema externo (operaciones de tipo 'pull').
+-- ------------------------------------------------------------
+
+CREATE TABLE xplaya_connector_pull_state (
+    operation_id  VARCHAR(24)  NOT NULL,
+    next_run_at   DATETIME     NOT NULL,
+    cursor_value  VARCHAR(100) NULL,
+    running_until DATETIME     NULL,
+    last_run_at   DATETIME     NULL,
+    PRIMARY KEY (operation_id),
+    KEY idx_connector_pull_state_due (next_run_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_connector_pull_run (
+    id              BIGINT        NOT NULL AUTO_INCREMENT,
+    operation_id    VARCHAR(24)   NOT NULL,
+    run_trigger     VARCHAR(10)   NOT NULL,
+    status          VARCHAR(10)   NOT NULL,
+    items_read      INT           NOT NULL DEFAULT 0,
+    created_count   INT           NOT NULL DEFAULT 0,
+    updated_count   INT           NOT NULL DEFAULT 0,
+    unchanged_count INT           NOT NULL DEFAULT 0,
+    warnings        INT           NOT NULL DEFAULT 0,
+    errors          INT           NOT NULL DEFAULT 0,
+    truncated       TINYINT(1)    NOT NULL DEFAULT 0,
+    error_message   VARCHAR(2000) NULL,
+    duration_ms     INT           NOT NULL DEFAULT 0,
+    created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         TINYINT(1)    NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_connector_pull_run_operation (operation_id, deleted, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- Informes y tableros. Un informe es una definicion (entidad, tipo de grafico,
 -- medidas, agrupacion, filtros) guardada como JSON porque siempre se lee y se
 -- escribe entera. Un tablero es una pestana del inicio, asignada a roles, que

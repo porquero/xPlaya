@@ -112,7 +112,7 @@ Se corren al recibir el plan y de nuevo después de cada edición del usuario. C
 
 **Campos**
 
-- V9. `nullable: false` exige `default`; el tipo `text` no admite `default` ni NOT NULL.
+- V9. `nullable: false` exige `default`; los tipos `text`, `enum`, `actions` y `file` no admiten `default`, y `enum`, `actions` y `file` se crean siempre anulables (`file` guarda un solo archivo por campo).
 - V10. `linkTemplate` solo con `type: link` (y es obligatorio ahí); `datePrecision` solo con `date`; `validationPattern` solo con `string` o `text`, máximo 255 caracteres y debe compilar como expresión regular; `helpText` máximo 500.
 - V11. `addEnumValue` solo sobre campos `enum`; el `value` no se repite dentro del campo. Un campo `enum` usa valores fijos o una entidad fuente, no ambos.
 

@@ -47,5 +47,7 @@ enum ActionType: string
      * the person who saved. Only meaningful in an atomic rule, where it rolls
      * the whole save back; put it before any action that writes.
      */
+    case CallConnector = 'callConnector';
+
     case Reject = 'reject';
 }

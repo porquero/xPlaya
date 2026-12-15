@@ -37,6 +37,7 @@ final class SchemaSnapshotBuilder implements SchemaSnapshotSource
         private readonly string $defaultLocale,
         private readonly TableNaming $naming = new TableNaming(),
         private readonly ?PhysicalTableCatalogInterface $physicalTables = null,
+        private readonly ?\Xplaya\Core\Access\Contract\ConnectorGatewayInterface $connectorGateway = null,
     ) {
     }
 
@@ -80,7 +81,35 @@ final class SchemaSnapshotBuilder implements SchemaSnapshotSource
             ];
         }
 
-        return SchemaSnapshot::fromEntities($entities, $this->settings->findBaseCurrencyId() !== null, $this->reservedTables());
+        return SchemaSnapshot::fromEntities($entities, $this->settings->findBaseCurrencyId() !== null, $this->reservedTables(), $this->connectors());
+    }
+
+    /**
+     * The systems a rule may call and what each lets it ask for: names and
+     * parameters only. An address, a header or a credential never leaves here,
+     * and a scheduled read is not offered because a rule cannot name it.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function connectors(): array
+    {
+        $out = [];
+        foreach ($this->connectorGateway?->findAllConnectors() ?? [] as $connector) {
+            $operations = [];
+            foreach ($this->connectorGateway->findOperationsFor($connector->id) as $operation) {
+                if ($operation->isPull()) {
+                    continue;
+                }
+                $operations[] = [
+                    'code' => $operation->code,
+                    'label' => $operation->label,
+                    'params' => array_map(static fn ($p): array => ['name' => $p->name, 'type' => $p->type, 'required' => $p->required], $operation->params),
+                ];
+            }
+            $out[] = ['name' => $connector->name, 'label' => $connector->label, 'active' => $connector->isActive, 'operations' => $operations];
+        }
+
+        return $out;
     }
 
     /**

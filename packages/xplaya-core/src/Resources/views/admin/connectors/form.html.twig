@@ -1,0 +1,202 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ existing ? 'Editar conector' : 'Nuevo conector' }} · Conectores — xPlaya{% endblock %}
+
+{% block page_title %}{{ existing ? label('Ui.editarConector', 'Editar conector') : label('Ui.nuevoConector', 'Nuevo conector') }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_connectors') }}" class="btn btn-outline-secondary">{{ label('Ui.volver', 'Volver') }}</a>
+    <button type="submit" form="connector-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+{% endblock %}
+
+{% block content %}
+    {% if issues %}
+        <div class="alert alert-danger" role="alert">
+            <strong>{{ label('Ui.elConectorNoSeGuardo', 'El conector no se guardó:') }}</strong>
+            <ul class="mb-0">
+                {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <form id="connector-form" method="post" action="{{ existing ? path('xplaya_admin_connector_edit', { id: existing.id }) : path('xplaya_admin_connector_new') }}" autocomplete="off">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_connector_form') }}">
+
+                <div class="card mb-3">
+                    <div class="card-header"><h3 class="card-title">{{ label('Ui.sistemaExterno', 'Sistema externo') }}</h3></div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="cn-name" class="form-label required">{{ label('Ui.nombreTecnico', 'Nombre técnico') }}</label>
+                                {% if existing %}
+                                    <input id="cn-name" type="text" class="form-control" value="{{ form.name }}" disabled>
+                                {% else %}
+                                    <input id="cn-name" type="text" name="name" class="form-control" maxlength="60" value="{{ form.name }}" placeholder="sistemaExterno" required>
+                                {% endif %}
+                                <div class="form-hint">{{ label('Ui.nombreTecnicoAyuda', 'Es el que usan las reglas. No se puede cambiar después.') }}</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cn-label" class="form-label required">{{ label('Ui.etiqueta', 'Etiqueta') }}</label>
+                                <input id="cn-label" type="text" name="label" class="form-control" maxlength="150" value="{{ form.label }}" required>
+                            </div>
+                            <div class="col-md-9">
+                                <label for="cn-url" class="form-label required">{{ label('Ui.direccionBase', 'Dirección base') }}</label>
+                                <input id="cn-url" type="url" name="baseUrl" class="form-control" maxlength="500" value="{{ form.baseUrl }}" placeholder="https://api.ejemplo.cl/v1" required>
+                                <div class="form-hint">{{ label('Ui.direccionBaseAyuda', 'Todas las llamadas de este conector van a esta dirección y a ninguna otra.') }}</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="cn-network" class="form-label required">{{ label('Ui.red', 'Red') }}</label>
+                                <select id="cn-network" name="network" class="form-select">
+                                    <option value="public" {% if form.network == 'public' %}selected{% endif %}>{{ label('Ui.redPublica', 'Pública') }}</option>
+                                    {% if isPlatformAdmin or form.network == 'private' %}
+                                        <option value="private" {% if form.network == 'private' %}selected{% endif %} {% if not isPlatformAdmin %}disabled{% endif %}>{{ label('Ui.redPrivada', 'Privada') }}</option>
+                                    {% endif %}
+                                </select>
+                                <div class="form-hint">{{ label('Ui.redAyuda', 'Privada permite direcciones de la red interna. Solo la declara un administrador de la plataforma.') }}</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cn-test" class="form-label">{{ label('Ui.rutaDePrueba', 'Ruta de prueba') }}</label>
+                                <input id="cn-test" type="text" name="testPath" class="form-control" maxlength="300" value="{{ form.testPath }}" placeholder="/health">
+                                <div class="form-hint">{{ label('Ui.rutaDePruebaAyuda', 'Una ruta que solo lea (GET). Sin ella se prueba la raíz.') }}</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="cn-timeout" class="form-label required">{{ label('Ui.tiempoMaximo', 'Tiempo máximo (s)') }}</label>
+                                <input id="cn-timeout" type="number" name="timeoutSeconds" class="form-control" min="1" max="60" value="{{ form.timeoutSeconds }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="cn-attempts" class="form-label required">{{ label('Ui.intentos', 'Intentos') }}</label>
+                                <input id="cn-attempts" type="number" name="maxAttempts" class="form-control" min="1" max="10" value="{{ form.maxAttempts }}" required>
+                            </div>
+                            <div class="col-12">
+                                <label for="cn-headers" class="form-label">{{ label('Ui.cabecerasFijas', 'Cabeceras fijas') }}</label>
+                                <textarea id="cn-headers" name="staticHeaders" class="form-control font-monospace" rows="3" placeholder="X-Origen: xplaya">{{ form.staticHeaders }}</textarea>
+                                <div class="form-hint">{{ label('Ui.cabecerasFijasAyuda', 'Una por línea, "Nombre: valor". No pongas aquí credenciales: van en Autenticación.') }}</div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-check">
+                                    <input type="checkbox" name="isActive" value="1" class="form-check-input" {% if form.isActive %}checked{% endif %}>
+                                    <span class="form-check-label">{{ label('Ui.conectorActivo', 'Activo') }}</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header"><h3 class="card-title">{{ label('Ui.autenticacion', 'Autenticación') }}</h3></div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label for="cn-auth" class="form-label required">{{ label('Ui.tipo', 'Tipo') }}</label>
+                                <select id="cn-auth" name="authType" class="form-select">
+                                    <option value="none" {% if form.authType == 'none' %}selected{% endif %}>{{ label('Ui.authNinguna', 'Ninguna') }}</option>
+                                    <option value="bearer" {% if form.authType == 'bearer' %}selected{% endif %}>{{ label('Ui.authBearer', 'Token (Bearer)') }}</option>
+                                    <option value="apiKey" {% if form.authType == 'apiKey' %}selected{% endif %}>{{ label('Ui.authApiKey', 'Clave en cabecera') }}</option>
+                                    <option value="basic" {% if form.authType == 'basic' %}selected{% endif %}>{{ label('Ui.authBasic', 'Usuario y contraseña') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="cn-header" class="form-label">{{ label('Ui.nombreDeLaCabecera', 'Nombre de la cabecera') }}</label>
+                                <input id="cn-header" type="text" name="authHeaderName" class="form-control" maxlength="60" value="{{ form.authHeaderName }}" placeholder="X-API-Key">
+                                <div class="form-hint">{{ label('Ui.soloClaveEnCabecera', 'Solo para "Clave en cabecera".') }}</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="cn-user" class="form-label">{{ label('Ui.usuario', 'Usuario') }}</label>
+                                <input id="cn-user" type="text" name="authUsername" class="form-control" maxlength="190" value="{{ form.authUsername }}">
+                                <div class="form-hint">{{ label('Ui.soloUsuarioYContrasena', 'Solo para "Usuario y contraseña".') }}</div>
+                            </div>
+                            <div class="col-12">
+                                <label for="cn-secret" class="form-label">{{ label('Ui.credencial', 'Credencial (token, clave o contraseña)') }}</label>
+                                <input id="cn-secret" type="password" name="secret" class="form-control" maxlength="2000" autocomplete="new-password" placeholder="{{ existing and existing.hasSecret ? '••••••••' : '' }}">
+                                <div class="form-hint">
+                                    {% if existing and existing.hasSecret %}
+                                        {{ label('Ui.credencialGuardada', 'Ya hay una credencial guardada. Déjalo en blanco para conservarla.') }}
+                                    {% else %}
+                                        {{ label('Ui.credencialAyuda', 'Se guarda cifrada y nunca se vuelve a mostrar.') }}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="col-lg-4">
+            {% if existing %}
+                <div class="card mb-3">
+                    <div class="card-header"><h3 class="card-title">{{ label('Ui.probarConexion', 'Probar conexión') }}</h3></div>
+                    <div class="card-body">
+                        <p class="text-secondary">{{ label('Ui.probarConexionAyuda', 'Hace una llamada GET a la ruta de prueba, con la credencial guardada, y dice qué respondió el sistema. No cambia nada del otro lado.') }}</p>
+                        <form method="post" action="{{ path('xplaya_admin_connector_test', { id: existing.id }) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_connector_test') }}">
+                            <button type="submit" class="btn btn-outline-primary">
+                                <i class="ti ti-plug-connected"></i>
+                                {{ label('Ui.probarConexion', 'Probar conexión') }}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if existing %}
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">{{ label('Ui.operaciones', 'Operaciones') }}</h3>
+                <div class="card-actions">
+                    <a href="{{ path('xplaya_admin_connector_operation_new', { connectorId: existing.id }) }}" class="btn btn-primary btn-sm">
+                        <i class="ti ti-plus"></i>
+                        {{ label('Ui.nuevaOperacion', 'Nueva operación') }}
+                    </a>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead>
+                        <tr>
+                            <th>{{ label('Ui.operacion', 'Operación') }}</th>
+                            <th>{{ label('Ui.llamada', 'Llamada') }}</th>
+                            <th>{{ label('Ui.parametros', 'Parámetros') }}</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for operation in operations %}
+                            <tr>
+                                <td>
+                                    <a href="{{ path('xplaya_admin_connector_operation_edit', { id: operation.id }) }}"><strong>{{ operation.label }}</strong></a>
+                                    <div class="text-secondary"><code>{{ operation.code }}</code></div>
+                                </td>
+                                <td>{% if operation.pull %}<span class="badge bg-blue-lt">{{ label('Ui.lecturaProgramadaCorta', 'Lectura') }}</span> {% endif %}<span class="badge bg-secondary-lt">{{ operation.method }}</span> <code>{{ operation.pathTemplate }}</code></td>
+                                <td>{% for param in operation.params %}<code>{{ param.name }}</code>{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td>
+                                <td class="text-end">
+                                    <a href="{{ path('xplaya_admin_connector_operation_edit', { id: operation.id }) }}" class="btn btn-outline-secondary btn-sm">{{ label('Ui.editar', 'Editar') }}</a>
+                                    <form method="post" action="{{ path('xplaya_admin_connector_operation_delete', { id: operation.id }) }}" class="d-inline"
+                                          onsubmit="return confirm('{{ label('Ui.borrarLaOperacion', '¿Borrar la operación?')|e('js') }}');">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_connector_operation_delete') }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.borrar', 'Borrar') }}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="4">
+                                    <div class="empty">
+                                        <p class="empty-title">{{ label('Ui.todaviaNoHayOperaciones', 'Todavía no hay operaciones') }}</p>
+                                        <p class="empty-subtitle text-secondary">{{ label('Ui.operacionesAyuda', 'Una operación es lo único que una regla puede pedirle a este sistema: un método, una ruta y los valores que recibe.') }}</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

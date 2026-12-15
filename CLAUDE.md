@@ -2582,5 +2582,18 @@ exponer `DataPrivacy` fuera de PHP directo (docs/08 §2, última sección). No
 inventes que existen.
 
 Cuando toque subir la LTS de Symfony (todas las instancias suben juntas,
+Setup IA y el campo de archivo (fase 0 de acercar xPlaya a proyectos de despacho,
+alertas y cupos): el campo `file` ya existía en el motor (`FieldType::File`,
+`FileUploads`, descarga, purga) pero Setup IA lo desconocía y su prompt aún lo
+declaraba "no soportado". `SetupPlanValidator::FIELD_TYPES` y
+`SetupPlanExecutor::fieldType()` ahora aceptan `type: file` (siempre anulable, sin
+`default`, V9), `prompt-contexto.md` lo documenta (un archivo por campo; varias fotos
+= entidad hija con relación uno a muchos; la API externa no sube archivos) y la copia
+`docs/setup-ia-contexto-xplaya.md` se resincronizó entera, porque estaba atrasada.
+Tests nuevos en `SetupPlanValidatorTest` y `SetupPlanExecutorTest` (este último
+necesita MariaDB). Sin migración. Sin commitear.
+
+También implementado (docs/120, tramo 1a): **conectores salientes con sistemas externos**. Un administrador declara un sistema (dirección base, red pública o privada, autenticación `none`/`bearer`/`apiKey`/`basic`, credencial cifrada y de solo escritura) y sus operaciones con nombre (método, ruta, parámetros tipados, cuerpo JSON); una regla solo las nombrará (tramo 1b). Solo un administrador de la plataforma puede declarar un conector privado o cambiar su dirección; uno público nunca alcanza la red interna y ninguno alcanza el rango de enlace local. Permiso global `connectorManage` (aplicado, sin rol por defecto). Sin OAuth, mTLS ni SOAP. Tramo 1b: la acción de regla `callConnector` solo encola en `xplaya_outbound_call` (`Access/Connector/ConnectorOutbox.php`, llave de idempotencia única) y `xplaya:connector:dispatch` (cron, cada minuto) envía, reintenta con espera creciente y descarta lo permanente (`Access/Connector/OutboundDispatcher.php`, `database/migraciones/120b-cola-de-llamadas-salientes.sql`). Tramo 1c: pantalla `/admin/connectors/calls` (reenviar/descartar, `Admin/OutboundCallAdministrator.php`, `Http/Controller/ConnectorCall*Controller.php`) y retención `xplaya:connector:purge --days=90` (cron diario, `database/migraciones/120c-retencion-de-llamadas-salientes.sql`). Tramo 1d: operaciones de lectura programada (`Access/Connector/PullConfig.php`, `PullRunner.php`, `Infrastructure/Persistence/PdoPullGateway.php`, `Command/PullConnectorsCommand.php` — cron cada minuto —, pantalla `/admin/connectors/pulls`, `database/migraciones/120d-lecturas-programadas.sql`). Tramo 1e: plantilla `callConnector` en el editor de reglas, `connectors` en la foto de Setup IA (`SchemaSnapshotBuilder`, validación V17 en `SetupPlanValidator`; un plan nunca crea conectores) y envío inmediato en `Http/EventListener/SendQueuedCallsListener.php` (`kernel.terminate`). Tramo 1f: `PUT /api/entities/{type}/external/{campo}/{valor}` crea o actualiza por identificador externo (`Http/Controller/UpsertEntityByExternalIdController.php`). Piezas: `Access/Connector/`, `Access/Contract/{ConnectorGateway,HttpCaller}Interface.php`, `Admin/ConnectorAdministrator.php`, `Infrastructure/Persistence/PdoConnectorGateway.php`, `Infrastructure/Http/SymfonyHttpCaller.php`, `Http/Controller/Connector*Controller.php`, `Resources/views/admin/connectors/*.html.twig`, `database/migraciones/120-conectores-salientes.sql`. Sin commitear.
+
 es política del proyecto, no algo a decidir por instancia), seguir el
 checklist de docs/06 antes de dar la migración por cerrada.

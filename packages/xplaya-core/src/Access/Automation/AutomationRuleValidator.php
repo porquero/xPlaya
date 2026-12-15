@@ -35,6 +35,7 @@ final class AutomationRuleValidator
     public function __construct(
         private readonly EntityMetaProviderInterface $entities,
         private readonly ExpressionEvaluatorInterface $expressions,
+        private readonly ?\Xplaya\Core\Access\Contract\ConnectorGatewayInterface $connectors = null,
     ) {
     }
 
@@ -117,8 +118,78 @@ final class AutomationRuleValidator
                 ActionType::ForEachRelated => $this->checkForEach($action, $scope, $here, $issues, $aliases),
                 ActionType::AddComment => $this->checkComment($action, $scope, $here, $issues),
                 ActionType::LockRecord, ActionType::UnlockRecord => $this->target($action, $scope, $here, $issues),
+                ActionType::CallConnector => $this->checkCallConnector($action, $scope, $here, $issues),
                 ActionType::Reject => null,
             };
+        }
+    }
+
+    /**
+     * The connector and operation exist and are active, "params" gives every
+     * required parameter and nothing the operation does not declare, each
+     * formula compiles against the rule's entity, and "onSuccess" writes only
+     * fields of that entity that a rule may change.
+     *
+     * @param array<int, string> $issues
+     */
+    private function checkCallConnector(RuleAction $action, EntityMeta $scope, string $path, array &$issues): void
+    {
+        foreach ([...$action->assignments, ...$action->onSuccess] as $assignment) {
+            if ($assignment->isFormula) {
+                $this->checkExpression((string) $assignment->value, $scope, "{$path}.params", $issues);
+            }
+        }
+
+        foreach ($action->onSuccess as $i => $assignment) {
+            $field = $scope->fieldByLogicalName($assignment->field);
+            if ($field === null) {
+                $issues[] = sprintf('%s.onSuccess[%d].field: "%s" no es un campo de %s.', $path, $i, $assignment->field, $scope->name);
+            } elseif (!$this->isWritable($field)) {
+                $issues[] = sprintf('%s.onSuccess[%d].field: "%s" de %s no se puede modificar desde una regla.', $path, $i, $assignment->field, $scope->name);
+            }
+        }
+
+        if ($this->connectors === null || $action->connector === null || $action->operation === null) {
+            return;
+        }
+
+        $connector = $this->connectors->findConnectorByName($action->connector);
+        if ($connector === null) {
+            $issues[] = sprintf('%s.connector: el conector "%s" no existe.', $path, $action->connector);
+
+            return;
+        }
+        if (!$connector->isActive) {
+            $issues[] = sprintf('%s.connector: el conector "%s" está desactivado.', $path, $action->connector);
+        }
+
+        $operation = null;
+        foreach ($this->connectors->findOperationsFor($connector->id) as $candidate) {
+            if ($candidate->code === $action->operation) {
+                $operation = $candidate;
+            }
+        }
+        if ($operation === null) {
+            $issues[] = sprintf('%s.operation: el conector "%s" no tiene la operación "%s".', $path, $action->connector, $action->operation);
+
+            return;
+        }
+        if ($operation->isPull()) {
+            $issues[] = sprintf('%s.operation: "%s" es una lectura programada; una regla solo puede pedir operaciones de envío.', $path, $action->operation);
+
+            return;
+        }
+
+        $given = array_map(static fn (Assignment $a): string => $a->field, $action->assignments);
+        foreach ($given as $name) {
+            if ($operation->param($name) === null) {
+                $issues[] = sprintf('%s.params: la operación "%s" no tiene el parámetro "%s".', $path, $operation->code, $name);
+            }
+        }
+        foreach ($operation->params as $param) {
+            if ($param->required && !in_array($param->name, $given, true)) {
+                $issues[] = sprintf('%s.params: falta el parámetro obligatorio "%s" de la operación "%s".', $path, $param->name, $operation->code);
+            }
         }
     }
 

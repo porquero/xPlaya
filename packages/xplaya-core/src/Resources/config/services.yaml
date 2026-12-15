@@ -422,6 +422,54 @@ services:
     Xplaya\Core\Access\Print\RecordPrinter: ~
     Xplaya\Core\Admin\PrintTemplateAdministrator: ~
     Xplaya\Core\Http\Controller\PrintTemplateListPageController: ~
+
+    # Conectores con sistemas externos: direcciones, credenciales cifradas y
+    # operaciones con nombre. La llamada de red vive en Infrastructure/Http,
+    # envuelta para que un conector publico no alcance la red interna.
+    Xplaya\Core\Infrastructure\Persistence\PdoConnectorGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ConnectorGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoConnectorGateway
+    Xplaya\Core\Infrastructure\Http\SymfonyHttpCaller: ~
+    Xplaya\Core\Access\Contract\HttpCallerInterface:
+        alias: Xplaya\Core\Infrastructure\Http\SymfonyHttpCaller
+    Xplaya\Core\Admin\ConnectorAdministrator: ~
+    # Cola de llamadas salientes: la accion callConnector de una regla solo
+    # encola (misma conexion que el guardado); el despachador del cron envia.
+    Xplaya\Core\Infrastructure\Persistence\PdoOutboundCallGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\OutboundCallGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoOutboundCallGateway
+    Xplaya\Core\Access\Connector\ConnectorOutbox: ~
+    Xplaya\Core\Access\Connector\OutboundDispatcher: ~
+    Xplaya\Core\Command\DispatchConnectorCallsCommand: ~
+    # Al terminar la peticion, envia al instante lo que esa misma peticion encolo.
+    Xplaya\Core\Http\EventListener\SendQueuedCallsListener: ~
+    # Lecturas programadas: traen registros desde un sistema externo y los
+    # crean o actualizan por su identificador externo.
+    Xplaya\Core\Infrastructure\Persistence\PdoPullGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\PullGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoPullGateway
+    Xplaya\Core\Access\Connector\PullRunner: ~
+    Xplaya\Core\Command\PullConnectorsCommand: ~
+    Xplaya\Core\Http\Controller\ConnectorPullsPageController: ~
+    Xplaya\Core\Http\Controller\ConnectorPullRunController: ~
+    Xplaya\Core\Admin\OutboundCallAdministrator: ~
+    Xplaya\Core\Command\PurgeConnectorCallsCommand: ~
+    Xplaya\Core\Http\Controller\ConnectorCallsPageController: ~
+    Xplaya\Core\Http\Controller\ConnectorCallRetryController: ~
+    Xplaya\Core\Http\Controller\ConnectorCallDiscardController: ~
+    Xplaya\Core\Http\Controller\ConnectorListPageController: ~
+    Xplaya\Core\Http\Controller\ConnectorFormPageController: ~
+    Xplaya\Core\Http\Controller\ConnectorDeleteController: ~
+    Xplaya\Core\Http\Controller\ConnectorTestController: ~
+    Xplaya\Core\Http\Controller\ConnectorOperationFormPageController: ~
+    Xplaya\Core\Http\Controller\ConnectorOperationDeleteController: ~
+    Xplaya\Core\Http\Controller\ConnectorOperationTestController: ~
     Xplaya\Core\Http\Controller\PrintTemplateFormPageController: ~
     Xplaya\Core\Http\Controller\PrintTemplateDeleteController: ~
     Xplaya\Core\Http\Controller\PrintTemplatePreviewController: ~
@@ -556,6 +604,7 @@ services:
     Xplaya\Core\Http\Controller\CreateEntityController: ~
     Xplaya\Core\Http\Controller\UpdateEntityController: ~
     Xplaya\Core\Http\Controller\DeleteEntityController: ~
+    Xplaya\Core\Http\Controller\UpsertEntityByExternalIdController: ~
 
     # Autenticación humana y la página de bienvenida - registrados
     # aquí igual que el resto de Http/Controller, aunque no son parte de la

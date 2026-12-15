@@ -127,6 +127,20 @@ final class SetupPlanExecutorTest extends KernelTestCase
         return $out;
     }
 
+    public function test_a_file_field_is_created_nullable_with_the_file_type(): void
+    {
+        $run = $this->runToEnd(new PlanRun($this->plan([
+            ['op1', 'createEntity', ['name' => 'Evidencia', 'table' => 'evidencia']],
+            ['op2', 'addField', ['entity' => 'Evidencia', 'name' => 'foto', 'column' => 'foto', 'type' => 'file']],
+        ])));
+
+        self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
+        $field = $this->entities->get('Evidencia')->fieldByLogicalName('foto');
+        self::assertNotNull($field);
+        self::assertSame(\Xplaya\Core\Access\Meta\FieldType::File, $field->type);
+        self::assertTrue($field->nullable);
+    }
+
     public function test_an_actions_field_is_created_with_its_extra_columns(): void
     {
         $run = $this->runToEnd(new PlanRun($this->plan([

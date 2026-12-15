@@ -55,6 +55,7 @@ final class MenuBuilder
     private const ROUTE_PERMISSIONS = [
         'xplaya_admin_automations' => 'automationManage',
         'xplaya_admin_print_templates' => 'printTemplateManage',
+        'xplaya_admin_connectors' => 'connectorManage',
         'xplaya_admin_menu_list' => 'menuManage',
     ];
 

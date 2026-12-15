@@ -1,0 +1,92 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Lecturas programadas · Conectores — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.lecturasProgramadas', 'Lecturas programadas') }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_connectors') }}" class="btn btn-outline-secondary">{{ label('Ui.volver', 'Volver') }}</a>
+{% endblock %}
+
+{% block content %}
+    {% set statusLabels = { ok: label('Ui.lecturaCorrecta', 'Correcta'), partial: label('Ui.lecturaConAvisos', 'Con avisos'), failed: label('Ui.lecturaFallida', 'Fallida') } %}
+    {% set tones = { ok: 'bg-green-lt', partial: 'bg-orange-lt', failed: 'bg-red-lt' } %}
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>{{ label('Ui.operacion', 'Operación') }}</th>
+                        <th>{{ label('Ui.recibeEn', 'Recibe en') }}</th>
+                        <th>{{ label('Ui.proximaLectura', 'Próxima lectura') }}</th>
+                        <th>{{ label('Ui.ultimasLecturas', 'Últimas lecturas') }}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        {% set state = row.state %}
+                        <tr>
+                            <td>
+                                <a href="{{ path('xplaya_admin_connector_operation_edit', { id: row.operation.id }) }}"><strong>{{ row.operation.label }}</strong></a>
+                                <div class="text-secondary">{{ row.connector.label }} · <code>{{ row.operation.code }}</code></div>
+                                {% if not row.connector.isActive %}<span class="badge bg-secondary-lt">{{ label('Ui.conectorDesactivado', 'Conector desactivado') }}</span>{% endif %}
+                            </td>
+                            <td>
+                                {{ label(row.operation.pull.entity, row.operation.pull.entity) }}
+                                <div class="text-secondary small"><code>{{ row.operation.pull.schedule }}</code></div>
+                            </td>
+                            <td class="text-nowrap">
+                                {% if state %}
+                                    {{ state.running ? label('Ui.leyendoAhora', 'Leyendo ahora') : state.nextRunAt ~ ' UTC' }}
+                                    {% if state.cursor %}<div class="text-secondary small">{{ label('Ui.desdeLaUltimaLectura', 'Pide lo nuevo desde') }}: {{ state.cursor }}</div>{% endif %}
+                                {% else %}
+                                    <span class="text-secondary">{{ label('Ui.alProximoMinuto', 'En la próxima pasada del cron') }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% for run in state ? state.runs : [] %}
+                                    <details class="mb-1">
+                                        <summary>
+                                            <span class="badge {{ tones[run.status]|default('bg-secondary-lt') }}">{{ statusLabels[run.status]|default(run.status) }}</span>
+                                            {{ run.created_at }} ·
+                                            {{ label('Ui.leidos', 'leídos') }} {{ run.items_read }},
+                                            {{ label('Ui.creados', 'creados') }} {{ run.created_count }},
+                                            {{ label('Ui.actualizados', 'actualizados') }} {{ run.updated_count }}
+                                        </summary>
+                                        <div class="small mt-1">
+                                            {{ label('Ui.sinCambios', 'Sin cambios') }}: {{ run.unchanged_count }} ·
+                                            {{ label('Ui.advertencias', 'Advertencias') }}: {{ run.warnings }} ·
+                                            {{ label('Ui.errores', 'Errores') }}: {{ run.errors }} ·
+                                            {{ run.duration_ms }} ms{% if run.run_trigger == 'manual' %} · {{ label('Ui.manual', 'manual') }}{% endif %}
+                                            {% if run.truncated %}<div class="text-orange">{{ label('Ui.quedoMasPorLeer', 'Quedó más por leer: seguirá en la próxima lectura.') }}</div>{% endif %}
+                                            {% if run.error_message %}<div class="mt-1">{{ run.error_message }}</div>{% endif %}
+                                        </div>
+                                    </details>
+                                {% else %}
+                                    <span class="text-secondary">—</span>
+                                {% endfor %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <form method="post" action="{{ path('xplaya_admin_connector_pull_run', { id: row.operation.id }) }}" class="d-inline">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_connector_pull_run') }}">
+                                    <button type="submit" class="btn btn-outline-primary btn-sm" {{ row.connector.isActive ? '' : 'disabled' }}>{{ label('Ui.leerAhora', 'Leer ahora') }}</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="empty">
+                                    <p class="empty-title">{{ label('Ui.noHayLecturas', 'No hay lecturas programadas') }}</p>
+                                    <p class="empty-subtitle text-secondary">{{ label('Ui.lecturasAyuda', 'Crea en un conector una operación de tipo "Lectura programada" para traer registros desde otro sistema.') }}</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

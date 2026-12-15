@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access\Automation;
 
 use Xplaya\Core\Access\ActivityLog;
+use Xplaya\Core\Access\Connector\ConnectorOutbox;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
@@ -44,6 +45,7 @@ final class ActionRunner
         private readonly int $maxActions = 500,
         private readonly int $maxRelatedRecords = 500,
         private readonly ?ActivityLog $activityLog = null,
+        private readonly ?ConnectorOutbox $outbox = null,
     ) {
     }
 
@@ -61,8 +63,39 @@ final class ActionRunner
             ActionType::AddComment => $this->addComment($action, $scope, $context),
             ActionType::LockRecord => $this->setLocked($action, $scope, $context, true),
             ActionType::UnlockRecord => $this->setLocked($action, $scope, $context, false),
+            ActionType::CallConnector => $this->callConnector($action, $scope, $context),
             ActionType::Reject => throw new RuleRejectedException((string) $action->message),
         };
+    }
+
+    /**
+     * Queues the call; nothing goes over the network here. The same call for
+     * the same record, rule, save and step is queued once, however many times
+     * the step is retried.
+     */
+    private function callConnector(RuleAction $action, Scope $scope, ExecutionContext $context): void
+    {
+        if ($this->outbox === null) {
+            throw new \LogicException('callConnector: los conectores no están disponibles en esta instalación.');
+        }
+
+        $values = $this->evaluate($action->assignments, $scope, $context);
+        $onSuccess = array_map(
+            static fn (Assignment $a): array => ['field' => $a->field, 'isFormula' => $a->isFormula, 'value' => $a->value],
+            $action->onSuccess,
+        );
+        $key = implode('|', [$context->ruleId, $scope->entityName, $scope->recordId, $context->change->triggerKey, $context->step, $action->connector, $action->operation]);
+
+        $this->outbox->enqueue(
+            (string) $action->connector,
+            (string) $action->operation,
+            $values,
+            $context->ruleId !== '' ? $context->ruleId : null,
+            $scope->entityName,
+            $scope->recordId,
+            $onSuccess,
+            hash('sha256', $key),
+        );
     }
 
     private function createRecord(RuleAction $action, Scope $scope, ExecutionContext $context): void

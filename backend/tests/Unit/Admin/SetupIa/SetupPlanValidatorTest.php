@@ -97,7 +97,7 @@ final class SetupPlanValidatorTest extends TestCase
      * @param array<int, array{0: string, 1: string, 2: array<string, mixed>}> $ops [id, op, args]
      * @return array<int, PlanIssue>
      */
-    private function validatePlan(array $ops, ?SchemaSnapshot $snapshot = null): array
+    private function validatePlan(array $ops, ?SchemaSnapshot $snapshot = null, ?\Xplaya\Core\Access\Contract\ConnectorGatewayInterface $connectors = null): array
     {
         $json = json_encode([
             'version' => 1,
@@ -114,7 +114,7 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertTrue($parsed->isValid(), 'el plan de prueba debe pasar el parser: ' . json_encode(array_map(static fn (PlanIssue $i): array => $i->toArray(), $parsed->issues), JSON_UNESCAPED_UNICODE));
         self::assertNotNull($parsed->plan);
 
-        return (new SetupPlanValidator($this->formulas, RealExpressions::make()))->validate($parsed->plan, $snapshot ?? self::snapshot());
+        return (new SetupPlanValidator($this->formulas, RealExpressions::make(), connectors: $connectors))->validate($parsed->plan, $snapshot ?? self::snapshot());
     }
 
     /**
@@ -269,6 +269,21 @@ final class SetupPlanValidatorTest extends TestCase
     }
 
     // ------------------------------------------------------------ V9 / V10 campos
+
+    public function testAFileFieldIsAcceptedButOnlyNullableAndWithoutDefault(): void
+    {
+        $issues = $this->validatePlan([
+            ['op1', 'addField', ['entity' => 'Account', 'name' => 'foto', 'column' => 'foto', 'type' => 'file']],
+            ['op2', 'addField', ['entity' => 'Account', 'name' => 'acta', 'column' => 'acta', 'type' => 'file', 'nullable' => false]],
+            ['op3', 'addField', ['entity' => 'Account', 'name' => 'plano', 'column' => 'plano', 'type' => 'file', 'default' => 'x']],
+        ]);
+
+        $keys = self::keys($issues);
+        self::assertNotContains('op1:V10', $keys);
+        self::assertNotContains('op1:V9', $keys);
+        self::assertContains('op2:V9', $keys);
+        self::assertContains('op3:V9', $keys);
+    }
 
     public function testNullabilityRulesAreV9(): void
     {
@@ -517,6 +532,20 @@ final class SetupPlanValidatorTest extends TestCase
         $messages = self::messages($this->validatePlan([$field, $rule($partial)]));
         self::assertStringNotContainsString('.label', $messages);
         self::assertStringContainsString('título', $messages);
+    }
+
+    public function testACallConnectorActionMustNameARealConnectorAndOperation(): void
+    {
+        $connectors = new \Xplaya\Tests\Unit\Access\Automation\Support\FakeConnectors();
+        $rule = static fn (array $action): array => ['op1', 'addAutomationRule', ['entity' => 'Account', 'name' => 'Avisar', 'event' => 'afterUpdate', 'conditions' => [], 'actions' => [$action + [
+            'type' => 'callConnector', 'connector' => 'tickets', 'operation' => 'cambiarEstado',
+            'params' => [['field' => 'id', 'formula' => 'id'], ['field' => 'estado', 'value' => 'Listo']],
+        ]]]];
+
+        self::assertSame([], $this->validatePlan([$rule([])], null, $connectors));
+        self::assertNotSame([], $this->validatePlan([$rule(['connector' => 'inventado'])], null, $connectors));
+        self::assertNotSame([], $this->validatePlan([$rule(['operation' => 'inventada'])], null, $connectors));
+        self::assertNotSame([], $this->validatePlan([$rule(['params' => [['field' => 'id', 'formula' => 'id']]])], null, $connectors), 'a required parameter is missing');
     }
 
     /** @param list<string> $codes @return array<string, mixed> */

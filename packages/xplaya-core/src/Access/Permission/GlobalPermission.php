@@ -88,6 +88,13 @@ enum GlobalPermission: string
     case AutomationManage = 'automationManage';
 
     /**
+     * Declare the external systems xPlaya talks to (connectors) and their
+     * operations. yes/no. ENFORCED - see the Connector* controllers. Only a
+     * platform administrator can declare a connector on the private network.
+     */
+    case ConnectorManage = 'connectorManage';
+
+    /**
      * Reorder, show/hide and edit the navigation menu. yes/no. ENFORCED -
      * see the MenuAdmin* controllers.
      */
@@ -140,7 +147,7 @@ enum GlobalPermission: string
     {
         return match ($this) {
             self::Assignment, self::DataPrivacy, self::Export, self::Print, self::HelpManage, self::LockRecord,
-            self::PrintTemplateManage, self::AutomationManage, self::MenuManage, self::ActionAnswer => true,
+            self::PrintTemplateManage, self::AutomationManage, self::ConnectorManage, self::MenuManage, self::ActionAnswer => true,
             default => false,
         };
     }

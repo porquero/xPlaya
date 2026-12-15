@@ -63,6 +63,7 @@ final class AutomationRuleParser
         'addComment' => ['type', 'relation', 'entity', 'text', 'formula', 'ifMissing'],
         'lockRecord' => ['type', 'relation', 'entity', 'ifMissing'],
         'unlockRecord' => ['type', 'relation', 'entity', 'ifMissing'],
+        'callConnector' => ['type', 'connector', 'operation', 'params', 'onSuccess'],
         'reject' => ['type', 'message'],
     ];
 
@@ -282,6 +283,13 @@ final class AutomationRuleParser
                 entity: $this->optionalString($raw, 'entity', $path, $issues),
                 relation: $this->optionalString($raw, 'relation', $path, $issues),
                 skipIfMissing: $skipIfMissing,
+            ),
+            ActionType::CallConnector => new RuleAction(
+                ActionType::CallConnector,
+                assignments: $this->parseAssignments($raw['params'] ?? [], "{$path}.params", false, $issues),
+                connector: $this->requiredString($raw, 'connector', $path, $issues),
+                operation: $this->requiredString($raw, 'operation', $path, $issues),
+                onSuccess: $this->parseAssignments($raw['onSuccess'] ?? [], "{$path}.onSuccess", false, $issues),
             ),
             ActionType::Reject => $this->parseReject($raw, $path, $issues),
         };

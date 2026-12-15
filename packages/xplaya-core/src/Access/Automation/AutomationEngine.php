@@ -161,6 +161,7 @@ final class AutomationEngine implements AutomationEngineInterface
     private function execute(AutomationRule $rule, string $runId, RecordChange $change, AutomationMode $mode, UserContext $actor, int $from, int &$step): RuleResult
     {
         $context = new ExecutionContext($actor, $change, $this->lookup?->forActor($actor));
+        $context->ruleId = $rule->id;
         $scope = new Scope($change->entityName, $change->recordId, $change->current());
 
         foreach ($rule->actions as $index => $action) {
@@ -169,6 +170,7 @@ final class AutomationEngine implements AutomationEngineInterface
             }
 
             $step = $index + 1;
+            $context->step = $step;
             $perform = fn () => $this->activeRule !== null
                 ? $this->activeRule->during($rule->id, fn () => $this->actions->run($action, $scope, $context))
                 : $this->actions->run($action, $scope, $context);

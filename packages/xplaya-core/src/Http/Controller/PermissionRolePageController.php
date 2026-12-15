@@ -58,6 +58,7 @@ final class PermissionRolePageController
         'lockRecord' => 'Bloquear y desbloquear registros',
         'printTemplateManage' => 'Administrar plantillas de impresión',
         'automationManage' => 'Administrar Automations',
+        'connectorManage' => 'Administrar conectores con sistemas externos',
         'menuManage' => 'Administrar el menú de navegación',
         'actionAnswer' => 'Responder botones de acción antiguos (los nuevos se configuran en la regla que los ofrece)',
         'massUpdate' => 'Actualización masiva',
