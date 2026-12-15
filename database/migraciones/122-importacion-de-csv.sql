@@ -23,7 +23,7 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-e47a0249a0c9482e', 'Ui.importarAyudaClave', 'en_US', 'If you choose one, a row whose value already exists updates that record instead of creating another.'),
     ('en-88c3fc3a04a95364', 'Ui.descargarPlantilla', 'en_US', 'Download template'),
     ('en-1066fa538d9f9d3a', 'Ui.importarNota1', 'en_US', 'An empty cell does not erase the value a record already has.'),
-    ('en-0af42fc2dca12cfa', 'Ui.importarNota2', 'en_US', 'In a list field you can type the visible name or the code; in a yes/no field, "yes" or "no"; dates can be 31-12-2026 or 2026-12-31.'),
+    ('en-0af42fc2dca12cfa', 'Ui.importarNota2', 'en_US', 'In a list field you can type the visible name or the code, in a yes/no field, "yes" or "no", dates can be 31-12-2026 or 2026-12-31.'),
     ('en-b7c1025cb7397d5f', 'Ui.importarNota3', 'en_US', 'Each row is saved with your permissions, as if you typed it by hand. Rows with errors are reported and the rest are loaded.'),
     ('en-1d2d3564d65beeb6', 'Ui.campoNumericoSumAvgFin', 'en_US', 'Numeric field (SUM / AVG) or end date'),
     ('en-41c1ab90b1f47ee2', 'Ui.fechaDeInicioPromedioMinutos', 'en_US', 'Start date (average of minutes only)');

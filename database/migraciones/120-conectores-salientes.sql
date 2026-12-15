@@ -119,7 +119,7 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-b8ff39f640502abc', 'Ui.parametrosDeUrl', 'en_US', 'URL parameters'),
     ('en-64d085332b55fb8e', 'Ui.parametrosDeUrlAyuda', 'en_US', 'One line per parameter: name=value. A value that is only {parameter} is not sent when it is empty.'),
     ('en-39228498feffbfa7', 'Ui.cuerpoJson', 'en_US', 'Body (JSON)'),
-    ('en-d2b03f43f4f85456', 'Ui.cuerpoJsonAyuda', 'en_US', 'One line per item: path=value. Dots build levels (resource.id). A value that is only {parameter} keeps its type; with more text it is a string. Only for POST, PUT and PATCH.'),
+    ('en-d2b03f43f4f85456', 'Ui.cuerpoJsonAyuda', 'en_US', 'One line per item: path=value. Dots build levels (resource.id). A value that is only {parameter} keeps its type, with more text it is a string. Only for POST, PUT and PATCH.'),
     ('en-8ee2d5f1063e2876', 'Ui.codigosDeExito', 'en_US', 'Success codes'),
     ('en-3706558c7be67220', 'Ui.codigosDeExitoAyuda', 'en_US', 'Blank: any 2xx.'),
     ('en-7d1f0c0fe1f2b61b', 'Ui.probarOperacion', 'en_US', 'Test the operation'),

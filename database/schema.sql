@@ -1382,10 +1382,6 @@ CREATE TABLE xplaya_connector_operation (
 -- dos veces lo mismo es un no-op. seq da el orden de llegada, que se respeta
 -- por conector y registro. Nunca guarda credenciales. Sin FK (regla 8).
 -- ------------------------------------------------------------
-CREATE TABLE falla si se corre dos
--- veces. Requiere haber corrido antes 120-conectores-salientes.sql.
--- Despues, el cron del servidor debe agregar una linea por minuto:
---   php bin/console xplaya:connector:dispatch
 
 CREATE TABLE xplaya_outbound_call (
     id              VARCHAR(24)   NOT NULL,

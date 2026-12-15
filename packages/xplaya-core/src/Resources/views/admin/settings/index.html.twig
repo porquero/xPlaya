@@ -9,6 +9,16 @@
         <div class="alert alert-danger" role="alert">{{ error }}</div>
     {% endif %}
 
+    <ul class="nav nav-tabs mb-3" id="settings-tabs" data-bs-toggle="tabs">
+        <li class="nav-item"><a href="#settings-tab-general" class="nav-link active" data-bs-toggle="tab">{{ label('Ui.ajustesTabGeneral', 'General') }}</a></li>
+        <li class="nav-item"><a href="#settings-tab-ia" class="nav-link" data-bs-toggle="tab">{{ label('Ui.inteligenciaArtificial', 'Inteligencia artificial') }}</a></li>
+        <li class="nav-item"><a href="#settings-tab-archivos" class="nav-link" data-bs-toggle="tab">{{ label('Ui.almacenamientoDeArchivos', 'Almacenamiento de archivos') }}</a></li>
+        <li class="nav-item"><a href="#settings-tab-marca" class="nav-link" data-bs-toggle="tab">{{ label('Ui.logoYFavicon', 'Logo y favicon') }}</a></li>
+        <li class="nav-item"><a href="#settings-tab-sistema" class="nav-link" data-bs-toggle="tab">{{ label('Ui.ajustesTabSistema', 'Sistema') }}</a></li>
+    </ul>
+
+    <div class="tab-content">
+    <div class="tab-pane active show" id="settings-tab-general">
     <div class="card mb-3">
         <div class="card-header"><h3 class="card-title">{{ label('Ui.monedaBase', 'Moneda base') }}</h3></div>
         <div class="card-body">
@@ -92,6 +102,8 @@
         </div>
     </div>
 
+    </div>
+    <div class="tab-pane" id="settings-tab-ia">
     <div class="card mb-3">
         <div class="card-header"><h3 class="card-title">{{ label('Ui.inteligenciaArtificial', 'Inteligencia artificial') }}</h3></div>
         <div class="card-body">
@@ -138,6 +150,8 @@
         </div>
     </div>
 
+    </div>
+    <div class="tab-pane" id="settings-tab-archivos">
     <div class="card mb-3">
         <div class="card-header"><h3 class="card-title">{{ label('Ui.almacenamientoDeArchivos', 'Almacenamiento de archivos') }}</h3></div>
         <div class="card-body">
@@ -205,6 +219,8 @@
         </div>
     </div>
 
+    </div>
+    <div class="tab-pane" id="settings-tab-marca">
     <div class="card mb-3">
         <div class="card-header"><h3 class="card-title">{{ label('Ui.logoYFavicon', 'Logo y favicon') }}</h3></div>
         <div class="card-body">
@@ -238,6 +254,8 @@
         </div>
     </div>
 
+    </div>
+    <div class="tab-pane" id="settings-tab-sistema">
     {% include '@XplayaCore/admin/settings/_requirements.html.twig' with { requirements: requirements } only %}
 
     <div class="card">
@@ -248,4 +266,22 @@
             </p>
         </div>
     </div>
+    </div>
+    </div>
+
+    {# Cada guardado recarga la página: se recuerda la pestaña activa para volver a ella. #}
+    <script>
+        (function () {
+            var key = 'xplaya.settings.tab';
+            var tabs = document.querySelectorAll('#settings-tabs a[data-bs-toggle="tab"]');
+            tabs.forEach(function (a) {
+                a.addEventListener('shown.bs.tab', function () { sessionStorage.setItem(key, a.getAttribute('href')); });
+            });
+            var saved = sessionStorage.getItem(key);
+            if (saved && !document.querySelector('.alert-danger')) {
+                var target = document.querySelector('#settings-tabs a[href="' + saved + '"]');
+                if (target) { target.click(); }
+            }
+        })();
+    </script>
 {% endblock %}
