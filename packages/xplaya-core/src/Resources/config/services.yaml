@@ -443,6 +443,23 @@ services:
     Xplaya\Core\Access\Contract\OutboundCallGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoOutboundCallGateway
     Xplaya\Core\Access\Connector\ConnectorOutbox: ~
+    # Avisos a personas: bandeja interna y correo. El aviso se escribe en la
+    # misma conexion que el guardado; el cron envia los correos.
+    Xplaya\Core\Infrastructure\Persistence\PdoNotificationGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\NotificationGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoNotificationGateway
+    Xplaya\Core\Infrastructure\Mail\SymfonyMailSender:
+        arguments:
+            $fromAddress: '%xplaya_core.mail_from%'
+    Xplaya\Core\Access\Contract\MailSenderInterface:
+        alias: Xplaya\Core\Infrastructure\Mail\SymfonyMailSender
+    Xplaya\Core\Access\Notification\Notifier: ~
+    Xplaya\Core\Access\Notification\EmailDispatcher:
+        arguments:
+            $baseUrl: '%xplaya_core.app_url%'
+    Xplaya\Core\Command\SendNotificationEmailsCommand: ~
     Xplaya\Core\Access\Connector\OutboundDispatcher: ~
     Xplaya\Core\Command\DispatchConnectorCallsCommand: ~
     # Al terminar la peticion, envia al instante lo que esa misma peticion encolo.
@@ -550,6 +567,9 @@ services:
     Xplaya\Core\Http\UserAdminAssignment: ~
     Xplaya\Core\Http\HelpPanel: ~
     Xplaya\Core\Http\Twig\HelpExtension: ~
+    Xplaya\Core\Http\Twig\NotificationExtension: ~
+    Xplaya\Core\Http\Controller\NotificationsPageController: ~
+    Xplaya\Core\Http\Controller\NotificationReadController: ~
     Xplaya\Core\Http\Controller\HelpListPageController: ~
     Xplaya\Core\Http\Controller\HelpFormPageController: ~
     Xplaya\Core\Http\Controller\HelpToggleController: ~

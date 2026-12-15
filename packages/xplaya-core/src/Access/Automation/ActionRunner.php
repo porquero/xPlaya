@@ -11,6 +11,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\NumericAdjusterInterface;
 use Xplaya\Core\Access\Meta\RelationType;
+use Xplaya\Core\Access\Notification\Notifier;
 use Xplaya\Core\Access\Query\QueryCriteria;
 
 /**
@@ -46,6 +47,7 @@ final class ActionRunner
         private readonly int $maxRelatedRecords = 500,
         private readonly ?ActivityLog $activityLog = null,
         private readonly ?ConnectorOutbox $outbox = null,
+        private readonly ?Notifier $notifier = null,
     ) {
     }
 
@@ -64,6 +66,7 @@ final class ActionRunner
             ActionType::LockRecord => $this->setLocked($action, $scope, $context, true),
             ActionType::UnlockRecord => $this->setLocked($action, $scope, $context, false),
             ActionType::CallConnector => $this->callConnector($action, $scope, $context),
+            ActionType::Notify => $this->notify($action, $scope, $context),
             ActionType::Reject => throw new RuleRejectedException((string) $action->message),
         };
     }
@@ -95,6 +98,58 @@ final class ActionRunner
             $scope->recordId,
             $onSuccess,
             hash('sha256', $key),
+        );
+    }
+
+    /**
+     * Puts the notice in each recipient's inbox (and queues the e-mail when
+     * asked). Nobody to tell - an unassigned record, an empty team - is not an
+     * error: the rule simply has nobody to reach this time.
+     */
+    private function notify(RuleAction $action, Scope $scope, ExecutionContext $context): void
+    {
+        if ($this->notifier === null || $action->notify === null || $action->title === null) {
+            throw new \LogicException('notify: los avisos no están disponibles en esta instalación.');
+        }
+
+        $meta = $this->entities->get($scope->entityName);
+        $text = function (Assignment $a) use ($meta, $scope, $context): string {
+            $value = $a->isFormula
+                ? $this->expressions->evaluateExpression((string) $a->value, $meta, $scope->record, $context->expressionContext())
+                : $a->value;
+
+            return is_scalar($value) ? (string) $value : '';
+        };
+
+        $users = $action->notify['users'];
+        if ($action->notify['assigned']) {
+            $assigned = $scope->record['assignedUserId'] ?? null;
+            if (is_string($assigned) && $assigned !== '') {
+                $users[] = $assigned;
+            }
+        }
+        if ($action->notify['usersFormula'] !== null) {
+            $given = $this->expressions->evaluateExpression($action->notify['usersFormula'], $meta, $scope->record, $context->expressionContext());
+            foreach (is_array($given) ? $given : [$given] as $id) {
+                if (is_scalar($id) && (string) $id !== '') {
+                    $users[] = (string) $id;
+                }
+            }
+        }
+
+        $key = implode('|', [$context->ruleId, $scope->entityName, $scope->recordId, $context->change->triggerKey, $context->step, 'notify']);
+
+        $this->notifier->notify(
+            $users,
+            $action->notify['teams'],
+            $action->notify['roles'],
+            $text($action->title),
+            $action->comment === null ? null : $text($action->comment),
+            $scope->entityName,
+            $scope->recordId,
+            $context->ruleId !== '' ? $context->ruleId : null,
+            $key,
+            $action->notify['email'],
         );
     }
 

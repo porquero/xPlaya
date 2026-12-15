@@ -1661,3 +1661,33 @@ CREATE TABLE xplaya_file (
     PRIMARY KEY (id),
     KEY idx_file_record (entity_name, record_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Avisos a personas: bandeja interna y correo. Los escribe la accion de regla
+-- "notify" en la misma transaccion del guardado; el cron del servidor envia
+-- los correos con:  php bin/console xplaya:notification:send   (cada minuto)
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_notification (
+    id                 VARCHAR(24)  NOT NULL,
+    user_id            VARCHAR(24)  NOT NULL,
+    title              VARCHAR(190) NOT NULL,
+    body               TEXT         NULL,
+    entity_name        VARCHAR(100) NULL,
+    record_id          VARCHAR(24)  NULL,
+    rule_id            VARCHAR(24)  NULL,
+    -- Una regla que dispara dos veces por el mismo guardado avisa una sola vez a cada persona.
+    idempotency_key    CHAR(64)     NOT NULL,
+    read_at            DATETIME     NULL,
+    -- Correo: none = no se pidio; pending/failed esperan envio (email_next_at); sending lo tiene un envio en curso.
+    email_status       ENUM('none','pending','sending','sent','failed','dead') NOT NULL DEFAULT 'none',
+    email_attempts     INT          NOT NULL DEFAULT 0,
+    email_next_at      DATETIME     NULL,
+    email_locked_until DATETIME     NULL,
+    email_error        VARCHAR(500) NULL,
+    created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted            TINYINT(1)   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_notification_key (idempotency_key),
+    KEY idx_notification_user (user_id, deleted, read_at, created_at),
+    KEY idx_notification_email (email_status, email_next_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

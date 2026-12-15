@@ -64,6 +64,7 @@ final class AutomationRuleParser
         'lockRecord' => ['type', 'relation', 'entity', 'ifMissing'],
         'unlockRecord' => ['type', 'relation', 'entity', 'ifMissing'],
         'callConnector' => ['type', 'connector', 'operation', 'params', 'onSuccess'],
+        'notify' => ['type', 'to', 'title', 'titleFormula', 'text', 'formula', 'email'],
         'reject' => ['type', 'message'],
     ];
 
@@ -291,8 +292,84 @@ final class AutomationRuleParser
                 operation: $this->requiredString($raw, 'operation', $path, $issues),
                 onSuccess: $this->parseAssignments($raw['onSuccess'] ?? [], "{$path}.onSuccess", false, $issues),
             ),
+            ActionType::Notify => $this->parseNotify($raw, $path, $issues),
             ActionType::Reject => $this->parseReject($raw, $path, $issues),
         };
+    }
+
+    /**
+     * "to" names who is told (at least one way), "title"/"titleFormula" is the
+     * title (exactly one), "text"/"formula" the optional body (at most one).
+     *
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function parseNotify(array $raw, string $path, array &$issues): RuleAction
+    {
+        $to = $raw['to'] ?? null;
+        $notify = ['assigned' => false, 'users' => [], 'teams' => [], 'roles' => [], 'usersFormula' => null, 'email' => ($raw['email'] ?? false) === true];
+
+        if (array_key_exists('email', $raw) && !is_bool($raw['email'])) {
+            $issues[] = "{$path}.email: debe ser true o false.";
+        }
+
+        if (!is_array($to) || array_is_list($to)) {
+            $issues[] = "{$path}.to: debe ser un objeto con a quién avisar (assigned, users, teams, roles o usersFormula).";
+        } else {
+            foreach (array_keys($to) as $key) {
+                if (!in_array($key, ['assigned', 'users', 'teams', 'roles', 'usersFormula'], true)) {
+                    $issues[] = "{$path}.to.{$key}: clave desconocida (use assigned, users, teams, roles o usersFormula).";
+                }
+            }
+            if (array_key_exists('assigned', $to)) {
+                if (!is_bool($to['assigned'])) {
+                    $issues[] = "{$path}.to.assigned: debe ser true o false.";
+                }
+                $notify['assigned'] = ($to['assigned'] ?? false) === true;
+            }
+            foreach (['users', 'teams', 'roles'] as $key) {
+                $list = $to[$key] ?? [];
+                if (!is_array($list) || !array_is_list($list) || array_filter($list, static fn ($id): bool => !is_string($id) || trim($id) === '') !== []) {
+                    $issues[] = "{$path}.to.{$key}: debe ser una lista de ids.";
+                    continue;
+                }
+                $notify[$key] = array_values(array_map('trim', $list));
+            }
+            if (array_key_exists('usersFormula', $to)) {
+                $formula = $to['usersFormula'];
+                if (!is_string($formula) || trim($formula) === '') {
+                    $issues[] = "{$path}.to.usersFormula: debe ser un texto.";
+                } else {
+                    $notify['usersFormula'] = trim($formula);
+                }
+            }
+            if (!$notify['assigned'] && $notify['users'] === [] && $notify['teams'] === [] && $notify['roles'] === [] && $notify['usersFormula'] === null) {
+                $issues[] = "{$path}.to: indica a quién avisar.";
+            }
+        }
+
+        $title = null;
+        if (array_key_exists('title', $raw) === array_key_exists('titleFormula', $raw)) {
+            $issues[] = "{$path}: debe llevar exactamente uno de \"title\" o \"titleFormula\".";
+        } elseif (array_key_exists('titleFormula', $raw)) {
+            $formula = $this->requiredString($raw, 'titleFormula', $path, $issues);
+            $title = $formula === null ? null : new Assignment('', true, $formula);
+        } else {
+            $text = $this->requiredString($raw, 'title', $path, $issues);
+            if ($text !== null && mb_strlen($text) > 190) {
+                $issues[] = "{$path}.title: máximo 190 caracteres.";
+            }
+            $title = $text === null ? null : new Assignment('', false, $text);
+        }
+
+        $body = null;
+        if (array_key_exists('text', $raw) && array_key_exists('formula', $raw)) {
+            $issues[] = "{$path}: use \"text\" o \"formula\" para el detalle, no los dos.";
+        } elseif (array_key_exists('text', $raw) || array_key_exists('formula', $raw)) {
+            $body = $this->parseComment($raw, $path, $issues);
+        }
+
+        return new RuleAction(ActionType::Notify, comment: $body, notify: $notify, title: $title);
     }
 
     /**

@@ -7,3 +7,8 @@ xplaya_core:
     # database/schema.sql hay que regenerarlo con el mismo valor.
     # Cadena vacía = sin prefijo, como Espo.
     table_prefix: 'xplaya_'
+
+    # Correos de aviso: desde donde salen y la direccion publica para el enlace
+    # al registro. El servidor de correo es MAILER_DSN (config/packages/mailer.yaml).
+    app_url: '%env(APP_URL)%'
+    mail_from: '%env(MAILER_FROM)%'

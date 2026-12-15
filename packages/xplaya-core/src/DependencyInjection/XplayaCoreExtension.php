@@ -20,6 +20,8 @@ final class XplayaCoreExtension extends Extension
         $container->setParameter('xplaya_core.default_locale', $config['default_locale']);
         $container->setParameter('xplaya_core.available_locales', $config['available_locales']);
         $container->setParameter('xplaya_core.table_prefix', $config['table_prefix']);
+        $container->setParameter('xplaya_core.app_url', $config['app_url']);
+        $container->setParameter('xplaya_core.mail_from', $config['mail_from']);
 
         (new YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config')))
             ->load('services.yaml');

@@ -23,6 +23,8 @@ Estado del plan de ampliación de xPlaya para este tipo de proyectos (el anális
 
 ## Fase 4 — Avisos y notificaciones
 
+**Hecha (docs/124): bandeja interna, correo y acción `notify`.** Quedan pendientes las notificaciones push (junto con la PWA de la Fase 5) y una retención configurable por pantalla. El diseño original sigue abajo.
+
 **Objetivo:** que una regla pueda avisar a una persona sin que esa persona tenga que mirar el sistema (avisos automáticos, escalamiento cuando un plazo vence).
 
 - Acción de regla `notify` con tres canales: **bandeja interna** (campana con contador en la barra superior, lista de avisos por usuario, marcar leído), **correo** (SMTP configurable en `/admin/settings`, con plantilla de asunto y cuerpo con `{campo}`) y **notificación push** del navegador para celulares.

@@ -137,9 +137,21 @@ curl -X PUT "http://localhost:8000/api/entities/Ticket/external/codigoExterno/EX
 | 7b.6 | En Ticket, crea una fórmula `minutosRespuesta: diffMinutes(creadaAt, atendidaAt)` (dos campos fecha y hora) y guarda un registro con ambas fechas. | El campo calcula los minutos; sin fecha de término queda vacío, sin error. |
 | 7b.7 | Crea un informe contador con la medida «Promedio de minutos entre dos fechas» (inicio `creadaAt`, término `atendidaAt`) y compáralo con el cálculo a mano de 3 registros; suma uno sin `atendidaAt`. | El promedio coincide y el registro sin fecha de término no lo cambia. |
 
+## 7c. Fase 4: avisos a personas
+
+| # | Paso | Resultado esperado |
+|---|---|---|
+| 7c.1 | En una regla `afterUpdate` de Ticket agrega `{"type":"notify","to":{"assigned":true},"title":"Ticket actualizado","text":"Revisa el ticket.","email":true}` y guarda un Ticket asignado a otra persona. | Esa persona ve un número en la campana; `/notifications` lista el aviso con «Abrir registro». |
+| 7c.2 | Edita el mismo Ticket otra vez. | Llega un segundo aviso (otro guardado); reintentar el mismo guardado no duplica. |
+| 7c.3 | «Abrir registro» desde el aviso. | Abre el Ticket y el aviso queda leído; el contador baja. |
+| 7c.4 | Con `MAILER_DSN` real, corre `php bin/console xplaya:notification:send`. | La persona recibe el correo con el enlace (si `APP_URL` está puesto); la salida cuenta «Correos enviados: 1». |
+| 7c.5 | Pon un `MAILER_DSN` inválido y repite 7c.1. | El aviso sigue en la bandeja; el comando cuenta «para reintentar» y más tarde «descartados». |
+| 7c.6 | Una regla con `"to":{"assigned":true}` sobre un registro sin asignar. | No da error; nadie recibe aviso. |
+| 7c.7 | Inicia sesión con otra persona. | No ve avisos ajenos. |
+
 ## 8. Cierre
 
-1. Agrega al cron del servidor real, y confirma que corren: `xplaya:connector:dispatch` y `xplaya:connector:pull` cada minuto, `xplaya:connector:purge --days=90` una vez al día.
+1. Agrega al cron del servidor real, y confirma que corren: `xplaya:connector:dispatch`, `xplaya:connector:pull` y `xplaya:notification:send` cada minuto, `xplaya:connector:purge --days=90` una vez al día.
 2. Borra los datos de prueba (Tickets, reglas, conector `tickets`) y los archivos `conector-simulado.log` y `conector-simulado.falla`.
 3. Si algo falló, anota el paso, lo que viste y la hora; con eso se busca en `var/log` y en la tabla `xplaya_outbound_call` (columnas `error_message`, `http_status`) o `xplaya_connector_pull_run`.
 

@@ -1507,3 +1507,16 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-b7c1025cb7397d5f', 'Ui.importarNota3', 'en_US', 'Each row is saved with your permissions, as if you typed it by hand. Rows with errors are reported and the rest are loaded.'),
     ('en-1d2d3564d65beeb6', 'Ui.campoNumericoSumAvgFin', 'en_US', 'Numeric field (SUM / AVG) or end date'),
     ('en-41c1ab90b1f47ee2', 'Ui.fechaDeInicioPromedioMinutos', 'en_US', 'Start date (average of minutes only)');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-a298f4298bb6dba0', 'Ui.avisos', 'en_US', 'Notices'),
+    ('en-986503cedf8edd15', 'Ui.marcarTodosLeidos', 'en_US', 'Mark all as read'),
+    ('en-a5e4ec8d4e36215c', 'Ui.sinLeer', 'en_US', 'Unread'),
+    ('en-a6cf89ed26e93412', 'Ui.todos', 'en_US', 'All'),
+    ('en-cdf433beceddec73', 'Ui.noTienesAvisosSinLeer', 'en_US', 'You have no unread notices.'),
+    ('en-93ff0eeed2199a76', 'Ui.noTienesAvisos', 'en_US', 'You have no notices.'),
+    ('en-c05dbfdd7cb40981', 'Ui.abrirRegistro', 'en_US', 'Open record'),
+    ('en-502a5344f45b0adf', 'Ui.marcarLeido', 'en_US', 'Mark as read'),
+    ('en-936de3178d04ce44', 'Ui.anterior', 'en_US', 'Previous'),
+    ('en-e919aecc7b0167c6', 'Ui.siguiente', 'en_US', 'Next'),
+    ('en-b538f1bd2f2640cd', 'Ui.avisaAPersonas', 'en_US', 'Notifies people: leaves a notice in their inbox and, if you want, sends them an e-mail');

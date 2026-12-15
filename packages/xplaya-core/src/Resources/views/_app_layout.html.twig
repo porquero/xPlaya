@@ -82,6 +82,11 @@
                                     </button>
                                 {% endif %}
                                 {% if app.user is not null and app.user.xplayaUserId is defined %}
+                                    {% set unreadCount = unread_notifications() %}
+                                    <a href="{{ path('xplaya_notifications') }}" class="btn btn-ghost-secondary position-relative" title="{{ label('Ui.avisos', 'Avisos') }}" aria-label="{{ label('Ui.avisos', 'Avisos') }}">
+                                        <i class="ti ti-bell"></i>
+                                        {% if unreadCount > 0 %}<span class="badge bg-red text-red-fg ms-1">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>{% endif %}
+                                    </a>
                                     <a href="{{ path('xplaya_entity_detail', { type: 'User', id: app.user.xplayaUserId }) }}" class="btn btn-ghost-secondary" title="{{ label('Ui.miUsuario', 'Mi usuario') }}">
                                         <i class="ti ti-user"></i>
                                         {{ app.user.name }}

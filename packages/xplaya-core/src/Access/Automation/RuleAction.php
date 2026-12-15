@@ -12,6 +12,8 @@ namespace Xplaya\Core\Access\Automation;
  *   adjustField    - relation (optional), entity (only with a linkParent relation), field, by, skipIfMissing
  *   forEachRelated - relation, entity (only with a linkParent relation), actions, skipIfMissing
  *   addComment     - relation (optional), entity (only with a linkParent relation), comment, skipIfMissing
+ *   callConnector  - connector, operation, assignments (params), onSuccess
+ *   notify         - notify (who and whether by e-mail), title, comment (the optional body)
  *   reject         - message
  *
  * The parser guarantees that shape; the runner trusts it.
@@ -51,6 +53,17 @@ final class RuleAction
         public readonly ?string $connector = null,
         public readonly ?string $operation = null,
         public readonly array $onSuccess = [],
+        /**
+         * notify only: who is told and how. Keys: assigned (bool, the person
+         * assigned to the scope record), users, teams, roles (lists of ids),
+         * usersFormula (an expression giving a user id or a list of them) and
+         * email (bool, also send an e-mail).
+         *
+         * @var ?array{assigned: bool, users: array<int, string>, teams: array<int, string>, roles: array<int, string>, usersFormula: ?string, email: bool}
+         */
+        public readonly ?array $notify = null,
+        /** notify only: the title, a literal or a formula (an Assignment whose field is unused). */
+        public readonly ?Assignment $title = null,
     ) {
     }
 }

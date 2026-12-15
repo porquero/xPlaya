@@ -1,0 +1,66 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ label('Ui.avisos', 'Avisos') }} — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.avisos', 'Avisos') }}{% endblock %}
+
+{% block page_actions %}
+    {% if unread > 0 %}
+        <form method="post" action="{{ path('xplaya_notifications_read') }}" class="d-inline">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_notifications_read') }}">
+            <input type="hidden" name="all" value="1">
+            <button type="submit" class="btn btn-outline-secondary"><i class="ti ti-checks"></i> {{ label('Ui.marcarTodosLeidos', 'Marcar todos como leídos') }}</button>
+        </form>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    <div class="mb-3 btn-group">
+        <a href="{{ path('xplaya_notifications') }}" class="btn btn-outline-secondary {{ onlyUnread ? 'active' }}">{{ label('Ui.sinLeer', 'Sin leer') }}</a>
+        <a href="{{ path('xplaya_notifications', { all: 1 }) }}" class="btn btn-outline-secondary {{ onlyUnread ? '' : 'active' }}">{{ label('Ui.todos', 'Todos') }}</a>
+    </div>
+
+    <div class="card">
+        {% if rows is empty %}
+            <div class="card-body text-muted">{{ onlyUnread ? label('Ui.noTienesAvisosSinLeer', 'No tienes avisos sin leer.') : label('Ui.noTienesAvisos', 'No tienes avisos.') }}</div>
+        {% else %}
+            <div class="list-group list-group-flush">
+                {% for n in rows %}
+                    <div class="list-group-item">
+                        <div class="row align-items-center g-2">
+                            <div class="col">
+                                <div class="{{ n.read ? 'text-muted' : 'fw-bold' }}">
+                                    {% if not n.read %}<span class="badge bg-blue me-1"></span>{% endif %}{{ n.title }}
+                                </div>
+                                {% if n.body %}<div class="text-muted" style="white-space: pre-line;">{{ n.body }}</div>{% endif %}
+                                <div class="small text-secondary">{{ n.createdAt }}{% if n.entityName %} · {{ label(n.entityName, n.entityName) }}{% endif %}</div>
+                            </div>
+                            <div class="col-auto d-flex gap-1">
+                                <form method="post" action="{{ path('xplaya_notifications_read') }}">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_notifications_read') }}">
+                                    <input type="hidden" name="id" value="{{ n.id }}">
+                                    {% if n.entityName and n.recordId %}
+                                        <input type="hidden" name="entity" value="{{ n.entityName }}">
+                                        <input type="hidden" name="record" value="{{ n.recordId }}">
+                                        <button type="submit" name="open" value="1" class="btn btn-sm btn-primary"><i class="ti ti-external-link"></i> {{ label('Ui.abrirRegistro', 'Abrir registro') }}</button>
+                                    {% endif %}
+                                    {% if not n.read %}
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="ti ti-check"></i> {{ label('Ui.marcarLeido', 'Marcar como leído') }}</button>
+                                    {% endif %}
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+            {% set pages = ((total + pageSize - 1) // pageSize) %}
+            {% if pages > 1 %}
+                <div class="card-footer d-flex gap-2 align-items-center">
+                    {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ path('xplaya_notifications', { all: onlyUnread ? 0 : 1, page: page - 1 }) }}">{{ label('Ui.anterior', 'Anterior') }}</a>{% endif %}
+                    <span class="text-muted">{{ page }} / {{ pages }}</span>
+                    {% if page < pages %}<a class="btn btn-sm btn-outline-secondary" href="{{ path('xplaya_notifications', { all: onlyUnread ? 0 : 1, page: page + 1 }) }}">{{ label('Ui.siguiente', 'Siguiente') }}</a>{% endif %}
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+{% endblock %}

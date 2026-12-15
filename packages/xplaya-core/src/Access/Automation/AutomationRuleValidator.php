@@ -119,8 +119,29 @@ final class AutomationRuleValidator
                 ActionType::AddComment => $this->checkComment($action, $scope, $here, $issues),
                 ActionType::LockRecord, ActionType::UnlockRecord => $this->target($action, $scope, $here, $issues),
                 ActionType::CallConnector => $this->checkCallConnector($action, $scope, $here, $issues),
+                ActionType::Notify => $this->checkNotify($action, $scope, $here, $issues),
                 ActionType::Reject => null,
             };
+        }
+    }
+
+    /**
+     * Every formula of the notice (title, body, who) compiles against the
+     * rule's entity.
+     *
+     * @param array<int, string> $issues
+     */
+    private function checkNotify(RuleAction $action, EntityMeta $scope, string $path, array &$issues): void
+    {
+        foreach ([[$action->title, 'title'], [$action->comment, 'body']] as [$assignment, $what]) {
+            if ($assignment !== null && $assignment->isFormula) {
+                $this->checkExpression((string) $assignment->value, $scope, "{$path}.{$what}", $issues);
+            }
+        }
+
+        $who = $action->notify['usersFormula'] ?? null;
+        if ($who !== null) {
+            $this->checkExpression($who, $scope, "{$path}.to.usersFormula", $issues);
         }
     }
 

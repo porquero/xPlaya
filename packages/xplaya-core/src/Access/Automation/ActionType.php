@@ -43,11 +43,22 @@ enum ActionType: string
     case UnlockRecord = 'unlockRecord';
 
     /**
+     * Asks an external system for one of the operations of a connector. It
+     * only queues the call; a separate process sends it.
+     */
+    case CallConnector = 'callConnector';
+
+    /**
+     * Puts a notice in the inbox of people (and, if asked, sends them an
+     * e-mail): the assigned person, chosen people, a team, a role, or whoever a
+     * formula gives.
+     */
+    case Notify = 'notify';
+
+    /**
      * Refuses the save that triggered the rule, with a message written for
      * the person who saved. Only meaningful in an atomic rule, where it rolls
      * the whole save back; put it before any action that writes.
      */
-    case CallConnector = 'callConnector';
-
     case Reject = 'reject';
 }
