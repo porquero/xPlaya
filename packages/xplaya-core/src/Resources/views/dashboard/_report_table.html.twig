@@ -36,9 +36,11 @@
                 </thead>
                 <tbody>
                     {% for row in result.rows %}
+                        {% set rowIndex = loop.index0 %}
                         <tr>
                             {% for column in result.columns %}
-                                <td>{{ row[column] is defined ? row[column] : '' }}</td>
+                                {% set cellLink = result.cellLinks[rowIndex][column] ?? null %}
+                                <td>{% if cellLink %}<a href="{{ cellLink }}">{{ row[column] }}</a>{% else %}{{ row[column] is defined ? row[column] : '' }}{% endif %}</td>
                             {% endfor %}
                         </tr>
                     {% else %}

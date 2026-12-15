@@ -48,6 +48,9 @@ final class ReportResultPresenter
             foreach ((array) ($result['columns'] ?? []) as $column) {
                 $result['columnLabels'][$column] = $this->labels->field($entity, (string) $column);
             }
+            if ($entity === 'RecordActivity') {
+                [$result['rows'], $result['cellLinks']] = $this->withActivityRecords($result['rows'], $actor);
+            }
             foreach ($result['rows'] as $index => $row) {
                 foreach ($row as $field => $value) {
                     $result['rows'][$index][$field] = $this->labelOf($meta, (string) $field, $value, $actor, $cache);
@@ -72,6 +75,38 @@ final class ReportResultPresenter
     }
 
     /**
+     * In a list of activity, the record each entry is about: its name instead of
+     * its id, and a link to it when the viewer can read it. A record that cannot
+     * be read (or no longer exists) keeps its id and gets no link.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array{0: array<int, array<string, mixed>>, 1: array<int, array<string, string>>} The rows and, per row index, the link of each cell that has one.
+     */
+    private function withActivityRecords(array $rows, UserContext $actor): array
+    {
+        $found = [];
+        $links = [];
+        foreach ($rows as $index => $row) {
+            $type = $row['parentType'] ?? null;
+            $id = $row['parentId'] ?? null;
+            if (!is_string($type) || !is_string($id) || $id === '' || !$this->entities->has($type)) {
+                continue;
+            }
+
+            $key = $type . '#' . $id;
+            if (!array_key_exists($key, $found)) {
+                $found[$key] = $this->recordLabel($type, $id, $actor);
+            }
+            if ($found[$key] !== null) {
+                $rows[$index]['parentId'] = $found[$key];
+                $links[$index] = ['parentId' => '/entities/' . rawurlencode($type) . '/' . rawurlencode($id)];
+            }
+        }
+
+        return [$rows, $links];
+    }
+
+    /**
      * @param array<string, string> $cache
      */
     private function labelOf(EntityMeta $meta, string $field, mixed $value, UserContext $actor, array &$cache): mixed
@@ -90,6 +125,11 @@ final class ReportResultPresenter
 
     private function resolve(EntityMeta $meta, string $field, string $value, UserContext $actor): ?string
     {
+        // The history names the entity of a record by its logical name; people read its label.
+        if ($meta->name === 'RecordActivity' && $field === 'parentType') {
+            return $this->labels->entity($value);
+        }
+
         $definition = $meta->fieldByLogicalName($field);
 
         if ($definition !== null && $definition->type === FieldType::Enum) {

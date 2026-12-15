@@ -372,6 +372,10 @@ VALUES
     ('role-admin', 'Moneda', 'edit',   'all', NOW(), NOW(), 0),
     ('role-admin', 'Moneda', 'delete', 'all', NOW(), NOW(), 0);
 
+-- Actividad de los registros: solo lectura, para informes (la lectura es la unica accion que acepta).
+INSERT IGNORE INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted)
+VALUES ('role-admin', 'RecordActivity', 'read', 'all', NOW(), NOW(), 0);
+
 -- Mismo alta manual para Parametro (database/schema.sql, seccion 5f).
 INSERT INTO xplaya_role_permission (role_id, entity_type, action, access_level, created_at, modified_at, deleted)
 VALUES
@@ -414,10 +418,6 @@ INSERT INTO xplaya_menu_item
 VALUES
     ('menu-admin-print-tpl', 'menu-admin', 'route', NULL, 'xplaya_admin_print_templates', 'xplaya_admin_print_template', 'Admin.printTemplates', 'Plantillas de impresión', 'printer', 1, 1, 8);
 
--- Ayuda contextual: pantalla donde quien tiene el permiso helpManage (o un
--- administrador) edita las ayudas. active_route_prefix cubre todas sus rutas.
-INSERT INTO xplaya_menu_item
-    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
 -- Conectores con sistemas externos: direcciones, credenciales y operaciones
 -- con nombre que las reglas pueden pedir.
 INSERT INTO xplaya_menu_item
@@ -425,6 +425,10 @@ INSERT INTO xplaya_menu_item
 VALUES
     ('menu-admin-connectors', 'menu-admin', 'route', NULL, 'xplaya_admin_connectors', 'xplaya_admin_connector', 'Admin.connectors', 'Conectores', 'plug-connected', 1, 1, 13);
 
+-- Ayuda contextual: pantalla donde quien tiene el permiso helpManage (o un
+-- administrador) edita las ayudas. active_route_prefix cubre todas sus rutas.
+INSERT INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
 VALUES
     ('menu-admin-help', 'menu-admin', 'route', NULL, 'xplaya_admin_help', 'xplaya_admin_help', 'Admin.help', 'Ayuda', 'help-circle', 1, 1, 9);
 
@@ -1236,6 +1240,24 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-9a0d55de874d8870', 'Ui.registroRecienCreado', 'en_US', 'Just created (not saved yet)'),
     ('en-9869fe8afcf024b9', 'Ui.registroYaGuardado', 'en_US', 'Already saved'),
     ('en-e16a8035c8581974', 'Ui.ocultar', 'en_US', 'Hide');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('es-0acd3bfff745f93e', 'RecordActivity', 'es_ES', 'Actividad'),
+    ('en-b65c2b2f8a4d30a0', 'RecordActivity', 'en_US', 'Activity'),
+    ('es-f015e92e54759878', 'RecordActivity.plural', 'es_ES', 'Actividad'),
+    ('en-93c86da258a593fa', 'RecordActivity.plural', 'en_US', 'Activity'),
+    ('es-511dbd15c82b9d17', 'RecordActivity.parentType', 'es_ES', 'Entidad'),
+    ('en-eb347580b8b57a2b', 'RecordActivity.parentType', 'en_US', 'Entity'),
+    ('es-162d6bd221d03934', 'RecordActivity.parentId', 'es_ES', 'Registro'),
+    ('en-8cb95ffa195234b3', 'RecordActivity.parentId', 'en_US', 'Record'),
+    ('es-4bd699285bff8923', 'RecordActivity.kind', 'es_ES', 'Movimiento'),
+    ('en-781eb6935390c4a1', 'RecordActivity.kind', 'en_US', 'Action'),
+    ('es-3c72eede14069400', 'RecordActivity.actorUserId', 'es_ES', 'Persona'),
+    ('en-d352d4c584635b38', 'RecordActivity.actorUserId', 'en_US', 'Person'),
+    ('es-685f9b39f54d0f75', 'RecordActivity.body', 'es_ES', 'Detalle'),
+    ('en-528a271fbb7f04f9', 'RecordActivity.body', 'en_US', 'Detail'),
+    ('es-f47571750c97b813', 'RecordActivity.createdAt', 'es_ES', 'Fecha'),
+    ('en-93db793506c65cad', 'RecordActivity.createdAt', 'en_US', 'Date');
 
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-ac98e493a7c61f75', 'Ui.registroEliminado', 'en_US', 'Deleted'),

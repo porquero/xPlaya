@@ -40,6 +40,11 @@ final class ScopeResolver implements ScopeResolverInterface
     {
         $meta = $this->entities->get($entityType);
 
+        // Read-only entities answer only to reading, whoever asks.
+        if ($action !== Action::Read && ReadOnlyEntities::contains($entityType)) {
+            return ScopePredicate::denied();
+        }
+
         if ($actor->isPlatformAdmin) {
             return ScopePredicate::full([UserContext::PLATFORM_ADMIN_ROLE]);
         }

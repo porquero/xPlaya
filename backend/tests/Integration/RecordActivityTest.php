@@ -8,6 +8,10 @@ use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\ActivityLog;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Exception\AccessDeniedException;
+use Xplaya\Core\Access\Query\AggregateCriteria;
+use Xplaya\Core\Access\Query\AggregateMeasure;
+use Xplaya\Core\Access\Query\MeasureFunction;
 use Xplaya\Core\Access\Contract\DataPrivacyInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Permission\UserType;
@@ -107,6 +111,73 @@ final class RecordActivityTest extends KernelTestCase
         self::assertCount(2, $this->activityLog->search(null, null, null, 2));
         self::assertCount(1, $this->activityLog->search(null, null, null, 2, 2));
         self::assertSame(['user-camila'], $this->activityLog->actorIds());
+    }
+
+    public function test_the_activity_can_be_counted_and_grouped_like_any_entity(): void
+    {
+        $this->newTask();
+        $this->newTask();
+        $this->dataAccess->create('Account', ['name' => 'Cliente'], $this->camila);
+
+        $result = $this->dataAccess->aggregate(
+            'RecordActivity',
+            new AggregateCriteria(measures: [new AggregateMeasure('n', MeasureFunction::Count)], groupBy: 'parentType'),
+            $this->camila,
+        );
+
+        $byEntity = [];
+        foreach ($result->rows as $row) {
+            $byEntity[$row->group] = $row->values['n'];
+        }
+        self::assertSame(2, (int) $byEntity['Task']);
+        self::assertSame(1, (int) $byEntity['Account']);
+    }
+
+    public function test_the_activity_entity_is_read_only_even_for_a_platform_administrator(): void
+    {
+        $id = $this->newTask();
+        $entryId = (string) $this->connection->fetchOne('SELECT id FROM xplaya_record_activity WHERE parent_id = ?', [$id]);
+        $root = new UserContext('user-root', [], [], UserType::Regular, isPlatformAdmin: true);
+
+        foreach ([
+            fn () => $this->dataAccess->create('RecordActivity', ['parentType' => 'Task', 'parentId' => $id, 'kind' => 'created', 'actorUserId' => 'user-camila'], $root),
+            fn () => $this->dataAccess->update('RecordActivity', $entryId, ['body' => 'x'], $root),
+            fn () => $this->dataAccess->delete('RecordActivity', $entryId, $root),
+        ] as $write) {
+            try {
+                $write();
+                self::fail('A write to the activity entity must be refused.');
+            } catch (AccessDeniedException) {
+                self::assertTrue(true);
+            }
+        }
+
+        self::assertNotNull($this->dataAccess->find('RecordActivity', $entryId, $root));
+        self::assertFalse($this->dataAccess->canEditAny('RecordActivity', $root));
+        self::assertFalse($this->dataAccess->canDeleteAny('RecordActivity', $root));
+        self::assertSame([], $this->dataAccess->creatableFieldNames('RecordActivity', $root));
+    }
+
+    public function test_a_list_of_activity_names_each_record_and_links_to_it(): void
+    {
+        $id = $this->newTask();
+        $presenter = self::getContainer()->get('test.xplaya.report_result_presenter');
+        $result = [
+            'chart' => 'list',
+            'entity' => 'RecordActivity',
+            'columns' => ['parentType', 'parentId'],
+            'rows' => [
+                ['id' => 'a', 'parentType' => 'Task', 'parentId' => $id],
+                ['id' => 'b', 'parentType' => 'Task', 'parentId' => 'no-existe'],
+            ],
+        ];
+
+        $presented = $presenter->present($result, $this->camila);
+
+        self::assertSame('Revisar', $presented['rows'][0]['parentId']);
+        self::assertSame('/entities/Task/' . $id, $presented['cellLinks'][0]['parentId']);
+        self::assertSame('no-existe', $presented['rows'][1]['parentId']);
+        self::assertArrayNotHasKey(1, $presented['cellLinks']);
     }
 
     public function test_creating_a_record_leaves_a_created_entry_by_its_actor(): void

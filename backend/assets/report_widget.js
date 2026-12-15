@@ -89,12 +89,18 @@ function renderList(body, result) {
     thead.append(head);
     table.append(thead);
     const tbody = element('tbody');
-    result.rows.forEach(function (row) {
+    result.rows.forEach(function (row, rowIndex) {
         const tr = element('tr');
         result.columns.forEach(function (column, position) {
             const td = element('td', '', '');
             const value = text(row[column], '');
-            if (position === 0 && row.id && result.entity) {
+            const cellLink = result.cellLinks && result.cellLinks[rowIndex] && result.cellLinks[rowIndex][column];
+            if (cellLink) {
+                // A cell that points to another record (the one an activity entry is about).
+                const link = element('a', '', value === '' ? '—' : value);
+                link.href = cellLink;
+                td.append(link);
+            } else if (position === 0 && row.id && result.entity) {
                 // The first column leads to the record, like in the entity's own list.
                 const link = element('a', '', value === '' ? '—' : value);
                 link.href = '/entities/' + encodeURIComponent(result.entity) + '/' + encodeURIComponent(row.id) + (result.recordLink === 'edit' ? '/edit' : '');

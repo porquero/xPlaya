@@ -28,6 +28,7 @@ services:
     Xplaya\Core\Schema\Definition\RoleDefinition: ~
     Xplaya\Core\Schema\Definition\TaskDefinition: ~
     Xplaya\Core\Schema\Definition\LabelDefinition: ~
+    Xplaya\Core\Schema\Definition\RecordActivityDefinition: ~
 
     # La convencion de nombres fisicos. Un solo servicio, inyectado en
     # todo lo que nombra una tabla, para que el prefijo no pueda quedar
@@ -421,7 +422,6 @@ services:
         alias: Xplaya\Core\Infrastructure\Pdf\DompdfRenderer
     Xplaya\Core\Access\Print\RecordPrinter: ~
     Xplaya\Core\Admin\PrintTemplateAdministrator: ~
-    Xplaya\Core\Http\Controller\PrintTemplateListPageController: ~
 
     # Conectores con sistemas externos: direcciones, credenciales cifradas y
     # operaciones con nombre. La llamada de red vive en Infrastructure/Http,
@@ -470,6 +470,7 @@ services:
     Xplaya\Core\Http\Controller\ConnectorOperationFormPageController: ~
     Xplaya\Core\Http\Controller\ConnectorOperationDeleteController: ~
     Xplaya\Core\Http\Controller\ConnectorOperationTestController: ~
+    Xplaya\Core\Http\Controller\PrintTemplateListPageController: ~
     Xplaya\Core\Http\Controller\PrintTemplateFormPageController: ~
     Xplaya\Core\Http\Controller\PrintTemplateDeleteController: ~
     Xplaya\Core\Http\Controller\PrintTemplatePreviewController: ~
@@ -603,8 +604,8 @@ services:
     Xplaya\Core\Http\Controller\FindEntityController: ~
     Xplaya\Core\Http\Controller\CreateEntityController: ~
     Xplaya\Core\Http\Controller\UpdateEntityController: ~
-    Xplaya\Core\Http\Controller\DeleteEntityController: ~
     Xplaya\Core\Http\Controller\UpsertEntityByExternalIdController: ~
+    Xplaya\Core\Http\Controller\DeleteEntityController: ~
 
     # Autenticación humana y la página de bienvenida - registrados
     # aquí igual que el resto de Http/Controller, aunque no son parte de la

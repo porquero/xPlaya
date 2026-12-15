@@ -41,7 +41,7 @@ CREATE TABLE xplaya_entity_type (
 
 INSERT INTO xplaya_entity_type (name, is_custom) VALUES
     ('User', 0), ('Team', 0), ('Role', 0), ('Label', 0),
-    ('Account', 0), ('Contact', 0), ('Task', 0);
+    ('Account', 0), ('Contact', 0), ('Task', 0), ('RecordActivity', 0);
 
 -- ------------------------------------------------------------
 -- 2. IDENTITY
