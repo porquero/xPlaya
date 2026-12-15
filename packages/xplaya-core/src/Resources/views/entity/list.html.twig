@@ -117,11 +117,31 @@
                     {% endif %}
                 </div>
             </form>
+            <details class="mt-2"{% if filters %} open{% endif %}>
+                <summary class="text-muted">{{ label('Ui.filtrarPorColumna', 'Filtrar por columna') }}{% if filters %} ({{ filters|length }}){% endif %}</summary>
+                <form method="get" action="{{ path('xplaya_entity_list', { type: type }) }}" class="row g-2 mt-1">
+                    <input type="hidden" name="limit" value="{{ limit }}">
+                    <input type="hidden" name="q" value="{{ search }}">
+                    <input type="hidden" name="sort" value="{{ sort }}">
+                    <input type="hidden" name="dir" value="{{ dir }}">
+                    {% for column in columns %}
+                        <div class="col-6 col-md-4 col-lg-3">
+                            <label class="form-label small mb-0" for="filter-{{ column }}">{{ label(type ~ '.' ~ column) }}</label>
+                            <input type="text" id="filter-{{ column }}" name="f[{{ column }}]" value="{{ filters[column] ?? '' }}" class="form-control form-control-sm">
+                        </div>
+                    {% endfor %}
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="ti ti-filter"></i> {{ label('Ui.aplicarFiltros', 'Aplicar filtros') }}</button>
+                        {% if filters %}<a class="btn btn-sm btn-outline-secondary" href="{{ path('xplaya_entity_list', { type: type, limit: limit, q: search, sort: sort, dir: dir }) }}"><i class="ti ti-x"></i> {{ label('Ui.quitarFiltros', 'Quitar filtros') }}</a>{% endif %}
+                    </div>
+                </form>
+            </details>
         </div>
     </div>
 {% endblock %}
 
 {% block content %}
+    {% set keep = { limit: limit, q: search, sort: sort, dir: dir, f: filters } %}
     {% include '@XplayaCore/entity/_report_strip.html.twig' with { strips: reportStrips } only %}
     {% if rows is empty %}
         <div class="card">
@@ -185,7 +205,7 @@
                                        en layout/list (columnWidths, ver EntityListPageController) - una
                                        columna sin ancho guardado no lleva "style" y reparte el espacio
                                        sobrante proporcionalmente, igual que siempre. #}
-                                    <th{% if columnWidths[column] is defined %} style="width: {{ columnWidths[column] }};{% if columnWidths[column] ends with 'px' %} min-width: {{ columnWidths[column] }}; max-width: {{ columnWidths[column] }};{% endif %}"{% endif %}>{{ label(type ~ '.' ~ column) }}</th>
+                                    <th{% if columnWidths[column] is defined %} style="width: {{ columnWidths[column] }};{% if columnWidths[column] ends with 'px' %} min-width: {{ columnWidths[column] }}; max-width: {{ columnWidths[column] }};{% endif %}"{% endif %}><a href="{{ path('xplaya_entity_list', keep|merge({ type: type, sort: column, dir: (sort == column and dir == 'asc') ? 'desc' : 'asc', offset: 0 })) }}" class="text-reset text-decoration-none">{{ label(type ~ '.' ~ column) }}{% if sort == column %} <i class="ti ti-chevron-{{ dir == 'asc' ? 'up' : 'down' }}"></i>{% endif %}</a></th>
                                 {% endfor %}
                                 {% if hasWidths and allWidths %}<th></th>{% endif %}
                                 <th class="w-1"></th>
@@ -256,6 +276,8 @@
                                                 <span class="badge bg-red-lt">No</span>
                                             {%- elseif value is null or value == '' -%}
                                                 <span class="text-muted">—</span>
+                                            {%- elseif fieldFormats[column] is defined and fieldFormats[column] == 'location' -%}
+                                                <a href="https://www.google.com/maps?q={{ value|replace({' ': ''}) }}" target="_blank" rel="noopener"><i class="ti ti-map-pin"></i> {{ value }}</a>
                                             {%- elseif fieldFormats[column] is defined and fieldFormats[column] == 'phone' -%}
                                                 <a href="tel:{{ value }}">{{ value }}</a>
                                             {%- elseif fieldFormats[column] is defined and fieldFormats[column] == 'email' -%}
@@ -293,12 +315,12 @@
                     <p class="m-0 text-muted">{{ offset + 1 }}–{{ offset + rows|length }} {{ label('Ui.de', 'de') }} {{ total }}</p>
                     <ul class="pagination m-0 ms-auto">
                         <li class="page-item {% if offset <= 0 %}disabled{% endif %}">
-                            <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: max(0, offset - limit), q: search }) }}">
+                            <a class="page-link" href="{{ path('xplaya_entity_list', keep|merge({ type: type, offset: max(0, offset - limit) })) }}">
                                 <i class="ti ti-chevron-left"></i> {{ label('Ui.anterior', 'Anterior') }}
                             </a>
                         </li>
                         <li class="page-item {% if offset + limit >= total %}disabled{% endif %}">
-                            <a class="page-link" href="{{ path('xplaya_entity_list', { type: type, limit: limit, offset: offset + limit, q: search }) }}">
+                            <a class="page-link" href="{{ path('xplaya_entity_list', keep|merge({ type: type, offset: offset + limit })) }}">
                                 {{ label('Ui.siguiente', 'Siguiente') }} <i class="ti ti-chevron-right"></i>
                             </a>
                         </li>

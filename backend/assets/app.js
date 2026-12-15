@@ -2119,6 +2119,20 @@ document.addEventListener('DOMContentLoaded', function () {
             showError('');
         });
 
+        // "Tomar foto": segundo selector, con la camara del celular, que reutiliza el mismo envio.
+        var camera = box.querySelector('[data-file-camera]');
+        if (camera) {
+            camera.addEventListener('change', function () {
+                if (!camera.files[0]) { return; }
+                try {
+                    var transfer = new DataTransfer();
+                    transfer.items.add(camera.files[0]);
+                    input.files = transfer.files;
+                } catch (e) { return; }
+                input.dispatchEvent(new Event('change'));
+            });
+        }
+
         input.addEventListener('change', function () {
             var file = input.files[0];
             if (!file) {
@@ -2203,3 +2217,27 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 })();
+
+// Campo Ubicacion: "Usar mi posicion" llena "latitud,longitud" con el GPS del dispositivo.
+document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-location-use]');
+    if (!button) { return; }
+    var box = button.closest('[data-location-field]');
+    var input = box.querySelector('[data-location-input]');
+    var error = box.parentElement.querySelector('[data-location-error]');
+    error.hidden = true;
+    if (!navigator.geolocation) {
+        error.textContent = 'Tu dispositivo no permite obtener la posición.';
+        error.hidden = false;
+        return;
+    }
+    button.disabled = true;
+    navigator.geolocation.getCurrentPosition(function (position) {
+        input.value = position.coords.latitude.toFixed(6) + ',' + position.coords.longitude.toFixed(6);
+        button.disabled = false;
+    }, function () {
+        error.textContent = 'No se pudo obtener la posición. Revisa el permiso de ubicación del navegador.';
+        error.hidden = false;
+        button.disabled = false;
+    }, { enableHighAccuracy: true, timeout: 15000 });
+});

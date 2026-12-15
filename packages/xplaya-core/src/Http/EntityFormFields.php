@@ -168,6 +168,7 @@ final class EntityFormFields
                 $widget = match ($field->format) {
                     FieldFormat::Phone => 'tel',
                     FieldFormat::Email => 'email',
+                    FieldFormat::Location => 'location',
                     FieldFormat::Link => match ($field->linkTemplate ?? LinkTemplate::Url) {
                         LinkTemplate::Mailto => 'email',
                         LinkTemplate::Tel, LinkTemplate::Whatsapp => 'tel',

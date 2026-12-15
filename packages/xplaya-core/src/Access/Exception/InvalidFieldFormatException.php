@@ -33,6 +33,7 @@ final class InvalidFieldFormatException extends FieldValueException
         $expected = match ($format) {
             FieldFormat::Phone => 'un teléfono',
             FieldFormat::Email => 'un correo electrónico',
+            FieldFormat::Location => 'una ubicación (latitud,longitud, por ejemplo -33.4489,-70.6693)',
             FieldFormat::Link => match ($linkTemplate ?? LinkTemplate::Url) {
                 LinkTemplate::Mailto => 'un correo electrónico',
                 LinkTemplate::Tel, LinkTemplate::Whatsapp => 'un teléfono',

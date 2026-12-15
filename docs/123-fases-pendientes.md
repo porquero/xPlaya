@@ -36,9 +36,11 @@ Estado del plan de ampliación de xPlaya para este tipo de proyectos (el anális
 
 ## Fase 5 — Uso en terreno
 
+**Hecha en parte (docs/125): ubicación, cámara, PWA instalable, orden y filtros del listado.** Deuda técnica: guardar sin conexión y notificaciones push. Las vistas móviles se descartaron. El diseño original sigue abajo.
+
 **Objetivo:** que quien está en la calle pueda atender y registrar desde el celular.
 
-- Layouts «detalle móvil» y «lista móvil» (el menú Layout ya fue pensado para sumar vistas).
+- ~~Layouts «detalle móvil» y «lista móvil»~~: descartados.
 - Campo de archivo con cámara del celular (`capture`) y varias fotos por registro (entidad hija con relación uno a muchos, ya soportada).
 - PWA instalable; evaluar una cola sin conexión simple para fotos y cambios de estado.
 - Filtros por campo y orden configurable en el listado (hoy solo búsqueda de texto).

@@ -312,6 +312,7 @@ final class EntityDetailPageController
             $formats[$field->logicalName] = match ($field->format) {
                 FieldFormat::Phone => 'phone',
                 FieldFormat::Email => 'email',
+                FieldFormat::Location => 'location',
                 FieldFormat::Link => match ($field->linkTemplate ?? LinkTemplate::Url) {
                     LinkTemplate::Mailto => 'email',
                     LinkTemplate::Tel => 'phone',

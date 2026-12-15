@@ -191,6 +191,7 @@
                                             <button type="button" class="btn btn-sm btn-ghost-danger" data-file-clear title="{{ label('Ui.archivoQuitar', 'Quitar archivo') }}"><i class="ti ti-x"></i></button>
                                         </div>
                                         <input type="file" id="field-{{ field.name }}" class="form-control" data-file-input>
+                                        <label class="btn btn-outline-secondary btn-sm mt-2 mb-0"><i class="ti ti-camera"></i> {{ label('Ui.tomarFoto', 'Tomar foto') }}<input type="file" accept="image/*" capture="environment" class="d-none" data-file-camera></label>
                                         <div class="form-hint text-danger" data-file-error hidden></div>
                                     </div>
                                 {% elseif field.widget == 'matrix' %}
@@ -261,6 +262,12 @@
                                     <input type="tel" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
                                 {% elseif field.widget == 'email' %}
                                     <input type="email" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                {% elseif field.widget == 'location' %}
+                                    <div class="input-group" data-location-field>
+                                        <input type="text" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}" placeholder="-33.4489,-70.6693" inputmode="decimal" data-location-input>
+                                        <button type="button" class="btn btn-outline-secondary" data-location-use title="{{ label('Ui.usarMiPosicion', 'Usar mi posición') }}"><i class="ti ti-current-location"></i> {{ label('Ui.usarMiPosicion', 'Usar mi posición') }}</button>
+                                    </div>
+                                    <div class="form-hint text-danger" data-location-error hidden></div>
                                 {% elseif field.widget == 'url' %}
                                     <input type="url" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}" placeholder="https://">
                                 {% else %}

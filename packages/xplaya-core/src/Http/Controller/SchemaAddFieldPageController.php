@@ -69,6 +69,7 @@ final class SchemaAddFieldPageController
         'phone' => ['type' => FieldType::String, 'format' => FieldFormat::Phone, 'label' => 'Teléfono'],
         'email' => ['type' => FieldType::String, 'format' => FieldFormat::Email, 'label' => 'Correo electrónico'],
         'link' => ['type' => FieldType::String, 'format' => FieldFormat::Link, 'label' => 'Link'],
+        'location' => ['type' => FieldType::String, 'format' => FieldFormat::Location, 'label' => 'Ubicación (latitud y longitud)'],
         'int' => ['type' => FieldType::Int, 'format' => null, 'label' => 'Número entero'],
         'decimal' => ['type' => FieldType::Decimal, 'format' => null, 'label' => 'Decimal'],
         'text' => ['type' => FieldType::Text, 'format' => null, 'label' => 'Texto largo'],

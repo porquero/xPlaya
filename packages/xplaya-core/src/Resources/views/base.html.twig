@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}xPlaya{% endblock %}</title>
     <link rel="icon" href="{{ brand_url('favicon') }}">
+    <link rel="manifest" href="{{ path('xplaya_pwa_manifest') }}">
+    <meta name="theme-color" content="#206bc4">
     {# Tema claro/oscuro: se decide ANTES de que llegue el CSS de
        Tabler, para no parpadear (flash) del tema por defecto al guardado.
        Escribe sobre <html>, no sobre <body> - es lo que Bootstrap 5.3 (y
@@ -22,5 +24,10 @@
 </head>
 <body>
     {% block body %}{% endblock %}
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () { navigator.serviceWorker.register('{{ path('xplaya_pwa_worker') }}').catch(function () {}); });
+        }
+    </script>
 </body>
 </html>

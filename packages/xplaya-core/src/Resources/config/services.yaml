@@ -569,6 +569,7 @@ services:
     Xplaya\Core\Http\Twig\HelpExtension: ~
     Xplaya\Core\Http\Twig\NotificationExtension: ~
     Xplaya\Core\Http\Controller\NotificationsPageController: ~
+    Xplaya\Core\Http\Controller\PwaController: ~
     Xplaya\Core\Http\Controller\NotificationReadController: ~
     Xplaya\Core\Http\Controller\HelpListPageController: ~
     Xplaya\Core\Http\Controller\HelpFormPageController: ~

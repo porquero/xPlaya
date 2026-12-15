@@ -63,6 +63,7 @@ final class SetupPlanValidator
         'phone' => ['string', 'phone'],
         'email' => ['string', 'email'],
         'link' => ['string', 'url'],
+        'location' => ['string', 'location'],
         'text' => ['text', null],
         'int' => ['int', null],
         'decimal' => ['decimal', null],

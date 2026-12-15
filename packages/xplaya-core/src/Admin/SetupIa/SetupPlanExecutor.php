@@ -287,6 +287,7 @@ final class SetupPlanExecutor
             'phone' => [FieldType::String, FieldFormat::Phone],
             'email' => [FieldType::String, FieldFormat::Email],
             'link' => [FieldType::String, FieldFormat::Link],
+            'location' => [FieldType::String, FieldFormat::Location],
             'text' => [FieldType::Text, null],
             'int' => [FieldType::Int, null],
             'decimal' => [FieldType::Decimal, null],

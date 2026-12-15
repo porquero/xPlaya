@@ -32,6 +32,7 @@ Parámetros: `entity`, `name` (camelCase, inmutable), `column` (snake_case), `ty
 |---|---|
 | `string` | texto corto (hasta 255) |
 | `phone`, `email` | texto corto con validación de formato |
+| `location` | ubicación «latitud,longitud» (p. ej. `-33.4489,-70.6693`); en el formulario trae «Usar mi posición» y en el detalle un enlace al mapa |
 | `link` | texto corto con plantilla obligatoria: `mailto`, `tel`, `url`, `whatsapp` |
 | `text` | texto largo (siempre anulable, sin default) |
 | `int`, `decimal` | números |

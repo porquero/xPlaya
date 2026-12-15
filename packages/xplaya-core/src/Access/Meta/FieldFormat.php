@@ -43,4 +43,7 @@ enum FieldFormat: string
     case Phone = 'phone';
     case Email = 'email';
     case Link = 'url';
+
+    /** A place as "latitude,longitude" in decimal degrees, e.g. "-33.4489,-70.6693". */
+    case Location = 'location';
 }

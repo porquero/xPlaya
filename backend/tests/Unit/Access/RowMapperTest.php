@@ -227,6 +227,31 @@ final class RowMapperTest extends TestCase
         );
     }
 
+    /** @return iterable<string, array{string, bool}> */
+    public static function locations(): iterable
+    {
+        yield 'santiago' => ['-33.4489,-70.6693', true];
+        yield 'con espacios' => [' -33.4489 , -70.6693 ', true];
+        yield 'enteros' => ['10,20', true];
+        yield 'latitud fuera de rango' => ['91,10', false];
+        yield 'longitud fuera de rango' => ['10,181', false];
+        yield 'un solo número' => ['-33.4489', false];
+        yield 'texto' => ['aquí', false];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('locations')]
+    public function test_a_location_field_needs_latitude_and_longitude_in_range(string $value, bool $valid): void
+    {
+        $field = new FieldDefinition('spot', 'spot', FieldType::String, FieldVisibility::Standard, format: FieldFormat::Location);
+        if (!$valid) {
+            $this->expectException(InvalidFieldFormatException::class);
+        }
+
+        $columns = $this->mapper()->toColumns($this->metaWithField($field), ['spot' => $value], ['spot']);
+
+        self::assertSame($value, $columns['spot']);
+    }
+
     private function linkField(LinkTemplate $template): FieldDefinition
     {
         return new FieldDefinition(

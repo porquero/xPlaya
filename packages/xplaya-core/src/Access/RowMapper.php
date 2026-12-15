@@ -295,6 +295,16 @@ final class RowMapper
      * LinkTemplate::Url, mismo comportamiento que ya tenía bajo el nombre
      * "Web".
      */
+    /** "lat,lng" in decimal degrees: latitude -90..90, longitude -180..180. */
+    private static function isCoordinates(string $value): bool
+    {
+        if (preg_match('/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/', $value, $m) !== 1) {
+            return false;
+        }
+
+        return abs((float) $m[1]) <= 90 && abs((float) $m[2]) <= 180;
+    }
+
     private function assertFormat(FieldDefinition $field, mixed $value): void
     {
         $format = $field->format;
@@ -305,6 +315,7 @@ final class RowMapper
         $valid = match ($format) {
             FieldFormat::Email => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
             FieldFormat::Phone => is_string($value) && preg_match(self::PHONE_PATTERN, $value) === 1,
+            FieldFormat::Location => is_string($value) && self::isCoordinates($value),
             FieldFormat::Link => match ($field->linkTemplate ?? LinkTemplate::Url) {
                 LinkTemplate::Mailto => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
                 LinkTemplate::Tel, LinkTemplate::Whatsapp => is_string($value) && preg_match(self::PHONE_PATTERN, $value) === 1,

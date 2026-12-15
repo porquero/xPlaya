@@ -1522,3 +1522,10 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-936de3178d04ce44', 'Ui.anterior', 'en_US', 'Previous'),
     ('en-e919aecc7b0167c6', 'Ui.siguiente', 'en_US', 'Next'),
     ('en-b538f1bd2f2640cd', 'Ui.avisaAPersonas', 'en_US', 'Notifies people: leaves a notice in their inbox and, if you want, sends them an e-mail');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-38b1d43a4f45ac1b', 'Ui.usarMiPosicion', 'en_US', 'Use my location'),
+    ('en-cc33b29dc1c58adb', 'Ui.tomarFoto', 'en_US', 'Take photo'),
+    ('en-97482b6cbf554d69', 'Ui.filtrarPorColumna', 'en_US', 'Filter by column'),
+    ('en-392aa74c8c4a26f6', 'Ui.aplicarFiltros', 'en_US', 'Apply filters'),
+    ('en-06c11aba1feb74a5', 'Ui.quitarFiltros', 'en_US', 'Clear filters');

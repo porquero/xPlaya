@@ -92,7 +92,28 @@ final class EntityListPageController
         $search = trim((string) ($searchGiven ? $request->query->get('q', '') : $request->cookies->get($cookieName, '')));
         $search = $search === '' ? null : $search;
 
-        $result = $this->dataAccess->list($type, new QueryCriteria(limit: $limit, offset: $offset, search: $search), $actor);
+        // Orden y filtros por columna del listado: solo sobre las columnas que
+        // el listado ya muestra (nunca un campo cualquiera de la URL), igualdad
+        // simple. El resto del acceso sigue siendo el de siempre.
+        $sort = (string) $request->query->get('sort', '');
+        $sort = in_array($sort, $meta->layout->listFields, true) ? $sort : null;
+        $dir = $request->query->get('dir') === 'desc' ? 'desc' : 'asc';
+        $filters = [];
+        $rawFilters = $request->query->all('f');
+        foreach ($meta->layout->listFields as $column) {
+            $value = $rawFilters[$column] ?? null;
+            if (is_string($value) && trim($value) !== '') {
+                $filters[$column] = trim($value);
+            }
+        }
+
+        $result = $this->dataAccess->list($type, new QueryCriteria(
+            filters: $filters,
+            orderBy: $sort === null ? [] : [$sort => $dir],
+            limit: $limit,
+            offset: $offset,
+            search: $search,
+        ), $actor);
 
         $response = new Response($this->twig->render('@XplayaCore/entity/list.html.twig', [
             'type' => $type,
@@ -110,6 +131,9 @@ final class EntityListPageController
             'limit' => $limit,
             'offset' => $offset,
             'search' => $search,
+            'sort' => $sort,
+            'dir' => $dir,
+            'filters' => $filters,
             'fieldFormats' => $this->fieldFormats($meta),
             'numberFields' => NumberFields::of($meta),
             'enumLabels' => $this->enumLabels($meta),

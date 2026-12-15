@@ -275,6 +275,8 @@
                                                 {% include '@XplayaCore/entity/_matrix_table.html.twig' with { columns: matrixColumns[cell.name], rows: value } only %}
                                             {%- elseif numberFields[cell.name] is defined -%}
                                                 {{ value|amount(numberFields[cell.name] == 'money') }}
+                                            {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'location' -%}
+                                                <a href="https://www.google.com/maps?q={{ value|replace({' ': ''}) }}" target="_blank" rel="noopener"><i class="ti ti-map-pin"></i> {{ value }}</a>
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'phone' -%}
                                                 <a href="tel:{{ value }}">{{ value }}</a>
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'email' -%}
