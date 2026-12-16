@@ -489,6 +489,18 @@ services:
     Xplaya\Core\Http\Controller\ConnectorPullRunController: ~
     Xplaya\Core\Admin\OutboundCallAdministrator: ~
     Xplaya\Core\Command\PurgeConnectorCallsCommand: ~
+
+    # Migraciones de esquema: aplica los .sql pendientes de database/migraciones/
+    # y recuerda cuales corrio (xplaya:migrate).
+    Xplaya\Core\Infrastructure\Persistence\PdoMigrationGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\MigrationGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoMigrationGateway
+    Xplaya\Core\Admin\MigrationRunner: ~
+    Xplaya\Core\Command\MigrateCommand:
+        arguments:
+            $defaultDirectory: '%kernel.project_dir%/../database/migraciones'
     Xplaya\Core\Http\Controller\ConnectorCallsPageController: ~
     Xplaya\Core\Http\Controller\ConnectorCallRetryController: ~
     Xplaya\Core\Http\Controller\ConnectorCallDiscardController: ~

@@ -822,6 +822,19 @@ CREATE TABLE xplaya_lock_keys (
 ) COLLATE utf8mb4_bin, ENGINE = InnoDB;
 
 -- ------------------------------------------------------------
+-- Control de migraciones (xplaya:migrate): que archivos de
+-- database/migraciones/ ya corrio esta instancia. Una instalacion nueva
+-- parte de este archivo ya en su forma final, asi que despues de cargarlo
+-- hay que correr `xplaya:migrate --baseline` una sola vez.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_migration (
+    name       VARCHAR(190) NOT NULL,
+    checksum   CHAR(64)     NOT NULL,
+    applied_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (name)
+) ENGINE = InnoDB;
+
+-- ------------------------------------------------------------
 -- 6. DEDICATED MANY-TO-MANY RELATIONSHIP - Account <-> Contact
 -- Real junction table (matches Cristian's own EspoCRM `account_contact`
 -- dump exactly: surrogate id, no FK, unique pair, per-side index, plus
@@ -1635,7 +1648,8 @@ INSERT INTO xplaya_role_permission_global (role_id, permission, value) VALUES ('
 -- Historial de actividad: las entidades de catalogo sembradas arriba no lo
 -- llevan (ver records_history en xplaya_entity_definition).
 -- ------------------------------------------------------------
-UPDATE xplaya_entity_definition SET records_history = 0 WHERE name IN ('Moneda', 'Parameter');
+UPDATE xplaya_entity_definition SET records_history = 0 WHERE name IN ('Moneda', 'Parameter');
+
 
 -- ------------------------------------------------------------
 -- Archivos subidos a un campo de tipo Archivo. Los bytes viven en el

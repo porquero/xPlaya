@@ -279,6 +279,8 @@ final class ConnectionIsolationPass implements CompilerPassInterface
             => 'places where a report is shown outside a dashboard reads/writes',
         'Xplaya\Core\Infrastructure\Persistence\PdoHelpGateway'
             => 'contextual help reads/writes',
+        'Xplaya\Core\Infrastructure\Persistence\PdoMigrationGateway'
+            => 'schema migration control table and the execution of migration statements',
     ];
 
     /** Service ids that represent a database handle. */
