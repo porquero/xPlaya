@@ -15,6 +15,6 @@ final class RelationLinkNotAppliedException extends AccessException
 {
     public function __construct(public readonly string $targetEntity, public readonly string $targetId)
     {
-        parent::__construct('No se pudo vincular un registro: el campo de la relación está oculto en él por una dependencia entre campos.');
+        parent::__construct('No se pudo vincular un registro: el campo de la relación es de solo lectura en él por una dependencia entre campos.');
     }
 }

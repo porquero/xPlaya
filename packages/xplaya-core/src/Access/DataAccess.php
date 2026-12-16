@@ -89,6 +89,13 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 {
     private const TEAMS_KEY = 'teams';
 
+    /**
+     * Logical name of the link field a relation panel is writing right now.
+     * A "show" dependency only governs how the record's own form looks, so it
+     * must not discard a link made from the other side of the relation.
+     */
+    private ?string $linkFieldBeingWritten = null;
+
     /** Hard ceiling on the rows one aggregate query may return (date axes, series). */
     private const AGGREGATE_ROW_CAP = 5000;
 
@@ -666,6 +673,9 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
         $hiddenNow = [];
         foreach ($dependencyAfter->hiddenNames() as $name) {
+            if ($name === $this->linkFieldBeingWritten) {
+                continue;
+            }
             if (array_key_exists($name, $changes)) {
                 $hiddenNow[] = $name;
             } elseif (!$dependencyBefore->isHidden($name) && in_array($name, $editableForUpdate, true)) {
@@ -1526,12 +1536,17 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             $this->assertSelectable($sourceMeta, $relationName, $targetId);
         }
 
-        $this->update($relation->targetEntity, $targetId, [$fkField => $value], $actor);
+        $this->linkFieldBeingWritten = $fkField;
+        try {
+            $this->update($relation->targetEntity, $targetId, [$fkField => $value], $actor);
+        } finally {
+            $this->linkFieldBeingWritten = null;
+        }
 
-        // A field dependency can hide the link field on this record, and a
-        // hidden field's value is dropped by the save without any error.
-        // Confirm the link really changed instead of reporting a success
-        // that wrote nothing.
+        // A field dependency can still make the link field read-only on this
+        // record, and a read-only value is dropped by the save without any
+        // error. Confirm the link really changed instead of reporting a
+        // success that wrote nothing.
         $targetMeta = $this->entities->get($relation->targetEntity);
         $stored = $this->gateway->fetchRow($targetMeta->table, $targetId, null);
         $current = $stored[$targetMeta->columnFor($fkField)] ?? null;

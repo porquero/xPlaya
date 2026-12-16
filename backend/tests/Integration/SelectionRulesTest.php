@@ -193,7 +193,7 @@ final class SelectionRulesTest extends KernelTestCase
         self::assertCount(3, $rows->rows);
     }
 
-    public function test_attaching_a_record_whose_link_field_is_hidden_by_a_dependency_fails_visibly(): void
+    public function test_a_show_dependency_does_not_stop_linking_from_the_other_side(): void
     {
         $this->synchronizer->createEntity('Marca', 'marca');
         $this->synchronizer->createRelation('Producto', 'Marca', 'marca', 'productos', 'marca_id');
@@ -203,9 +203,25 @@ final class SelectionRulesTest extends KernelTestCase
         ]);
         $marca = $this->dataAccess->create('Marca', ['name' => 'M1'], $this->camila);
         $servicio = $this->dataAccess->create('Producto', ['name' => 'Servicio', 'esServicio' => true], $this->camila);
-        $producto = $this->dataAccess->create('Producto', ['name' => 'Aceite', 'esServicio' => false], $this->camila);
+        $sinDato = $this->dataAccess->create('Producto', ['name' => 'Sin dato'], $this->camila);
 
-        $this->dataAccess->attachByForeignKey('Marca', $marca, 'productos', $producto, $this->camila);
+        $this->dataAccess->attachByForeignKey('Marca', $marca, 'productos', $servicio, $this->camila);
+        $this->dataAccess->attachByForeignKey('Marca', $marca, 'productos', $sinDato, $this->camila);
+
+        $rows = $this->dataAccess->relate('Marca', $marca, 'productos', new \Xplaya\Core\Access\Query\QueryCriteria(limit: 10), $this->camila);
+        self::assertCount(2, $rows->rows);
+    }
+
+    public function test_a_read_only_dependency_on_the_link_field_makes_linking_fail_visibly(): void
+    {
+        $this->synchronizer->createEntity('Marca', 'marca');
+        $this->synchronizer->createRelation('Producto', 'Marca', 'marca', 'productos', 'marca_id');
+        $this->synchronizer->addField('Producto', 'esServicio', 'es_servicio', FieldType::Bool, nullable: true);
+        $this->synchronizer->setFieldDependencies('Producto', [
+            ['targetField' => 'marcaId', 'effect' => 'readonly', 'controllerField' => 'esServicio', 'operator' => 'equals', 'values' => ['1']],
+        ]);
+        $marca = $this->dataAccess->create('Marca', ['name' => 'M1'], $this->camila);
+        $servicio = $this->dataAccess->create('Producto', ['name' => 'Servicio', 'esServicio' => true], $this->camila);
 
         $this->expectException(\Xplaya\Core\Access\Exception\RelationLinkNotAppliedException::class);
         $this->dataAccess->attachByForeignKey('Marca', $marca, 'productos', $servicio, $this->camila);
