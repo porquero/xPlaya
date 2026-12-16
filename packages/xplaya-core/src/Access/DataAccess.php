@@ -23,6 +23,9 @@ use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\RecordLockGatewayInterface;
 use Xplaya\Core\Access\Contract\ScopeResolverInterface;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
+use Xplaya\Core\Access\Exception\SelectionRuleException;
+use Xplaya\Core\Access\Selection\SelectionRuleCompiler;
+use Xplaya\Core\Access\Selection\SelectionRules;
 use Xplaya\Core\Access\Exception\InvalidActionResponseException;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
@@ -105,6 +108,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         private readonly ?ActivityRecorderInterface $activity = null,
         private readonly ?RecordLockGatewayInterface $locks = null,
         private readonly ?FileReferenceGuard $files = null,
+        private readonly ?SelectionRules $selectionRules = null,
+        private readonly SelectionRuleCompiler $selectionCompiler = new SelectionRuleCompiler(),
     ) {
     }
 
@@ -501,6 +506,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $this->assertConditionalRequired($meta, $dependencyState, $editableForCreate, $columns, null, null);
         $this->assertActionResponse($meta, $columns, null);
         $this->files?->assertReferences($meta, $columns, null, $actor);
+        $this->assertSelectableLinks($meta, $columns, null);
 
         $id = $this->ids->generate();
         $columns['id'] = $id;
@@ -672,6 +678,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $this->assertActionResponse($meta, $columns, $row);
         $this->assertMayAnswer($meta, $columns, $row, $actor, $answering);
         $this->files?->assertReferences($meta, $columns, $row, $actor);
+        $this->assertSelectableLinks($meta, $columns, $row);
         if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
         }
@@ -1264,11 +1271,24 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         ?string $excludeRelatedToType = null,
         ?string $excludeRelatedToId = null,
         bool $onlyUnassignedTo = false,
+        ?string $forEntityType = null,
+        ?string $forRelation = null,
     ): ResultCollection {
         $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Read);
 
         $scope = $predicate->where;
+
+        // Regla de selección de la relación desde la que se elige: deja
+        // fuera del buscador lo que no cumple. No es control de acceso, solo
+        // lo que se ofrece para vincular.
+        if ($forEntityType !== null && $forRelation !== null && $this->selectionRules !== null) {
+            $rule = $this->selectionRules->forRelation($forEntityType, $forRelation);
+            $fragment = $rule !== null && $rule->entityName === $entityType ? $this->selectionCompiler->compile($meta, $rule) : null;
+            if ($fragment !== null) {
+                $scope = $this->combineScope($scope, $fragment->sql, $fragment->parameters);
+            }
+        }
         if ($excludeRelatedToType !== null) {
             try {
                 // Cuando el picker pide "solo disponibles", la
@@ -1428,6 +1448,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         if ($this->find($relation->targetEntity, $targetId, $actor) === null) {
             throw new AccessDeniedException($relation->targetEntity, Action::Read, $targetId);
         }
+        $this->assertSelectable($this->entities->get($sourceEntityType), $relationName, $targetId);
 
         $this->gateway->linkViaJunction(
             $relation->viaTable,
@@ -1500,7 +1521,51 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             ? $relation->counterpartName . 'Id'
             : $this->reciprocalFkFieldName($this->entities->get($relation->targetEntity), $sourceEntityType);
 
+        if ($value !== null) {
+            $this->assertSelectable($sourceMeta, $relationName, $targetId);
+        }
+
         $this->update($relation->targetEntity, $targetId, [$fkField => $value], $actor);
+    }
+
+    /**
+     * Rejects a save that points a BelongsTo field at a record the selection
+     * rule of that relation does not allow. Only a value that is being set
+     * or changed is checked: a link made before the rule existed, or before
+     * the record stopped meeting it, is never touched by an unrelated edit.
+     *
+     * @param array<string, mixed> $columns
+     * @param array<string, mixed>|null $previousRow
+     */
+    private function assertSelectableLinks(EntityMeta $meta, array $columns, ?array $previousRow): void
+    {
+        if ($this->selectionRules === null) {
+            return;
+        }
+        foreach ($meta->relations as $relation) {
+            if ($relation->type !== RelationType::BelongsTo || $meta->fieldByLogicalName($relation->name . 'Id') === null) {
+                continue;
+            }
+            $column = $meta->columnFor($relation->name . 'Id');
+            $value = $columns[$column] ?? null;
+            if ($value === null || $value === '' || ($previousRow !== null && (string) ($previousRow[$column] ?? '') === (string) $value)) {
+                continue;
+            }
+            $this->assertSelectable($meta, $relation->name, (string) $value);
+        }
+    }
+
+    private function assertSelectable(EntityMeta $owner, string $relationName, string $targetId): void
+    {
+        $rule = $this->selectionRules?->forRelation($owner->name, $relationName);
+        if ($rule === null || !$rule->enforce) {
+            return;
+        }
+        $targetMeta = $this->entities->get($rule->entityName);
+        $fragment = $this->selectionCompiler->compile($targetMeta, $rule);
+        if ($fragment !== null && $this->gateway->fetchRow($targetMeta->table, $targetId, $fragment) === null) {
+            throw new SelectionRuleException($rule->entityName, $rule->name);
+        }
     }
 
     private function reciprocalFkFieldName(EntityMeta $targetMeta, string $sourceEntityType): string

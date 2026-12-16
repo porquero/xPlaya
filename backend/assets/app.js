@@ -340,6 +340,14 @@ document.addEventListener('DOMContentLoaded', function () {
             url += '&excludeRelatedToType=' + encodeURIComponent(excludeType) + '&excludeRelatedToId=' + encodeURIComponent(excludeId);
         }
 
+        // Relación desde la que se elige: el servidor aplica la regla de
+        // selección de esa relación (si la tiene) a lo que ofrece.
+        var forEntity = input.getAttribute('data-for-entity');
+        var forRelation = input.getAttribute('data-for-relation');
+        if (forEntity && forRelation) {
+            url += '&forEntity=' + encodeURIComponent(forEntity) + '&forRelation=' + encodeURIComponent(forRelation);
+        }
+
         // "Solo disponibles" - se relee al momento de buscar (en
         // vez de guardarse en una variable) porque el usuario lo puede
         // destildar sin cerrar el modal.

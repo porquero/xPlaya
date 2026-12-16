@@ -332,6 +332,17 @@ services:
     Xplaya\Core\Access\Contract\RelationButtonLayoutGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoRelationButtonLayoutGateway
 
+    # Reglas de seleccion (que registros se pueden elegir al relacionar) y la
+    # eleccion por relacion.
+    Xplaya\Core\Infrastructure\Persistence\PdoSelectionRuleGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\SelectionRuleGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoSelectionRuleGateway
+    Xplaya\Core\Access\Selection\SelectionRules: ~
+    Xplaya\Core\Access\Selection\SelectionRuleCompiler: ~
+    Xplaya\Core\Admin\SelectionRuleAdministrator: ~
+
     Xplaya\Core\Infrastructure\Persistence\PdoSmallDetailLayoutGateway:
         arguments:
             $pdo: '@xplaya.pdo'
@@ -711,6 +722,8 @@ services:
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSearchPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallListPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutRelationsPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntitySelectionRulesPageController: ~
+    Xplaya\Core\Http\Controller\SchemaEntitySelectionRelationsPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityDependenciesPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallDetailPageController: ~
     Xplaya\Core\Http\Controller\SchemaEntityLayoutSmallDetailSaveController: ~

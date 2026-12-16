@@ -218,6 +218,8 @@ interface DataAccessInterface
         ?string $excludeRelatedToType = null,
         ?string $excludeRelatedToId = null,
         bool $onlyUnassignedTo = false,
+        ?string $forEntityType = null,
+        ?string $forRelation = null,
     ): ResultCollection;
 
     /**

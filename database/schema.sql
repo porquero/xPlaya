@@ -1687,3 +1687,31 @@ CREATE TABLE xplaya_notification (
     KEY idx_notification_user (user_id, deleted, read_at, created_at),
     KEY idx_notification_email (email_status, email_next_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Reglas de seleccion (ver migraciones/127).
+CREATE TABLE xplaya_selection_rule (
+    id           VARCHAR(36)  NOT NULL,
+    entity_name  VARCHAR(100) NOT NULL,
+    name         VARCHAR(120) NOT NULL,
+    -- Arbol Y/O de condiciones: {"op":"and","items":[{"field","operator","values"} | grupo]}
+    conditions   JSON         NOT NULL,
+    -- 1 = tambien se rechaza al guardar (API, importacion), no solo se oculta en el buscador
+    enforce      TINYINT(1)   NOT NULL DEFAULT 1,
+    is_default   TINYINT(1)   NOT NULL DEFAULT 0,
+    deleted      TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_selection_rule_entity (entity_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Eleccion por (entidad que elige, relacion). Sin fila = hereda la regla por defecto.
+CREATE TABLE xplaya_selection_rule_relation (
+    parent_entity  VARCHAR(100) NOT NULL,
+    relation_name  VARCHAR(100) NOT NULL,
+    mode           VARCHAR(10)  NOT NULL,
+    rule_id        VARCHAR(36)  NULL,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (parent_entity, relation_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

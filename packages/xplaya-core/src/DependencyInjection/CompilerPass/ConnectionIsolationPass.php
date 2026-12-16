@@ -216,6 +216,11 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoRelationButtonLayoutGateway'
             => 'per-relation button visibility exception reads/writes (parent view)',
 
+        // Selection rules and the per-relation choice of which one applies;
+        // read by SelectionRules, which DataAccess itself depends on.
+        'Xplaya\Core\Infrastructure\Persistence\PdoSelectionRuleGateway'
+            => 'selection rules (which records may be chosen when linking) reads/writes',
+
         // Reads/writes xplaya_field_enum_value - the catalog of allowed
         // values for an administered FieldType::Enum field (B007). Same
         // bootstrapping cycle as PdoLayoutGateway/EntityFormulaGateway/

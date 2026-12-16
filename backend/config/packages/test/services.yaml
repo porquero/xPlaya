@@ -75,6 +75,10 @@ services:
         alias: Xplaya\Core\Admin\SchemaSynchronizer
         public: true
 
+    test.xplaya.selection_rules:
+        alias: Xplaya\Core\Admin\SelectionRuleAdministrator
+        public: true
+
     # Setup IA (B050): el test de integracion ejecuta un plan completo.
     test.xplaya.setup_plan_executor:
         alias: Xplaya\Core\Admin\SetupIa\SetupPlanExecutor

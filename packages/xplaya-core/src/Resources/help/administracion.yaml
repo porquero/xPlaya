@@ -463,3 +463,26 @@
     - text: >-
         Quien edita el registro elige el archivo y se sube al instante; al guardar queda asociado. Para reemplazarlo elige otro, y con la **x** se quita. En el detalle se muestra un enlace de descarga que solo ven quienes pueden leer ese campo.
       context: Admin.schema_field_new
+
+- key: admin-reglas-de-seleccion
+  version: 1
+  title: Limitar qué registros se pueden elegir
+  summary: Evita que se elijan registros que no corresponden, por ejemplo productos no habilitados para la venta.
+  roles: [role-admin]
+  sort_order: 112
+  steps:
+    - text: >-
+        Las reglas pertenecen a la entidad que se **elige**. Entra a ella (por ejemplo **Producto**), abre el menú **Layout** y presiona **Reglas de selección**.
+      context: Admin.schema_entity_detail
+    - text: >-
+        Presiona **Nueva regla**, escribe un nombre y agrega las condiciones. Usa **Agregar grupo** para combinar condiciones con **Y** u **O**, y revisa el resumen que aparece debajo.
+      context: Admin.schema_entity_selection_rules
+    - text: >-
+        Deja marcado **También rechazar al guardar** si quieres que un registro que no cumple tampoco se pueda vincular por la API ni al importar. Marca **Regla por defecto** para que la usen todas las relaciones hacia esta entidad, y guarda. Una regla no cambia el listado ni los registros ya vinculados.
+      context: Admin.schema_entity_selection_rules
+    - text: >-
+        Para usar otra regla, o ninguna, en una relación puntual, entra a la entidad que elige (por ejemplo **Venta**), abre **Layout** y presiona **Reglas por relación**. Elige **Heredar**, **Sin regla** o una regla, y guarda.
+      context: Admin.schema_entity_selection_relations
+    - text: >-
+        Para comprobarlo, abre un registro de la entidad que elige y busca en el selector: solo aparecen los que cumplen la regla.
+      context: Admin.schema_entity_selection_relations

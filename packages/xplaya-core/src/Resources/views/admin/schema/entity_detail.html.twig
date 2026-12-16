@@ -79,6 +79,19 @@
                     {{ label('Ui.schema.layoutRelations', 'Relaciones (vista Padre)') }}
                 </a>
             </li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+                <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_selection_rules', { entity: meta.name }) }}">
+                    <i class="ti ti-filter me-1"></i>
+                    {{ label('Ui.schema.layoutSelectionRules', 'Reglas de selección') }}
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item" href="{{ path('xplaya_admin_schema_entity_selection_relations', { entity: meta.name }) }}">
+                    <i class="ti ti-link me-1"></i>
+                    {{ label('Ui.schema.layoutSelectionRelations', 'Reglas por relación (vista Padre)') }}
+                </a>
+            </li>
         </ul>
     </div>
     <a href="{{ path('xplaya_admin_schema_entity_dependencies', { entity: meta.name }) }}" class="btn btn-outline-primary">

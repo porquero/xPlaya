@@ -22,6 +22,7 @@ use Xplaya\Core\Access\Exception\ProtectedRecordException;
 use Xplaya\Core\Access\Exception\RecordLockedException;
 use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
+use Xplaya\Core\Access\Exception\SelectionRuleException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 
@@ -79,6 +80,7 @@ final class ApiExceptionListener implements EventSubscriberInterface
             $e instanceof InvalidEnumValueException,
             $e instanceof InvalidFileException,
             $e instanceof RequiredFieldMissingException,
+            $e instanceof SelectionRuleException,
             $e instanceof ConditionalRequiredFieldException,
             $e instanceof InvalidActionResponseException,
             $e instanceof RelationLockedException,

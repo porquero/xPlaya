@@ -131,6 +131,11 @@ final class EntityPickerSearchController
         // que apunta a este.
         $onlyUnassigned = $request->query->getBoolean('onlyUnassigned', false);
 
+        // Relación desde la que se elige (entidad dueña + nombre): la regla
+        // de selección de esa relación filtra lo que se ofrece.
+        $forEntity = $request->query->get('forEntity');
+        $forRelation = $request->query->get('forRelation');
+
         try {
             $result = $this->dataAccess->searchLabel(
                 $type,
@@ -140,6 +145,8 @@ final class EntityPickerSearchController
                 is_string($excludeType) && $excludeType !== '' ? $excludeType : null,
                 is_string($excludeId) && $excludeId !== '' ? $excludeId : null,
                 $onlyUnassigned,
+                is_string($forEntity) && $forEntity !== '' ? $forEntity : null,
+                is_string($forRelation) && $forRelation !== '' ? $forRelation : null,
             );
         } catch (AccessException) {
             // No read access to $type at all - an empty result, not an

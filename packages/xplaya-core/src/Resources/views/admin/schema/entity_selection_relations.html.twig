@@ -1,0 +1,73 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ label('Ui.reglasPorRelacion', 'Reglas por relación') }} · Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
+    / Layout / {{ label('Ui.reglasPorRelacion', 'Reglas por relación') }}
+{% endblock %}
+
+{% block page_actions_class %}sticky-form-actions{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+    <button type="submit" form="admin-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if relations|length == 0 %}
+        <div class="card">
+            <div class="card-body text-secondary">
+                {{ label('Ui.sinRelacionesParaElegir', 'Esta entidad no tiene relaciones en las que se elija un registro de otra entidad.') }}
+            </div>
+        </div>
+    {% else %}
+        <form method="post" action="{{ path('xplaya_admin_schema_entity_selection_relations', { entity: meta.name }) }}" id="admin-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_selection_relations') }}">
+            <div class="card">
+                <div class="card-body text-secondary border-bottom">
+                    {{ label('Ui.reglasPorRelacionAyuda', 'Elige qué regla de selección limita los registros que se pueden elegir en cada relación. Las reglas pertenecen a la entidad que se elige (la de la columna «Entidad relacionada»). Los registros ya vinculados no se modifican.') }}
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>{{ label('Ui.relacion', 'Relación') }}</th>
+                                <th>{{ label('Ui.entidadRelacionada', 'Entidad relacionada') }}</th>
+                                <th>{{ label('Ui.reglaDeSeleccion', 'Regla de selección') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for relation in relations %}
+                                <tr>
+                                    <td>{{ label(meta.name ~ '.' ~ relation.name) }} <code class="text-secondary">{{ relation.name }}</code></td>
+                                    <td>
+                                        {{ label(relation.targetEntity) }}
+                                        {% if relation.rules is empty %}
+                                            <div class="small"><a href="{{ path('xplaya_admin_schema_entity_selection_rules', { entity: relation.targetEntity, rule: 'new' }) }}">{{ label('Ui.crearReglasEn', 'Crear reglas en') }} {{ label(relation.targetEntity) }}</a></div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <select class="form-select" name="choice[{{ relation.name }}]">
+                                            <option value="inherit" {{ relation.selected == 'inherit' ? 'selected' }}>
+                                                {% if relation.defaultName is not null %}{{ label('Ui.heredar', 'Heredar') }}: {{ relation.defaultName }}{% else %}{{ label('Ui.heredarSinRegla', 'Heredar (la entidad relacionada no tiene regla por defecto)') }}{% endif %}
+                                            </option>
+                                            <option value="none" {{ relation.selected == 'none' ? 'selected' }}>{{ label('Ui.sinRegla', 'Sin regla') }}</option>
+                                            {% for rule in relation.rules %}
+                                                <option value="{{ rule.id }}" {{ relation.selected == rule.id ? 'selected' }}>{{ rule.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </form>
+    {% endif %}
+{% endblock %}

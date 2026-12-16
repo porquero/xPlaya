@@ -232,7 +232,7 @@
                                 <input class="form-check-input relation-picker-only-unassigned" type="checkbox" role="switch" id="only-unassigned-{{ section.name }}" checked>
                                 <label class="form-check-label" for="only-unassigned-{{ section.name }}">{{ label('Ui.soloDisponibles', 'Solo disponibles') }}</label>
                             </div>
-                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="{{ label('Ui.escribeParaBuscar', 'Escribe para buscar...') }}">
+                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ section.targetEntity }}" data-for-entity="{{ type|e('html_attr') }}" data-for-relation="{{ section.name|e('html_attr') }}" data-multi-chips="chips-{{ section.name }}" data-exclude-related-to-type="{{ type|e('html_attr') }}" data-exclude-related-to-id="{{ id|e('html_attr') }}" placeholder="{{ label('Ui.escribeParaBuscar', 'Escribe para buscar...') }}">
                             <div class="mb-3 d-flex flex-wrap gap-2 relation-selected-chips" id="chips-{{ section.name }}"></div>
                             <div class="list-group relation-picker-results"></div>
                         </div>

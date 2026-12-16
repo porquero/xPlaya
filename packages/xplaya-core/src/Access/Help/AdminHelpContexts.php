@@ -27,6 +27,7 @@ final class AdminHelpContexts
         'schema_entity_formula', 'schema_entity_dependencies',
         'schema_entity_layout_detail', 'schema_entity_layout_list', 'schema_entity_layout_small_list',
         'schema_entity_layout_small_detail', 'schema_entity_layout_relations', 'schema_entity_layout_search',
+        'schema_entity_selection_rules', 'schema_entity_selection_relations',
         'schema_field_new', 'schema_field_edit', 'schema_field_enum_values', 'schema_field_type_change',
         'schema_relation_new', 'schema_type_change_job',
         'settings', 'setup_ia',

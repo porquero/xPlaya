@@ -1,0 +1,296 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}{{ label('Ui.reglasDeSeleccion', 'Reglas de selección') }} · Layout · {{ label(meta.name) }} — xPlaya{% endblock %}
+
+{% block page_title %}
+    <a href="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}" class="text-secondary">{{ label(meta.name) }}</a>
+    / Layout / {{ label('Ui.reglasDeSeleccion', 'Reglas de selección') }}
+{% endblock %}
+
+{% block page_actions %}
+    {% if draft is null %}
+        <a href="{{ path('xplaya_admin_schema_entity_selection_rules', { entity: meta.name, rule: 'new' }) }}" class="btn btn-primary">{{ label('Ui.nuevaRegla', 'Nueva regla') }}</a>
+    {% else %}
+        <a href="{{ path('xplaya_admin_schema_entity_selection_rules', { entity: meta.name }) }}" class="btn btn-outline-secondary">{{ label('Ui.cancelar', 'Cancelar') }}</a>
+        <button type="submit" form="rule-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if draft is null %}
+        <div class="card">
+            <div class="card-body text-secondary border-bottom">
+                {{ label('Ui.reglasDeSeleccionAyuda', 'Una regla limita qué registros de esta entidad se pueden elegir al relacionarlos desde otro registro. No cambia lo que se ve en el listado ni los registros ya vinculados.') }}
+            </div>
+            {% if rules|length == 0 %}
+                <div class="card-body text-secondary">{{ label('Ui.sinReglasDeSeleccion', 'Todavía no hay reglas para esta entidad.') }}</div>
+            {% else %}
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>{{ label('Ui.nombre', 'Nombre') }}</th>
+                                <th>{{ label('Ui.porDefecto', 'Por defecto') }}</th>
+                                <th>{{ label('Ui.rechazaAlGuardar', 'Rechaza al guardar') }}</th>
+                                <th class="w-1"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for rule in rules %}
+                                <tr>
+                                    <td>{{ rule.name }}</td>
+                                    <td>{{ rule.isDefault ? label('Ui.si', 'Sí') : '' }}</td>
+                                    <td>{{ rule.enforce ? label('Ui.si', 'Sí') : label('Ui.no', 'No') }}</td>
+                                    <td class="text-nowrap">
+                                        <a class="btn btn-sm btn-outline-secondary" href="{{ path('xplaya_admin_schema_entity_selection_rules', { entity: meta.name, rule: rule.id }) }}">{{ label('Ui.editar', 'Editar') }}</a>
+                                        <form method="post" action="{{ path('xplaya_admin_schema_entity_selection_rules', { entity: meta.name }) }}" class="d-inline" onsubmit="return confirm('{{ label('Ui.confirmarBorrarRegla', '¿Borrar esta regla? Las relaciones que la usaban vuelven a heredar.')|e('js') }}');">
+                                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_selection_rules') }}">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="id" value="{{ rule.id }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">{{ label('Ui.borrar', 'Borrar') }}</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
+        </div>
+    {% else %}
+        <form method="post" action="{{ path('xplaya_admin_schema_entity_selection_rules', { entity: meta.name }) }}" id="rule-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_schema_entity_selection_rules') }}">
+            <input type="hidden" name="id" value="{{ ruleId }}">
+            <input type="hidden" name="conditions" id="rule-conditions">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label required" for="rule-name">{{ label('Ui.nombreDeLaRegla', 'Nombre de la regla') }}</label>
+                        <input type="text" class="form-control" id="rule-name" name="name" maxlength="120" value="{{ draft.name }}" required>
+                    </div>
+                    <div class="mb-2 fw-bold">{{ label('Ui.condiciones', 'Condiciones') }}</div>
+                    <div id="rule-builder"></div>
+                    <div class="mt-3 p-2 bg-body-secondary rounded small" id="rule-summary"></div>
+                    <div class="mt-3">
+                        <label class="form-check">
+                            <input class="form-check-input" type="checkbox" name="enforce" value="1" {{ draft.enforce ? 'checked' }}>
+                            <span class="form-check-label">{{ label('Ui.tambienRechazarAlGuardar', 'También rechazar al guardar (API, importación CSV)') }}</span>
+                        </label>
+                        <label class="form-check">
+                            <input class="form-check-input" type="checkbox" name="isDefault" value="1" {{ draft.isDefault ? 'checked' }}>
+                            <span class="form-check-label">{{ label('Ui.reglaPorDefectoDeLaEntidad', 'Regla por defecto: la heredan las relaciones hacia esta entidad') }}</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <script type="application/json" id="rule-data">{{ {
+            tree: draft.conditions,
+            fields: fields,
+            text: {
+                all: label('Ui.selTodas', 'Todas las condiciones (Y)'),
+                any: label('Ui.selAlguna', 'Alguna condición (O)'),
+                addCondition: label('Ui.selAgregarCondicion', 'Agregar condición'),
+                addGroup: label('Ui.selAgregarGrupo', 'Agregar grupo'),
+                remove: label('Ui.selQuitar', 'Quitar'),
+                field: label('Ui.selElegirCampo', 'Elegir campo…'),
+                yes: label('Ui.si', 'Sí'),
+                no: label('Ui.no', 'No'),
+                valuesHint: label('Ui.selValoresSeparados', 'Separa los valores con coma'),
+                and: label('Ui.selY', 'y'),
+                or: label('Ui.selO', 'o'),
+                empty: label('Ui.selSinCondiciones', 'Sin condiciones todavía.'),
+                ops: {
+                    equals: label('Ui.selOpEquals', 'es igual a'),
+                    notEquals: label('Ui.selOpNotEquals', 'es distinto de'),
+                    in: label('Ui.selOpIn', 'es uno de'),
+                    notIn: label('Ui.selOpNotIn', 'no es ninguno de'),
+                    empty: label('Ui.selOpEmpty', 'está vacío'),
+                    notEmpty: label('Ui.selOpNotEmpty', 'no está vacío'),
+                    greaterThan: label('Ui.selOpGreaterThan', 'es mayor que'),
+                    lessThan: label('Ui.selOpLessThan', 'es menor que')
+                }
+            }
+        }|json_encode(constant('JSON_HEX_TAG'))|raw }}</script>
+        <script>
+        (function () {
+            var data = JSON.parse(document.getElementById('rule-data').textContent);
+            var T = data.text, fields = data.fields, tree = data.tree;
+            var byName = {};
+            fields.forEach(function (f) { byName[f.name] = f; });
+            var root = document.getElementById('rule-builder');
+
+            function el(tag, cls, text) {
+                var e = document.createElement(tag);
+                if (cls) { e.className = cls; }
+                if (text !== undefined) { e.textContent = text; }
+                return e;
+            }
+            function needsValues(op) { return op !== 'empty' && op !== 'notEmpty'; }
+
+            function valueInput(cond, onChange) {
+                var f = byName[cond.field];
+                if (!f || !needsValues(cond.operator)) { return null; }
+                var multi = cond.operator === 'in' || cond.operator === 'notIn';
+                if (f.isBool) {
+                    var sel = el('select', 'form-select form-select-sm w-auto');
+                    [['1', T.yes], ['0', T.no]].forEach(function (o) {
+                        var op = el('option', '', o[1]); op.value = o[0];
+                        if ((cond.values[0] || '1') === o[0]) { op.selected = true; }
+                        sel.appendChild(op);
+                    });
+                    cond.values = [sel.value];
+                    sel.addEventListener('change', function () { cond.values = [sel.value]; onChange(); });
+                    return sel;
+                }
+                if (f.options.length > 0 && !multi) {
+                    var s2 = el('select', 'form-select form-select-sm w-auto');
+                    f.options.forEach(function (o) {
+                        var op = el('option', '', o.label); op.value = o.value;
+                        if (cond.values[0] === o.value) { op.selected = true; }
+                        s2.appendChild(op);
+                    });
+                    cond.values = [s2.value];
+                    s2.addEventListener('change', function () { cond.values = [s2.value]; onChange(); });
+                    return s2;
+                }
+                var inp = el('input', 'form-control form-control-sm w-auto');
+                inp.type = 'text';
+                inp.value = cond.values.join(', ');
+                if (multi) { inp.placeholder = T.valuesHint; }
+                inp.addEventListener('input', function () {
+                    cond.values = multi
+                        ? inp.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean)
+                        : [inp.value.trim()];
+                    onChange();
+                });
+                return inp;
+            }
+
+            function renderGroup(group, depth, onRemove) {
+                var box = el('div', 'border rounded p-2 mb-2' + (depth > 0 ? ' ms-3 bg-body-tertiary' : ''));
+                var head = el('div', 'd-flex gap-2 align-items-center mb-2');
+                var op = el('select', 'form-select form-select-sm w-auto');
+                [['and', T.all], ['or', T.any]].forEach(function (o) {
+                    var opt = el('option', '', o[1]); opt.value = o[0];
+                    if (group.op === o[0]) { opt.selected = true; }
+                    op.appendChild(opt);
+                });
+                op.addEventListener('change', function () { group.op = op.value; refresh(); });
+                head.appendChild(op);
+                if (onRemove) {
+                    var rm = el('button', 'btn btn-sm btn-outline-danger ms-auto', T.remove);
+                    rm.type = 'button';
+                    rm.addEventListener('click', onRemove);
+                    head.appendChild(rm);
+                }
+                box.appendChild(head);
+
+                group.items.forEach(function (item, index) {
+                    var removeItem = function () { group.items.splice(index, 1); build(); };
+                    if (item.items) {
+                        box.appendChild(renderGroup(item, depth + 1, removeItem));
+                        return;
+                    }
+                    var row = el('div', 'd-flex gap-2 align-items-center mb-2 flex-wrap');
+                    var fsel = el('select', 'form-select form-select-sm w-auto');
+                    var ph = el('option', '', T.field); ph.value = '';
+                    fsel.appendChild(ph);
+                    fields.forEach(function (f) {
+                        var o = el('option', '', f.label); o.value = f.name;
+                        if (item.field === f.name) { o.selected = true; }
+                        fsel.appendChild(o);
+                    });
+                    fsel.addEventListener('change', function () {
+                        item.field = fsel.value;
+                        var f = byName[item.field];
+                        item.operator = f ? f.operators[0] : 'equals';
+                        item.values = [];
+                        build();
+                    });
+                    row.appendChild(fsel);
+                    var f = byName[item.field];
+                    if (f) {
+                        var osel = el('select', 'form-select form-select-sm w-auto');
+                        f.operators.forEach(function (o) {
+                            var opt = el('option', '', T.ops[o]); opt.value = o;
+                            if (item.operator === o) { opt.selected = true; }
+                            osel.appendChild(opt);
+                        });
+                        osel.addEventListener('change', function () { item.operator = osel.value; item.values = []; build(); });
+                        row.appendChild(osel);
+                        var vi = valueInput(item, refresh);
+                        if (vi) { row.appendChild(vi); }
+                    }
+                    var rmc = el('button', 'btn btn-sm btn-outline-danger ms-auto', T.remove);
+                    rmc.type = 'button';
+                    rmc.addEventListener('click', removeItem);
+                    row.appendChild(rmc);
+                    box.appendChild(row);
+                });
+
+                var actions = el('div', 'd-flex gap-2');
+                var addC = el('button', 'btn btn-sm btn-outline-secondary', T.addCondition);
+                addC.type = 'button';
+                addC.addEventListener('click', function () {
+                    group.items.push({ field: '', operator: 'equals', values: [] });
+                    build();
+                });
+                actions.appendChild(addC);
+                if (depth < 2) {
+                    var addG = el('button', 'btn btn-sm btn-outline-secondary', T.addGroup);
+                    addG.type = 'button';
+                    addG.addEventListener('click', function () {
+                        group.items.push({ op: 'and', items: [{ field: '', operator: 'equals', values: [] }] });
+                        build();
+                    });
+                    actions.appendChild(addG);
+                }
+                box.appendChild(actions);
+                return box;
+            }
+
+            function describe(group) {
+                var parts = [];
+                group.items.forEach(function (item) {
+                    if (item.items) {
+                        var inner = describe(item);
+                        if (inner) { parts.push('(' + inner + ')'); }
+                        return;
+                    }
+                    var f = byName[item.field];
+                    if (!f) { return; }
+                    var text = f.label + ' ' + T.ops[item.operator];
+                    if (needsValues(item.operator)) {
+                        var shown = item.values.map(function (v) {
+                            if (f.isBool) { return v === '1' ? T.yes : T.no; }
+                            var opt = f.options.filter(function (o) { return o.value === v; })[0];
+                            return opt ? opt.label : v;
+                        });
+                        text += ' ' + shown.join(', ');
+                    }
+                    parts.push(text);
+                });
+                return parts.join(' ' + (group.op === 'or' ? T.or : T.and) + ' ');
+            }
+
+            function refresh() {
+                document.getElementById('rule-conditions').value = JSON.stringify(tree);
+                document.getElementById('rule-summary').textContent = describe(tree) || T.empty;
+            }
+            function build() {
+                root.innerHTML = '';
+                root.appendChild(renderGroup(tree, 0, null));
+                refresh();
+            }
+            document.getElementById('rule-form').addEventListener('submit', refresh);
+            build();
+        })();
+        </script>
+    {% endif %}
+{% endblock %}
