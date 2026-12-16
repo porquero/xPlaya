@@ -9,6 +9,9 @@ framework:
     session:
         cookie_secure: auto
         cookie_samesite: lax
+        # La sesión sobrevive 24 h sin actividad y a cerrar el navegador.
+        cookie_lifetime: 86400
+        gc_maxlifetime: 86400
     php_errors:
         log: true
     # Fase 2 de SchemaSynchronizer: sin "routing:" declarado,

@@ -37,6 +37,12 @@ security:
                 password_parameter: password
                 enable_csrf: true
                 csrf_token_id: authenticate
+            # Mantiene la sesión abierta aunque se cierre el navegador o
+            # venza la sesión de PHP; se renueva con cada uso.
+            remember_me:
+                secret: '%kernel.secret%'
+                lifetime: 2592000
+                always_remember_me: true
             logout:
                 path: xplaya_logout
                 target: xplaya_login
