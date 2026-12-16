@@ -23,6 +23,7 @@ use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\RecordLockGatewayInterface;
 use Xplaya\Core\Access\Contract\ScopeResolverInterface;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
+use Xplaya\Core\Access\Exception\RelationLinkNotAppliedException;
 use Xplaya\Core\Access\Exception\SelectionRuleException;
 use Xplaya\Core\Access\Selection\SelectionRuleCompiler;
 use Xplaya\Core\Access\Selection\SelectionRules;
@@ -1526,6 +1527,17 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         }
 
         $this->update($relation->targetEntity, $targetId, [$fkField => $value], $actor);
+
+        // A field dependency can hide the link field on this record, and a
+        // hidden field's value is dropped by the save without any error.
+        // Confirm the link really changed instead of reporting a success
+        // that wrote nothing.
+        $targetMeta = $this->entities->get($relation->targetEntity);
+        $stored = $this->gateway->fetchRow($targetMeta->table, $targetId, null);
+        $current = $stored[$targetMeta->columnFor($fkField)] ?? null;
+        if ($stored !== null && (string) ($current ?? '') !== (string) ($value ?? '')) {
+            throw new RelationLinkNotAppliedException($relation->targetEntity, $targetId);
+        }
     }
 
     /**

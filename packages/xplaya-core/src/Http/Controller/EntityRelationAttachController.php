@@ -17,6 +17,7 @@ use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Meta\RelationType;
@@ -95,6 +96,7 @@ final class EntityRelationAttachController
         $ids = array_values(array_unique(array_map('strval', $request->request->all('ids'))));
         $attached = 0;
         $failed = 0;
+        $reasons = [];
 
         foreach ($ids as $targetId) {
             try {
@@ -110,8 +112,9 @@ final class EntityRelationAttachController
                 $request->getSession()->getFlashBag()->add('error', $e->getMessage());
 
                 return $back;
-            } catch (AccessException) {
+            } catch (AccessException $e) {
                 $failed++;
+                $reasons[$e instanceof AccessDeniedException ? 'Sin permiso de edición sobre el registro.' : $e->getMessage()] = true;
             }
         }
 
@@ -119,7 +122,7 @@ final class EntityRelationAttachController
             $request->getSession()->getFlashBag()->add('success', sprintf('%d registro(s) relacionado(s).', $attached));
         }
         if ($failed > 0) {
-            $request->getSession()->getFlashBag()->add('error', sprintf('%d registro(s) no se pudieron relacionar (sin permiso de edición).', $failed));
+            $request->getSession()->getFlashBag()->add('error', sprintf('%d registro(s) no se pudieron relacionar: %s', $failed, implode(' ', array_keys($reasons))));
         }
         if ($ids === []) {
             $request->getSession()->getFlashBag()->add('error', 'No se seleccionó ningún registro.');
