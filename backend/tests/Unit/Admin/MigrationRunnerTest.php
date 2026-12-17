@@ -71,6 +71,50 @@ final class MigrationRunnerTest extends TestCase
         $this->assertSame(['3-c.sql'], $this->runner($gateway)->migrate($this->dir));
     }
 
+    public function test_baseline_refuses_when_the_database_lacks_what_the_files_create(): void
+    {
+        $this->file('1-a.sql', 'CREATE TABLE xplaya_a (id INT)');
+        $this->file('2-b.sql', 'CREATE TABLE xplaya_b (id INT); ALTER TABLE xplaya_a ADD COLUMN extra INT NULL');
+        $gateway = new FakeMigrationGateway(existing: ['xplaya_a']);
+
+        try {
+            $this->runner($gateway)->baseline($this->dir);
+            $this->fail('Debía negarse.');
+        } catch (MigrationFailedException $e) {
+            $this->assertStringContainsString('tabla xplaya_b', $e->getMessage());
+            $this->assertStringContainsString('columna xplaya_a.extra', $e->getMessage());
+            $this->assertStringNotContainsString('tabla xplaya_a,', $e->getMessage());
+        }
+
+        $this->assertSame([], $gateway->applied(), 'no marca nada si algo falta');
+    }
+
+    public function test_baseline_with_force_marks_even_when_something_is_missing(): void
+    {
+        $this->file('1-a.sql', 'CREATE TABLE xplaya_a (id INT)');
+        $gateway = new FakeMigrationGateway(existing: []);
+
+        $this->assertSame(['1-a.sql'], $this->runner($gateway)->baseline($this->dir, null, true));
+    }
+
+    public function test_baseline_does_not_expect_a_column_that_a_later_file_drops(): void
+    {
+        $this->file('1-a.sql', 'CREATE TABLE xplaya_a (id INT); ALTER TABLE xplaya_a ADD COLUMN old_col INT NULL');
+        $this->file('2-b.sql', 'ALTER TABLE xplaya_a DROP COLUMN old_col');
+        $gateway = new FakeMigrationGateway(existing: ['xplaya_a']);
+
+        $this->assertSame(['1-a.sql', '2-b.sql'], $this->runner($gateway)->baseline($this->dir));
+    }
+
+    public function test_baseline_only_checks_the_files_it_is_about_to_mark(): void
+    {
+        $this->file('1-a.sql', 'CREATE TABLE xplaya_a (id INT)');
+        $this->file('2-b.sql', 'CREATE TABLE xplaya_b (id INT)');
+        $gateway = new FakeMigrationGateway(existing: ['xplaya_a']);
+
+        $this->assertSame(['1-a.sql'], $this->runner($gateway)->baseline($this->dir, '1-a.sql'));
+    }
+
     public function test_a_file_edited_after_it_ran_blocks_everything(): void
     {
         $this->file('1-a.sql', 'SELECT 1');
@@ -156,9 +200,25 @@ final class FakeMigrationGateway implements MigrationGatewayInterface
     /** @var list<string> */
     public array $executed = [];
 
-    /** @param array<string, string> $applied */
-    public function __construct(private array $applied = [], private readonly ?string $failOn = null)
+    /**
+     * @param array<string, string> $applied
+     * @param list<string>|null     $existing "tabla" or "tabla.columna" present in the database; null = everything exists
+     */
+    public function __construct(
+        private array $applied = [],
+        private readonly ?string $failOn = null,
+        private readonly ?array $existing = null,
+    ) {
+    }
+
+    public function tableExists(string $table): bool
     {
+        return $this->existing === null || in_array($table, $this->existing, true);
+    }
+
+    public function columnExists(string $table, string $column): bool
+    {
+        return $this->existing === null || in_array($table . '.' . $column, $this->existing, true);
     }
 
     public function ensureTable(): void

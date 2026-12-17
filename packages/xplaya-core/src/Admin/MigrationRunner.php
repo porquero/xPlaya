@@ -6,6 +6,7 @@ namespace Xplaya\Core\Admin;
 
 use Xplaya\Core\Access\Contract\MigrationGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
+use Xplaya\Core\Access\Migration\ExpectedEffects;
 use Xplaya\Core\Access\Migration\MigrationFailedException;
 use Xplaya\Core\Access\Migration\MigrationFile;
 use Xplaya\Core\Access\Migration\SqlStatementSplitter;
@@ -69,13 +70,18 @@ final class MigrationRunner
      * that already has their effect (an existing instance the first time the
      * runner is used, or a new one installed from schema.sql).
      *
-     * @param string|null $upTo Last file to mark, inclusive; null marks every pending one.
+     * Before recording anything it checks the database really has what those
+     * files create (their tables and added columns); if something is missing it
+     * refuses, so a database that is behind never gets marked as up to date.
+     *
+     * @param string|null $upTo  Last file to mark, inclusive; null marks every pending one.
+     * @param bool        $force Mark them even when the check finds something missing.
      *
      * @return list<string> The names marked.
      */
-    public function baseline(string $directory, ?string $upTo = null): array
+    public function baseline(string $directory, ?string $upTo = null, bool $force = false): array
     {
-        return $this->locked(function () use ($directory, $upTo): array {
+        return $this->locked(function () use ($directory, $upTo, $force): array {
             $this->gateway->ensureTable();
             $files = $this->files($directory);
             if ($upTo !== null && !in_array($upTo, array_map(static fn (MigrationFile $f): string => $f->name, $files), true)) {
@@ -83,19 +89,61 @@ final class MigrationRunner
             }
 
             $applied = $this->gateway->applied();
-            $marked = [];
+            $toMark = [];
             foreach ($files as $file) {
                 if (!isset($applied[$file->name])) {
-                    $this->gateway->record($file->name, $file->checksum);
-                    $marked[] = $file->name;
+                    $toMark[] = $file;
                 }
                 if ($file->name === $upTo) {
                     break;
                 }
             }
 
+            if (!$force) {
+                $missing = $this->missingEffects($toMark);
+                if ($missing !== []) {
+                    throw new MigrationFailedException(
+                        'La base no tiene todo lo que esas migraciones crean, así que no se marcan como aplicadas. Falta: '
+                        . implode(', ', $missing)
+                        . '. Aplica a mano lo que falte (o corre las migraciones pendientes sin --baseline) y repite; '
+                        . 'si de verdad quieres marcarlas igual, agrega --force.'
+                    );
+                }
+            }
+
+            $marked = [];
+            foreach ($toMark as $file) {
+                $this->gateway->record($file->name, $file->checksum);
+                $marked[] = $file->name;
+            }
+
             return $marked;
         });
+    }
+
+    /**
+     * @param list<MigrationFile> $files
+     *
+     * @return list<string> Human-readable gaps ("tabla x", "columna x.y").
+     */
+    private function missingEffects(array $files): array
+    {
+        $effects = ExpectedEffects::of($files);
+        $missing = [];
+        foreach ($effects->tables() as $table) {
+            if (!$this->gateway->tableExists($table)) {
+                $missing[] = 'tabla ' . $table;
+            }
+        }
+        foreach ($effects->columns() as $table => $columns) {
+            foreach ($columns as $column) {
+                if (!$this->gateway->columnExists($table, $column)) {
+                    $missing[] = sprintf('columna %s.%s', $table, $column);
+                }
+            }
+        }
+
+        return $missing;
     }
 
     /**

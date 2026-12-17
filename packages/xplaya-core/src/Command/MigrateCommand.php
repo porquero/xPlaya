@@ -41,7 +41,8 @@ final class MigrateCommand extends Command
                 InputOption::VALUE_OPTIONAL,
                 'Marca como aplicadas, SIN ejecutarlas, todas las migraciones (o hasta el archivo indicado, inclusive)',
                 false,
-            );
+            )
+            ->addOption('force', null, InputOption::VALUE_NONE, 'Con --baseline: marca las migraciones aunque la base no tenga todo lo que crean');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -51,7 +52,7 @@ final class MigrateCommand extends Command
 
         try {
             if ($input->hasParameterOption('--baseline')) {
-                return $this->baseline($io, $dir, $input->getOption('baseline'));
+                return $this->baseline($io, $dir, $input->getOption('baseline'), (bool) $input->getOption('force'));
             }
 
             $state = $this->runner->status($dir);
@@ -92,10 +93,10 @@ final class MigrateCommand extends Command
         }
     }
 
-    private function baseline(SymfonyStyle $io, string $dir, mixed $option): int
+    private function baseline(SymfonyStyle $io, string $dir, mixed $option, bool $force): int
     {
         $upTo = is_string($option) && $option !== '' ? $option : null;
-        $marked = $this->runner->baseline($dir, $upTo);
+        $marked = $this->runner->baseline($dir, $upTo, $force);
         $io->success(sprintf('Marcadas como aplicadas, sin ejecutarlas: %d', count($marked)));
 
         return Command::SUCCESS;

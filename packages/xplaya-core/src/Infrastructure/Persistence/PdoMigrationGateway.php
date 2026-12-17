@@ -60,6 +60,27 @@ final class PdoMigrationGateway implements MigrationGatewayInterface
         $stmt->execute(['name' => $name, 'checksum' => $checksum]);
     }
 
+    public function tableExists(string $table): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER(:t)'
+        );
+        $stmt->execute(['t' => $table]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    public function columnExists(string $table, string $column): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() '
+            . 'AND LOWER(TABLE_NAME) = LOWER(:t) AND LOWER(COLUMN_NAME) = LOWER(:c)'
+        );
+        $stmt->execute(['t' => $table, 'c' => $column]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
     private function table(): string
     {
         return $this->naming->physical('migration');

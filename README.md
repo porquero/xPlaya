@@ -244,13 +244,17 @@ php bin/console xplaya:migrate --baseline   # primera vez en una base existente:
 ```
 
 - En una base ya existente, o recién creada con `schema.sql`, ejecuta
-  `--baseline` **una sola vez**; sin eso el comando se niega a correr.
-  `--baseline=ARCHIVO.sql` marca hasta ese archivo inclusive.
+  `--baseline` **una sola vez**; sin eso el comando se niega a correr. Antes de
+  marcar, comprueba que existan las tablas y columnas que esos archivos crean y,
+  si falta algo, se niega y lo lista. En una base atrasada, usa
+  `--baseline=ARCHIVO.sql` (hasta ese archivo, inclusive) y deja que el comando
+  aplique el resto; `--force` salta la comprobación.
 - Orden natural por nombre, checksum por archivo y un solo migrador a la vez.
   Un archivo ya aplicado que cambió bloquea todo.
 - MariaDB no deshace cambios de esquema: si un archivo falla a medias, el
   mensaje dice qué sentencia falló; se termina a mano y se marca con
-  `--baseline=ARCHIVO.sql`. Haz respaldo antes.
+  `--baseline=ARCHIVO.sql`. Haz respaldo antes. Si aplicas un `.sql` a mano con
+  `mysql`, usa `--default-character-set=utf8mb4` para no dañar las tildes.
 
 Detalle en [`docs/128`](docs/128-migraciones-automaticas.md).
 

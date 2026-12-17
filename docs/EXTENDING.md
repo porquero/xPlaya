@@ -179,7 +179,7 @@ Resumen de las reglas de `CLAUDE.md` del repositorio base; el número entre par�
 | `xplaya:schema:change-field-type`, `…:job-status`, `…:contract-field-type` | Cambio de tipo en tres pasos. |
 | `xplaya:api-credential:create` | Crea una credencial de servicio para la API. |
 | `xplaya:user:set-password`, `xplaya:user:set-admin` | Contraseña y privilegio de administración de un usuario. |
-| `xplaya:migrate` (`--status`, `--baseline[=ARCHIVO]`, `-n`) | Aplica en orden los `.sql` de `database/migraciones/` que la base aún no tiene. En una base existente, `--baseline` una sola vez antes de la primera ejecución. Sin rollback: ver `docs/128`. |
+| `xplaya:migrate` (`--status`, `--baseline[=ARCHIVO]`, `-n`) | Aplica en orden los `.sql` de `database/migraciones/` que la base aún no tiene. En una base existente, `--baseline` una sola vez antes de la primera ejecución (verifica que la base tenga lo que marca; `--force` lo salta). Sin rollback: ver `docs/128`. |
 | `xplaya:help:import <archivo.yaml>` (`--dry-run`) | Carga la ayuda contextual desde un archivo semilla. |
 
 ## 9. Cómo verificar un cambio

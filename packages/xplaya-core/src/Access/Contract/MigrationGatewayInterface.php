@@ -21,4 +21,8 @@ interface MigrationGatewayInterface
     public function execute(string $statement): void;
 
     public function record(string $name, string $checksum): void;
+
+    public function tableExists(string $table): bool;
+
+    public function columnExists(string $table, string $column): bool;
 }
