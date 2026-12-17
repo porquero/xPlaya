@@ -220,6 +220,31 @@ Después hay que crear la base de datos, cargar `database/schema.sql` y
 crear un usuario administrador. La guía completa, con la puesta en producción
 y los problemas frecuentes, está en **[INSTALL.md](INSTALL.md)**.
 
+### Migraciones de base de datos
+
+Los cambios de esquema para bases ya existentes viven como archivos `.sql` en
+`database/migraciones/`, y un comando propio los aplica con control de qué se
+ejecutó (Symfony no trae uno; no se usa Doctrine Migrations para respetar esa
+convención). Desde `backend/`:
+
+```bash
+php bin/console xplaya:migrate --status     # qué falta, sin ejecutar nada
+php bin/console xplaya:migrate              # aplica las pendientes (pregunta por el respaldo)
+php bin/console xplaya:migrate -n           # sin preguntar, para un script de despliegue
+php bin/console xplaya:migrate --baseline   # primera vez en una base existente: marca todo como aplicado
+```
+
+- En una base ya existente, o recién creada con `schema.sql`, ejecuta
+  `--baseline` **una sola vez**; sin eso el comando se niega a correr.
+  `--baseline=ARCHIVO.sql` marca hasta ese archivo inclusive.
+- Orden natural por nombre, checksum por archivo y un solo migrador a la vez.
+  Un archivo ya aplicado que cambió bloquea todo.
+- MariaDB no deshace cambios de esquema: si un archivo falla a medias, el
+  mensaje dice qué sentencia falló; se termina a mano y se marca con
+  `--baseline=ARCHIVO.sql`. Haz respaldo antes.
+
+Detalle en [`docs/128`](docs/128-migraciones-automaticas.md).
+
 ## Arquitectura
 
 ```
@@ -268,6 +293,7 @@ Reglas que sostienen el diseño (el detalle está en [`CLAUDE.md`](CLAUDE.md)):
 - [`docs/EXTENDING.md`](docs/EXTENDING.md) y [`docs/CODEMAP.md`](docs/CODEMAP.md):
   cómo extender xPlaya y dónde está cada cosa.
 - [`docs/manual-formulas.md`](docs/manual-formulas.md): el lenguaje de fórmulas.
+- [`docs/128`](docs/128-migraciones-automaticas.md): migraciones automáticas (`xplaya:migrate`).
 
 Para entender el porqué del diseño, en este orden:
 
@@ -315,7 +341,7 @@ Antes de proponer un cambio, lee las reglas de [`CLAUDE.md`](CLAUDE.md): son las
 mismas para personas y para asistentes de IA. En particular, todo acceso a
 datos pasa por `DataAccess`, el código va en inglés y los textos de la interfaz
 en español, y un cambio de esquema se acompaña de su `.sql` en
-`database/migraciones/`. Los cambios de arquitectura se razonan primero en
+`database/migraciones/` (se aplica con `xplaya:migrate`). Los cambios de arquitectura se razonan primero en
 [`docs/00`](docs/00-decisiones-y-contrapuntos.md) y
 [`docs/07`](docs/07-propuesta-symfony.md).
 
