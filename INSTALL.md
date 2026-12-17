@@ -185,6 +185,16 @@ En producción AssetMapper no sirve los assets en caliente: hay que compilarlos 
 
 6. Apunta el servidor web (Apache, nginx) a `backend/public` como raíz del sitio, con reescritura de las rutas que no son archivos hacia `index.php`. `php -S` es solo para desarrollo.
 
+   **Si la API responde con error 500 aunque mandes el token** (`Authorization: Bearer ...`), el servidor está descartando ese encabezado antes de que llegue a PHP. Es habitual en hosting compartido (cPanel con PHP-FPM o CGI). Agrega estas líneas al `.htaccess` de `backend/public`, antes de la regla que redirige a `index.php`:
+
+   ```apache
+   RewriteEngine On
+   RewriteCond %{HTTP:Authorization} .
+   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+   ```
+
+   En LiteSpeed, si lo anterior no basta, usa `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1`. Para comprobarlo: una llamada a `/api/entities/...` sin token debe dar 401 y con un token válido debe autenticar.
+
 Después de cada despliegue, repite los pasos de [Actualizar una instancia que ya existía](#actualizar-una-instancia-que-ya-existía): dependencias, copia del núcleo, migraciones, ayuda, assets y caché.
 
 Para volver a desarrollo en la misma carpeta, borra `public/assets/`: si queda, tapa lo que AssetMapper serviría en `dev`.
@@ -199,6 +209,7 @@ Para volver a desarrollo en la misma carpeta, borra `public/assets/`: si queda, 
 | Un cambio en `.env.local` o en la configuración no surte efecto | Ejecuta `php bin/console cache:clear` (y `--env=test` para los tests). |
 | El login rechaza a un usuario del seed | Asígnale contraseña con `xplaya:user:set-password` (paso 5). |
 | `/admin/...` responde acceso denegado | Falta `xplaya:user:set-admin` para ese usuario (paso 5). |
+| La API da 500 con `Cannot build a UserContext ... got null` pese a enviar el token | El servidor descarta el encabezado `Authorization`: ver el paso 6 de "Pasar a producción" (`.htaccess`). |
 | Error de conexión a la base | Revisa `DATABASE_URL` en `.env.local`: usuario, clave, nombre de la base y `serverVersion`. |
 | `Unsupported env var prefix "xplaya_dsn"` | El servidor tiene una copia vieja del núcleo en `vendor/`. Ejecuta `composer reinstall playa/xplaya-core` y `php bin/console cache:clear --env=prod`. |
 | `Malformed parameter "url"` | Tu versión no trae el escape automático de `DATABASE_URL`: actualiza (ver arriba) o escapa a mano la clave (`#` → `%23`, `}` → `%7D`, `[` → `%5B`). |
