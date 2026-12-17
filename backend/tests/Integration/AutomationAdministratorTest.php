@@ -37,6 +37,8 @@ final class AutomationAdministratorTest extends KernelTestCase
         $this->synchronizer = $container->get('test.xplaya.schema_synchronizer');
 
         $this->reloadFixtures();
+        // The system ships a base rule; these tests count only their own.
+        $this->connection->executeStatement('DELETE FROM xplaya_automation_rule');
 
         $s = $this->synchronizer;
         $s->createEntity('Producto', 'producto');

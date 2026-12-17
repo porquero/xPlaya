@@ -291,6 +291,26 @@ INSERT INTO xplaya_label (id, label_key, locale, label) VALUES
     ('lbl-lab-pl-es', 'Label.plural',   'es_ES', 'Etiquetas'),
     ('lbl-lab-pl-en', 'Label.plural',   'en_US', 'Labels');
 
+-- Etiquetas en español de los campos de Task (las en_US ya estan mas abajo).
+-- Sin ellas el formulario mostraba los nombres tecnicos ("Name", "Parent id").
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('lbl-tsk-es', 'Task', 'es_ES', 'Tarea'),
+    ('lbl-tsk-nm-es', 'Task.name', 'es_ES', 'Nombre'),
+    ('lbl-tsk-desc-es', 'Task.description', 'es_ES', 'Descripción'),
+    ('lbl-tsk-st-es', 'Task.status', 'es_ES', 'Estado'),
+    ('lbl-tsk-end-es', 'Task.dateEnd', 'es_ES', 'Fecha final'),
+    ('lbl-tsk-ptype-es', 'Task.parentType', 'es_ES', 'Tipo de registro padre'),
+    ('lbl-tsk-pid-es', 'Task.parentId', 'es_ES', 'Registro padre'),
+    ('lbl-tsk-par-es', 'Task.parent', 'es_ES', 'Registro padre'),
+    ('lbl-tsk-case-es', 'Task.caseCode', 'es_ES', 'Código del caso'),
+    ('lbl-tsk-act-es', 'Task.actions', 'es_ES', 'Acciones'),
+    ('lbl-tsk-resp-es', 'Task.response', 'es_ES', 'Respuesta'),
+    ('lbl-tsk-asg-es', 'Task.assignedUserId', 'es_ES', 'Usuario asignado'),
+    ('lbl-tsk-cat-es', 'Task.createdAt', 'es_ES', 'Fecha de creación'),
+    ('lbl-tsk-mat-es', 'Task.modifiedAt', 'es_ES', 'Fecha de modificación'),
+    ('lbl-tsk-cby-es', 'Task.createdById', 'es_ES', 'Creado por'),
+    ('lbl-tsk-mby-es', 'Task.modifiedById', 'es_ES', 'Modificado por');
+
 -- Etiquetas de User, para el alta de usuarios por navegador.
 INSERT INTO xplaya_label (id, label_key, locale, label) VALUES
     ('lbl-usr-es', 'User', 'es_ES', 'Usuario'),

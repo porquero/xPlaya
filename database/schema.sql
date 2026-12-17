@@ -1310,6 +1310,19 @@ CREATE TABLE xplaya_automation_rule (
     KEY idx_automation_rule_due (event, is_active, deleted, next_run_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Regla base del sistema: avisa al asignado de una tarea 15 minutos antes de
+-- su fecha final (una sola vez por tarea; no avisa si ya esta completada o si
+-- no tiene asignado ni fecha). Es una regla comun: el administrador puede
+-- editarla, desactivarla o borrarla desde /admin/automations.
+INSERT IGNORE INTO xplaya_automation_rule
+    (id, name, entity_name, event, execution_mode, is_active, conditions, actions, origin, sort_order,
+     schedule, repeat_policy, next_run_at, created_at, modified_at, deleted)
+VALUES
+    ('rule-task-due-soon', 'Avisar 15 minutos antes del vencimiento de una tarea', 'Task', 'scheduled', 'eventual', 1,
+     '[{"operator":"notEmpty","field":"dateEnd"},{"operator":"notEmpty","field":"assignedUserId"},{"operator":"notEquals","field":"status","value":"completed"},{"operator":"formula","expression":"diffMinutes(now(), dateEnd) >= 0 and diffMinutes(now(), dateEnd) <= 15"}]',
+     '[{"type":"notify","to":{"assigned":true},"titleFormula":"''Tarea por vencer: '' ~ name","text":"Esta tarea vence en 15 minutos o menos. Abre el registro para revisarla.","email":false}]',
+     'manual', 0, '* * * * *', 'once', UTC_TIMESTAMP(), NOW(), NOW(), 0);
+
 -- ------------------------------------------------------------
 -- Plantillas de impresion: una o mas por entidad, con tres partes (cabecera,
 -- cuerpo y pie) escritas en HTML con Twig, que se convierten a PDF. Las alturas

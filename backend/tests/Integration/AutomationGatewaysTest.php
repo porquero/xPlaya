@@ -37,6 +37,8 @@ final class AutomationGatewaysTest extends KernelTestCase
         $this->runs = $container->get(AutomationRunGatewayInterface::class);
 
         $this->reloadFixtures();
+        // The system ships a base rule; these tests count only their own.
+        $this->connection->executeStatement('DELETE FROM xplaya_automation_rule');
     }
 
     private function reloadFixtures(): void

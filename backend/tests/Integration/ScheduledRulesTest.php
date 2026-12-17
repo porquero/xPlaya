@@ -44,6 +44,8 @@ final class ScheduledRulesTest extends KernelTestCase
         $this->runner = $container->get(ScheduledRuleRunner::class);
 
         $this->reloadFixtures();
+        // The system ships a base rule; these tests count only their own.
+        $this->connection->executeStatement('DELETE FROM xplaya_automation_rule');
         $this->buildSalesModel();
 
         $this->camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
