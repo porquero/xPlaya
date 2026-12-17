@@ -205,6 +205,8 @@ final class FakeDataAccess implements DataAccessInterface, NumericAdjusterInterf
         ?string $excludeRelatedToType = null,
         ?string $excludeRelatedToId = null,
         bool $onlyUnassignedTo = false,
+        ?string $forEntityType = null,
+        ?string $forRelation = null,
     ): ResultCollection {
         throw new \LogicException('not used by the engine');
     }
