@@ -197,7 +197,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 9
+  version: 10
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -262,6 +262,9 @@
       context: Admin.automation_new
     - text: >-
         En la lista, una regla programada tiene el botón **Ejecutar ahora** para probarla sin esperar la hora. **Ejecuciones** muestra cada vez que corrió y su resultado.
+      context: Admin.automations
+    - text: >-
+        El sistema trae una regla ya creada, **Avisar 15 minutos antes del vencimiento de una tarea**: cada minuto revisa las tareas y avisa en la bandeja a la persona asignada, una sola vez por tarea. No avisa si la tarea está completada, ya venció o no tiene fecha final ni persona asignada. Es una regla común: cambia los minutos en su condición, activa el correo en la acción `notify` (`"email": true`), desactívala o bórrala. Necesita el cron de reglas programadas.
       context: Admin.automations
 
 - key: admin-botones-de-accion
@@ -410,7 +413,7 @@
       context: Admin.schema_entity_formula
 
 - key: admin-ajustes-y-ayuda
-  version: 4
+  version: 5
   title: Ajustes generales, Setup IA y ayuda
   summary: Moneda base, formatos de fecha y hora, configuración asistida y administración de la ayuda.
   roles: [role-admin]
@@ -423,7 +426,16 @@
         Al final de **Configuración general** está **Requisitos del sistema**: revisa la versión de PHP, las extensiones, el tiempo máximo de ejecución, la memoria, los límites de subida y las carpetas con permiso de escritura. Si algo marca Aviso o Falta, junto al requisito dice cómo corregirlo. Solo lee el servidor: los límites de PHP los cambia tu proveedor de hosting.
       context: Admin.settings
     - text: >-
-        **Actualizar la base de datos.** Cuando una versión nueva trae cambios de esquema, quien administra el servidor los aplica desde la consola, en la carpeta `backend`: `php bin/console xplaya:migrate --status` muestra cuáles faltan sin ejecutar nada, y `php bin/console xplaya:migrate` las aplica en orden (te pregunta si hiciste un respaldo; en un script de despliegue usa `-n`). La primera vez en una base que ya existía, ejecuta una sola vez `php bin/console xplaya:migrate --baseline` para marcar como aplicado lo que la base ya tiene. Si una migración falla a medias no se puede deshacer: el mensaje dice cuál sentencia falló.
+        **Actualizar la base de datos.** Cuando una versión trae cambios de esquema, quien administra el servidor los aplica desde la consola, en `backend`: `php bin/console xplaya:migrate --status` muestra cuáles faltan sin ejecutar nada, y `php bin/console xplaya:migrate` las aplica en orden (en un script de despliegue usa `-n`).
+      context: Admin.settings
+    - text: >-
+        La primera vez en una base que ya existía, ejecuta una sola vez `php bin/console xplaya:migrate --baseline` para marcar como aplicado lo que ya tiene. Una migración que falla a medias no se puede deshacer: el mensaje dice cuál sentencia falló.
+      context: Admin.settings
+    - text: >-
+        **Sesión.** Se mantiene 24 horas sin actividad, y el «recordarme» la renueva hasta 30 días. Si se cierra antes, quien administra el servidor revisa: que `APP_SECRET` sea propio y no cambie entre despliegues, y que `backend/var` sea escribible (ahí se guardan las sesiones).
+      context: Admin.settings
+    - text: >-
+        Varias instalaciones abiertas desde el mismo host (por ejemplo `localhost` con puertos distintos) comparten cookies: dale a cada una su propio `INSTANCE_ID` en `.env.local`. Con un subdominio por instalación no hace falta.
       context: Admin.settings
     - text: >-
         El formato decide cómo se muestran los campos **Fecha**, **Hora** y **Fecha y hora** en los listados y en el detalle; nunca en el formulario de alta y edición, que usa el selector del navegador. Sin configurar se usa Año-Mes-Día y 24 horas.

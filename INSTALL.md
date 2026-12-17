@@ -82,6 +82,7 @@ DATABASE_URL="mysql://xplaya:CAMBIA_ESTA_CLAVE@127.0.0.1:3306/xplaya?serverVersi
 
 - `APP_DEBUG=1` es necesario en desarrollo para ver los estilos y scripts: en modo `dev`, AssetMapper solo sirve los assets si el debug está encendido. Sin él, la pantalla carga pero todos los `/assets/...` responden 404.
 - Una forma de generar `APP_SECRET`: `php -r "echo bin2hex(random_bytes(16));"`.
+- Si abres varias instalaciones desde el mismo host (por ejemplo `localhost` con puertos distintos), agrega a cada `.env.local` un `INSTANCE_ID=` propio (letras, números y guion bajo): el navegador comparte las cookies entre puertos y, sin esto, las instalaciones se pisan la sesión. Con un subdominio por instalación no hace falta.
 - Ajusta `serverVersion` a tu servidor (por ejemplo `8.0.36` para MySQL 8).
 - Si tu copia no trae `backend/.env`, créalo vacío (`APP_ENV=dev`) o define esas variables en `.env.local`: Symfony y phpunit lo leen al arrancar. No pongas ahí claves reales.
 - La clave de `DATABASE_URL` se puede escribir tal cual, con caracteres como `# ? / @ [ ] { } ~`: xPlaya los escapa antes de leer la URL.
@@ -180,7 +181,9 @@ En producción AssetMapper no sirve los assets en caliente: hay que compilarlos 
    php bin/console cache:clear
    ```
 
-5. Apunta el servidor web (Apache, nginx) a `backend/public` como raíz del sitio, con reescritura de las rutas que no son archivos hacia `index.php`. `php -S` es solo para desarrollo.
+5. Las reglas programadas (por ejemplo el aviso de tareas por vencer) y el envío de correos necesitan un cron cada minuto: `* * * * * cd /ruta/al/proyecto/backend && php bin/console xplaya:automation:run-scheduled` y, para los correos, `php bin/console xplaya:notification:send`. Las sesiones se guardan en `backend/var/sessions`: esa carpeta debe poder escribirse, y `APP_SECRET` no debe cambiar entre despliegues (si cambia, nadie conserva la sesión).
+
+6. Apunta el servidor web (Apache, nginx) a `backend/public` como raíz del sitio, con reescritura de las rutas que no son archivos hacia `index.php`. `php -S` es solo para desarrollo.
 
 Después de cada despliegue, repite los pasos de [Actualizar una instancia que ya existía](#actualizar-una-instancia-que-ya-existía): dependencias, copia del núcleo, migraciones, ayuda, assets y caché.
 
