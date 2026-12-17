@@ -43,6 +43,7 @@ security:
                 secret: '%kernel.secret%'
                 lifetime: 2592000
                 always_remember_me: true
+                name: 'XPREMEMBER_%env(INSTANCE_ID)%'
             logout:
                 path: xplaya_logout
                 target: xplaya_login

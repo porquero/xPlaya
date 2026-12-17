@@ -7,11 +7,19 @@ framework:
     # soporte de sesion no queda garantizado (esta app nunca tuvo el
     # recipe estandar de Symfony, que lo trae por defecto).
     session:
+        # Cada instalacion lleva su propio nombre de cookie: en localhost el
+        # navegador comparte las cookies entre puertos, y dos instalaciones con el
+        # mismo nombre se pisan la sesion entre si.
+        name: 'XPSESS_%env(INSTANCE_ID)%'
         cookie_secure: auto
         cookie_samesite: lax
         # La sesión sobrevive 24 h sin actividad y a cerrar el navegador.
         cookie_lifetime: 86400
         gc_maxlifetime: 86400
+        # Archivos de sesion dentro de la propia instalacion. Sin esto PHP usa la
+        # carpeta del sistema, que en un hosting compartido limpia el servidor con
+        # su propio plazo (a veces minutos) sin respetar el de arriba.
+        save_path: '%kernel.project_dir%/var/sessions'
     php_errors:
         log: true
     # Fase 2 de SchemaSynchronizer: sin "routing:" declarado,
