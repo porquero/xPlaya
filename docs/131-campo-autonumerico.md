@@ -29,3 +29,7 @@ Un campo de texto con formato `autonumber` (`FieldFormat::Autonumber`, misma col
 
 `Access/Meta/{FieldFormat,Autonumber}.php`, `Access/Contract/FieldSequenceGatewayInterface.php`, `Infrastructure/Persistence/PdoFieldSequenceGateway.php`, `Access/Exception/DuplicateAutonumberException.php`, `Access/DataAccess.php` (`assignAutonumbers()`), `Admin/SchemaSynchronizer.php` (`addField()`, `setAutonumber()`, `autonumberSettings()`), `SchemaGatewayInterface::addUniqueKey(withDeleted)`, `Http/Controller/Schema{Add,Edit}FieldPageController.php`, `Access/Import/CsvImporter.php`, Setup IA (`SetupPlanValidator`, `SetupPlanExecutor`, `OperationCatalog`, `prompt-contexto.md`), `database/migraciones/131-campo-autonumerico.sql`.
 
+
+## Importación: Lista con entidad fuente
+
+Una columna de un campo Lista cuyas opciones salen de otra entidad (por ejemplo una moneda) acepta el id, el folio o el nombre que identifica ese registro, igual que una columna «pertenece a». Así un CSV puede traer «USD» en vez del id interno.

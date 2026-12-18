@@ -40,7 +40,17 @@
         </div>
 
         <div class="card mb-3" id="step-plan">
-            <div class="card-header"><h3 class="card-title">{{ label('Ui.2PlanRevisaloYModificalo', '2. Plan: revísalo y modifícalo') }}</h3></div>
+            <div class="card-header d-flex flex-wrap gap-3 align-items-center">
+                <h3 class="card-title me-auto">{{ label('Ui.2PlanRevisaloYModificalo', '2. Plan: revísalo y modifícalo') }}</h3>
+                <div class="flow-legend small text-secondary d-flex flex-wrap gap-3" aria-label="{{ label('Ui.leyendaDeColores', 'Leyenda de colores') }}">
+                    <span><i class="flow-dot flow-k-entity"></i> {{ label('Ui.leyendaEntidad', 'Entidad') }}</span>
+                    <span><i class="flow-dot flow-k-field"></i> {{ label('Ui.leyendaCampo', 'Campo') }}</span>
+                    <span><i class="flow-dot flow-k-relation"></i> {{ label('Ui.leyendaRelacion', 'Relación') }}</span>
+                    <span><i class="flow-dot flow-k-rule"></i> {{ label('Ui.leyendaReglas', 'Reglas, informes e impresión') }}</span>
+                    <span><i class="flow-dot flow-k-layout"></i> {{ label('Ui.leyendaDiseno', 'Diseño') }}</span>
+                    <span><i class="flow-dot flow-k-module"></i> {{ label('Ui.leyendaModulo', 'Módulo') }}</span>
+                </div>
+            </div>
             <div class="card-body">
                 <div class="row g-2 align-items-end mb-2">
                     <div class="col-auto">
@@ -149,6 +159,9 @@
         .flow-inner { margin: .5rem 0 .1rem; padding-left: .75rem; border-left: 2px dashed var(--tblr-border-color); }
         .flow-empty { padding: .5rem .75rem; border: 1px dashed var(--tblr-border-color); border-radius: .5rem; color: var(--tblr-secondary-color, #667382); font-size: .8125rem; }
         .flow-error { padding: .5rem .75rem; border-radius: .5rem; background: rgba(214,57,57,.12); color: #d63939; font-size: .8125rem; }
+        .flow-dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-right: .25rem; vertical-align: -.05rem; border: 0; background: currentColor; }
+        .flow-dot.flow-k-entity { color: #2fb344; } .flow-dot.flow-k-field { color: #4299e1; } .flow-dot.flow-k-relation { color: #ae3ec9; }
+        .flow-dot.flow-k-rule { color: #f76707; } .flow-dot.flow-k-layout { color: #667382; } .flow-dot.flow-k-module { color: #74b816; }
         .flow-k-entity   { border-left-color: #2fb344; }
         .flow-k-field    { border-left-color: #4299e1; }
         .flow-k-relation { border-left-color: #ae3ec9; }

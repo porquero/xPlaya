@@ -178,4 +178,42 @@ final class CsvImporterTest extends TestCase
         self::assertSame('q1', $created[0]['cotizacionId']);
         self::assertSame('q2', $created[1]['cotizacionId']);
     }
+
+    public function test_a_list_field_fed_by_an_entity_accepts_the_code_of_that_record(): void
+    {
+        $this->metas->addMeta(new EntityMeta(
+            name: 'Moneda',
+            table: 'moneda',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: [
+                new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+                new FieldDefinition('codigo', 'codigo', FieldType::String),
+            ],
+            relations: [],
+            layout: new Layout(listFields: ['codigo'], detailFields: ['codigo']),
+        ));
+        $this->metas->addMeta(new EntityMeta(
+            name: 'Venta',
+            table: 'venta',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: [
+                new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+                new FieldDefinition('name', 'name', FieldType::String),
+                new FieldDefinition('moneda', 'moneda_id', FieldType::Enum, enumSourceEntity: 'Moneda'),
+            ],
+            relations: [],
+            layout: new Layout(listFields: ['name'], detailFields: ['name']),
+        ));
+        $this->data->rows['Moneda'] = ['m1' => ['id' => 'm1', 'codigo' => 'CLP'], 'm2' => ['id' => 'm2', 'codigo' => 'USD']];
+        $importer = new CsvImporter($this->data, $this->metas);
+        $parsed = CsvImporter::parse("Nombre;Moneda\nA;USD\nB;XXX\n");
+
+        $report = $importer->run($this->metas->get('Venta'), $parsed['rows'], [0 => 'name', 1 => 'moneda'], [], null, $this->actor);
+
+        self::assertSame(1, $report->created);
+        self::assertSame([3], array_column($report->errors, 'row'));
+        self::assertSame('m2', array_column($this->data->callsOf('create'), 'data')[0]['moneda']);
+    }
 }

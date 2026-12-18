@@ -175,9 +175,11 @@ final class CsvImporter
                         continue;
                     }
                     $definition = $meta->fieldByLogicalName($name);
-                    $payload[$name] = isset($parents[$name])
-                        ? $this->parentIdFor($parents[$name], $cell, $actor)
-                        : ($definition === null ? $cell : self::valueFor($definition, $cell));
+                    $payload[$name] = match (true) {
+                        isset($parents[$name]) => $this->parentIdFor($parents[$name], $cell, $actor),
+                        $definition?->enumSourceEntity !== null => $this->linkedIdFor($definition->enumSourceEntity, $cell, $actor),
+                        default => $definition === null ? $cell : self::valueFor($definition, $cell),
+                    };
                 }
 
                 if ($keyField === null) {
@@ -219,24 +221,33 @@ final class CsvImporter
      */
     private function parentIdFor(RelationDefinition $relation, string $cell, UserContext $actor): string
     {
-        if ($this->entities === null || !$this->entities->has($relation->targetEntity)) {
+        return $this->linkedIdFor($relation->targetEntity, $cell, $actor);
+    }
+
+    /**
+     * The same resolution for a list field whose options come from another
+     * entity (a currency code in a cell becomes the id of that currency).
+     */
+    private function linkedIdFor(string $targetEntity, string $cell, UserContext $actor): string
+    {
+        if ($this->entities === null || !$this->entities->has($targetEntity)) {
             return $cell;
         }
 
-        $key = $relation->targetEntity . '|' . $cell;
+        $key = $targetEntity . '|' . $cell;
         if (isset($this->linked[$key])) {
             return $this->linked[$key];
         }
 
         try {
-            if ($this->dataAccess->find($relation->targetEntity, $cell, $actor) !== null) {
+            if ($this->dataAccess->find($targetEntity, $cell, $actor) !== null) {
                 return $this->linked[$key] = $cell;
             }
         } catch (AccessException) {
             // Not an id this person can read: try the folio or the name.
         }
 
-        $target = $this->entities->get($relation->targetEntity);
+        $target = $this->entities->get($targetEntity);
         $candidates = [];
         foreach ($target->fields as $field) {
             if ($field->format === FieldFormat::Autonumber) {
@@ -249,19 +260,19 @@ final class CsvImporter
 
         foreach (array_unique($candidates) as $candidate) {
             try {
-                $found = $this->dataAccess->list($relation->targetEntity, new QueryCriteria(filters: [$candidate => $cell], limit: 2), $actor)->rows;
+                $found = $this->dataAccess->list($targetEntity, new QueryCriteria(filters: [$candidate => $cell], limit: 2), $actor)->rows;
             } catch (AccessException) {
                 continue;
             }
             if (count($found) > 1) {
-                throw new \InvalidArgumentException(sprintf('Hay más de un registro de %s con «%s»; no se sabe a cuál enlazar.', $relation->targetEntity, $cell));
+                throw new \InvalidArgumentException(sprintf('Hay más de un registro de %s con «%s»; no se sabe a cuál enlazar.', $targetEntity, $cell));
             }
             if ($found !== []) {
                 return $this->linked[$key] = (string) $found[0]['id'];
             }
         }
 
-        throw new \InvalidArgumentException(sprintf('No existe un registro de %s con «%s».', $relation->targetEntity, $cell));
+        throw new \InvalidArgumentException(sprintf('No existe un registro de %s con «%s».', $targetEntity, $cell));
     }
 
     /** The CSV text of a cell turned into what the field stores. */
