@@ -88,6 +88,24 @@
                     </select>
                 </div>
 
+                <div id="autonumber-wrapper">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="field-autonumberPrefix" class="form-label">{{ label('Ui.prefijoOpcional', 'Prefijo (opcional)') }}</label>
+                            <input type="text" id="field-autonumberPrefix" name="autonumberPrefix" class="form-control" maxlength="20" value="{{ values.autonumberPrefix|default('') }}" placeholder="p. ej. OC-">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="field-autonumberPad" class="form-label">{{ label('Ui.digitosDelNumero', 'Dígitos del número') }}</label>
+                            <input type="number" id="field-autonumberPad" name="autonumberPad" class="form-control" min="0" max="15" value="{{ values.autonumberPad|default('6') }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="field-autonumberNext" class="form-label">{{ label('Ui.siguienteNumero', 'Siguiente número') }}</label>
+                            <input type="number" id="field-autonumberNext" name="autonumberNext" class="form-control" min="1" value="{{ values.autonumberNext|default('1') }}">
+                        </div>
+                    </div>
+                    <div class="form-hint mb-3">{{ label('Ui.folioAutomaticoAyuda', 'El sistema numera cada registro nuevo y el folio no se puede cambiar después. Si ya tienes folios en otro sistema, indica el número desde el que continuar.') }}</div>
+                </div>
+
                 <div class="mb-3" id="validation-pattern-wrapper">
                     <label for="field-validationPattern" class="form-label">{{ label('Ui.patronDeValidacionOpcional', 'Patrón de validación (opcional)') }}</label>
                     <input type="text" id="field-validationPattern" name="validationPattern" class="form-control" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">
@@ -228,6 +246,7 @@
             var patternWrapper = document.getElementById('validation-pattern-wrapper');
             var datePrecisionWrapper = document.getElementById('date-precision-wrapper');
             var matrixWrapper = document.getElementById('matrix-columns-wrapper');
+            var autonumberWrapper = document.getElementById('autonumber-wrapper');
             if (!matrixWrapper) {
                 return;
             }
@@ -243,6 +262,9 @@
                 patternWrapper.style.display = PATTERN_CAPABLE_TYPES.indexOf(type) !== -1 ? '' : 'none';
                 datePrecisionWrapper.style.display = type === 'date' ? '' : 'none';
                 matrixWrapper.style.display = type === 'matrix' ? '' : 'none';
+                if (autonumberWrapper) {
+                    autonumberWrapper.style.display = type === 'autonumber' ? '' : 'none';
+                }
             }
 
             typeSelect.addEventListener('change', refresh);

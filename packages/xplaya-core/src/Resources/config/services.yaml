@@ -156,6 +156,15 @@ services:
     Xplaya\Core\Access\Contract\RecordLockGatewayInterface:
         alias: Xplaya\Core\Infrastructure\Persistence\PdoRecordLockGateway
 
+    # Contadores de los campos autonumericos (folios), sobre la misma conexion
+    # que el guardado para que un numero tomado dentro de su transaccion se
+    # deshaga con ella.
+    Xplaya\Core\Infrastructure\Persistence\PdoFieldSequenceGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\FieldSequenceGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoFieldSequenceGateway
+
     Xplaya\Core\Access\DataAccess: ~
     Xplaya\Core\Access\Contract\DataAccessInterface:
         alias: Xplaya\Core\Access\DataAccess

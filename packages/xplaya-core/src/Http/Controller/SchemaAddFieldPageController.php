@@ -18,6 +18,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\DatePrecision;
+use Xplaya\Core\Access\Meta\Autonumber;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\LinkTemplate;
@@ -70,6 +71,7 @@ final class SchemaAddFieldPageController
         'email' => ['type' => FieldType::String, 'format' => FieldFormat::Email, 'label' => 'Correo electrónico'],
         'link' => ['type' => FieldType::String, 'format' => FieldFormat::Link, 'label' => 'Link'],
         'location' => ['type' => FieldType::String, 'format' => FieldFormat::Location, 'label' => 'Ubicación (latitud y longitud)'],
+        'autonumber' => ['type' => FieldType::String, 'format' => FieldFormat::Autonumber, 'label' => 'Autonumérico (folio)'],
         'int' => ['type' => FieldType::Int, 'format' => null, 'label' => 'Número entero'],
         'decimal' => ['type' => FieldType::Decimal, 'format' => null, 'label' => 'Decimal'],
         'text' => ['type' => FieldType::Text, 'format' => null, 'label' => 'Texto largo'],
@@ -187,6 +189,9 @@ final class SchemaAddFieldPageController
             'validationPattern' => trim((string) $request->request->get('validationPattern', '')),
             'helpText' => trim((string) $request->request->get('helpText', '')),
             'datePrecision' => (string) $request->request->get('datePrecision', ''),
+            'autonumberPrefix' => trim((string) $request->request->get('autonumberPrefix', '')),
+            'autonumberPad' => (string) $request->request->get('autonumberPad', ''),
+            'autonumberNext' => (string) $request->request->get('autonumberNext', ''),
             'required' => $request->request->has('required'),
             'requiredDefault' => (string) $request->request->get('requiredDefault', ''),
             'personalData' => $request->request->has('personalData'),
@@ -296,6 +301,16 @@ final class SchemaAddFieldPageController
 
                 if ($values['readOnly']) {
                     $this->synchronizer->setFieldReadOnly($entity, $values['field'], true);
+                }
+
+                if ($values['type'] === 'autonumber') {
+                    $this->synchronizer->setAutonumber(
+                        $entity,
+                        $values['field'],
+                        $values['autonumberPrefix'],
+                        $values['autonumberPad'] === '' ? Autonumber::DEFAULT_PAD_LENGTH : (int) $values['autonumberPad'],
+                        $values['autonumberNext'] === '' ? 1 : (int) $values['autonumberNext'],
+                    );
                 }
 
                 return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));

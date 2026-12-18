@@ -9,6 +9,7 @@ use Xplaya\Core\Access\Contract\DefaultRolePermissionGatewayInterface;
 use Xplaya\Core\Access\Contract\EntityFormulaGatewayInterface;
 use Xplaya\Core\Access\Contract\FieldDependencyGatewayInterface;
 use Xplaya\Core\Access\Contract\FieldEnumValueGatewayInterface;
+use Xplaya\Core\Access\Contract\FieldSequenceGatewayInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Exception\FormulaException;
@@ -32,6 +33,7 @@ use Xplaya\Core\Access\Meta\DependencyOperator;
 use Xplaya\Core\Access\Meta\FieldDependency;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\Autonumber;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
@@ -118,6 +120,7 @@ final class SchemaSynchronizer
         private readonly ?ExpressionEvaluatorInterface $expressions = null,
         private readonly ?FieldDependencyGatewayInterface $dependencies = null,
         private readonly ?SearchLayoutGatewayInterface $searchLayouts = null,
+        private readonly ?FieldSequenceGatewayInterface $sequences = null,
     ) {
     }
 
@@ -511,6 +514,21 @@ final class SchemaSynchronizer
             }
         }
 
+        // Un folio autonumérico lo pone el sistema: la columna queda anulable
+        // y sin valor por defecto (los registros anteriores a él no tienen
+        // folio), y no admite un patrón propio.
+        if ($format === FieldFormat::Autonumber) {
+            if (!$nullable || $defaultValue !== null) {
+                throw new \InvalidArgumentException('Un campo autonumérico no puede ser NOT NULL ni tener un valor por defecto: déjalo anulable y sin valor por defecto.');
+            }
+            if ($validationPattern !== null) {
+                throw new \InvalidArgumentException('Un campo autonumérico no admite un patrón de validación: el sistema arma su valor.');
+            }
+            if ($this->sequences === null) {
+                throw new \LogicException('La numeración automática no está disponible en esta instalación.');
+            }
+        }
+
         // B044: texto de ayuda ("?") - a diferencia de $format/$linkTemplate/
         // $validationPattern, no tiene ninguna restricción de $type: tiene
         // sentido en cualquier campo (un Bool, un DateTime, un Enum, no solo
@@ -626,6 +644,15 @@ final class SchemaSynchronizer
         }
 
         $fieldId = $this->provisionField($entityName, $logicalName, $columnName, $type, $nullable, $defaultValue, $isPersonalData, $format, $linkTemplate, $validationPattern, $helpText, $datePrecision, $matrixColumns, $matrixActions);
+
+        if ($format === FieldFormat::Autonumber) {
+            // El folio no se repite nunca: un índice único lo garantiza aunque
+            // dos altas lleguen a la vez, y el contador arranca en 1.
+            $entity = $this->schema->findEntityDefinitionByName($entityName)
+                ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+            $this->schema->addUniqueKey($entity['tableName'], $columnName, withDeleted: true);
+            $this->sequences?->create($entityName, $logicalName, '', Autonumber::DEFAULT_PAD_LENGTH, 1);
+        }
 
         // Mismo "Nombre" opcional que createEntity(), mismo labelKey base
         // ('EntityName.fieldName') que field_new.html.twig ya construia
@@ -1776,6 +1803,62 @@ final class SchemaSynchronizer
      * fórmulas y las reglas automáticas siguen pudiendo escribirlo. Metadata
      * pura, como setFieldRequired(): sin DDL, editable en cualquier momento.
      */
+    /**
+     * Settings of the numbering of an autonumber field: its prefix, how many
+     * digits the number is padded to, and the number the next record gets.
+     *
+     * @return array{prefix: string, padLength: int, nextNumber: int}
+     */
+    public function autonumberSettings(string $entityName, string $logicalName): array
+    {
+        $this->assertAutonumberField($entityName, $logicalName);
+
+        return $this->sequences?->find($entityName, $logicalName)
+            ?? ['prefix' => '', 'padLength' => Autonumber::DEFAULT_PAD_LENGTH, 'nextNumber' => 1];
+    }
+
+    /**
+     * Changes the numbering of an autonumber field: prefix, digits and the
+     * number the next record gets (to continue from a number already used
+     * elsewhere). Folios already issued are not rewritten, and a number that
+     * is already taken is skipped when the record is saved, never repeated.
+     * Metadata only: no DDL, editable at any time.
+     */
+    public function setAutonumber(string $entityName, string $logicalName, string $prefix, int $padLength, int $nextNumber): void
+    {
+        $this->assertAutonumberField($entityName, $logicalName);
+
+        if (!Autonumber::isValidPrefix($prefix)) {
+            throw new \InvalidArgumentException(sprintf('El prefijo admite letras, números y - _ . / (máximo %d caracteres).', Autonumber::MAX_PREFIX_LENGTH));
+        }
+        if ($padLength < 0 || $padLength > Autonumber::MAX_PAD_LENGTH) {
+            throw new \InvalidArgumentException(sprintf('Los dígitos del número van de 0 a %d.', Autonumber::MAX_PAD_LENGTH));
+        }
+        if ($nextNumber < 1) {
+            throw new \InvalidArgumentException('El siguiente número debe ser 1 o mayor.');
+        }
+
+        if ($this->sequences->find($entityName, $logicalName) === null) {
+            $this->sequences->create($entityName, $logicalName, $prefix, $padLength, $nextNumber);
+
+            return;
+        }
+
+        $this->sequences->update($entityName, $logicalName, $prefix, $padLength, $nextNumber);
+    }
+
+    private function assertAutonumberField(string $entityName, string $logicalName): void
+    {
+        if ($this->sequences === null) {
+            throw new \LogicException('La numeración automática no está disponible en esta instalación.');
+        }
+
+        $field = $this->entities->get($entityName)->fieldByLogicalName($logicalName);
+        if ($field === null || $field->format !== FieldFormat::Autonumber) {
+            throw new \LogicException(sprintf('"%s" no es un campo autonumérico de %s.', $logicalName, $entityName));
+        }
+    }
+
     /**
      * Changes the columns of a matrix field: adds columns, changes labels and
      * deletes columns. A column is known by its name, so keeping a name keeps

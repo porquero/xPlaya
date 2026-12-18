@@ -179,8 +179,12 @@ interface SchemaGatewayInterface
      * under MySQL/MariaDB's UNIQUE semantics (each NULL is distinct), so a
      * OneToOne relation with no row pointing at a given "one" record is
      * completely normal, not a constraint violation waiting to happen.
+     *
+     * With $withDeleted the key covers (column, deleted) instead: a deleted
+     * row no longer holds the value, so a new record can reuse it (autonumber
+     * folios).
      */
-    public function addUniqueKey(string $tableName, string $columnName): void;
+    public function addUniqueKey(string $tableName, string $columnName, bool $withDeleted = false): void;
 
     /** ALTER TABLE ... ADD COLUMN, always the instant shape - nullable, or NOT NULL with an explicit default. */
     public function addColumn(

@@ -252,6 +252,29 @@ final class RowMapperTest extends TestCase
         self::assertSame($value, $columns['spot']);
     }
 
+    /** @return iterable<string, array{string, bool}> */
+    public static function folios(): iterable
+    {
+        yield 'solo numero' => ['002166', true];
+        yield 'con prefijo' => ['OC-000097', true];
+        yield 'con barra' => ['2026/0042', true];
+        yield 'con espacio' => ['OC 97', false];
+        yield 'con simbolo' => ['OC#97', false];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('folios')]
+    public function test_an_autonumber_value_brought_with_the_record_must_look_like_a_folio(string $value, bool $valid): void
+    {
+        $field = new FieldDefinition('folio', 'folio', FieldType::String, FieldVisibility::Standard, format: FieldFormat::Autonumber);
+        if (!$valid) {
+            $this->expectException(InvalidFieldFormatException::class);
+        }
+
+        $columns = $this->mapper()->toColumns($this->metaWithField($field), ['folio' => $value], ['folio']);
+
+        self::assertSame($value, $columns['folio']);
+    }
+
     private function linkField(LinkTemplate $template): FieldDefinition
     {
         return new FieldDefinition(

@@ -160,6 +160,32 @@ final class AutomationRuleParserTest extends TestCase
         self::assertSame('-2.5', $rule->actions[1]->by);
     }
 
+    public function test_a_total_to_the_parent_parses_and_defaults_to_a_sum(): void
+    {
+        $rule = $this->parser->parseRule($this->row(['actions' => [
+            ['type' => 'sumToParent', 'relation' => 'orden', 'source' => 'total', 'field' => 'subTotal'],
+            ['type' => 'sumToParent', 'relation' => 'orden', 'field' => 'lineas', 'function' => 'count'],
+        ]]));
+
+        self::assertSame(ActionType::SumToParent, $rule->actions[0]->type);
+        self::assertSame(['orden', 'total', 'subTotal', 'sum'], [$rule->actions[0]->relation, $rule->actions[0]->source, $rule->actions[0]->field, $rule->actions[0]->aggregate]);
+        self::assertSame('count', $rule->actions[1]->aggregate);
+    }
+
+    public function test_a_total_to_the_parent_needs_its_source_unless_it_counts(): void
+    {
+        $this->assertIssue('actions[0].source', $this->issuesOf($this->row(['actions' => [['type' => 'sumToParent', 'relation' => 'orden', 'field' => 'subTotal']]])));
+        $this->assertIssue('actions[0].function', $this->issuesOf($this->row(['actions' => [['type' => 'sumToParent', 'relation' => 'orden', 'source' => 'total', 'field' => 'x', 'function' => 'max']]])));
+    }
+
+    public function test_for_each_related_can_filter_its_records_with_a_formula(): void
+    {
+        $rule = $this->parser->parseRule($this->row(['actions' => [['type' => 'forEachRelated', 'relation' => 'lineas', 'where' => ' cantidad > 0 ', 'actions' => [['type' => 'adjustField', 'field' => 's', 'by' => '1']]]]]));
+        self::assertSame('cantidad > 0', $rule->actions[0]->where);
+
+        $this->assertIssue('actions[0].where', $this->issuesOf($this->row(['actions' => [['type' => 'forEachRelated', 'relation' => 'lineas', 'where' => '', 'actions' => [['type' => 'adjustField', 'field' => 's', 'by' => '1']]]]])));
+    }
+
     public function test_parse_definition_returns_the_two_lists(): void
     {
         [$conditions, $actions] = $this->parser->parseDefinition(

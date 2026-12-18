@@ -39,7 +39,8 @@ namespace Xplaya\Core\Access\Automation;
  *     {"type": "updateRecord", "relation": "cliente", "set": [{"field": "ultimaCompra", "formula": "fecha"}]},
  *     {"type": "updateRecord", "relation": "parent", "entity": "Venta", "set": [{"field": "estado", "value": "Aprobada"}]},
  *     {"type": "adjustField", "relation": "producto", "field": "stock", "by": "-cantidad"},
- *     {"type": "forEachRelated", "relation": "lineas", "actions": [ ...nested actions... ]},
+ *     {"type": "sumToParent", "relation": "orden", "source": "total", "field": "subTotal"},
+ *     {"type": "forEachRelated", "relation": "lineas", "where": "cantidad > 0", "actions": [ ...nested actions... ]},
  *     {"type": "addComment", "relation": "parent", "entity": "Venta", "text": "Aprobada por el área comercial."},
  *     {"type": "addComment", "formula": "'Total: ' ~ total"},
  *     {"type": "reject", "message": "El pedido aún no tiene total."}
@@ -59,7 +60,8 @@ final class AutomationRuleParser
         'createRecord' => ['type', 'entity', 'set', 'as', 'uniqueBy', 'uniqueWhileEmpty'],
         'updateRecord' => ['type', 'relation', 'entity', 'set', 'ifMissing', 'answerBy'],
         'adjustField' => ['type', 'relation', 'entity', 'field', 'by', 'ifMissing'],
-        'forEachRelated' => ['type', 'relation', 'entity', 'actions', 'ifMissing'],
+        'sumToParent' => ['type', 'relation', 'source', 'field', 'function', 'ifMissing'],
+        'forEachRelated' => ['type', 'relation', 'entity', 'actions', 'ifMissing', 'where'],
         'addComment' => ['type', 'relation', 'entity', 'text', 'formula', 'ifMissing'],
         'lockRecord' => ['type', 'relation', 'entity', 'ifMissing'],
         'unlockRecord' => ['type', 'relation', 'entity', 'ifMissing'],
@@ -270,6 +272,14 @@ final class AutomationRuleParser
                 field: $this->requiredString($raw, 'field', $path, $issues),
                 by: $this->parseBy($raw, $path, $issues),
                 skipIfMissing: $skipIfMissing,
+            ),
+            ActionType::SumToParent => new RuleAction(
+                ActionType::SumToParent,
+                relation: $this->requiredString($raw, 'relation', $path, $issues),
+                field: $this->requiredString($raw, 'field', $path, $issues),
+                skipIfMissing: $skipIfMissing,
+                source: isset($raw['source']) ? $this->requiredString($raw, 'source', $path, $issues) : null,
+                aggregate: $this->parseAggregate($raw, $path, $issues),
             ),
             ActionType::ForEachRelated => $this->parseForEachRelated($raw, $path, $depth, $skipIfMissing, $issues),
             ActionType::AddComment => new RuleAction(
@@ -493,7 +503,16 @@ final class AutomationRuleParser
             $nested = $this->parseActions($raw['actions'], "{$path}.actions", $depth + 1, $issues);
         }
 
-        return new RuleAction(ActionType::ForEachRelated, entity: $entity, relation: $relation, skipIfMissing: $skipIfMissing, actions: $nested);
+        $where = null;
+        if (array_key_exists('where', $raw)) {
+            if (!is_string($raw['where']) || trim($raw['where']) === '') {
+                $issues[] = "{$path}.where: debe ser una fórmula (por ejemplo \"ganada\"), leída contra cada registro de la relación.";
+            } else {
+                $where = trim($raw['where']);
+            }
+        }
+
+        return new RuleAction(ActionType::ForEachRelated, entity: $entity, relation: $relation, skipIfMissing: $skipIfMissing, actions: $nested, where: $where);
     }
 
     /**
@@ -620,6 +639,25 @@ final class AutomationRuleParser
         }
 
         return true;
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<int, string> $issues
+     */
+    private function parseAggregate(array $raw, string $path, array &$issues): string
+    {
+        $function = $raw['function'] ?? 'sum';
+        if (!is_string($function) || !in_array($function, ['sum', 'count', 'avg'], true)) {
+            $issues[] = "{$path}.function: debe ser \"sum\", \"count\" o \"avg\".";
+
+            return 'sum';
+        }
+        if ($function !== 'count' && !isset($raw['source'])) {
+            $issues[] = "{$path}.source: indica el campo que se suma (solo \"count\" no lo necesita).";
+        }
+
+        return $function;
     }
 
     /**

@@ -23,7 +23,7 @@ La lista es cerrada. Un argumento marcado con * es obligatorio; los demás son o
 
 {{OPERACIONES}}
 
-Valores válidos de `type`: `string`, `phone`, `email`, `link`, `text`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, `enum`, `actions`. `linkTemplate`: `mailto`, `tel`, `url`, `whatsapp`. `datePrecision`: `full`, `month`. `default` y `requiredDefault` se escriben siempre como texto (`"0"`, `"kg"`).
+Valores válidos de `type`: `string`, `phone`, `email`, `location`, `autonumber`, `link`, `text`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, `enum`, `actions`, `file`. `linkTemplate`: `mailto`, `tel`, `url`, `whatsapp`. `datePrecision`: `full`, `month`. `default` y `requiredDefault` se escriben siempre como texto (`"0"`, `"kg"`).
 
 `columns` es una lista de nombres de campo (`["name", "precio"]`); `widths` es un objeto campo → ancho (`{"name": "40%"}`). `rows` de un layout es una lista de filas `{"cells": [...]}`; cada celda es `{"type": "field", "name": "campo", "width": 6}` (o `separator` / `spacer` sin `name`); el ancho es un entero de 1 a 12 y cada fila suma como máximo 12.
 

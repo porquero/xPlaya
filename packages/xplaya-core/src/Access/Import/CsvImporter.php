@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Xplaya\Core\Access\Import;
 
 use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\RelationDefinition;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 
@@ -29,6 +33,11 @@ use Xplaya\Core\Access\UserContext;
  * import with a role that can read and edit them all. Two records with the
  * same key value are an error for that row, never a guess.
  *
+ * A "belongs to" column (the record's parent) accepts, besides the id, the
+ * folio or the name of the record it points to: the importer looks it up in
+ * the target entity as the person importing and uses its id. A value that
+ * matches nothing, or more than one record, rejects that row.
+ *
  * @api
  */
 final class CsvImporter
@@ -37,8 +46,13 @@ final class CsvImporter
 
     public const MAX_BYTES = 5_000_000;
 
-    public function __construct(private readonly DataAccessInterface $dataAccess)
-    {
+    /** @var array<string, string> "Target|value" => id found, for the file being loaded */
+    private array $linked = [];
+
+    public function __construct(
+        private readonly DataAccessInterface $dataAccess,
+        private readonly ?EntityMetaProviderInterface $entities = null,
+    ) {
     }
 
     /**
@@ -137,6 +151,13 @@ final class CsvImporter
     {
         $report = new ImportReport($ignoredColumns);
         $type = $meta->name;
+        $this->linked = [];
+        $parents = [];
+        foreach ($meta->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo) {
+                $parents[$relation->name . 'Id'] = $relation;
+            }
+        }
 
         if ($keyField !== null && !in_array($keyField, $map, true)) {
             $report->fail(1, 'El campo que identifica el registro no está entre las columnas del archivo.');
@@ -154,7 +175,9 @@ final class CsvImporter
                         continue;
                     }
                     $definition = $meta->fieldByLogicalName($name);
-                    $payload[$name] = $definition === null ? $cell : self::valueFor($definition, $cell);
+                    $payload[$name] = isset($parents[$name])
+                        ? $this->parentIdFor($parents[$name], $cell, $actor)
+                        : ($definition === null ? $cell : self::valueFor($definition, $cell));
                 }
 
                 if ($keyField === null) {
@@ -186,6 +209,59 @@ final class CsvImporter
         }
 
         return $report;
+    }
+
+    /**
+     * The id of the record a "belongs to" cell points to. The cell may be the
+     * id itself, the folio (an autonumber field of the target) or the name
+     * that identifies it (its first list column). Without the entity catalog
+     * the cell is passed on as typed.
+     */
+    private function parentIdFor(RelationDefinition $relation, string $cell, UserContext $actor): string
+    {
+        if ($this->entities === null || !$this->entities->has($relation->targetEntity)) {
+            return $cell;
+        }
+
+        $key = $relation->targetEntity . '|' . $cell;
+        if (isset($this->linked[$key])) {
+            return $this->linked[$key];
+        }
+
+        try {
+            if ($this->dataAccess->find($relation->targetEntity, $cell, $actor) !== null) {
+                return $this->linked[$key] = $cell;
+            }
+        } catch (AccessException) {
+            // Not an id this person can read: try the folio or the name.
+        }
+
+        $target = $this->entities->get($relation->targetEntity);
+        $candidates = [];
+        foreach ($target->fields as $field) {
+            if ($field->format === FieldFormat::Autonumber) {
+                $candidates[] = $field->logicalName;
+            }
+        }
+        if (isset($target->layout->listFields[0])) {
+            $candidates[] = $target->layout->listFields[0];
+        }
+
+        foreach (array_unique($candidates) as $candidate) {
+            try {
+                $found = $this->dataAccess->list($relation->targetEntity, new QueryCriteria(filters: [$candidate => $cell], limit: 2), $actor)->rows;
+            } catch (AccessException) {
+                continue;
+            }
+            if (count($found) > 1) {
+                throw new \InvalidArgumentException(sprintf('Hay más de un registro de %s con «%s»; no se sabe a cuál enlazar.', $relation->targetEntity, $cell));
+            }
+            if ($found !== []) {
+                return $this->linked[$key] = (string) $found[0]['id'];
+            }
+        }
+
+        throw new \InvalidArgumentException(sprintf('No existe un registro de %s con «%s».', $relation->targetEntity, $cell));
     }
 
     /** The CSV text of a cell turned into what the field stores. */

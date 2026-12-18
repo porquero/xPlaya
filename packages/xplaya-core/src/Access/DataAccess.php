@@ -17,6 +17,7 @@ use Xplaya\Core\Access\Contract\EntityGatewayInterface;
 use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\FieldSecurityInterface;
+use Xplaya\Core\Access\Contract\FieldSequenceGatewayInterface;
 use Xplaya\Core\Access\Contract\FormulaEvaluatorInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\PermissionGatewayInterface;
@@ -30,13 +31,16 @@ use Xplaya\Core\Access\Selection\SelectionRules;
 use Xplaya\Core\Access\Exception\InvalidActionResponseException;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
+use Xplaya\Core\Access\Exception\DuplicateAutonumberException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\ProtectedRecordException;
 use Xplaya\Core\Access\Exception\RecordLockedException;
 use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldDependency;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\JunctionNaming;
@@ -99,6 +103,9 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     /** Hard ceiling on the rows one aggregate query may return (date axes, series). */
     private const AGGREGATE_ROW_CAP = 5000;
 
+    /** How many taken folios in a row the counter may skip before giving up. */
+    private const MAX_AUTONUMBER_ATTEMPTS = 1000;
+
     public function __construct(
         private readonly EntityGatewayInterface $gateway,
         private readonly ScopeResolverInterface $scopeResolver,
@@ -118,6 +125,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         private readonly ?FileReferenceGuard $files = null,
         private readonly ?SelectionRules $selectionRules = null,
         private readonly SelectionRuleCompiler $selectionCompiler = new SelectionRuleCompiler(),
+        private readonly ?FieldSequenceGatewayInterface $sequences = null,
     ) {
     }
 
@@ -539,6 +547,10 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
         $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: true);
 
+        // El folio de un campo autonumérico: se toma antes de las fórmulas para
+        // que una fórmula pueda usarlo (por ejemplo, para armar el nombre).
+        $columns = $this->assignAutonumbers($meta, $columns);
+
         // Campos calculados: corre DESPUES de que id/audit/
         // assignedUserId ya estan en $columns, para que una formula de
         // creado pueda referenciarlos - y ANTES de transactional(), para
@@ -656,7 +668,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // dispara la validación, adentro del propio toColumns().
         $editableForUpdate = $answering
             ? $this->answerFieldNames($meta, $this->fieldSecurity->readableFields($rolesWithAccess, $entityType))
-            : $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor);
+            : $this->withoutAutonumber($meta, $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor));
 
         // Dependencias: se comparan el estado antes y después de este
         // cambio. Solo se vacía u obliga lo que el propio cambio provoca (o
@@ -884,7 +896,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             return [];
         }
 
-        return $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor);
+        return $this->withoutAutonumber($meta, $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor));
     }
 
     public function creatableFieldNames(string $entityType, UserContext $actor): array
@@ -899,6 +911,70 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             : $predicate->contributingRoleIds;
 
         return $this->withoutReadOnly($this->entities->get($entityType), $this->fieldSecurity->editableFields($rolesForCreate, $entityType), $actor);
+    }
+
+    /**
+     * Fills the autonumber fields the new record did not bring. A value that
+     * came with it (an import, the API) is kept as given, as long as nobody
+     * else has it; a number the counter hands out that is already taken (for
+     * example one loaded by an import) is skipped, never repeated.
+     *
+     * @param array<string, mixed> $columns
+     * @return array<string, mixed>
+     */
+    private function assignAutonumbers(EntityMeta $meta, array $columns): array
+    {
+        foreach ($meta->fields as $field) {
+            if ($field->format !== FieldFormat::Autonumber) {
+                continue;
+            }
+
+            $given = $columns[$field->column] ?? null;
+            if (is_string($given) && $given !== '') {
+                if ($this->autonumberTaken($meta, $field, $given)) {
+                    throw new DuplicateAutonumberException($field->logicalName, $given);
+                }
+
+                continue;
+            }
+
+            if ($this->sequences === null) {
+                throw new \LogicException(sprintf('La numeración automática no está disponible: el campo "%s" de "%s" no se puede completar.', $field->logicalName, $meta->name));
+            }
+
+            for ($attempt = 0; $attempt < self::MAX_AUTONUMBER_ATTEMPTS; ++$attempt) {
+                $value = $this->sequences->next($meta->name, $field->logicalName);
+                if (!$this->autonumberTaken($meta, $field, $value)) {
+                    $columns[$field->column] = $value;
+
+                    continue 2;
+                }
+            }
+
+            throw new \LogicException(sprintf('No se encontró un folio libre para "%s" de "%s": revisa el siguiente número configurado.', $field->logicalName, $meta->name));
+        }
+
+        return $columns;
+    }
+
+    private function autonumberTaken(EntityMeta $meta, FieldDefinition $field, string $value): bool
+    {
+        return $this->gateway->fetchRows($meta->table, null, [$field->column => $value], [], 1, 0) !== [];
+    }
+
+    /**
+     * An autonumber is assigned once, when the record is created: nobody
+     * edits it afterwards, not even a rule.
+     *
+     * @param array<int, string> $editable
+     * @return array<int, string>
+     */
+    private function withoutAutonumber(EntityMeta $meta, array $editable): array
+    {
+        return array_values(array_filter(
+            $editable,
+            static fn (string $name): bool => $meta->fieldByLogicalName($name)?->format !== FieldFormat::Autonumber,
+        ));
     }
 
     /**

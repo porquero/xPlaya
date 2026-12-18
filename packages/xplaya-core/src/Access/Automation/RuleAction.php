@@ -10,7 +10,8 @@ namespace Xplaya\Core\Access\Automation;
  *   createRecord   - entity, assignments, alias, uniqueBy and uniqueWhileEmpty (optional)
  *   updateRecord   - relation (optional), entity (only with a linkParent relation), assignments, skipIfMissing
  *   adjustField    - relation (optional), entity (only with a linkParent relation), field, by, skipIfMissing
- *   forEachRelated - relation, entity (only with a linkParent relation), actions, skipIfMissing
+ *   sumToParent    - relation (a belongsTo to the parent), source (the field summed here), field (the parent's field), function (sum, count or avg)
+ *   forEachRelated - relation, entity (only with a linkParent relation), actions, skipIfMissing, where (optional formula)
  *   addComment     - relation (optional), entity (only with a linkParent relation), comment, skipIfMissing
  *   callConnector  - connector, operation, assignments (params), onSuccess
  *   notify         - notify (who and whether by e-mail), title, comment (the optional body)
@@ -64,6 +65,12 @@ final class RuleAction
         public readonly ?array $notify = null,
         /** notify only: the title, a literal or a formula (an Assignment whose field is unused). */
         public readonly ?Assignment $title = null,
+        /** sumToParent only: the field of the scope's entity that is summed. */
+        public readonly ?string $source = null,
+        /** sumToParent only: sum, count or avg. */
+        public readonly ?string $aggregate = null,
+        /** forEachRelated only: a formula read against each related record; only those where it holds are visited. */
+        public readonly ?string $where = null,
     ) {
     }
 }

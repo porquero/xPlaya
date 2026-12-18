@@ -12,6 +12,9 @@ use Xplaya\Core\Access\Contract\ExpressionEvaluatorInterface;
 use Xplaya\Core\Access\Contract\NumericAdjusterInterface;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Notification\Notifier;
+use Xplaya\Core\Access\Query\AggregateCriteria;
+use Xplaya\Core\Access\Query\AggregateMeasure;
+use Xplaya\Core\Access\Query\MeasureFunction;
 use Xplaya\Core\Access\Query\QueryCriteria;
 
 /**
@@ -61,6 +64,7 @@ final class ActionRunner
             ActionType::CreateRecord => $this->createRecord($action, $scope, $context),
             ActionType::UpdateRecord => $this->updateRecord($action, $scope, $context),
             ActionType::AdjustField => $this->adjustField($action, $scope, $context),
+            ActionType::SumToParent => $this->sumToParent($action, $scope, $context),
             ActionType::ForEachRelated => $this->forEachRelated($action, $scope, $context),
             ActionType::AddComment => $this->addComment($action, $scope, $context),
             ActionType::LockRecord => $this->setLocked($action, $scope, $context, true),
@@ -377,6 +381,36 @@ final class ActionRunner
         }
     }
 
+    /**
+     * Writes into the parent the sum (count, average) of the field over every
+     * record that points to it, the one that just changed included. The
+     * figure is recomputed from the records, never nudged by a delta, so an
+     * edit or a delete cannot leave it off.
+     */
+    private function sumToParent(RuleAction $action, Scope $scope, ExecutionContext $context): void
+    {
+        $function = match ($action->aggregate) {
+            'count' => MeasureFunction::Count,
+            'avg' => MeasureFunction::Avg,
+            default => MeasureFunction::Sum,
+        };
+        $foreignKey = (string) $action->relation . 'Id';
+
+        foreach ($this->targets($action, $scope, $context) as [$parentEntity, $parentId]) {
+            $result = $this->dataAccess->aggregate(
+                $scope->entityName,
+                new AggregateCriteria(
+                    measures: [new AggregateMeasure('total', $function, $function === MeasureFunction::Count ? null : $action->source)],
+                    filters: [$foreignKey => $parentId],
+                ),
+                $context->actor,
+            );
+
+            $value = $result->totals['total'] ?? null;
+            $this->dataAccess->update($parentEntity, $parentId, [(string) $action->field => $value === null ? '0' : (string) $value], $context->actor);
+        }
+    }
+
     private function forEachRelated(RuleAction $action, Scope $scope, ExecutionContext $context): void
     {
         $related = $this->related($scope, (string) $action->relation, $action->skipIfMissing, $context, $action->entity);
@@ -388,7 +422,12 @@ final class ActionRunner
                     ?? throw new \LogicException(sprintf('No se pudo leer el registro %s#%s de la relación "%s".', $related['entity'], (string) $row['id'], (string) $action->relation));
             }
 
-            $child = new Scope($related['entity'], (string) $row['id'], $record + ['id' => (string) $row['id']]);
+            $record += ['id' => (string) $row['id']];
+            if ($action->where !== null && !$this->expressions->evaluateExpression($action->where, $this->entities->get($related['entity']), $record, $context->expressionContext())) {
+                continue;
+            }
+
+            $child = new Scope($related['entity'], (string) $row['id'], $record);
             foreach ($action->actions as $nested) {
                 $this->run($nested, $child, $context);
             }

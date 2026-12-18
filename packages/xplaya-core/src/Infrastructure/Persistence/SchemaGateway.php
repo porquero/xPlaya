@@ -504,7 +504,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         ]);
     }
 
-    public function addUniqueKey(string $tableName, string $columnName): void
+    public function addUniqueKey(string $tableName, string $columnName, bool $withDeleted = false): void
     {
         $this->assertIdentifier($tableName);
         $this->assertIdentifier($columnName);
@@ -519,10 +519,11 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
         // FK (cada una provisiona la suya propia via provisionField()), asi
         // que no hace falta desambiguar mas.
         $sql = sprintf(
-            'ALTER TABLE `%s` ADD UNIQUE KEY `uq_%s` (`%s`)',
+            'ALTER TABLE `%s` ADD UNIQUE KEY `uq_%s` (`%s`%s)',
             $physical,
             $columnName,
             $columnName,
+            $withDeleted ? ', `deleted`' : '',
         );
 
         $this->pdo->exec($sql);

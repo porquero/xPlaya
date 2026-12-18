@@ -62,7 +62,23 @@
                     </div>
                 {% endif %}
 
-                {% if current.type in ['string', 'text'] %}
+                {% if autonumber is defined and autonumber %}
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="field-autonumberPrefix" class="form-label">{{ label('Ui.prefijoOpcional', 'Prefijo (opcional)') }}</label>
+                            <input type="text" id="field-autonumberPrefix" name="autonumberPrefix" class="form-control" maxlength="20" value="{{ values.autonumberPrefix|default('') }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="field-autonumberPad" class="form-label">{{ label('Ui.digitosDelNumero', 'Dígitos del número') }}</label>
+                            <input type="number" id="field-autonumberPad" name="autonumberPad" class="form-control" min="0" max="15" value="{{ values.autonumberPad|default('6') }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="field-autonumberNext" class="form-label">{{ label('Ui.siguienteNumero', 'Siguiente número') }}</label>
+                            <input type="number" id="field-autonumberNext" name="autonumberNext" class="form-control" min="1" value="{{ values.autonumberNext|default('1') }}">
+                        </div>
+                    </div>
+                    <div class="form-hint mb-3">{{ label('Ui.folioCambioAyuda', 'Los cambios valen para los registros que se creen desde ahora; los folios ya asignados no se modifican. Un número que ya esté en uso se salta.') }}</div>
+                {% elseif current.type in ['string', 'text'] %}
                     <div class="mb-3">
                         <label for="field-validationPattern" class="form-label">{{ label('Ui.patronDeValidacionOpcional', 'Patrón de validación (opcional)') }}</label>
                         <input type="text" id="field-validationPattern" name="validationPattern" class="form-control font-monospace" maxlength="255" value="{{ values.validationPattern }}" placeholder="p. ej. ^[A-Z]{2}\d{6}$">

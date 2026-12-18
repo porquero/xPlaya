@@ -26,6 +26,14 @@ enum ActionType: string
     /** Adds to (or subtracts from) a numeric field in one atomic statement. */
     case AdjustField = 'adjustField';
 
+    /**
+     * Recomputes a total on the parent record: the sum (or count, or average) of
+     * a field over every record of the scope's entity that points to that
+     * parent. It reads all of them each time, so a save, an edit and a delete
+     * all leave the parent right, with no drift.
+     */
+    case SumToParent = 'sumToParent';
+
     /** Runs a list of actions once for each record of a relation. */
     case ForEachRelated = 'forEachRelated';
 

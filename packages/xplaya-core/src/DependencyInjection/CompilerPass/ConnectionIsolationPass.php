@@ -184,6 +184,12 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'Xplaya\Core\Infrastructure\Persistence\PdoRecordLockGateway'
             => 'record lock state reads/writes',
 
+        // Reads/writes xplaya_field_sequence - the counters of the autonumber
+        // fields. Nothing else may write that table: a number is taken in
+        // one atomic statement.
+        'Xplaya\Core\Infrastructure\Persistence\PdoFieldSequenceGateway'
+            => 'autonumber counter reads/writes',
+
         // Reads/writes xplaya_entity_small_list_layout - qué columnas
         // muestra la tabla compacta de un hijo dentro de la vista de su
         // padre (B041). Misma tabla de bootstrapping que PdoListLayoutGateway

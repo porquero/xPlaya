@@ -1634,6 +1634,24 @@ CREATE TABLE xplaya_record_lock (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- Campos autonumericos (folios). Un campo con format = 'autonumber' tiene aqui
+-- su contador: el prefijo, los digitos del numero y el que recibira el proximo
+-- registro. Se toma con un solo UPDATE (Infrastructure\Persistence\
+-- PdoFieldSequenceGateway), asi que dos altas a la vez no reciben el mismo.
+-- Sin llave foranea (regla 8): se une por (entity_name, field_name).
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_field_sequence (
+    entity_name VARCHAR(100)    NOT NULL,
+    field_name  VARCHAR(100)    NOT NULL,
+    prefix      VARCHAR(20)     NOT NULL DEFAULT '',
+    pad_length  TINYINT UNSIGNED NOT NULL DEFAULT 6,
+    next_number BIGINT UNSIGNED NOT NULL DEFAULT 1,
+    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (entity_name, field_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- El actor "Sistema": con el que corren las reglas automáticas. Un usuario de
 -- servicio sin contraseña ni token (nadie puede iniciar sesión con él), con un
 -- rol sintético que tiene acceso total a todas las entidades del catálogo y el

@@ -17,6 +17,8 @@ use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\Autonumber;
+use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\MatrixColumn;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 use Xplaya\Core\Http\FormulaTargets;
@@ -68,12 +70,15 @@ final class SchemaEditFieldPageController
             throw new NotFoundHttpException($e->getMessage());
         }
 
+        $isAutonumber = $this->entities->get($entity)->fieldByLogicalName($field)?->format === FieldFormat::Autonumber;
+
         if ($current['deprecated']) {
             return new Response($this->twig->render('@XplayaCore/admin/schema/field_edit.html.twig', [
                 'entity' => $entity,
                 'field' => $field,
                 'current' => $current,
                 'values' => $this->valuesFromCurrent($current),
+                'autonumber' => false,
                 'error' => null,
                 'deprecated' => true,
                 'formulaTargets' => FormulaTargets::of($this->entities->get($entity)->formula),
@@ -85,7 +90,8 @@ final class SchemaEditFieldPageController
                 'entity' => $entity,
                 'field' => $field,
                 'current' => $current,
-                'values' => $this->valuesFromCurrent($current),
+                'values' => $this->valuesFromCurrent($current) + ($isAutonumber ? $this->autonumberValues($entity, $field) : []),
+                'autonumber' => $isAutonumber,
                 'error' => null,
                 'deprecated' => false,
                 'formulaTargets' => FormulaTargets::of($this->entities->get($entity)->formula),
@@ -106,6 +112,9 @@ final class SchemaEditFieldPageController
             'readOnly' => $request->request->has('readOnly'),
             'validationPattern' => trim((string) $request->request->get('validationPattern', '')),
             'matrixColumns' => (string) $request->request->get('matrixColumns', ''),
+            'autonumberPrefix' => trim((string) $request->request->get('autonumberPrefix', '')),
+            'autonumberPad' => (string) $request->request->get('autonumberPad', ''),
+            'autonumberNext' => (string) $request->request->get('autonumberNext', ''),
         ];
 
         try {
@@ -146,7 +155,15 @@ final class SchemaEditFieldPageController
                 );
             }
 
-            if (in_array($current['type'], ['string', 'text'], true)) {
+            if ($isAutonumber) {
+                $this->synchronizer->setAutonumber(
+                    $entity,
+                    $field,
+                    $values['autonumberPrefix'],
+                    $values['autonumberPad'] === '' ? Autonumber::DEFAULT_PAD_LENGTH : (int) $values['autonumberPad'],
+                    $values['autonumberNext'] === '' ? 1 : (int) $values['autonumberNext'],
+                );
+            } elseif (in_array($current['type'], ['string', 'text'], true)) {
                 $this->synchronizer->setFieldValidationPattern(
                     $entity,
                     $field,
@@ -161,11 +178,24 @@ final class SchemaEditFieldPageController
                 'field' => $field,
                 'current' => $current,
                 'values' => $values,
+                'autonumber' => $isAutonumber,
                 'error' => $e->getMessage(),
                 'deprecated' => false,
                 'formulaTargets' => FormulaTargets::of($this->entities->get($entity)->formula),
             ]));
         }
+    }
+
+    /** @return array{autonumberPrefix: string, autonumberPad: string, autonumberNext: string} */
+    private function autonumberValues(string $entity, string $field): array
+    {
+        $settings = $this->synchronizer->autonumberSettings($entity, $field);
+
+        return [
+            'autonumberPrefix' => $settings['prefix'],
+            'autonumberPad' => (string) $settings['padLength'],
+            'autonumberNext' => (string) $settings['nextNumber'],
+        ];
     }
 
     /**

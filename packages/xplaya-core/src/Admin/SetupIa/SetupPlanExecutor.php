@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Admin\SetupIa;
 
+use Xplaya\Core\Access\Meta\Autonumber;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -150,6 +151,15 @@ final class SetupPlanExecutor
                     matrixColumns: $isActions ? MatrixColumn::withActionDefaults($this->text($a, 'extraColumns') !== null ? MatrixColumn::parseLines((string) $this->text($a, 'extraColumns')) : []) : [],
                     matrixActions: $isActions,
                 );
+                if ($op->string('type') === 'autonumber') {
+                    $this->schema->setAutonumber(
+                        $op->string('entity'),
+                        $op->string('name'),
+                        $this->text($a, 'autonumberPrefix') ?? '',
+                        $this->text($a, 'autonumberPad') !== null ? (int) $this->text($a, 'autonumberPad') : Autonumber::DEFAULT_PAD_LENGTH,
+                        $this->text($a, 'autonumberStart') !== null ? (int) $this->text($a, 'autonumberStart') : 1,
+                    );
+                }
                 break;
 
             case 'addCurrencyField':
@@ -288,6 +298,7 @@ final class SetupPlanExecutor
             'email' => [FieldType::String, FieldFormat::Email],
             'link' => [FieldType::String, FieldFormat::Link],
             'location' => [FieldType::String, FieldFormat::Location],
+            'autonumber' => [FieldType::String, FieldFormat::Autonumber],
             'text' => [FieldType::Text, null],
             'int' => [FieldType::Int, null],
             'decimal' => [FieldType::Decimal, null],

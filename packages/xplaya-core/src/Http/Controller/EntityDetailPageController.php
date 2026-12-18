@@ -309,7 +309,12 @@ final class EntityDetailPageController
                 continue;
             }
 
+            if ($field->format === FieldFormat::Autonumber) {
+                continue;
+            }
+
             $formats[$field->logicalName] = match ($field->format) {
+                FieldFormat::Autonumber => 'text',
                 FieldFormat::Phone => 'phone',
                 FieldFormat::Email => 'email',
                 FieldFormat::Location => 'location',

@@ -64,6 +64,7 @@ final class SetupPlanValidator
         'email' => ['string', 'email'],
         'link' => ['string', 'url'],
         'location' => ['string', 'location'],
+        'autonumber' => ['string', 'autonumber'],
         'text' => ['text', null],
         'int' => ['int', null],
         'decimal' => ['decimal', null],
@@ -370,6 +371,23 @@ final class SetupPlanValidator
             } elseif (@preg_match('#' . $pattern . '#u', '') === false) {
                 $ok = $this->fail($op, 'V10', '"validationPattern" no es una expresión regular válida.');
             }
+        }
+
+        if ($uiType === 'autonumber') {
+            if (!$nullable || $default !== null) {
+                $ok = $this->fail($op, 'V9', 'Un campo "autonumber" siempre es anulable y no lleva "default": el sistema pone el folio al crear el registro.');
+            }
+            if ($op->has('autonumberPrefix') && !\Xplaya\Core\Access\Meta\Autonumber::isValidPrefix($op->string('autonumberPrefix'))) {
+                $ok = $this->fail($op, 'V10', sprintf('"autonumberPrefix" admite letras, números y - _ . / (máximo %d caracteres).', \Xplaya\Core\Access\Meta\Autonumber::MAX_PREFIX_LENGTH));
+            }
+            if ($op->has('autonumberPad') && (preg_match('/^\d{1,2}$/', $op->string('autonumberPad')) !== 1 || (int) $op->string('autonumberPad') > \Xplaya\Core\Access\Meta\Autonumber::MAX_PAD_LENGTH)) {
+                $ok = $this->fail($op, 'V10', sprintf('"autonumberPad" son los dígitos del número, de 0 a %d, escritos como texto (por ejemplo "6").', \Xplaya\Core\Access\Meta\Autonumber::MAX_PAD_LENGTH));
+            }
+            if ($op->has('autonumberStart') && (preg_match('/^\d{1,15}$/', $op->string('autonumberStart')) !== 1 || (int) $op->string('autonumberStart') < 1)) {
+                $ok = $this->fail($op, 'V10', '"autonumberStart" es el primer número que se asignará (1 o más), escrito como texto (por ejemplo "2167").');
+            }
+        } elseif ($op->has('autonumberPrefix') || $op->has('autonumberPad') || $op->has('autonumberStart')) {
+            $ok = $this->fail($op, 'V10', '"autonumberPrefix", "autonumberPad" y "autonumberStart" solo aplican a campos de tipo "autonumber".');
         }
 
         if ($op->has('helpText') && mb_strlen($op->string('helpText')) > 500) {

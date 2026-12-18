@@ -316,6 +316,7 @@ final class RowMapper
             FieldFormat::Email => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
             FieldFormat::Phone => is_string($value) && preg_match(self::PHONE_PATTERN, $value) === 1,
             FieldFormat::Location => is_string($value) && self::isCoordinates($value),
+            FieldFormat::Autonumber => is_string($value) && mb_strlen($value) <= 100 && preg_match('/^[\\p{L}\\p{N}_.\\/-]+$/u', $value) === 1,
             FieldFormat::Link => match ($field->linkTemplate ?? LinkTemplate::Url) {
                 LinkTemplate::Mailto => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
                 LinkTemplate::Tel, LinkTemplate::Whatsapp => is_string($value) && preg_match(self::PHONE_PATTERN, $value) === 1,

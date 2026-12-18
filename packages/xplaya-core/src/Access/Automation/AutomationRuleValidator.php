@@ -115,6 +115,7 @@ final class AutomationRuleValidator
                 ActionType::CreateRecord => $this->checkCreate($action, $scope, $here, $issues, $aliases),
                 ActionType::UpdateRecord => $this->checkUpdate($action, $scope, $here, $issues),
                 ActionType::AdjustField => $this->checkAdjust($action, $scope, $here, $issues),
+                ActionType::SumToParent => $this->checkSumToParent($action, $scope, $here, $issues),
                 ActionType::ForEachRelated => $this->checkForEach($action, $scope, $here, $issues, $aliases),
                 ActionType::AddComment => $this->checkComment($action, $scope, $here, $issues),
                 ActionType::LockRecord, ActionType::UnlockRecord => $this->target($action, $scope, $here, $issues),
@@ -312,6 +313,40 @@ final class AutomationRuleValidator
         }
     }
 
+    /** @param array<int, string> $issues */
+    private function checkSumToParent(RuleAction $action, EntityMeta $scope, string $path, array &$issues): void
+    {
+        $relation = $scope->relation((string) $action->relation);
+        if ($relation !== null && $relation->type !== RelationType::BelongsTo) {
+            $issues[] = sprintf('%s.relation: "%s" no apunta a un registro padre; el total se recalcula en el padre de una relación "belongsTo".', $path, (string) $action->relation);
+
+            return;
+        }
+
+        if ($action->aggregate !== 'count') {
+            $source = $scope->fieldByLogicalName((string) $action->source);
+            if ($source === null) {
+                $issues[] = sprintf('%s.source: "%s" no es un campo de %s.', $path, (string) $action->source, $scope->name);
+            } elseif ($source->type !== FieldType::Int && $source->type !== FieldType::Decimal) {
+                $issues[] = sprintf('%s.source: "%s" de %s no es numérico, y solo un campo entero o decimal se puede sumar.', $path, $source->logicalName, $scope->name);
+            }
+        }
+
+        $parent = $this->target($action, $scope, $path, $issues);
+        if ($parent === null) {
+            return;
+        }
+
+        $field = $parent->fieldByLogicalName((string) $action->field);
+        if ($field === null) {
+            $issues[] = sprintf('%s.field: "%s" no es un campo de %s.', $path, (string) $action->field, $parent->name);
+        } elseif ($field->type !== FieldType::Int && $field->type !== FieldType::Decimal) {
+            $issues[] = sprintf('%s.field: "%s" de %s no es numérico.', $path, $field->logicalName, $parent->name);
+        } elseif (!$this->isWritable($field)) {
+            $issues[] = sprintf('%s.field: "%s" de %s no se puede modificar desde una regla.', $path, $field->logicalName, $parent->name);
+        }
+    }
+
     /**
      * @param array<int, string> $issues
      * @param array<string, true> $aliases
@@ -319,6 +354,9 @@ final class AutomationRuleValidator
     private function checkForEach(RuleAction $action, EntityMeta $scope, string $path, array &$issues, array &$aliases): void
     {
         $target = $this->target($action, $scope, $path, $issues);
+        if ($target !== null && $action->where !== null) {
+            $this->checkExpression($action->where, $target, "{$path}.where", $issues);
+        }
         if ($target !== null) {
             $this->checkActions($action->actions, $target, "{$path}.actions", $issues, $aliases);
         }

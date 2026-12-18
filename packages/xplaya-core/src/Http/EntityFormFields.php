@@ -165,7 +165,12 @@ final class EntityFormFields
             // LinkTemplate::Url, mismo comportamiento que ya tenía bajo el
             // nombre "Web".
             if ($field->type === FieldType::String && $field->format !== null) {
+                // El folio lo pone el sistema al crear: no se pide en el alta, y después solo se muestra.
+                if ($field->format === FieldFormat::Autonumber && !$recordExists) {
+                    continue;
+                }
                 $widget = match ($field->format) {
+                    FieldFormat::Autonumber => 'text',
                     FieldFormat::Phone => 'tel',
                     FieldFormat::Email => 'email',
                     FieldFormat::Location => 'location',

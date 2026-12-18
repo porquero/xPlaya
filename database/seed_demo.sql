@@ -1593,3 +1593,14 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
 
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-71aad794aa7aa8ac', 'Ui.crearReglasEn', 'en_US', 'Create rules in');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-86d56a983aaaf596', 'Ui.prefijoOpcional', 'en_US', 'Prefix (optional)'),
+    ('en-fa98c17cb5208864', 'Ui.digitosDelNumero', 'en_US', 'Number digits'),
+    ('en-6f2be42ddd037300', 'Ui.siguienteNumero', 'en_US', 'Next number'),
+    ('en-2f1dcc36e07553ec', 'Ui.folioAutomaticoAyuda', 'en_US', 'The system numbers each new record and the folio cannot be changed afterwards. If you already have folios in another system, enter the number to continue from.'),
+    ('en-e24c1b2855a2872f', 'Ui.folioCambioAyuda', 'en_US', 'Changes apply to records created from now on; folios already assigned are not modified. A number that is already in use is skipped.'),
+    ('en-419fda41ec769aad', 'Ui.importarNotaRelacion', 'en_US', 'In a column that points to another record (for example, the quote of an order) you can write its folio or its name; it must already exist and be unique.');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-57fa9fe37b952e6a', 'Ui.recalculaUnTotalEnElPadre', 'en_US', 'Recalculates in the parent record the sum (or count, or average) of a field of this record and its siblings');

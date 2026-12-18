@@ -46,4 +46,13 @@ enum FieldFormat: string
 
     /** A place as "latitude,longitude" in decimal degrees, e.g. "-33.4489,-70.6693". */
     case Location = 'location';
+
+    /**
+     * A folio the system numbers by itself ("0002166", "OC-000097"): one
+     * sequence per field, prefix plus the number padded with zeros. The
+     * value is assigned when the record is created (or taken as given when
+     * an import or the API brings one) and never changes afterwards. See
+     * Autonumber for how the text is built.
+     */
+    case Autonumber = 'autonumber';
 }

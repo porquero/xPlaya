@@ -33,6 +33,7 @@ final class OperationCatalog
                 'nullable' => 'bool', 'default' => 'string', 'personalData' => 'bool', 'label' => 'string',
                 'labelPlural' => 'string', 'helpText' => 'string', 'linkTemplate' => 'string',
                 'validationPattern' => 'string', 'datePrecision' => 'string', 'extraColumns' => 'string',
+                'autonumberPrefix' => 'string', 'autonumberPad' => 'string', 'autonumberStart' => 'string',
             ],
         ],
         'addCurrencyField' => [

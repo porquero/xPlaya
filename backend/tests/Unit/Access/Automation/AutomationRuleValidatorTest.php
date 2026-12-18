@@ -307,4 +307,30 @@ final class AutomationRuleValidatorTest extends AutomationTestCase
         self::assertNotSame([], $issues);
         self::assertStringContainsString('no lleva historial', implode(' ', $issues));
     }
+
+    public function test_a_for_each_filter_is_read_against_the_related_entity(): void
+    {
+        $inner = [['type' => 'adjustField', 'relation' => 'producto', 'field' => 'stock', 'by' => 'cantidad']];
+
+        self::assertSame([], $this->issues([], [['type' => 'forEachRelated', 'relation' => 'lineas', 'where' => 'cantidad > 0', 'actions' => $inner]]));
+        self::assertNotSame([], $this->issues([], [['type' => 'forEachRelated', 'relation' => 'lineas', 'where' => 'inventado > 0', 'actions' => $inner]]));
+    }
+
+    public function test_a_total_to_the_parent_is_valid_when_both_fields_are_numeric(): void
+    {
+        $action = ['type' => 'sumToParent', 'relation' => 'venta', 'source' => 'cantidad', 'field' => 'total'];
+
+        self::assertSame([], $this->issues([], [$action], 'VentaLinea', 'afterCreateOrUpdate'));
+        self::assertSame([], $this->issues([], [['type' => 'sumToParent', 'relation' => 'venta', 'field' => 'total', 'function' => 'count']], 'VentaLinea', 'afterDelete'));
+    }
+
+    public function test_a_total_to_the_parent_refuses_a_wrong_relation_source_or_target(): void
+    {
+        $base = ['type' => 'sumToParent', 'relation' => 'venta', 'source' => 'cantidad', 'field' => 'total'];
+
+        self::assertStringContainsString('no es una relación', $this->issues([], [['relation' => 'nada'] + $base], 'VentaLinea')[0]);
+        self::assertStringContainsString('no es numérico', $this->issues([], [['field' => 'estado'] + $base], 'VentaLinea')[0]);
+        self::assertStringContainsString('no es un campo', $this->issues([], [['source' => 'inventado'] + $base], 'VentaLinea')[0]);
+        self::assertStringContainsString('no apunta a un registro padre', $this->issues([], [['relation' => 'padre'] + $base], 'Venta')[0]);
+    }
 }

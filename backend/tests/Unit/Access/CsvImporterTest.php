@@ -8,6 +8,12 @@ use PHPUnit\Framework\TestCase;
 use Xplaya\Core\Access\Import\CsvImporter;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldEnumOption;
+use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldFormat;
+use Xplaya\Core\Access\Meta\FieldVisibility;
+use Xplaya\Core\Access\Meta\Layout;
+use Xplaya\Core\Access\Meta\RelationDefinition;
+use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Permission\UserType;
 use Xplaya\Core\Access\UserContext;
@@ -118,5 +124,58 @@ final class CsvImporterTest extends TestCase
         self::assertSame('abierto', CsvImporter::valueFor($field, 'Abierto'));
         self::assertSame('abierto', CsvImporter::valueFor($field, 'abierto'));
         self::assertSame('raro', CsvImporter::valueFor($field, 'raro'));
+    }
+
+    /** @return array{0: CsvImporter, 1: EntityMeta} */
+    private function withParent(): array
+    {
+        $this->metas->addMeta(new EntityMeta(
+            name: 'Cotizacion',
+            table: 'cotizacion',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: [
+                new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+                new FieldDefinition('folio', 'folio', FieldType::String, format: FieldFormat::Autonumber),
+            ],
+            relations: [],
+            layout: new Layout(listFields: ['folio'], detailFields: ['folio']),
+        ));
+        $this->metas->addMeta(new EntityMeta(
+            name: 'OrdenCompra',
+            table: 'orden_compra',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: [
+                new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+                new FieldDefinition('name', 'name', FieldType::String),
+                new FieldDefinition('cotizacionId', 'cotizacion_id', FieldType::Id),
+            ],
+            relations: [new RelationDefinition('cotizacion', RelationType::BelongsTo, 'Cotizacion')],
+            layout: new Layout(listFields: ['name'], detailFields: ['name']),
+        ));
+        $this->data->rows['Cotizacion'] = [
+            'q1' => ['id' => 'q1', 'folio' => '002119'],
+            'q2' => ['id' => 'q2', 'folio' => '002120'],
+            'q3' => ['id' => 'q3', 'folio' => 'DUP'],
+            'q4' => ['id' => 'q4', 'folio' => 'DUP'],
+        ];
+
+        return [new CsvImporter($this->data, $this->metas), $this->metas->get('OrdenCompra')];
+    }
+
+    public function test_a_parent_column_accepts_the_folio_and_the_id_and_rejects_unknown_or_ambiguous_values(): void
+    {
+        [$importer, $meta] = $this->withParent();
+        $parsed = CsvImporter::parse("Nombre;Cotización\nA;002119\nB;q2\nC;999999\nD;DUP\n");
+        $map = [0 => 'name', 1 => 'cotizacionId'];
+
+        $report = $importer->run($meta, $parsed['rows'], $map, [], null, $this->actor);
+
+        self::assertSame(2, $report->created);
+        self::assertSame([4, 5], array_column($report->errors, 'row'));
+        $created = array_column($this->data->callsOf('create'), 'data');
+        self::assertSame('q1', $created[0]['cotizacionId']);
+        self::assertSame('q2', $created[1]['cotizacionId']);
     }
 }
