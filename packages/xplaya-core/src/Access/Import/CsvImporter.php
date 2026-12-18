@@ -257,6 +257,14 @@ final class CsvImporter
         if (isset($target->layout->listFields[0])) {
             $candidates[] = $target->layout->listFields[0];
         }
+        // The fields the search box looks in (a person's first name, a title)
+        // also identify a record when the list order does not put them first.
+        $real = array_map(static fn ($f): string => $f->logicalName, $target->fields);
+        foreach ($target->searchFields as $searchField) {
+            if (in_array($searchField, $real, true)) {
+                $candidates[] = $searchField;
+            }
+        }
 
         foreach (array_unique($candidates) as $candidate) {
             try {

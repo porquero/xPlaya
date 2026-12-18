@@ -216,4 +216,42 @@ final class CsvImporterTest extends TestCase
         self::assertSame([3], array_column($report->errors, 'row'));
         self::assertSame('m2', array_column($this->data->callsOf('create'), 'data')[0]['moneda']);
     }
+
+    public function test_a_record_is_found_by_a_search_field_when_the_list_order_does_not_put_it_first(): void
+    {
+        $this->metas->addMeta(new EntityMeta(
+            name: 'Persona',
+            table: 'persona',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: [
+                new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+                new FieldDefinition('email', 'email', FieldType::String),
+                new FieldDefinition('firstName', 'first_name', FieldType::String),
+            ],
+            relations: [],
+            layout: new Layout(listFields: ['email', 'firstName'], detailFields: ['email', 'firstName']),
+            searchFields: ['firstName'],
+        ));
+        $this->metas->addMeta(new EntityMeta(
+            name: 'Visita',
+            table: 'visita',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: [
+                new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
+                new FieldDefinition('name', 'name', FieldType::String),
+                new FieldDefinition('personaId', 'persona_id', FieldType::Id),
+            ],
+            relations: [],
+            layout: new Layout(listFields: ['name'], detailFields: ['name']),
+        ));
+        $this->data->rows['Persona'] = ['p1' => ['id' => 'p1', 'email' => 'a@x.cl', 'firstName' => 'Mario']];
+        $importer = new CsvImporter($this->data, $this->metas);
+        $parsed = CsvImporter::parse("Nombre;Persona\nA;Mario\n");
+
+        $report = $importer->run($this->metas->get('Visita'), $parsed['rows'], [0 => 'name', 1 => 'personaId'], ['personaId' => 'Persona'], null, $this->actor);
+
+        self::assertSame(1, $report->created);
+    }
 }
