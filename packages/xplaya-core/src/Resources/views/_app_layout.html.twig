@@ -62,10 +62,10 @@
             <div class="page-header d-print-none">
                 <div class="container-xl">
                     <div class="row g-2 align-items-center">
-                        <div class="col">
-                            <h2 class="page-title">{% block page_title %}{% endblock %}</h2>
+                        <div class="col-12 col-md">
+                            <h2 class="page-title text-wrap">{% block page_title %}{% endblock %}</h2>
                         </div>
-                        <div class="col-auto ms-auto d-print-none">
+                        <div class="col-12 col-md-auto ms-md-auto d-print-none">
                             {#- Controles de sesion/app - nunca botones de una
                                entidad particular (esos viven en la fila de
                                "toolbar" de mas abajo). Tema, idioma y
@@ -74,11 +74,11 @@
                                que tu app funcione como las que ya conocen") pide
                                justamente que esta franja no se mueva ni cambie de
                                una pantalla a la otra. #}
-                            <div class="btn-list align-items-center">
+                            <div class="btn-list align-items-center justify-content-end flex-nowrap">
                                 {% if help_panel() %}
-                                    <button type="button" class="btn btn-outline-primary" id="xplaya-help-toggle" aria-expanded="false" aria-controls="xplaya-help-panel">
+                                    <button type="button" class="btn btn-outline-primary" id="xplaya-help-toggle" title="{{ label('Ui.ayuda', 'Ayuda') }}" aria-expanded="false" aria-controls="xplaya-help-panel">
                                         <i class="ti ti-help-circle" aria-hidden="true"></i>
-                                        {{ label('Ui.ayuda', 'Ayuda') }}
+                                        <span class="d-none d-md-inline">{{ label('Ui.ayuda', 'Ayuda') }}</span>
                                     </button>
                                 {% endif %}
                                 {% if app.user is not null and app.user.xplayaUserId is defined %}
@@ -89,7 +89,7 @@
                                     </a>
                                     <a href="{{ path('xplaya_entity_detail', { type: 'User', id: app.user.xplayaUserId }) }}" class="btn btn-ghost-secondary" title="{{ label('Ui.miUsuario', 'Mi usuario') }}">
                                         <i class="ti ti-user"></i>
-                                        {{ app.user.name }}
+                                        <span class="d-none d-md-inline">{{ app.user.name }}</span>
                                     </a>
                                 {% endif %}
                                 <div class="dropdown d-inline-block">
