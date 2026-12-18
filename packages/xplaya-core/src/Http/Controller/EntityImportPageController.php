@@ -48,7 +48,7 @@ final class EntityImportPageController
     ) {
     }
 
-    #[Route(path: '/entities/{type}/import', name: 'xplaya_entity_import', methods: ['GET', 'POST'])]
+    #[Route(path: '/entities/{type}/import', name: 'xplaya_entity_import', methods: ['GET', 'POST'], priority: 10)]
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function __invoke(string $type, Request $request): Response
     {

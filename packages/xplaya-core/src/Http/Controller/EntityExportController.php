@@ -79,7 +79,7 @@ final class EntityExportController
     ) {
     }
 
-    #[Route(path: '/entities/{type}/export', name: 'xplaya_entity_export', methods: ['GET'])]
+    #[Route(path: '/entities/{type}/export', name: 'xplaya_entity_export', methods: ['GET'], priority: 10)]
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function __invoke(string $type, Request $request): StreamedResponse
     {
