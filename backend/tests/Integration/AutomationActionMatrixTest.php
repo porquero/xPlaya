@@ -133,6 +133,42 @@ final class AutomationActionMatrixTest extends KernelTestCase
         self::assertSame('Aprobado: 15', $this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
     }
 
+    public function test_a_rule_can_reset_the_buttons_so_they_are_offered_again(): void
+    {
+        $this->rules->insert('offer', 'Ofrecer', 'Pedido', 'afterCreateOrUpdate', 'atomic', true, [
+            ['field' => 'actions', 'operator' => 'empty'],
+        ], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions', 'value' => ['generate']]]],
+        ], 'manual', 0);
+        $this->rules->insert('press', 'Pulsado', 'Pedido', 'afterUpdate', 'atomic', true, [
+            ['field' => 'actions', 'operator' => 'changed'],
+            ['operator' => 'formula', 'expression' => "chosenAction(actions) == 'generate'"],
+        ], [
+            ['type' => 'updateRecord', 'set' => [['field' => 'estado', 'formula' => "(estado ?? '') ~ 'x'"]]],
+            ['type' => 'updateRecord', 'set' => [['field' => 'actions', 'value' => null]]],
+        ], 'manual', 0);
+
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1'], $this->camila);
+        for ($i = 1; $i <= 2; $i++) {
+            $rows = $this->dataAccess->find('Pedido', $id, $this->camila)['actions'];
+            self::assertSame(['generate'], array_column($rows, 'code'));
+            self::assertNull(MatrixValue::selectedCode($rows));
+
+            $this->dataAccess->update('Pedido', $id, ['actions' => MatrixValue::withSelected($rows, 'generate')], $this->admin);
+            self::assertSame(str_repeat('x', $i), $this->dataAccess->find('Pedido', $id, $this->camila)['estado']);
+        }
+    }
+
+    public function test_a_person_still_cannot_undo_an_answer(): void
+    {
+        $id = $this->dataAccess->create('Pedido', ['name' => 'P1', 'actions' => ['approve']], $this->admin);
+        $rows = $this->dataAccess->find('Pedido', $id, $this->admin)['actions'];
+        $this->dataAccess->update('Pedido', $id, ['actions' => MatrixValue::withSelected($rows, 'approve')], $this->admin);
+
+        $this->expectException(\Xplaya\Core\Access\Exception\InvalidActionResponseException::class);
+        $this->dataAccess->update('Pedido', $id, ['actions' => null], $this->admin);
+    }
+
     public function test_the_plan_flow_works_with_json_text_and_numbers_written_as_text(): void
     {
         $this->rules->insert('offer', 'Ofrecer', 'Pedido', 'afterCreate', 'atomic', true, [

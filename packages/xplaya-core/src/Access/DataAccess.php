@@ -520,7 +520,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // update() más abajo.
         $columns = $this->mapper->toColumns($meta, $data, $editableForCreate, enforceMissingRequired: true, hiddenFields: $dependencyState->hiddenNames());
         $this->assertConditionalRequired($meta, $dependencyState, $editableForCreate, $columns, null, null);
-        $this->assertActionResponse($meta, $columns, null);
+        $this->assertActionResponse($meta, $columns, null, $actor);
         $this->files?->assertReferences($meta, $columns, null, $actor);
         $this->assertSelectableLinks($meta, $columns, null);
 
@@ -698,7 +698,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
 
         $columns = $this->mapper->toColumns($meta, $changes, $editableForUpdate, hiddenFields: $hiddenNow);
         $this->assertConditionalRequired($meta, $dependencyAfter, $editableForUpdate, $columns, $row, [$dependencyBefore, $changes]);
-        $this->assertActionResponse($meta, $columns, $row);
+        $this->assertActionResponse($meta, $columns, $row, $actor);
         $this->assertMayAnswer($meta, $columns, $row, $actor, $answering);
         $this->files?->assertReferences($meta, $columns, $row, $actor);
         $this->assertSelectableLinks($meta, $columns, $row);
@@ -2158,7 +2158,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         ], $rows);
     }
 
-    private function assertActionResponse(EntityMeta $meta, array $columns, ?array $row): void
+    private function assertActionResponse(EntityMeta $meta, array $columns, ?array $row, UserContext $actor): void
     {
         foreach ($meta->fields as $matrix) {
             // Una matriz de botones de acción: la acción elegida no cambia una vez elegida.
@@ -2166,7 +2166,14 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
                 continue;
             }
             $before = MatrixValue::selectedCode(MatrixValue::decode($row[$matrix->column] ?? null));
-            if ($before !== null && MatrixValue::selectedCode(MatrixValue::decode($columns[$matrix->column])) !== $before) {
+            $after = MatrixValue::selectedCode(MatrixValue::decode($columns[$matrix->column]));
+            // Una regla (el actor Sistema) puede reiniciar los botones, es decir
+            // dejarlos sin ninguna elegida, para volver a ofrecerlos; una persona
+            // nunca puede deshacer ni cambiar su respuesta.
+            if ($after === null && $actor->userId === SystemRecords::USER_ID) {
+                continue;
+            }
+            if ($before !== null && $after !== $before) {
                 throw new InvalidActionResponseException($matrix->logicalName, InvalidActionResponseException::ALREADY_ANSWERED);
             }
         }

@@ -268,7 +268,7 @@
       context: Admin.automations
 
 - key: admin-botones-de-accion
-  version: 7
+  version: 8
   title: Botones de acción
   summary: Qué son, para qué sirven y cómo ponerlos en un registro, paso a paso.
   roles: [role-admin]
@@ -304,6 +304,9 @@
     - text: >-
         Para cambiar los botones que se ofrecen, edita la lista de la regla del paso 2; el cambio vale para los registros que se creen desde ese momento. Los registros que ya tienen una respuesta la conservan.
       context: Admin.automation_edit
+    - text: >-
+        **Botón reutilizable.** Una persona no puede deshacer su respuesta, pero una regla sí puede reiniciar los botones. En la regla del paso 3, como última acción, agrega `{"type": "updateRecord", "set": [{"field": "acciones", "value": null}]}`. El campo queda vacío y la regla del paso 2, si su condición es «Después de crear o modificar» con `{"field": "acciones", "operator": "empty"}`, vuelve a ofrecer los botones.
+      context: Admin.automation_new
     - text: >-
         En **Editar campo** de un campo de botones puedes agregar, quitar o renombrar los datos extra de cada botón. `code`, `label` y `selected` siempre existen y no se editan.
       context: Admin.schema_field_edit
@@ -413,7 +416,7 @@
       context: Admin.schema_entity_formula
 
 - key: admin-ajustes-y-ayuda
-  version: 6
+  version: 7
   title: Ajustes generales, Setup IA y ayuda
   summary: Moneda base, formatos de fecha y hora, configuración asistida y administración de la ayuda.
   roles: [role-admin]
@@ -429,7 +432,10 @@
         **Actualizar la base de datos.** Cuando una versión trae cambios de esquema, quien administra el servidor los aplica desde la consola, en `backend`: `php bin/console xplaya:migrate --status` muestra cuáles faltan sin ejecutar nada, y `php bin/console xplaya:migrate` las aplica en orden (en un script de despliegue usa `-n`).
       context: Admin.settings
     - text: >-
-        La primera vez en una base que ya existía, ejecuta una sola vez `php bin/console xplaya:migrate --baseline` para marcar como aplicado lo que ya tiene: antes de marcar comprueba que existan las tablas y columnas de esas migraciones y, si falta algo, se niega y lo lista (si la base está atrasada, marca solo hasta la última que sí tiene con `--baseline=ARCHIVO.sql`). Si aplicas un archivo `.sql` a mano con `mysql`, agrega `--default-character-set=utf8mb4` para no dañar las tildes. Una migración que falla a medias no se puede deshacer: el mensaje dice cuál sentencia falló.
+        La primera vez en una base que ya existía, ejecuta una sola vez `php bin/console xplaya:migrate --baseline` para marcar como aplicado lo que ya tiene: antes de marcar comprueba que existan las tablas y columnas de esas migraciones y, si falta algo, se niega y lo lista (si la base está atrasada, marca solo hasta la última que sí tiene con `--baseline=ARCHIVO.sql`). Una migración que falla a medias no se puede deshacer: el mensaje dice cuál sentencia falló.
+      context: Admin.settings
+    - text: >-
+        Si aplicas un archivo `.sql` a mano con `mysql`, agrega `--default-character-set=utf8mb4` para no dañar las tildes.
       context: Admin.settings
     - text: >-
         **Sesión.** Se mantiene 24 horas sin actividad, y el «recordarme» la renueva hasta 30 días. Si se cierra antes, quien administra el servidor revisa: que `APP_SECRET` sea propio y no cambie entre despliegues, y que `backend/var` sea escribible (ahí se guardan las sesiones).

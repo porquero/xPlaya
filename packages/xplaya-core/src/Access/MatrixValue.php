@@ -54,6 +54,10 @@ final class MatrixValue
      */
     public static function normalize(FieldDefinition $field, mixed $value): array
     {
+        if ($value === null) {
+            // Dejar la matriz vacía (por ejemplo, para volver a ofrecer los botones).
+            $value = [];
+        }
         if (is_string($value) && $field->matrixActions && trim($value) !== '' && !in_array($value[0], ['[', '{'], true)) {
             // "aprobar,rechazar": a list of action codes, as a rule offers them.
             $value = array_map(
