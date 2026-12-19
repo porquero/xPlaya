@@ -136,6 +136,9 @@
                                     </td>
                                 {% endif %}
                                 <td class="w-1 text-nowrap">
+                                    {#- Con grilla editable, la vista es solo lectura: editar y quitar se hacen desde "Editar grilla". #}
+                                    {% if section.grid %}
+                                    {% else %}
                                     {% if section.canEditChild %}
                                         <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="modal" data-bs-target="#edit-child-modal-{{ section.name }}-{{ related.id }}" title="{{ label('Ui.editar', 'Editar') }}" aria-label="{{ label('Ui.editar', 'Editar') }}">
                                             <i class="ti ti-pencil"></i>
@@ -155,6 +158,7 @@
                                         <input type="hidden" name="backId" value="{{ id }}">
                                         <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.eliminar', 'Eliminar') }}</button>
                                     </form>
+                                    {% endif %}
                                     {% endif %}
                                 </td>
                             </tr>
