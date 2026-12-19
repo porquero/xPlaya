@@ -11,7 +11,8 @@ import '@tabler/core/dist/css/tabler.min.css';
 import '@tabler/icons-webfont/dist/tabler-icons.min.css';
 import './styles/app.css';
 
-import '@tabler/core/dist/js/tabler.min.js';
+// El bundle de Tabler no deja `bootstrap` como global: se importan las clases que se usan a mano.
+import { Popover } from '@tabler/core/dist/js/tabler.min.js';
 
 // Arrastrar y soltar del menu de navegacion (admin/menu/list.html.twig) -
 // trae su propio paquete via `bin/console importmap:require sortablejs`
@@ -1171,7 +1172,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     helpIcons.forEach(function (el) {
-        new bootstrap.Popover(el, { container: 'body' });
+        new Popover(el, { container: 'body' });
     });
 
     // Cierra cualquier popover de ayuda que haya quedado abierto al hacer
@@ -1183,7 +1184,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (el === event.target || el.contains(event.target)) {
                 return;
             }
-            var popover = bootstrap.Popover.getInstance(el);
+            var popover = Popover.getInstance(el);
             if (popover) {
                 popover.hide();
             }
