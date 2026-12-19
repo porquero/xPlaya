@@ -69,4 +69,16 @@ final class ValueComparatorTest extends TestCase
             self::assertFalse(ValueComparator::isEmpty($filled), var_export($filled, true) . ' is a value');
         }
     }
+
+    public function test_the_words_true_and_false_match_a_yes_no_value_however_it_was_stored(): void
+    {
+        foreach ([true, 1, '1'] as $stored) {
+            self::assertTrue(ValueComparator::equals($stored, 'true'), var_export($stored, true) . ' is true');
+            self::assertFalse(ValueComparator::equals($stored, 'false'));
+        }
+        foreach ([false, 0, '0'] as $stored) {
+            self::assertTrue(ValueComparator::equals($stored, 'false'), var_export($stored, true) . ' is false');
+            self::assertFalse(ValueComparator::equals($stored, 'true'));
+        }
+    }
 }

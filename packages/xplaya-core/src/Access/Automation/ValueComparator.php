@@ -34,7 +34,7 @@ final class ValueComparator
             return $aEmpty && $bEmpty;
         }
 
-        if (is_bool($a) || is_bool($b)) {
+        if (is_bool($a) || is_bool($b) || self::isBoolWord($a) || self::isBoolWord($b)) {
             $left = self::toBool($a);
             $right = self::toBool($b);
 
@@ -64,6 +64,12 @@ final class ValueComparator
         }
 
         return is_string($value) && preg_match('/^-?(0|[1-9]\d*)(\.\d+)?$/D', $value) === 1;
+    }
+
+    /** The words "true"/"false" written in a condition mean a yes/no field, whatever way the stored value came back (1, "1", true). */
+    private static function isBoolWord(mixed $value): bool
+    {
+        return is_string($value) && in_array(strtolower($value), ['true', 'false'], true);
     }
 
     private static function toBool(mixed $value): ?bool
