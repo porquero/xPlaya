@@ -101,7 +101,7 @@ html:not([data-bs-theme="dark"]) .theme-icon-to-light {
 
 /* Etiqueta a la izquierda del valor (formulario y detalle). */
 .xp-label-left .mb-3,
-.xp-label-left .datagrid-item {
+.datagrid-item.xp-label-left {
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
@@ -113,6 +113,10 @@ html:not([data-bs-theme="dark"]) .theme-icon-to-light {
     max-width: 12rem;
     margin: 0;
     padding-top: 0.45rem;
+}
+
+.xp-label-left .datagrid-title {
+    padding-top: 0;
 }
 
 .xp-label-left .mb-3 > :not(.form-label),
