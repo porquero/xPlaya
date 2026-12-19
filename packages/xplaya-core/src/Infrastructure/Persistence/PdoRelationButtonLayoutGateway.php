@@ -24,7 +24,7 @@ final class PdoRelationButtonLayoutGateway implements RelationButtonLayoutGatewa
     public function findAll(): array
     {
         $stmt = $this->pdo->query(
-            "SELECT parent_entity, relation_name, show_create_button, show_attach_button, visible, sort_position
+            "SELECT parent_entity, relation_name, show_create_button, show_attach_button, visible, sort_position, grid_edit
              FROM {$this->naming->physical('relation_button_layout')}"
         );
 
@@ -35,6 +35,7 @@ final class PdoRelationButtonLayoutGateway implements RelationButtonLayoutGatewa
                 'showAttachButton' => $this->toNullableBool($row['show_attach_button']),
                 'visible' => (bool) ((int) $row['visible']),
                 'position' => $row['sort_position'] === null ? null : (int) $row['sort_position'],
+                'gridEdit' => (bool) ((int) $row['grid_edit']),
             ];
         }
 
@@ -49,13 +50,14 @@ final class PdoRelationButtonLayoutGateway implements RelationButtonLayoutGatewa
         );
         $upsert = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('relation_button_layout')}
-                (parent_entity, relation_name, show_create_button, show_attach_button, visible, sort_position, created_at, modified_at)
-             VALUES (:parentEntity, :relationName, :showCreateButton, :showAttachButton, :visible, :position, NOW(), NOW())
+                (parent_entity, relation_name, show_create_button, show_attach_button, visible, sort_position, grid_edit, created_at, modified_at)
+             VALUES (:parentEntity, :relationName, :showCreateButton, :showAttachButton, :visible, :position, :gridEdit, NOW(), NOW())
              ON DUPLICATE KEY UPDATE
                 show_create_button = VALUES(show_create_button),
                 show_attach_button = VALUES(show_attach_button),
                 visible = VALUES(visible),
                 sort_position = VALUES(sort_position),
+                grid_edit = VALUES(grid_edit),
                 modified_at = NOW()"
         );
 
@@ -64,13 +66,14 @@ final class PdoRelationButtonLayoutGateway implements RelationButtonLayoutGatewa
             $showAttachButton = $flags['showAttachButton'];
             $visible = $flags['visible'] ?? true;
             $position = $flags['position'] ?? null;
+            $gridEdit = $flags['gridEdit'] ?? false;
 
             // "Heredar" en los dos botones no tiene nada que pisar - borrar
             // la fila en vez de guardar (null, null) evita acumular filas
             // que, leídas de vuelta (findAll()), no cambiarían nada
             // respecto al default de la entidad hija (ver el docblock de
             // RelationButtonLayoutGatewayInterface).
-            if ($showCreateButton === null && $showAttachButton === null && $visible && $position === null) {
+            if ($showCreateButton === null && $showAttachButton === null && $visible && $position === null && !$gridEdit) {
                 $delete->execute(['parentEntity' => $parentEntity, 'relationName' => $relationName]);
 
                 continue;
@@ -83,6 +86,7 @@ final class PdoRelationButtonLayoutGateway implements RelationButtonLayoutGatewa
                 'showAttachButton' => $showAttachButton === null ? null : (int) $showAttachButton,
                 'visible' => (int) $visible,
                 'position' => $position,
+                'gridEdit' => (int) $gridEdit,
             ]);
         }
     }

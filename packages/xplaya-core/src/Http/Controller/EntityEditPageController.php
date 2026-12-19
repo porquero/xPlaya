@@ -126,9 +126,9 @@ final class EntityEditPageController
     }
 
     /**
-     * Relaciones del registro bajo el formulario: solo para una entidad
-     * editable por defecto (su listado manda directo a esta pantalla) y
-     * nunca dentro del modal embebido de un padre.
+     * Relaciones del registro bajo el formulario: para cualquier entidad (con
+     * los mismos permisos que el detalle) y nunca
+     * dentro del modal embebido de un padre.
      *
      * @param array<string, mixed> $currentRow
      * @param array<string, mixed>|null $parentContext
@@ -136,7 +136,7 @@ final class EntityEditPageController
      */
     private function relationBlocksFor(EntityMeta $meta, string $type, string $id, UserContext $actor, array $currentRow, ?array $parentContext): array
     {
-        if (!$meta->editableByDefault || $parentContext !== null) {
+        if ($parentContext !== null) {
             return [];
         }
 
@@ -144,9 +144,8 @@ final class EntityEditPageController
     }
 
     /**
-     * Historial bajo la columna derecha: solo para una entidad editable por
-     * defecto (el detalle ya lo muestra para las demás) y nunca dentro del
-     * modal embebido de un padre.
+     * Historial bajo la columna derecha: para cualquier entidad, igual que
+     * en el detalle, y nunca dentro del modal embebido de un padre.
      *
      * @param array<string, mixed> $currentRow
      * @param array<string, mixed>|null $parentContext
@@ -154,7 +153,7 @@ final class EntityEditPageController
      */
     private function activityFor(EntityMeta $meta, string $type, string $id, UserContext $actor, array $currentRow, ?array $parentContext, Request $request): ?array
     {
-        if (!$meta->editableByDefault || $parentContext !== null) {
+        if ($parentContext !== null) {
             return null;
         }
 

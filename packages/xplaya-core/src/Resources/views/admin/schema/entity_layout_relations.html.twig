@@ -39,6 +39,7 @@
                                 <th>{{ label('Ui.relacion', 'Relación') }}</th>
                                 <th>{{ label('Ui.botonNuevo', 'Botón "Nuevo"') }}</th>
                                 <th>{{ label('Ui.botonSeleccionarRegistrosRelacionados', 'Botón "Seleccionar registros relacionados"') }}</th>
+                                <th class="w-1" title="{{ label('Ui.grillaEditableAyuda', 'Los registros hijos se editan directamente en una grilla, sin abrir cada uno. Qué columnas se editan lo decide cada campo.') }}">{{ label('Ui.grillaEditable', 'Grilla editable') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -77,6 +78,13 @@
                                                 <option value="show" {% if relation.showAttachButton is same as(true) %}selected{% endif %}>{{ label('Ui.mostrar', 'Mostrar') }}</option>
                                                 <option value="hide" {% if relation.showAttachButton is same as(false) %}selected{% endif %}>{{ label('Ui.ocultar', 'Ocultar') }}</option>
                                             </select>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if relation.isForeignKeyHasMany and not relation.isOneToOne %}
+                                            <input type="checkbox" class="form-check-input" name="gridEdit[{{ relation.name }}]" value="1" {% if relation.gridEdit %}checked{% endif %} aria-label="{{ label('Ui.grillaEditable', 'Grilla editable') }}">
+                                        {% else %}
+                                            <span class="text-secondary">{{ label('Ui.noAplica', 'No aplica') }}</span>
                                         {% endif %}
                                     </td>
                                 </tr>

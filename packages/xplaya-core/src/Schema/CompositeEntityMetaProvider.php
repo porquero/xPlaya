@@ -636,6 +636,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                     $relation->counterpartName,
                     $flags['visible'] ?? true,
                     $flags['position'] ?? null,
+                    $flags['gridEdit'] ?? false,
                 );
             },
             $meta->relations,

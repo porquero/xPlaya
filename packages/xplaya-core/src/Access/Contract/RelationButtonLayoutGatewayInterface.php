@@ -41,7 +41,7 @@ namespace Xplaya\Core\Access\Contract;
 interface RelationButtonLayoutGatewayInterface
 {
     /**
-     * @return array<string, array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible: bool, position: ?int}>>
+     * @return array<string, array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible: bool, position: ?int, gridEdit: bool}>>
      *         Nombre de entidad PADRE => nombre de relación => flags - una
      *         sola consulta para todo el motor, nunca una por entidad ni
      *         por relación.
@@ -54,7 +54,7 @@ interface RelationButtonLayoutGatewayInterface
      * para todas las relaciones de esa entidad a la vez, mismo criterio que
      * Admin\SchemaSynchronizer::saveEnumValues() (B046).
      *
-     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible?: bool, position?: ?int}> $settingsByRelationName
+     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible?: bool, position?: ?int, gridEdit?: bool}> $settingsByRelationName
      *        Nombre de relación => flags (más visibilidad y posición del panel), para CADA relación elegible de
      *        $parentEntity (Admin\SchemaSynchronizer::setRelationButtonLayout()
      *        ya valida que ninguna falte y que ninguna sobre antes de

@@ -152,6 +152,7 @@ final class SchemaEntityLayoutRelationsPageController
                 'showCreateButton' => $relation->showCreateButton,
                 'showAttachButton' => $relation->showAttachButton,
                 'visible' => $relation->visible,
+                'gridEdit' => $relation->gridEdit,
             ],
             $eligible,
         );
@@ -159,16 +160,18 @@ final class SchemaEntityLayoutRelationsPageController
 
     /**
      * @param array<int, RelationDefinition> $eligible
-     * @return array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible: bool, position: ?int}>
+     * @return array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible: bool, position: ?int, gridEdit: bool}>
      */
     private function parseSettings(Request $request, array $eligible): array
     {
         $settings = [];
         $visible = $request->request->all('visible');
+        $gridEdit = $request->request->all('gridEdit');
         $order = array_flip(array_map('strval', array_values($request->request->all('order'))));
         foreach ($eligible as $relation) {
             $settings[$relation->name] = [
                 'visible' => isset($visible[$relation->name]),
+                'gridEdit' => isset($gridEdit[$relation->name]),
                 'position' => $order[$relation->name] ?? null,
                 'showCreateButton' => $this->parseTriState($request, 'showCreateButton', $relation->name),
                 'showAttachButton' => $this->parseTriState($request, 'showAttachButton', $relation->name),

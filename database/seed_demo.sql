@@ -1612,3 +1612,19 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-19944a3388f7fdba', 'Ui.leyendaReglas', 'en_US', 'Rules, reports and printing'),
     ('en-46c7201973126ba3', 'Ui.leyendaDiseno', 'en_US', 'Layout'),
     ('en-c2b72c65b66dac0c', 'Ui.leyendaModulo', 'en_US', 'Module');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-e8bf166a12f87f22', 'Ui.grillaCampoObligatorio', 'en_US', 'Required field'),
+    ('en-e6008c0839cb6082', 'Ui.grillaValorNoValido', 'en_US', 'Invalid value'),
+    ('en-d29150993908a08a', 'Ui.grillaGuardado', 'en_US', 'Changes saved'),
+    ('en-2d0f23bc09eb4b4f', 'Ui.grillaSinCambios', 'en_US', 'There are no changes to save'),
+    ('en-b9394ce4ee399f0a', 'Ui.grillaAlgunasFilasNoSeGuardaron', 'en_US', 'Some rows were not saved'),
+    ('en-16f14fffbe4d9e01', 'Ui.grillaConfirmarQuitar', 'en_US', 'Delete the marked rows when saving?'),
+    ('en-a17f115998ea8e27', 'Ui.grillaQuitarFila', 'en_US', 'Remove row'),
+    ('en-b231537d8e9b3140', 'Ui.grillaAgregarFila', 'en_US', 'Add row'),
+    ('en-aaf0bc80813da64c', 'Ui.grillaGuardarCambios', 'en_US', 'Save changes'),
+    ('en-634f6a17f3a818ea', 'Ui.grillaEditable', 'en_US', 'Editable grid'),
+    ('en-578d29eecb4a99de', 'Ui.grillaEditableAyuda', 'en_US', 'The child records are edited directly in a grid, without opening each one. Each field decides which columns can be edited.');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-1586779e8beb0927', 'Ui.editarGrilla', 'en_US', 'Edit grid');

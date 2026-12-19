@@ -711,6 +711,7 @@ services:
     Xplaya\Core\Http\Controller\EntityCommentDeleteController: ~
     Xplaya\Core\Http\Controller\EntityExportController: ~
     Xplaya\Core\Http\Controller\EntityImportPageController: ~
+    Xplaya\Core\Http\Controller\EntityRelatedGridSaveController: ~
     Xplaya\Core\Http\Controller\EntityImportTemplateController: ~
     Xplaya\Core\Http\Controller\FileUploadController: ~
     Xplaya\Core\Http\Controller\FileDownloadController: ~

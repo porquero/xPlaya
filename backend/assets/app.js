@@ -2249,3 +2249,229 @@ document.addEventListener('click', function (event) {
         button.disabled = false;
     }, { enableHighAccuracy: true, timeout: 15000 });
 });
+
+// Grilla editable de registros hijos (entity/_related_grid.html.twig): se edita
+// celda por celda, Enter baja a la fila siguiente, se valida en el navegador
+// antes de enviar y un solo "Guardar cambios" manda todo junto.
+(function () {
+    function initGrid(form) {
+        var tbody = form.querySelector('tbody');
+        var saveBtn = form.querySelector('.grid-save');
+        var addBtn = form.querySelector('.grid-add');
+        var status = form.querySelector('.grid-status');
+        var template = form.querySelector('template.grid-new-row');
+        var counter = 0;
+
+        function rows() { return Array.prototype.slice.call(tbody.querySelectorAll('tr[data-row-id]')); }
+        function fieldsOf(tr) { return Array.prototype.slice.call(tr.querySelectorAll('[data-field]')); }
+
+        function markDirty(tr) {
+            if (!tr.hasAttribute('data-new')) { tr.dataset.dirty = '1'; }
+            refresh();
+        }
+
+        function refresh() {
+            var pending = rows().some(function (tr) {
+                return tr.dataset.dirty === '1' || tr.hasAttribute('data-new') || tr.dataset.delete === '1';
+            });
+            saveBtn.disabled = !pending;
+            if (!pending) { status.textContent = ''; }
+        }
+
+        function valueOf(el) {
+            if (el.dataset.kind === 'checkbox') { return el.checked ? '1' : '0'; }
+            return el.value;
+        }
+
+        function clearErrors(tr) {
+            tr.querySelectorAll('.is-invalid').forEach(function (e) { e.classList.remove('is-invalid'); });
+            tr.querySelectorAll('.grid-cell-error').forEach(function (e) { e.textContent = ''; });
+        }
+
+        function showCellError(el, message) {
+            el.classList.add('is-invalid');
+            var box = el.closest('td').querySelector('.grid-cell-error');
+            if (box) { box.textContent = message; }
+        }
+
+        // Validación en el navegador, antes de enviar nada.
+        function validate(tr) {
+            var ok = true;
+            clearErrors(tr);
+            fieldsOf(tr).forEach(function (el) {
+                var kind = el.dataset.kind;
+                var value = valueOf(el).trim();
+                if (el.hasAttribute('required') && kind !== 'checkbox' && value === '') {
+                    showCellError(el.type === 'hidden' ? el.parentElement.querySelector('.relation-display') : el, form.dataset.msgRequired);
+                    ok = false;
+                } else if (value !== '' && kind === 'decimal' && !/^-?\d+([.,]\d+)?$/.test(value)) {
+                    showCellError(el, form.dataset.msgNumber);
+                    ok = false;
+                } else if (value !== '' && kind === 'number' && !/^-?\d+$/.test(value)) {
+                    showCellError(el, form.dataset.msgNumber);
+                    ok = false;
+                } else if (el.validity && !el.validity.valid && el.type !== 'hidden') {
+                    showCellError(el, el.validationMessage || form.dataset.msgNumber);
+                    ok = false;
+                }
+            });
+            return ok;
+        }
+
+        form.addEventListener('input', function (e) {
+            var tr = e.target.closest('tr[data-row-id]');
+            if (tr && e.target.matches('[data-field]')) { markDirty(tr); }
+        });
+        form.addEventListener('change', function (e) {
+            var tr = e.target.closest('tr[data-row-id]');
+            if (tr && e.target.matches('[data-field]')) { markDirty(tr); }
+        });
+
+        // Teclado: Enter baja a la misma columna de la fila siguiente (Mayús+Enter sube).
+        form.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || !e.target.matches('input[data-field]:not([type=hidden]), select[data-field]')) { return; }
+            e.preventDefault();
+            var tr = e.target.closest('tr[data-row-id]');
+            var column = e.target.dataset.field;
+            var list = rows();
+            var next = list[list.indexOf(tr) + (e.shiftKey ? -1 : 1)];
+            var target = next ? next.querySelector('[data-field="' + column + '"]:not([type=hidden])') : null;
+            if (target) { target.focus(); if (target.select) { target.select(); } }
+        });
+
+        // Selector de relación: se apunta el modal compartido al campo de esta fila.
+        form.addEventListener('click', function (e) {
+            var pick = e.target.closest('.grid-pick');
+            if (pick) {
+                var modal = document.getElementById(pick.dataset.modal);
+                var search = modal ? modal.querySelector('.relation-picker-search') : null;
+                if (!search) { return; }
+                // El propio botón abre el modal (data-bs-toggle): aquí solo se apunta el buscador al campo de esta fila.
+                search.setAttribute('data-single-for', pick.dataset.hiddenId);
+                search.setAttribute('data-single-display', pick.dataset.displayId);
+                return;
+            }
+
+            var del = e.target.closest('.grid-delete');
+            if (del) {
+                var tr = del.closest('tr[data-row-id]');
+                if (tr.hasAttribute('data-new')) {
+                    tr.remove();
+                } else {
+                    var marked = tr.dataset.delete === '1';
+                    tr.dataset.delete = marked ? '0' : '1';
+                    tr.classList.toggle('table-danger', !marked);
+                    fieldsOf(tr).forEach(function (el) { el.disabled = !marked; });
+                }
+                refresh();
+            }
+        });
+
+        if (addBtn && template) {
+            addBtn.addEventListener('click', function () {
+                var empty = tbody.querySelector('.grid-empty');
+                if (empty) { empty.remove(); }
+                counter += 1;
+                var key = 'n' + counter;
+                var holder = document.createElement('tbody');
+                holder.innerHTML = template.innerHTML.split('__KEY__').join(key);
+                var tr = holder.querySelector('tr');
+                tr.dataset.rowId = key;
+                tbody.appendChild(tr);
+                var first = tr.querySelector('[data-field]:not([type=hidden])');
+                if (first) { first.focus(); }
+                refresh();
+            });
+        }
+
+        saveBtn.addEventListener('click', function () {
+            var payload = { _csrf_token: form.dataset.csrf, rows: {}, 'new': {}, 'delete': [] };
+            var valid = true;
+            var deleting = false;
+
+            rows().forEach(function (tr) {
+                var id = tr.dataset.rowId;
+                if (tr.dataset.delete === '1') {
+                    payload['delete'].push(id);
+                    deleting = true;
+                    return;
+                }
+                if (tr.hasAttribute('data-new')) {
+                    if (!validate(tr)) { valid = false; return; }
+                    var fresh = {};
+                    fieldsOf(tr).forEach(function (el) { fresh[el.dataset.field] = valueOf(el); });
+                    payload['new'][id] = fresh;
+                } else if (tr.dataset.dirty === '1') {
+                    if (!validate(tr)) { valid = false; return; }
+                    var changed = {};
+                    fieldsOf(tr).forEach(function (el) { changed[el.dataset.field] = valueOf(el); });
+                    payload.rows[id] = changed;
+                }
+            });
+
+            if (!valid) { return; }
+            if (deleting && !window.confirm(form.dataset.msgConfirmDelete)) { return; }
+            if (!Object.keys(payload.rows).length && !Object.keys(payload['new']).length && !payload['delete'].length) {
+                status.textContent = form.dataset.msgNochanges;
+                return;
+            }
+
+            saveBtn.disabled = true;
+            fetch(form.dataset.saveUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify(payload),
+            }).then(function (r) { return r.json(); }).then(function (data) {
+                if (data.error) { status.textContent = data.error; saveBtn.disabled = false; return; }
+                var failed = Object.keys(data.errors || {});
+                if (failed.length === 0) {
+                    status.textContent = form.dataset.msgSaved;
+                    window.location.reload();
+                    return;
+                }
+                // Lo que sí se guardó sale de la grilla (o queda limpio); lo que falló se queda con su motivo.
+                rows().forEach(function (tr) {
+                    var id = tr.dataset.rowId;
+                    if (data.errors[id]) {
+                        clearErrors(tr);
+                        var first = tr.querySelector('.grid-cell-error');
+                        if (first) { first.textContent = data.errors[id].join(' '); }
+                        tr.querySelectorAll('[data-field]:not([type=hidden])').forEach(function (el) { el.classList.add('is-invalid'); });
+                    } else if (tr.hasAttribute('data-new') || tr.dataset.delete === '1') {
+                        tr.remove();
+                    } else if (tr.dataset.dirty === '1') {
+                        tr.dataset.dirty = '0';
+                        clearErrors(tr);
+                    }
+                });
+                status.textContent = form.dataset.msgErrors + ' (' + failed.length + ')';
+                refresh();
+            }).catch(function () {
+                status.textContent = form.dataset.msgErrors;
+                saveBtn.disabled = false;
+            });
+        });
+
+        refresh();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('form.related-grid').forEach(initGrid);
+    });
+
+    // "Editar grilla" abre la grilla en el detalle del padre; "Cancelar" descarta lo editado.
+    document.addEventListener('click', function (e) {
+        var open = e.target.closest('.grid-open');
+        if (open) {
+            var card = open.closest('.card');
+            card.querySelector('.related-grid-editor').classList.remove('d-none');
+            card.querySelector('.related-grid-readonly').classList.add('d-none');
+            open.classList.add('d-none');
+            return;
+        }
+        if (e.target.closest('.grid-cancel')) {
+            window.location.reload();
+        }
+    });
+})();

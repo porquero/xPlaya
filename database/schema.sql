@@ -1163,6 +1163,8 @@ CREATE TABLE xplaya_relation_button_layout (
     -- Panel visible en el detalle del padre (1 por defecto) y su posicion (NULL = orden natural).
     visible             TINYINT(1)   NOT NULL DEFAULT 1,
     sort_position       INT          NULL,
+    -- Panel de hijos como grilla editable (0 = tabla de solo lectura).
+    grid_edit           TINYINT(1)   NOT NULL DEFAULT 0,
     created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (parent_entity, relation_name)

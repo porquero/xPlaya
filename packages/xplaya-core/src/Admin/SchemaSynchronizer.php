@@ -3080,7 +3080,7 @@ final class SchemaSynchronizer
      * Cada relación también puede traer 'visible' (si su panel se muestra en
      * el detalle, por defecto sí) y 'position' (orden de los paneles).
      *
-     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible?: bool, position?: ?int}> $settingsByRelationName
+     * @param array<string, array{showCreateButton: ?bool, showAttachButton: ?bool, visible?: bool, position?: ?int, gridEdit?: bool}> $settingsByRelationName
      */
     public function setRelationButtonLayout(string $parentEntity, array $settingsByRelationName): void
     {
@@ -3102,6 +3102,21 @@ final class SchemaSynchronizer
         foreach ($settingsByRelationName as $relationName => $flags) {
             if (!isset($eligibleNames[$relationName])) {
                 throw new \LogicException(sprintf('"%s" no es una relación con botones configurables en "%s".', $relationName, $parentEntity));
+            }
+        }
+
+        // La grilla editable solo existe para los hijos por clave foránea:
+        // una relación de tabla puente o de un solo registro no tiene filas
+        // propias que editar.
+        $gridCapable = [];
+        foreach ($meta->relations as $relation) {
+            if ($relation->type === RelationType::HasMany && $relation->viaTable === null) {
+                $gridCapable[$relation->name] = true;
+            }
+        }
+        foreach ($settingsByRelationName as $relationName => $flags) {
+            if (($flags['gridEdit'] ?? false) && !isset($gridCapable[$relationName])) {
+                throw new \LogicException(sprintf('"%s" no admite grilla editable: solo las relaciones de uno a muchos.', $relationName));
             }
         }
 

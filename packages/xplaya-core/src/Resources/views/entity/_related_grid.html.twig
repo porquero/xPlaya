@@ -1,0 +1,128 @@
+{# Grilla editable de los registros hijos de una relación (se activa en layout/relations). Espera type, id y section (con section.grid). Sin "name" en los campos: app.js junta los valores por data-field y los manda en un solo guardado. #}
+{% macro cell(cell, column, rowKey, section) %}
+    {% if cell.editable %}
+        {% set cid = 'grid-' ~ section.name ~ '-' ~ rowKey ~ '-' ~ column %}
+        {% set req = cell.required ? ' required' : '' %}
+        {% if cell.widget == 'checkbox' %}
+            <input type="checkbox" class="form-check-input m-0" data-field="{{ column }}" data-kind="checkbox" {% if cell.value %}checked{% endif %}>
+        {% elseif cell.widget == 'select' %}
+            <select class="form-select form-select-sm" data-field="{{ column }}" data-kind="select"{{ req }}>
+                <option value=""></option>
+                {% for option in cell.options %}
+                    <option value="{{ option.value }}" {% if option.value == cell.value %}selected{% endif %}>{{ option.label }}</option>
+                {% endfor %}
+            </select>
+        {% elseif cell.widget == 'relation' %}
+            <div class="input-group input-group-sm">
+                <input type="hidden" id="{{ cid }}" data-field="{{ column }}" data-kind="relation" value="{{ cell.value }}"{{ req }}>
+                <input type="text" class="form-control relation-display" id="{{ cid }}-display" value="{{ cell.text }}" readonly tabindex="-1">
+                <button type="button" class="btn btn-outline-secondary grid-pick" data-bs-toggle="modal" data-bs-target="#grid-picker-{{ section.name }}-{{ column }}" data-modal="grid-picker-{{ section.name }}-{{ column }}" data-hidden-id="{{ cid }}" data-display-id="{{ cid }}-display"><i class="ti ti-search"></i></button>
+            </div>
+        {% elseif cell.widget == 'number' %}
+            <input type="number" step="1" class="form-control form-control-sm" data-field="{{ column }}" data-kind="number" value="{{ cell.value }}"{{ req }}>
+        {% elseif cell.widget == 'decimal' %}
+            <input type="text" inputmode="decimal" class="form-control form-control-sm" data-field="{{ column }}" data-kind="decimal" value="{{ cell.value }}"{{ req }}>
+        {% elseif cell.widget in ['date', 'month', 'time'] %}
+            <input type="{{ cell.widget }}" class="form-control form-control-sm" data-field="{{ column }}" data-kind="{{ cell.widget }}" value="{{ cell.value }}"{{ req }}>
+        {% else %}
+            <input type="{{ cell.widget in ['tel', 'email', 'url'] ? cell.widget : 'text' }}" class="form-control form-control-sm" data-field="{{ column }}" data-kind="text" value="{{ cell.value }}"{{ req }}>
+        {% endif %}
+    {% else %}
+        <span class="text-secondary">{{ cell.text }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% set grid = section.grid %}
+<form class="related-grid" onsubmit="return false;"
+      data-save-url="{{ path('xplaya_entity_related_grid_save', grid.saveUrlParams) }}"
+      data-csrf="{{ csrf_token('xplaya_entity_related_grid_save') }}"
+      data-msg-required="{{ label('Ui.grillaCampoObligatorio', 'Campo obligatorio') }}"
+      data-msg-number="{{ label('Ui.grillaValorNoValido', 'Valor no válido') }}"
+      data-msg-saved="{{ label('Ui.grillaGuardado', 'Cambios guardados') }}"
+      data-msg-nochanges="{{ label('Ui.grillaSinCambios', 'No hay cambios por guardar') }}"
+      data-msg-errors="{{ label('Ui.grillaAlgunasFilasNoSeGuardaron', 'Algunas filas no se guardaron') }}"
+      data-msg-confirm-delete="{{ label('Ui.grillaConfirmarQuitar', '¿Eliminar las filas marcadas al guardar?') }}">
+    <div class="table-responsive">
+        <table class="table table-vcenter card-table related-grid-table">
+            <thead>
+                <tr>
+                    {% for column in grid.columns %}
+                        <th{% if section.columnWidths[column] is defined %} style="width: {{ section.columnWidths[column] }};"{% endif %}>{{ label(section.targetEntity ~ '.' ~ column) }}</th>
+                    {% endfor %}
+                    <th class="w-1"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for related in grid.rows %}
+                    <tr data-row-id="{{ related.id }}">
+                        {% for column in grid.columns %}
+                            <td>{{ _self.cell(related.cells[column], column, related.id, section) }}<div class="invalid-feedback d-block small grid-cell-error"></div></td>
+                        {% endfor %}
+                        <td class="w-1 text-nowrap">
+                            {% if grid.canDelete and not related.locked %}
+                                <button type="button" class="btn btn-icon btn-sm btn-ghost-danger grid-delete" title="{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}" aria-label="{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}"><i class="ti ti-trash"></i></button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr class="grid-empty"><td colspan="{{ grid.columns|length + 1 }}" class="text-muted">{{ label('Ui.sinRegistrosRelacionadosTodavia', 'Sin registros relacionados todavía.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if grid.canAdd %}
+        <template class="grid-new-row">
+            <tr data-row-id="" data-new="1">
+                {% for column in grid.columns %}
+                    <td>{{ _self.cell(grid.new[column], column, '__KEY__', section) }}<div class="invalid-feedback d-block small grid-cell-error"></div></td>
+                {% endfor %}
+                <td class="w-1 text-nowrap"><button type="button" class="btn btn-icon btn-sm btn-ghost-danger grid-delete" title="{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}" aria-label="{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}"><i class="ti ti-trash"></i></button></td>
+            </tr>
+        </template>
+    {% endif %}
+    <div class="card-footer d-flex align-items-center gap-2">
+        {% if grid.canAdd %}
+            <button type="button" class="btn btn-outline-secondary btn-sm grid-add"><i class="ti ti-plus"></i> {{ label('Ui.grillaAgregarFila', 'Agregar fila') }}</button>
+        {% endif %}
+        <button type="button" class="btn btn-primary btn-sm grid-save" disabled>{{ label('Ui.grillaGuardarCambios', 'Guardar cambios') }}</button>
+        {% if not gridOpen|default(false) %}
+            <button type="button" class="btn btn-link btn-sm grid-cancel">{{ label('Ui.cancelar', 'Cancelar') }}</button>
+        {% endif %}
+        <span class="grid-status small text-secondary"></span>
+    </div>
+</form>
+
+{# Un selector de búsqueda por cada columna de relación, compartido por todas las filas: app.js lo apunta al campo de la fila al abrirlo. #}
+{% for column in grid.columns %}
+    {% set sample = grid.new[column] ?? null %}
+    {% if sample is null %}
+        {% for related in grid.rows %}{% if sample is null and related.cells[column].widget == 'relation' %}{% set sample = related.cells[column] %}{% endif %}{% endfor %}
+    {% endif %}
+    {% if sample is not null and sample.widget == 'relation' and sample.relationTarget %}
+        <div class="modal modal-blur fade" id="grid-picker-{{ section.name }}-{{ column }}" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ label('Ui.seleccionar', 'Seleccionar') }} {{ label(section.targetEntity ~ '.' ~ column) }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="picker-search-pane">
+                            <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ sample.relationTarget }}" data-for-entity="{{ section.targetEntity|e('html_attr') }}" data-for-relation="{{ column|slice(0, -2)|e('html_attr') }}" data-single-for="" data-single-display="" placeholder="{{ label('Ui.escribeParaBuscar', 'Escribe para buscar...') }}">
+                            <div class="list-group relation-picker-results"></div>
+                        </div>
+                        {# Alta de un registro nuevo sin salir de la grilla: igual que en el formulario, el iframe devuelve el registro creado y se aplica a la celda. #}
+                        <div class="picker-create-pane d-none">
+                            <iframe class="picker-create-frame w-100 border-0" style="height: 60vh;" data-src="{{ path('xplaya_entity_new', { type: sample.relationTarget, picker: 1 }) }}" title="{{ label('Ui.crearNuevo', 'Crear nuevo') }}"></iframe>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-primary me-auto picker-create-toggle"><i class="ti ti-plus"></i> {{ label('Ui.crearNuevo', 'Crear nuevo') }}</button>
+                        <button type="button" class="btn" data-bs-dismiss="modal">{{ label('Ui.cancelar', 'Cancelar') }}</button>
+                        <button type="button" class="btn btn-primary relation-picker-confirm" data-bs-dismiss="modal" disabled>{{ label('Ui.seleccionar', 'Seleccionar') }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endfor %}

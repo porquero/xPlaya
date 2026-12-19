@@ -91,7 +91,7 @@
     </div>
 
     {% if relationBlocks|default([]) is not empty %}
-        {% include '@XplayaCore/entity/_related_blocks.html.twig' %}
+        {% include '@XplayaCore/entity/_related_blocks.html.twig' with { gridOpen: true } %}
     {% endif %}
     </div>
     {% if activity|default(null) is not null %}

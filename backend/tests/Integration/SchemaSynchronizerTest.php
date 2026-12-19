@@ -1033,6 +1033,35 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame([$hija], $hijosIds, 'el override de botón no debe romper la resolución de la columna FK');
     }
 
+    public function test_a_relation_can_show_its_children_as_an_editable_grid(): void
+    {
+        $this->synchronizer->createEntity('Categoria', 'categoria');
+        $this->synchronizer->createRelation('Categoria', 'Categoria', 'padre', 'hijos', 'padre_id');
+
+        $this->synchronizer->setRelationButtonLayout('Categoria', [
+            'hijos' => ['showCreateButton' => null, 'showAttachButton' => null, 'gridEdit' => true],
+        ]);
+        self::assertTrue($this->entities->get('Categoria')->relation('hijos')->gridEdit);
+
+        // Es lo único configurado: volver a la tabla borra la fila.
+        $this->synchronizer->setRelationButtonLayout('Categoria', [
+            'hijos' => ['showCreateButton' => null, 'showAttachButton' => null],
+        ]);
+        self::assertFalse($this->entities->get('Categoria')->relation('hijos')->gridEdit);
+    }
+
+    public function test_the_editable_grid_is_refused_on_a_relation_that_is_not_one_to_many(): void
+    {
+        $this->synchronizer->createEntity('Persona', 'persona');
+        $this->synchronizer->createEntity('Perfil', 'perfil');
+        $this->synchronizer->createOneToOneRelation('Perfil', 'Persona', 'persona', 'perfil', 'persona_id');
+
+        $this->expectException(\LogicException::class);
+        $this->synchronizer->setRelationButtonLayout('Persona', [
+            'perfil' => ['showCreateButton' => null, 'showAttachButton' => null, 'gridEdit' => true],
+        ]);
+    }
+
     public function test_relation_panels_can_be_hidden_and_ordered(): void
     {
         $this->synchronizer->createEntity('Categoria', 'categoria');

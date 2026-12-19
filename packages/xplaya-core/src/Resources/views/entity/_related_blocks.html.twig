@@ -53,6 +53,12 @@
                        sigue siendo el permiso real para "Nuevo", esto solo
                        decide si el botón aparece cuando el permiso ya lo
                        permite. #}
+                    {% if section.grid %}
+                        {# Con grilla editable, agregar y quitar filas se hace dentro de la grilla: el único botón es "Editar grilla" (en la edición del padre la grilla ya viene abierta). #}
+                        {% if not gridOpen|default(false) %}
+                            <button type="button" class="btn btn-sm btn-outline-secondary grid-open"><i class="ti ti-pencil"></i> {{ label('Ui.editarGrilla', 'Editar grilla') }}</button>
+                        {% endif %}
+                    {% else %}
                     {% if section.canCreateChild and section.showCreateButton %}
                         <button type="button" class="btn btn-icon btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#create-child-modal-{{ section.name }}" title="Nuevo: {{ label(section.targetEntity, section.targetEntity) }}" aria-label="Nuevo: {{ label(section.targetEntity, section.targetEntity) }}">
                             <i class="ti ti-plus"></i>
@@ -62,6 +68,7 @@
                         <button type="button" class="btn btn-icon btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#attach-modal-{{ section.name }}" title="{{ label('Ui.seleccionarRegistrosRelacionados', 'Seleccionar registros relacionados') }}" aria-label="{{ label('Ui.seleccionarRegistrosRelacionados', 'Seleccionar registros relacionados') }}">
                             <i class="ti ti-link"></i>
                         </button>
+                    {% endif %}
                     {% endif %}
                 </div>
             </div>
@@ -81,7 +88,13 @@
                     {%- endif %}.
                 </div>
             {% endif %}
-            <div class="table-responsive">
+            {% set gridOpen = gridOpen|default(false) %}
+            {% if section.grid %}
+                <div class="related-grid-editor{{ gridOpen ? '' : ' d-none' }}">
+                    {% include '@XplayaCore/entity/_related_grid.html.twig' with { type: type, id: id, section: section, gridOpen: gridOpen } only %}
+                </div>
+            {% endif %}
+            <div class="table-responsive related-grid-readonly{{ section.grid and gridOpen ? ' d-none' : '' }}">
                 {# B041: tabla compacta configurable (layout/smallList,
                    Access\Meta\EntityMeta::$smallListFields) - antes esto
                    era una sola columna con listFields[0] como etiqueta.
@@ -155,7 +168,7 @@
             </div>
         </div>
 
-        {% if section.canEditChild %}
+        {% if section.canEditChild and not section.grid %}
             {# B041: un modal de edición POR FILA (no uno por sección, a
                diferencia del de crear) - cada hijo es un registro
                distinto, así que cada uno necesita su propio iframe/id de
@@ -185,7 +198,7 @@
             {% endfor %}
         {% endif %}
 
-        {% if section.canCreateChild %}
+        {% if section.canCreateChild and not section.grid %}
             {# B037: el formulario de alta del hijo se carga DENTRO de un
                iframe - es la pantalla completa de /entities/{hijo}/new,
                sin sidebar/topbar (ver _blank_layout.html.twig), con el
@@ -215,7 +228,7 @@
             </div>
         {% endif %}
 
-        {% if section.showAttachButton and section.canChangeLinks %}
+        {% if section.showAttachButton and section.canChangeLinks and not section.grid %}
             <div class="modal modal-blur fade" id="attach-modal-{{ section.name }}" tabindex="-1">
                 <div class="modal-dialog modal-dialog-centered">
                     <form method="post" action="{{ path('xplaya_entity_relation_attach', { type: type, id: id, relationName: section.name }) }}" class="modal-content relation-attach-form">

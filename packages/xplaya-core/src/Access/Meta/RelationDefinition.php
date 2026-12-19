@@ -77,6 +77,13 @@ final class RelationDefinition
          */
         public readonly bool $visible = true,
         public readonly ?int $position = null,
+        /**
+         * El panel de registros hijos se muestra como grilla editable en vez
+         * de tabla de solo lectura. Solo tiene sentido para una relación
+         * HasMany por clave foránea; qué columnas se editan lo decide cada
+         * campo (la misma regla de edición del registro), no esta bandera.
+         */
+        public readonly bool $gridEdit = false,
     ) {
     }
 

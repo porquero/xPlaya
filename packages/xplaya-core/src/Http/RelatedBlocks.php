@@ -10,6 +10,7 @@ use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\FieldDependencyEvaluator;
 use Xplaya\Core\Access\Meta\DependencyEffect;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\RelationDefinition;
@@ -33,6 +34,7 @@ final class RelatedBlocks
         private readonly DataAccessInterface $dataAccess,
         private readonly EntityMetaProviderInterface $entities,
         private readonly FieldDependencyEvaluator $dependencyEvaluator,
+        private readonly EntityFormFields $formFields,
     ) {
     }
 
@@ -333,10 +335,157 @@ final class RelatedBlocks
                 'canDeleteChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->canDeleteAny($relation->targetEntity, $actor),
                 'showCreateButton' => $relation->effectiveShowCreateButton($targetMeta->layout->smallListShowCreateButton ?? true),
                 'showAttachButton' => $relation->effectiveShowAttachButton($targetMeta->layout->smallListShowAttachButton ?? true),
+                // Grilla editable de los hijos (se activa por relación en
+                // layout/relations). Solo en el caso por clave foránea, sin
+                // bloqueo y con permiso de editar o crear en el hijo.
+                'grid' => $relation->gridEdit && !$locked && $isForeignKeyHasMany
+                    ? $this->gridFor($meta, $relation, $targetMeta, $columns, $result->rows, $type, $id, $actor)
+                    : null,
             ];
         }
 
         return $sections;
+    }
+
+
+    /** Widgets que la grilla sabe editar dentro de una celda. */
+    private const GRID_WIDGETS = ['text', 'tel', 'email', 'url', 'number', 'decimal', 'checkbox', 'date', 'month', 'time', 'select', 'relation', 'textarea'];
+
+    /**
+     * Datos de la grilla editable de los hijos de una relación: las mismas
+     * columnas de la lista compacta, y por cada fila y columna si se puede
+     * editar (lo decide la configuración del propio campo y los permisos
+     * de quien mira, igual que el formulario del registro) con su widget.
+     * Lo que no se puede editar se muestra como texto.
+     *
+     * @param array<int, string> $columns
+     * @param array<int, array<string, mixed>> $childRows
+     * @return array<string, mixed>|null
+     */
+    private function gridFor(EntityMeta $parentMeta, RelationDefinition $relation, EntityMeta $childMeta, array $columns, array $childRows, string $parentType, string $parentId, UserContext $actor): ?array
+    {
+        $fkField = $this->reciprocalFkFieldOf($childMeta, $relation, $parentType);
+        $canCreate = $fkField !== null && $this->dataAccess->creatableFieldNames($relation->targetEntity, $actor) !== [];
+        $canEditAny = $this->dataAccess->canEditAny($relation->targetEntity, $actor);
+        if ($fkField === null || (!$canCreate && !$canEditAny)) {
+            return null;
+        }
+
+        // La clave hacia el padre nunca se edita desde la grilla. Si con eso
+        // no queda ninguna columna (la lista compacta del hijo solo traía esa
+        // clave), se usan las columnas de su lista normal.
+        $withoutParent = static fn (array $names): array => array_values(array_filter($names, static fn (string $c): bool => $c !== $fkField));
+        $columns = $withoutParent($columns);
+        if ($columns === []) {
+            $columns = $withoutParent($childMeta->layout->listFields);
+        }
+        if ($columns === []) {
+            return null;
+        }
+
+        $enumOptions = $this->enumSourceOptions($childMeta, $actor);
+        $rows = [];
+        foreach ($childRows as $childRow) {
+            $childId = (string) $childRow['id'];
+            $editable = $this->dataAccess->editableFieldNames($relation->targetEntity, $childId, $actor);
+            $built = [];
+            foreach ($this->formFields->build($childMeta, $childRow, [], [], $editable, true, $enumOptions) as $field) {
+                $built[$field->name] = $field;
+            }
+            $cells = [];
+            foreach ($columns as $column) {
+                $cells[$column] = $this->gridCell($childMeta, $column, $built[$column] ?? null, $this->relatedCell($childMeta, $column, $childRow, $actor));
+            }
+            $rows[] = ['id' => $childId, 'cells' => $cells, 'locked' => $this->dataAccess->isLocked($relation->targetEntity, $childId, $actor)];
+        }
+
+        $new = [];
+        if ($canCreate) {
+            $creatable = $this->dataAccess->creatableFieldNames($relation->targetEntity, $actor);
+            $builtNew = [];
+            foreach ($this->formFields->build($childMeta, array_merge($this->dataAccess->evaluatedDefaults($relation->targetEntity, $actor), []), [], [], $creatable, false, $enumOptions) as $field) {
+                $builtNew[$field->name] = $field;
+            }
+            foreach ($columns as $column) {
+                $new[$column] = $this->gridCell($childMeta, $column, $builtNew[$column] ?? null, '');
+            }
+        }
+
+        $headers = [];
+        foreach ($columns as $column) {
+            $headers[$column] = $column;
+        }
+
+        return [
+            'columns' => $columns,
+            'fk' => $fkField,
+            'rows' => $rows,
+            'new' => $new,
+            'canAdd' => $canCreate,
+            'canDelete' => $this->dataAccess->canDeleteAny($relation->targetEntity, $actor),
+            'saveUrlParams' => ['type' => $parentType, 'id' => $parentId, 'relationName' => $relation->name],
+        ];
+    }
+
+    /**
+     * @return array{editable: bool, widget: string, value: mixed, options: array<int, array{value: string, label: string}>, relationTarget: ?string, required: bool, text: string}
+     */
+    private function gridCell(EntityMeta $childMeta, string $column, ?EntityFormField $field, string $text): array
+    {
+        $editable = $field !== null && $field->editable && !$field->locked && in_array($field->widget, self::GRID_WIDGETS, true);
+        $definition = $childMeta->fieldByLogicalName($column);
+        if ($definition === null || $definition->visibility !== FieldVisibility::Standard) {
+            $editable = false;
+        }
+
+        return [
+            'editable' => $editable,
+            'widget' => $field?->widget ?? 'text',
+            'value' => $field?->value,
+            'options' => $field?->options ?? [],
+            'relationTarget' => $field?->relationTarget,
+            'required' => $field?->required ?? false,
+            'text' => $text,
+        ];
+    }
+
+    /** Campo del hijo que apunta a este padre por la relación recíproca. */
+    private function reciprocalFkFieldOf(EntityMeta $childMeta, RelationDefinition $relation, string $parentType): ?string
+    {
+        if ($relation->counterpartName !== null) {
+            return $relation->counterpartName . 'Id';
+        }
+        foreach ($childMeta->relations as $candidate) {
+            if ($candidate->type === RelationType::BelongsTo && $candidate->targetEntity === $parentType) {
+                return $candidate->name . 'Id';
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string, array<int, array{value: string, label: string}>> */
+    private function enumSourceOptions(EntityMeta $meta, UserContext $actor): array
+    {
+        $options = [];
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Enum || $field->enumSourceEntity === null || !$this->entities->has($field->enumSourceEntity)) {
+                continue;
+            }
+            $targetMeta = $this->entities->get($field->enumSourceEntity);
+            $labelField = $targetMeta->layout->listFields[0] ?? 'id';
+            try {
+                $result = $this->dataAccess->list($field->enumSourceEntity, new QueryCriteria(limit: 200, orderBy: [$labelField => 'asc']), $actor);
+            } catch (AccessException) {
+                continue;
+            }
+            $options[$field->logicalName] = array_map(
+                static fn (array $row): array => ['value' => (string) $row['id'], 'label' => RecordLabel::of($targetMeta, $row, (string) $row['id'])],
+                $result->rows,
+            );
+        }
+
+        return $options;
     }
 
     /**
