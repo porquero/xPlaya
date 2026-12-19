@@ -1627,7 +1627,8 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-578d29eecb4a99de', 'Ui.grillaEditableAyuda', 'en_US', 'The child records are edited directly in a grid, without opening each one. Each field decides which columns can be edited.');
 
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
-    ('en-1586779e8beb0927', 'Ui.editarGrilla', 'en_US', 'Edit grid');
+    ('en-1586779e8beb0927', 'Ui.editarGrilla', 'en_US', 'Edit grid'),
+    ('en-fb0933850c388a96', 'Ui.confirmarEliminarRegistro', 'en_US', 'Delete this record?');
 
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-27d73173b9a23653', 'Ui.distribucionSinMenu', 'en_US', 'No side menu'),

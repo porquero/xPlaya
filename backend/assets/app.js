@@ -2551,7 +2551,7 @@ document.addEventListener('click', function (event) {
             var card = open.closest('.card');
             card.querySelector('.related-grid-editor').classList.remove('d-none');
             card.querySelector('.related-grid-readonly').classList.add('d-none');
-            open.classList.add('d-none');
+            card.querySelectorAll('.grid-open').forEach(function (b) { b.classList.add('d-none'); });
             return;
         }
         if (e.target.closest('.grid-cancel')) {

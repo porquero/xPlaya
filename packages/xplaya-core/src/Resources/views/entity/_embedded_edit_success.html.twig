@@ -12,6 +12,6 @@
     <title>{{ label('Ui.redirigiendo', 'Redirigiendo…') }}</title>
 </head>
 <body>
-    <script>window.top.location.href = {{ redirectUrl|json_encode|raw }};</script>
+    <script>{% if redirectUrl is null %}window.top.location.reload();{% else %}window.top.location.href = {{ redirectUrl|json_encode|raw }};{% endif %}</script>
 </body>
 </html>

@@ -56,7 +56,7 @@
                     {% if section.grid %}
                         {# Con grilla editable, agregar y quitar filas se hace dentro de la grilla: el único botón es "Editar grilla" (en la edición del padre la grilla ya viene abierta). #}
                         {% if not gridOpen|default(false) %}
-                            <button type="button" class="btn btn-sm btn-outline-secondary grid-open"><i class="ti ti-pencil"></i> {{ label('Ui.editarGrilla', 'Editar grilla') }}</button>
+                            <button type="button" class="btn btn-icon btn-sm btn-outline-secondary grid-open" title="{{ label('Ui.editarGrilla', 'Editar grilla') }}" aria-label="{{ label('Ui.editarGrilla', 'Editar grilla') }}"><i class="ti ti-pencil"></i></button>
                         {% endif %}
                     {% else %}
                     {% if section.canCreateChild and section.showCreateButton %}
@@ -136,29 +136,33 @@
                                     </td>
                                 {% endif %}
                                 <td class="w-1 text-nowrap">
-                                    {#- Con grilla editable, la vista es solo lectura: editar y quitar se hacen desde "Editar grilla". #}
-                                    {% if section.grid %}
-                                    {% else %}
-                                    {% if section.canEditChild %}
-                                        <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="modal" data-bs-target="#edit-child-modal-{{ section.name }}-{{ related.id }}" title="{{ label('Ui.editar', 'Editar') }}" aria-label="{{ label('Ui.editar', 'Editar') }}">
-                                            <i class="ti ti-pencil"></i>
-                                        </button>
-                                    {% endif %}
-                                    {% if section.canChangeLinks and section.canDetach %}
-                                    <form method="post" action="{{ path('xplaya_entity_relation_detach', { type: type, id: id, relationName: section.name }) }}" onsubmit="return confirm('¿Quitar esta relación?');" class="d-inline">
-                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_detach') }}">
-                                        <input type="hidden" name="targetId" value="{{ related.id }}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.quitar', 'Quitar') }}</button>
-                                    </form>
-                                    {% endif %}
-                                    {% if section.canDeleteChild and not section.canDetach %}
-                                    <form method="post" action="{{ path('xplaya_entity_delete', { type: section.targetEntity, id: related.id }) }}" onsubmit="return confirm('¿Eliminar este registro?');" class="d-inline">
-                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_delete') }}">
-                                        <input type="hidden" name="backType" value="{{ type }}">
-                                        <input type="hidden" name="backId" value="{{ id }}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">{{ label('Ui.eliminar', 'Eliminar') }}</button>
-                                    </form>
-                                    {% endif %}
+                                    {% set rowEdit = section.canEditChild %}
+                                    {% set rowDetach = section.canChangeLinks and section.canDetach %}
+                                    {% set rowDelete = section.canDeleteChild and not section.canDetach %}
+                                    {% if rowEdit or rowDetach or rowDelete %}
+                                    <div class="dropdown">
+                                        <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{ label('Ui.acciones', 'Acciones') }}" aria-label="{{ label('Ui.acciones', 'Acciones') }}"><i class="ti ti-dots-vertical"></i></button>
+                                        <div class="dropdown-menu dropdown-menu-end">
+                                            {% if rowEdit %}
+                                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#edit-child-modal-{{ section.name }}-{{ related.id }}"><i class="ti ti-pencil me-2"></i>{{ label('Ui.editar', 'Editar') }}</button>
+                                            {% endif %}
+                                            {% if rowDetach %}
+                                                <form method="post" action="{{ path('xplaya_entity_relation_detach', { type: type, id: id, relationName: section.name }) }}" onsubmit="return confirm('¿Quitar esta relación?');">
+                                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_relation_detach') }}">
+                                                    <input type="hidden" name="targetId" value="{{ related.id }}">
+                                                    <button type="submit" class="dropdown-item text-danger"><i class="ti ti-unlink me-2"></i>{{ label('Ui.quitar', 'Quitar') }}</button>
+                                                </form>
+                                            {% endif %}
+                                            {% if rowDelete %}
+                                                <form method="post" action="{{ path('xplaya_entity_delete', { type: section.targetEntity, id: related.id }) }}" onsubmit="return confirm('¿Eliminar este registro?');">
+                                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_delete') }}">
+                                                    <input type="hidden" name="backType" value="{{ type }}">
+                                                    <input type="hidden" name="backId" value="{{ id }}">
+                                                    <button type="submit" class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i>{{ label('Ui.eliminar', 'Eliminar') }}</button>
+                                                </form>
+                                            {% endif %}
+                                        </div>
+                                    </div>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -172,7 +176,7 @@
             </div>
         </div>
 
-        {% if section.canEditChild and not section.grid %}
+        {% if section.canEditChild %}
             {# B041: un modal de edición POR FILA (no uno por sección, a
                diferencia del de crear) - cada hijo es un registro
                distinto, así que cada uno necesita su propio iframe/id de

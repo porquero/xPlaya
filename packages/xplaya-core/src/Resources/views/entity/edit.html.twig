@@ -60,7 +60,7 @@
     <div class="col-12 xp-main-col{{ activity|default(null) is not null ? ' col-xl-8' : '' }}">
     <div class="card">
         <div class="card-body">
-            <form id="entity-form" method="post" action="{{ path('xplaya_entity_edit', parentContext is defined and parentContext is not null ? { type: type, id: id, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : { type: type, id: id }) }}">
+            <form id="entity-form" method="post" action="{{ path('xplaya_entity_edit', parentContext is defined and parentContext is not null and parentContext.embedded|default(false) ? { type: type, id: id, embedded: 1 } : (parentContext is defined and parentContext is not null ? { type: type, id: id, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : { type: type, id: id })) }}">
                 {% include '@XplayaCore/entity/_form_fields.html.twig' %}
 
                 {% if type == 'User' and is_granted('ROLE_ADMIN') %}

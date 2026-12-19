@@ -60,7 +60,7 @@
                         {% endfor %}
                         <td class="w-1 text-nowrap">
                             {% if grid.canDelete and not related.locked %}
-                                <button type="button" class="btn btn-icon btn-sm btn-ghost-danger grid-delete" title="{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}" aria-label="{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}"><i class="ti ti-trash"></i></button>
+                                <div class="dropdown"><button type="button" class="btn btn-icon btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{ label('Ui.acciones', 'Acciones') }}" aria-label="{{ label('Ui.acciones', 'Acciones') }}"><i class="ti ti-dots-vertical"></i></button><div class="dropdown-menu dropdown-menu-end"><button type="button" class="dropdown-item text-danger grid-delete"><i class="ti ti-trash me-2"></i>{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}</button></div></div>
                             {% endif %}
                         </td>
                     </tr>
@@ -76,7 +76,7 @@
                 {% for column in grid.columns %}
                     <td>{{ _self.cell(grid.new[column], column, '__KEY__', section) }}<div class="invalid-feedback d-block small grid-cell-error"></div></td>
                 {% endfor %}
-                <td class="w-1 text-nowrap"><button type="button" class="btn btn-icon btn-sm btn-ghost-danger grid-delete" title="{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}" aria-label="{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}"><i class="ti ti-trash"></i></button></td>
+                <td class="w-1 text-nowrap"><div class="dropdown"><button type="button" class="btn btn-icon btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{ label('Ui.acciones', 'Acciones') }}" aria-label="{{ label('Ui.acciones', 'Acciones') }}"><i class="ti ti-dots-vertical"></i></button><div class="dropdown-menu dropdown-menu-end"><button type="button" class="dropdown-item text-danger grid-delete"><i class="ti ti-trash me-2"></i>{{ label('Ui.grillaQuitarFila', 'Quitar fila') }}</button></div></div></td>
             </tr>
         </template>
     {% endif %}

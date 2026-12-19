@@ -213,7 +213,8 @@ final class EntityEditPageController
         // el docblock de parentContext() para la validacion completa
         // (incluye que $currentRow en efecto pertenezca a ESE padre).
         $parentContext = $this->parentContext($request, $meta, $actor, $currentRow);
-        if ($parentContext !== null) {
+        $hasParent = $parentContext !== null && !($parentContext['embedded'] ?? false);
+        if ($hasParent) {
             // Una dependencia del padre puede dejar esta relación de solo
             // lectura según su estado: se rechaza de forma explícita.
             try {
@@ -222,8 +223,8 @@ final class EntityEditPageController
                 throw new AccessDeniedException($e->getMessage(), $e);
             }
         }
-        $lockedFields =$parentContext !== null ? [$parentContext['fkField']] : [];
-        $formMeta = $parentContext !== null
+        $lockedFields = $hasParent ? [$parentContext['fkField']] : [];
+        $formMeta = $hasParent
             ? $this->withDetailLayoutOverride($meta, $meta->smallDetailLayout)
             : $meta;
 
@@ -243,7 +244,7 @@ final class EntityEditPageController
             // (que a su vez ya confirmo que $currentRow[$fkField] es
             // exactamente este mismo valor), asi que onlyActualChanges()
             // de mas abajo nunca lo cuenta como un cambio real.
-            if ($parentContext !== null) {
+            if ($hasParent) {
                 $submitted[$parentContext['fkField']] = $parentContext['id'];
             }
 
@@ -348,7 +349,7 @@ final class EntityEditPageController
             // al detalle del PADRE.
             if ($parentContext !== null) {
                 return new Response($this->twig->render('@XplayaCore/entity/_embedded_edit_success.html.twig', [
-                    'redirectUrl' => $this->router->generate($this->entities->get($parentContext['type'])->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail', ['type' => $parentContext['type'], 'id' => $parentContext['id']]),
+                    'redirectUrl' => !$hasParent ? null : $this->router->generate($this->entities->get($parentContext['type'])->editableByDefault ? 'xplaya_entity_edit' : 'xplaya_entity_detail', ['type' => $parentContext['type'], 'id' => $parentContext['id']]),
                 ]));
             }
 
@@ -797,6 +798,11 @@ final class EntityEditPageController
         $parentType = (string) $request->query->get('parentType', '');
         $parentId = (string) $request->query->get('parentId', '');
         $parentRelation = (string) $request->query->get('parentRelation', '');
+
+        // Edited from a modal in the list: blank layout, no parent record.
+        if ($parentType === '' && $request->query->getBoolean('embedded')) {
+            return ['embedded' => true, 'type' => '', 'id' => '', 'relation' => '', 'fkField' => '', 'label' => ''];
+        }
 
         if ($parentType === '' || $parentId === '' || $parentRelation === '') {
             return null;

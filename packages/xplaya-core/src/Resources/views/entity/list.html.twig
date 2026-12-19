@@ -305,9 +305,15 @@
                                            fuera del alcance own/team de este actor sigue avisando
                                            recien al enviar, a proposito. #}
                                         {% if canEditAny %}
-                                            <a href="{{ path('xplaya_entity_edit', { type: type, id: row.id }) }}" class="btn btn-sm btn-ghost-secondary" title="{{ label('Ui.editar', 'Editar') }}" aria-label="{{ label('Ui.editar', 'Editar') }}">
-                                                <i class="ti ti-edit"></i>
-                                            </a>
+                                            <div class="dropdown">
+                                                <button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{ label('Ui.acciones', 'Acciones') }}" aria-label="{{ label('Ui.acciones', 'Acciones') }}"><i class="ti ti-dots-vertical"></i></button>
+                                                <div class="dropdown-menu dropdown-menu-end">
+                                                    <button type="button" class="dropdown-item list-edit" data-bs-toggle="modal" data-bs-target="#list-edit-modal" data-edit-url="{{ path('xplaya_entity_edit', { type: type, id: row.id, embedded: 1 }) }}"><i class="ti ti-edit me-2"></i>{{ label('Ui.editar', 'Editar') }}</button>
+                                                    {% if canDeleteAny and row.id not in lockedIds %}
+                                                        <button type="submit" class="dropdown-item text-danger" form="row-delete-form" formaction="{{ path('xplaya_entity_delete', { type: type, id: row.id }) }}" onclick="return confirm('{{ label('Ui.confirmarEliminarRegistro', '¿Eliminar este registro?')|e('js') }}');"><i class="ti ti-trash me-2"></i>{{ label('Ui.eliminar', 'Eliminar') }}</button>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
                                         {% endif %}
                                     </td>
                                 </tr>
@@ -332,6 +338,39 @@
                 </div>
             </div>
         </form>
+
+        {% if canDeleteAny %}
+            <form id="row-delete-form" method="post" hidden>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_delete') }}">
+            </form>
+        {% endif %}
+
+        {% if canEditAny %}
+            <div class="modal modal-blur fade" id="list-edit-modal" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered xp-modal-wide">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">{{ label('Ui.editarRegistroDe', 'Editar registro de') }} {{ label(type, type) }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-0">
+                            <iframe id="list-edit-frame" style="width: 100%; min-height: 480px; border: 0;"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <script>
+                (function () {
+                    var modal = document.getElementById('list-edit-modal');
+                    var frame = document.getElementById('list-edit-frame');
+                    document.addEventListener('click', function (e) {
+                        var btn = e.target.closest('.list-edit');
+                        if (btn) { frame.src = btn.getAttribute('data-edit-url'); }
+                    });
+                    modal.addEventListener('hidden.bs.modal', function () { frame.src = 'about:blank'; });
+                })();
+            </script>
+        {% endif %}
 
         {% if canDeleteAny or canRunFormula or canExport or canLock %}
             {#- Seleccionar todo/destildar + mostrar/ocultar la barra de
