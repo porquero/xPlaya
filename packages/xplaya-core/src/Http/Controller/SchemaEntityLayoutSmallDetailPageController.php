@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http\Controller;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -11,6 +12,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 
@@ -41,7 +43,7 @@ final class SchemaEntityLayoutSmallDetailPageController
 
     #[Route(path: '/admin/schema/entities/{entity}/layout/small-detail', name: 'xplaya_admin_schema_entity_layout_small_detail', methods: ['GET'])]
     #[IsGranted('ROLE_ADMIN')]
-    public function __invoke(string $entity): Response
+    public function __invoke(string $entity, Request $request): Response
     {
         if (!$this->entities->has($entity)) {
             throw new NotFoundHttpException(sprintf('Unknown entity "%s".', $entity));
@@ -49,10 +51,16 @@ final class SchemaEntityLayoutSmallDetailPageController
 
         $meta = $this->entities->get($entity);
 
+        // "Copiar de Detalle": parte del layout de detalle completo como punto
+        // de partida. No guarda nada: queda en el editor hasta pulsar Guardar.
+        $copied = $request->query->getBoolean('copiar');
+        $layout = $copied ? $meta->detailLayout : $meta->smallDetailLayout;
+
         return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout_small_detail.html.twig', [
             'meta' => $meta,
-            'placedItems' => $this->placedItems($meta),
-            'availableFields' => $this->availableFields($meta),
+            'placedItems' => $this->placedItems($layout),
+            'availableFields' => $this->availableFields($meta, $layout),
+            'copied' => $copied,
         ]));
     }
 
@@ -62,14 +70,15 @@ final class SchemaEntityLayoutSmallDetailPageController
      *
      * @return array<int, array{x: int, y: int, w: int, type: string, name: ?string}>
      */
-    private function placedItems(EntityMeta $meta): array
+    private function placedItems(DetailLayout $layout): array
     {
         $items = [];
 
-        foreach ($meta->smallDetailLayout->rows as $y => $row) {
+        foreach ($layout->rows as $y => $row) {
             $x = 0;
             foreach ($row->cells as $cell) {
-                if (!$cell->isSpacer()) {
+                // Los informes del detalle completo no existen en el formulario compacto.
+                if (!$cell->isSpacer() && !$cell->isReport()) {
                     $items[] = [
                         'x' => $x,
                         'y' => $y,
@@ -88,10 +97,10 @@ final class SchemaEntityLayoutSmallDetailPageController
     /**
      * @return array<int, string>
      */
-    private function availableFields(EntityMeta $meta): array
+    private function availableFields(EntityMeta $meta, DetailLayout $layout): array
     {
         $placedNames = [];
-        foreach ($meta->smallDetailLayout->rows as $row) {
+        foreach ($layout->rows as $row) {
             foreach ($row->cells as $cell) {
                 if ($cell->name !== null) {
                     $placedNames[$cell->name] = true;

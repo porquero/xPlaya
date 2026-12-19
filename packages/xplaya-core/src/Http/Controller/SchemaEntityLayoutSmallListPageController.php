@@ -74,11 +74,17 @@ final class SchemaEntityLayoutSmallListPageController
         $meta = $this->entities->get($entity);
 
         if (!$request->isMethod('POST')) {
+            // "Copiar de Lista": parte de las columnas (y anchos) de la lista
+            // completa. No guarda nada hasta pulsar Guardar.
+            $copied = $request->query->getBoolean('copiar');
+            $shown = $copied ? $meta->layout->listFields : $meta->smallListFields;
+
             return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout_small_list.html.twig', [
                 'meta' => $meta,
-                'shown' => $meta->smallListFields,
-                'available' => $this->availableFields($meta, $meta->smallListFields),
-                'widths' => $meta->layout->smallListColumnWidths,
+                'shown' => $shown,
+                'available' => $this->availableFields($meta, $shown),
+                'widths' => $copied ? $meta->layout->listColumnWidths : $meta->layout->smallListColumnWidths,
+                'copied' => $copied,
                 // B048: default GLOBAL (cualquier padre) de mostrar cada
                 // boton para esta entidad como hijo - null (ninguna
                 // entidad configuro esto todavia) se muestra ya resuelto a
