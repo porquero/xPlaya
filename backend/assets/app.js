@@ -879,29 +879,46 @@ document.addEventListener('DOMContentLoaded', function () {
         currencyLabel = root.getAttribute('data-currency-label');
     }
 
-    function widgetContentHtml(cellType, label, fieldName, showCurrency) {
+    var labelLeftTitle = root.getAttribute('data-label-left') || 'Etiqueta a la izquierda';
+
+    // Opciones por celda como íconos conmutables (activo = resaltado); el
+    // borde grueso de la celda indica la posición de la etiqueta.
+    function widgetContentHtml(cellType, label, fieldName, showCurrency, labelLeft) {
         var isSeparator = cellType === 'separator';
+        var isField = !isSeparator && cellType !== 'report';
         var text = isSeparator ? 'Separador' : label;
-        var currencyToggle = (!isSeparator && cellType !== 'report' && fieldName && currencyFieldNames.indexOf(fieldName) !== -1)
-            ? '<label class="layout-grid-item-currency form-check mb-0 small"><input type="checkbox" class="form-check-input"' + (showCurrency === false ? '' : ' checked') + '> ' + currencyLabel + '</label>'
+        var currencyToggle = (isField && fieldName && currencyFieldNames.indexOf(fieldName) !== -1)
+            ? '<button type="button" class="layout-opt layout-grid-item-currency' + (showCurrency === false ? '' : ' active') + '" title="' + currencyLabel + '"><i class="ti ti-coin"></i></button>'
+            : '';
+        var leftToggle = isField
+            ? '<button type="button" class="layout-opt layout-grid-item-labelleft' + (labelLeft ? ' active' : '') + '" title="' + labelLeftTitle + '"><i class="ti ti-layout-sidebar"></i></button>'
             : '';
 
         return (
-            '<div class="layout-grid-item-content' + (isSeparator ? ' layout-grid-item-separator' : '') + '">'
+            '<div class="layout-grid-item-content' + (isSeparator ? ' layout-grid-item-separator' : '') + (isField && labelLeft ? ' label-left' : '') + '">'
             + '<span class="layout-grid-item-label">' + (isSeparator ? '<i class="ti ti-separator-horizontal"></i> ' : (cellType === 'report' ? '<i class="ti ti-chart-bar"></i> ' : '')) + text + '</span>'
-            + currencyToggle
+            + '<span class="layout-grid-item-opts">' + leftToggle + currencyToggle + '</span>'
             + '<button type="button" class="btn btn-icon btn-sm layout-grid-item-remove" title="Quitar"><i class="ti ti-x"></i></button>'
             + '</div>'
         );
     }
 
+    document.addEventListener('click', function (e) {
+        var opt = e.target.closest('#layout-grid .layout-opt, .grid-stack .layout-opt');
+        if (!opt) { return; }
+        opt.classList.toggle('active');
+        if (opt.classList.contains('layout-grid-item-labelleft')) {
+            opt.closest('.layout-grid-item-content').classList.toggle('label-left', opt.classList.contains('active'));
+        }
+    });
+
     // Agrega un widget Y le marca (data-cell-type/data-field-name) qué es -
     // GridStack no guarda eso por su cuenta, y save() (más abajo) necesita
     // leerlo de vuelta del DOM, no solo x/y/w.
-    function addLayoutWidget(grid, position, cellType, fieldName, label, showCurrency) {
+    function addLayoutWidget(grid, position, cellType, fieldName, label, showCurrency, labelLeft) {
         var el = grid.addWidget(Object.assign({}, position, {
             h: 1,
-            content: widgetContentHtml(cellType, label, fieldName, showCurrency),
+            content: widgetContentHtml(cellType, label, fieldName, showCurrency, labelLeft),
         }));
         el.setAttribute('data-cell-type', cellType);
         if (fieldName) {
@@ -954,6 +971,7 @@ document.addEventListener('DOMContentLoaded', function () {
             item.name,
             item.label,
             item.showCurrency,
+            item.labelLeft,
         );
     });
 
@@ -1111,12 +1129,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 var node = el.gridstackNode || {};
                 var cellType = el.getAttribute('data-cell-type') || 'field';
 
-                var currencyBox = el.querySelector('.layout-grid-item-currency input');
+                var currencyBox = el.querySelector('.layout-grid-item-currency');
+                var leftBox = el.querySelector('.layout-grid-item-labelleft');
                 var cell = cellType === 'separator'
                     ? { type: 'separator', width: node.w || 12 }
                     : { type: cellType === 'report' ? 'report' : 'field', name: el.getAttribute('data-field-name'), width: node.w || 12 };
-                if (currencyBox && !currencyBox.checked) {
+                if (currencyBox && !currencyBox.classList.contains('active')) {
                     cell.noCurrency = true;
+                }
+                if (leftBox && leftBox.classList.contains('active')) {
+                    cell.labelLeft = true;
                 }
 
                 return {

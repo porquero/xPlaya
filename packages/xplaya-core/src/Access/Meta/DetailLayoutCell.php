@@ -36,12 +36,14 @@ final class DetailLayoutCell
         public readonly int $width,
         /** Solo un campo de moneda: su selector de moneda no se muestra (se usa la moneda del sistema). */
         public readonly bool $hideCurrency = false,
+        /** Un campo: su etiqueta va a la izquierda del valor en vez de arriba. */
+        public readonly bool $labelLeft = false,
     ) {
     }
 
-    public static function field(string $name, int $width, bool $hideCurrency = false): self
+    public static function field(string $name, int $width, bool $hideCurrency = false, bool $labelLeft = false): self
     {
-        return new self('field', $name, $width, $hideCurrency);
+        return new self('field', $name, $width, $hideCurrency, $labelLeft);
     }
 
     public static function separator(int $width = 12): self

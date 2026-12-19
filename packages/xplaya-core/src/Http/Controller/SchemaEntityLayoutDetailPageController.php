@@ -95,6 +95,7 @@ final class SchemaEntityLayoutDetailPageController
                         'type' => $cell->type,
                         'name' => $cell->name,
                         'showCurrency' => !$cell->hideCurrency,
+                        'labelLeft' => $cell->labelLeft,
                     ] + ($cell->isReport() ? ['reportName' => $this->reportName((string) $cell->name)] : []);
                 }
                 $x += $cell->width;

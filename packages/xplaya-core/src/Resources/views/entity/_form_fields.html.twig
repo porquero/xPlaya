@@ -71,7 +71,7 @@
                     <div class="col-{{ cell.width }}"></div>
                 {% elseif fieldsByName[cell.name] is defined %}
                     {% set field = fieldsByName[cell.name] %}
-                    <div class="col-{{ cell.width }}" data-field-cell="{{ cell.name }}">
+                    <div class="col-{{ cell.width }}{{ cell.labelLeft ? ' xp-label-left' : '' }}" data-field-cell="{{ cell.name }}">
                         {% if not field.editable %}
                             <div class="mb-3">
                                 <label class="form-label">{{ field.label }}{{ _self.required_mark(field) }}{{ _self.help_icon(field) }}</label>

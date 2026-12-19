@@ -92,6 +92,7 @@ final class SchemaEntityLayoutSmallDetailPageController
                         'type' => $cell->type,
                         'name' => $cell->name,
                         'showCurrency' => !$cell->hideCurrency,
+                        'labelLeft' => $cell->labelLeft,
                     ];
                 }
                 $x += $cell->width;
