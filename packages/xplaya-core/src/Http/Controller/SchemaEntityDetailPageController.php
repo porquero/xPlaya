@@ -103,7 +103,7 @@ final class SchemaEntityDetailPageController
             // Borrar la entidad entera solo tiene sentido para una
             // creada de una con createEntity() - nunca para una de
             // EntityRegistry, aunque tenga personalización habilitada.
-            'deletable' => $managed && !$this->synchronizer->isCodeDefined($entity),
+            'deletable' => $managed && !$this->synchronizer->isSystemEntity($entity),
             'managedFieldNames' => $managedFieldNames,
             'typeChangeableFieldNames' => $typeChangeableFieldNames,
             'error' => null,

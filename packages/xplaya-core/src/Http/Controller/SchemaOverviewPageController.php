@@ -42,9 +42,6 @@ final class SchemaOverviewPageController
     ) {
     }
 
-    /** Entidades que el propio sistema siembra y que se muestran en la pestaña "Sistema". */
-    private const SYSTEM_SEEDED = ['Moneda'];
-
     #[Route(path: '/admin/schema/entities', name: 'xplaya_admin_schema_list', methods: ['GET'])]
     #[IsGranted('ROLE_ADMIN')]
     public function __invoke(): Response
@@ -56,7 +53,7 @@ final class SchemaOverviewPageController
         $systemEntities = [];
         foreach ($entities as $name => $meta) {
             // Moneda es una entidad sembrada por el sistema: se lista en "Sistema" aunque no sea de código.
-            if ($this->synchronizer->isCodeDefined($name) || in_array($name, self::SYSTEM_SEEDED, true)) {
+            if ($this->synchronizer->isSystemEntity($name)) {
                 $systemEntities[$name] = $meta;
             } else {
                 $userEntities[$name] = $meta;

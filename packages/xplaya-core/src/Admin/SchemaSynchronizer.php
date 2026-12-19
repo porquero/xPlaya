@@ -1554,6 +1554,15 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Entities the system itself needs (seeded with the installation):
+     * they can be customized but never deleted.
+     */
+    public function isSystemEntity(string $name): bool
+    {
+        return $this->codeEntities->has($name) || $name === 'Moneda';
+    }
+
+    /**
      * Soft-deletes an entity (CLAUDE.md regla 9, nunca DROP
      * TABLE). Nunca sobre una entidad de EntityRegistry (Account, Contact,
      * Task, User, Team, Role, ni ninguna de un bundle cliente) - existe en
@@ -1580,7 +1589,7 @@ final class SchemaSynchronizer
      */
     public function deleteEntity(string $name): void
     {
-        if ($this->codeEntities->has($name)) {
+        if ($this->isSystemEntity($name)) {
             throw new \LogicException(sprintf(
                 '"%s" está definida en código (EntityRegistry) - no se puede borrar. '
                 . 'Como mucho, deshabilita su personalización con setCustomizable(false).',
