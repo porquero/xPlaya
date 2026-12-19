@@ -14,6 +14,7 @@ use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 
 /**
@@ -58,8 +59,9 @@ final class SchemaEntityLayoutSmallDetailPageController
 
         return new Response($this->twig->render('@XplayaCore/admin/schema/entity_layout_small_detail.html.twig', [
             'meta' => $meta,
-            'placedItems' => $this->placedItems($layout),
+            'placedItems' => $this->placedItems($layout, $meta),
             'availableFields' => $this->availableFields($meta, $layout),
+            'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
             'copied' => $copied,
         ]));
     }
@@ -70,13 +72,17 @@ final class SchemaEntityLayoutSmallDetailPageController
      *
      * @return array<int, array{x: int, y: int, w: int, type: string, name: ?string}>
      */
-    private function placedItems(DetailLayout $layout): array
+    private function placedItems(DetailLayout $layout, EntityMeta $meta): array
     {
         $items = [];
+        $attached = array_values(NumberFields::currencyFieldOf($meta));
 
         foreach ($layout->rows as $y => $row) {
             $x = 0;
             foreach ($row->cells as $cell) {
+                if ($cell->name !== null && in_array($cell->name, $attached, true)) {
+                    continue;
+                }
                 // Los informes del detalle completo no existen en el formulario compacto.
                 if (!$cell->isSpacer() && !$cell->isReport()) {
                     $items[] = [
@@ -85,6 +91,7 @@ final class SchemaEntityLayoutSmallDetailPageController
                         'w' => $cell->width,
                         'type' => $cell->type,
                         'name' => $cell->name,
+                        'showCurrency' => !$cell->hideCurrency,
                     ];
                 }
                 $x += $cell->width;
@@ -108,9 +115,10 @@ final class SchemaEntityLayoutSmallDetailPageController
             }
         }
 
+        $attached = array_values(NumberFields::currencyFieldOf($meta));
         $available = [];
         foreach ($meta->fields as $field) {
-            if ($field->visibility === FieldVisibility::Internal || $field->visibility === FieldVisibility::Deprecated) {
+            if ($field->visibility === FieldVisibility::Internal || $field->visibility === FieldVisibility::Deprecated || in_array($field->logicalName, $attached, true)) {
                 continue;
             }
             if (!isset($placedNames[$field->logicalName])) {

@@ -74,6 +74,8 @@ final class EntityFormFields
     ): array {
         $fields = [];
         $belongsToTargetsByFkField = $this->belongsToTargetsByFkField($meta);
+        $currencyFields = NumberFields::currencyFieldOf($meta);
+        $hiddenCurrency = $this->hiddenCurrencyInLayout($meta);
 
         // Un campo de botones de acción y su campo de respuesta no se
         // editan en el formulario: lo primero lo fija quien crea el registro
@@ -264,7 +266,19 @@ final class EntityFormFields
                 $value = substr($value, 0, 7);
             }
 
-            $fields[] = new EntityFormField($logicalName, $label, $widget, $value, editable: $editable, helpText: $field->helpText, required: $field->required);
+            $currencyField = $widget === 'decimal' ? ($currencyFields[$logicalName] ?? null) : null;
+
+            $fields[] = new EntityFormField(
+                $logicalName,
+                $label,
+                $widget,
+                $value,
+                editable: $editable,
+                helpText: $field->helpText,
+                required: $field->required,
+                currencyField: $currencyField,
+                currencyShown: $currencyField !== null && !isset($hiddenCurrency[$logicalName]),
+            );
         }
 
         return $fields;
@@ -285,15 +299,36 @@ final class EntityFormFields
     private function fieldNamesInLayoutOrder(EntityMeta $meta): array
     {
         $names = [];
+        $currencyFields = NumberFields::currencyFieldOf($meta);
         foreach ($meta->detailLayout->rows as $row) {
             foreach ($row->cells as $cell) {
                 if ($cell->name !== null && !$cell->isReport()) {
                     $names[] = $cell->name;
+                    // El selector de moneda viaja con su monto: se arma aunque no tenga celda propia.
+                    $selector = $currencyFields[$cell->name] ?? null;
+                    if ($selector !== null && !$cell->hideCurrency) {
+                        $names[] = $selector;
+                    }
                 }
             }
         }
 
-        return $names;
+        return array_values(array_unique($names));
+    }
+
+    /** @return array<string, true> montos cuyo selector de moneda el layout oculta */
+    private function hiddenCurrencyInLayout(EntityMeta $meta): array
+    {
+        $hidden = [];
+        foreach ($meta->detailLayout->rows as $row) {
+            foreach ($row->cells as $cell) {
+                if ($cell->name !== null && $cell->hideCurrency) {
+                    $hidden[$cell->name] = true;
+                }
+            }
+        }
+
+        return $hidden;
     }
 
     /** @return array<string, string> FK field logical name ("{relation}Id") => target entity, for every BelongsTo relation on $meta. */

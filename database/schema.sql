@@ -703,6 +703,7 @@ CREATE TABLE xplaya_moneda (
     detail           TEXT          NULL,
     codigo           VARCHAR(255)  NULL,
     tasa_conversion  DECIMAL(14,2) NULL,
+    simbolo          VARCHAR(10)   NULL,
     created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_by_id    VARCHAR(24)   NULL,
@@ -734,7 +735,8 @@ VALUES
     ('fd-moneda-name',   'ed-moneda', 'name',           'name',            'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
     ('fd-moneda-detail', 'ed-moneda', 'detail',         'detail',          'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
     ('fd-moneda-codigo', 'ed-moneda', 'codigo',         'codigo',          'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
-    ('fd-moneda-tasa',   'ed-moneda', 'tasaConversion', 'tasa_conversion', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0);
+    ('fd-moneda-tasa',   'ed-moneda', 'tasaConversion', 'tasa_conversion', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 3 SECOND), DATE_ADD(NOW(), INTERVAL 3 SECOND), 0),
+    ('fd-moneda-simbolo', 'ed-moneda', 'simbolo',      'simbolo',         'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, DATE_ADD(NOW(), INTERVAL 4 SECOND), DATE_ADD(NOW(), INTERVAL 4 SECOND), 0);
 
 -- ------------------------------------------------------------
 -- 5e. CONFIGURACION GENERAL DEL SISTEMA (B036)

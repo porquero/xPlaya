@@ -109,7 +109,7 @@ final class DetailLayout
                     'separator' => DetailLayoutCell::separator($width),
                     'spacer' => DetailLayoutCell::spacer($width),
                     'report' => DetailLayoutCell::report((string) ($cell['name'] ?? ''), $width),
-                    default => DetailLayoutCell::field((string) ($cell['name'] ?? ''), $width),
+                    default => DetailLayoutCell::field((string) ($cell['name'] ?? ''), $width, ($cell['noCurrency'] ?? false) === true),
                 };
             }
             $rows[] = new DetailLayoutRow($cells);

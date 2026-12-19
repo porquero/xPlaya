@@ -93,6 +93,10 @@ final class Layout
         public readonly array $smallListColumnWidths = [],
         public readonly ?bool $smallListShowCreateButton = null,
         public readonly ?bool $smallListShowAttachButton = null,
+        /** @var array<int, string> Campos de moneda de la lista que ocultan su selector (se usa la moneda del sistema). */
+        public readonly array $listCurrencyHidden = [],
+        /** @var array<int, string> Igual que $listCurrencyHidden, para la lista compacta. */
+        public readonly array $smallListCurrencyHidden = [],
     ) {
     }
 }

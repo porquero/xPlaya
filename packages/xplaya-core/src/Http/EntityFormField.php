@@ -54,6 +54,9 @@ final class EntityFormField
         public readonly bool $locked = false,
         public readonly ?string $helpText = null,
         public readonly bool $required = false,
+        /** Solo un monto: el campo selector de su moneda (pegado al monto cuando currencyShown es true). */
+        public readonly ?string $currencyField = null,
+        public readonly bool $currencyShown = false,
     ) {
     }
 }

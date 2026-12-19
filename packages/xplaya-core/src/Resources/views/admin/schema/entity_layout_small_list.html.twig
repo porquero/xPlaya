@@ -63,6 +63,7 @@
                                 <div class="d-flex align-items-center gap-2">
                                     <span>{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
                                     <input type="text" class="form-control form-control-sm width-input" style="width: 6rem;" name="widths[{{ name }}]" value="{{ widths[name] ?? '' }}" placeholder="auto" title="{{ label('Ui.anchoDeColumnaEj120pxO', 'Ancho de columna: ej. 120px o 20%') }}">
+                                    {% if name in currencyFields %}<label class="form-check form-check-inline mb-0"><input type="checkbox" class="form-check-input" name="showCurrency[{{ name }}]" value="1"{% if name not in hiddenCurrency %} checked{% endif %}><span class="form-check-label small">{{ label('Ui.selectorDeMoneda', 'Selector de moneda') }}</span></label>{% endif %}
                                 </div>
                                 <span class="btn-list">
                                     <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="{{ label('Ui.subir', 'Subir') }}"><i class="ti ti-arrow-up"></i></button>
@@ -119,6 +120,8 @@
             var availableList = document.getElementById('available-list');
             var hiddenContainer = document.getElementById('hidden-columns');
             var form = document.getElementById('small-list-columns-form');
+            var currencyFields = {{ currencyFields|json_encode|raw }};
+            var currencyLabel = {{ label('Ui.selectorDeMoneda', 'Selector de moneda')|json_encode|raw }};
 
             function emptyRow(id, text) {
                 var li = document.createElement('li');
@@ -170,6 +173,9 @@
                 li.innerHTML = '<div class="d-flex align-items-center gap-2">' +
                     '<span>' + labelHtml + '</span>' +
                     '<input type="text" class="form-control form-control-sm width-input" style="width: 6rem;" name="widths[' + name + ']" placeholder="auto" title="Ancho de columna: ej. 120px o 20%">' +
+                    (currencyFields.indexOf(name) !== -1
+                        ? '<label class="form-check form-check-inline mb-0"><input type="checkbox" class="form-check-input" name="showCurrency[' + name + ']" value="1" checked><span class="form-check-label small">' + currencyLabel + '</span></label>'
+                        : '') +
                     '</div>' +
                     '<span class="btn-list">' +
                     '<button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="Subir"><i class="ti ti-arrow-up"></i></button>' +

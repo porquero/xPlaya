@@ -50,8 +50,37 @@ final class NumberFields
         return $fields;
     }
 
-    /** "50000.00" => "50.000"; "1234.5" => "1.234,50". Un valor no numérico se devuelve tal cual. */
-    public static function format(mixed $value, bool $withSymbol = false): string
+    /**
+     * Los montos que tienen su propio selector de moneda: nombre del monto
+     * => nombre del campo selector. El "…Convertido" no lleva selector (está
+     * siempre en la moneda base).
+     *
+     * @return array<string, string>
+     */
+    public static function currencyFieldOf(EntityMeta $meta): array
+    {
+        $pairs = [];
+
+        foreach ($meta->fields as $field) {
+            if ($field->type !== FieldType::Decimal || str_ends_with($field->logicalName, 'Convertido')) {
+                continue;
+            }
+
+            $currency = $meta->fieldByLogicalName($field->logicalName . 'MonedaId');
+            if ($currency !== null && $currency->type === FieldType::Enum && $currency->enumSourceEntity === 'Moneda') {
+                $pairs[$field->logicalName] = $currency->logicalName;
+            }
+        }
+
+        return $pairs;
+    }
+
+    /**
+     * "50000.00" => "50.000"; "1234.5" => "1.234,50". Un valor no numérico se
+     * devuelve tal cual. Con $withSymbol en true se antepone "$"; con un texto,
+     * ese símbolo (el de la moneda del registro).
+     */
+    public static function format(mixed $value, bool|string $withSymbol = false): string
     {
         if (!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
             return (string) $value;
@@ -60,6 +89,10 @@ final class NumberFields
         $number = (float) $value;
         $hasDecimals = abs($number - round($number)) >= 0.005;
         $text = number_format($number, $hasDecimals ? 2 : 0, ',', '.');
+
+        if (is_string($withSymbol)) {
+            return $withSymbol . $text;
+        }
 
         return $withSymbol ? '$' . $text : $text;
     }

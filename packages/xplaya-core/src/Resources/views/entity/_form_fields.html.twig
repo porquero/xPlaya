@@ -47,10 +47,13 @@
 {% if dependencyRules is defined and dependencyRules|length > 0 %}
     <div id="field-dependency-rules" data-rules="{{ dependencyRules|json_encode }}" hidden></div>
 {% endif %}
+{# El selector de moneda de un monto va pegado al monto: su celda propia (de un layout anterior) no se repite. #}
+{% set managedCurrency = [] %}
+{% for layoutRow in layoutRows %}{% for cell in layoutRow.cells %}{% if cell.type == 'field' and fieldsByName[cell.name] is defined and fieldsByName[cell.name].currencyField %}{% set managedCurrency = managedCurrency|merge([fieldsByName[cell.name].currencyField]) %}{% endif %}{% endfor %}{% endfor %}
 {% for layoutRow in layoutRows %}
     {% set rowHasVisibleCell = false %}
     {% for cell in layoutRow.cells %}
-        {% if cell.type == 'separator' or (cell.type == 'field' and fieldsByName[cell.name] is defined) %}
+        {% if cell.type == 'separator' or (cell.type == 'field' and fieldsByName[cell.name] is defined and cell.name not in managedCurrency) %}
             {% set rowHasVisibleCell = true %}
         {% endif %}
     {% endfor %}
@@ -63,6 +66,8 @@
                     {# Puro hueco - conserva la posición horizontal de la celda
                        siguiente (por ejemplo, un campo alineado a la derecha de
                        la fila), nunca se pinta nada adentro. #}
+                    <div class="col-{{ cell.width }}"></div>
+                {% elseif cell.name in managedCurrency %}
                     <div class="col-{{ cell.width }}"></div>
                 {% elseif fieldsByName[cell.name] is defined %}
                     {% set field = fieldsByName[cell.name] %}
@@ -248,7 +253,21 @@
                                     {# Texto, no number: RowMapper::cast() - un
                                        <input type=number> dejaría que el navegador lo trate
                                        como float y redondee plata en silencio. #}
-                                    <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
+                                    {% if field.currencyField and field.currencyShown and fieldsByName[field.currencyField] is defined %}
+                                        {# Monto con su selector de moneda pegado, dentro del mismo espacio del campo. #}
+                                        {% set currencySelect = fieldsByName[field.currencyField] %}
+                                        <div class="input-group xp-money-input">
+                                            <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control text-end" value="{{ field.value }}">
+                                            <select id="field-{{ currencySelect.name }}" name="{{ currencySelect.name }}" class="form-select" style="flex: 0 0 35%; max-width: 8rem;" aria-label="{{ label('Ui.moneda', 'Moneda') }}"{% if not currencySelect.editable %} disabled{% endif %}>
+                                                <option value="">—</option>
+                                                {% for option in currencySelect.options %}
+                                                    <option value="{{ option.value }}" {% if option.value == currencySelect.value %}selected{% endif %}>{{ option.label }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    {% else %}
+                                        <input type="text" inputmode="decimal" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control{% if field.currencyField %} text-end{% endif %}" value="{{ field.value }}">
+                                    {% endif %}
                                 {% elseif field.widget == 'datetime' %}
                                     <input type="datetime-local" id="field-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ field.value }}">
                                 {% elseif field.widget == 'date' %}

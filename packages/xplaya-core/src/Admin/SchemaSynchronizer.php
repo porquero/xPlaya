@@ -701,14 +701,13 @@ final class SchemaSynchronizer
      *   3. "{$baseLogicalName}Convertido" (Decimal, solo lectura) - el
      *      resultado, jamás editable a mano
      *      (Access\FieldSecurity::editableFields()).
-     * y agrega, al script de fórmula que ya tenga $entityName (o lo crea
-     * si no tenía ninguno), la línea:
-     *   "{base}Convertido: related("{base}MonedaId") ? {base} * related("{base}MonedaId")['tasaConversion'] : null"
-     * reusando setEntityFormula(), que ya valida y persiste - así que un
-     * script de fórmula previo en esta entidad nunca se pisa, solo se le
-     * agrega una línea más.
+     * y deja en el campo "{base}Convertido" su propio cálculo (valor por
+     * defecto calculado, campo de solo lectura), sin tocar el script de
+     * fórmula de la entidad:
+     *   related("{base}MonedaId") ? {base} * related("{base}MonedaId")['tasaConversion'] : {base}
+     * Sin moneda elegida el monto ya está en la moneda base del sistema.
      *
-     * related() se llama DOS VECES a propósito en esa misma línea: una vez
+     * related() se llama DOS VECES a propósito en esa misma expresión: una vez
      * como guarda (¿hay moneda seleccionada?) y otra para leer
      * tasaConversion. Verificado contra el parser/evaluator reales de
      * Symfony\Component\ExpressionLanguage: `related(...)['clave']` sin
@@ -825,21 +824,16 @@ final class SchemaSynchronizer
         $this->setFieldReadOnly($entityName, $convertidoLogicalName, true);
         $this->entities->invalidate();
 
-        $meta = $this->entities->get($entityName);
-        $formulaLine = sprintf(
-            '%s: related("%s") ? %s * related("%s")[\'tasaConversion\'] : null',
-            $convertidoLogicalName,
+        // El cálculo vive en el propio campo (no en el script de la
+        // entidad): sin moneda elegida el monto ya está en la moneda base
+        // del sistema, así que se copia tal cual.
+        $this->setFieldDefaultExpression($entityName, $convertidoLogicalName, sprintf(
+            'related("%s") ? %s * related("%s")[\'tasaConversion\'] : %s',
             $monedaLogicalName,
             $baseLogicalName,
             $monedaLogicalName,
-        );
-
-        $existingFormula = $meta->formula;
-        $mergedFormula = ($existingFormula === null || trim($existingFormula) === '')
-            ? $formulaLine
-            : rtrim($existingFormula) . "\n" . $formulaLine;
-
-        $this->setEntityFormula($entityName, $mergedFormula);
+            $baseLogicalName,
+        ));
     }
 
     /**
@@ -2873,8 +2867,9 @@ final class SchemaSynchronizer
      *
      * @param array<int, string> $columns
      * @param array<string, ?string> $widths
+     * @param array<int, string> $hiddenCurrency Columnas de monto cuyo selector de moneda no se muestra
      */
-    public function setListColumns(string $entityName, array $columns, array $widths = []): void
+    public function setListColumns(string $entityName, array $columns, array $widths = [], array $hiddenCurrency = []): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -2884,7 +2879,13 @@ final class SchemaSynchronizer
         $this->assertValidListColumns($columns, $meta);
         $this->assertValidColumnWidths($widths, $columns);
 
-        $this->listLayouts->save($entityName, $this->columnsWithWidths($columns, $widths));
+        $saved = $this->columnsWithWidths($columns, $widths);
+        foreach ($saved as $i => $entry) {
+            if (in_array($entry['field'], $hiddenCurrency, true)) {
+                $saved[$i]['noCurrency'] = true;
+            }
+        }
+        $this->listLayouts->save($entityName, $saved);
 
         // Mismo bug fix que setDetailLayout(): $listFields viaja dentro de
         // EntityMeta (CompositeEntityMetaProvider::withListColumns()) - sin
@@ -3038,7 +3039,7 @@ final class SchemaSynchronizer
      * @param array<int, string> $columns
      * @param array<string, ?string> $widths
      */
-    public function setSmallListColumns(string $entityName, array $columns, array $widths = [], ?bool $showCreateButton = null, ?bool $showAttachButton = null): void
+    public function setSmallListColumns(string $entityName, array $columns, array $widths = [], ?bool $showCreateButton = null, ?bool $showAttachButton = null, array $hiddenCurrency = []): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -3048,7 +3049,13 @@ final class SchemaSynchronizer
         $this->assertValidListColumns($columns, $meta);
         $this->assertValidColumnWidths($widths, $columns);
 
-        $this->smallListLayouts->save($entityName, $this->columnsWithWidths($columns, $widths), $showCreateButton, $showAttachButton);
+        $saved = $this->columnsWithWidths($columns, $widths);
+        foreach ($saved as $i => $entry) {
+            if (in_array($entry['field'], $hiddenCurrency, true)) {
+                $saved[$i]['noCurrency'] = true;
+            }
+        }
+        $this->smallListLayouts->save($entityName, $saved, $showCreateButton, $showAttachButton);
 
         // Mismo bug fix que setListColumns(): EntityMeta::$smallListFields
         // viaja dentro de EntityMeta (CompositeEntityMetaProvider::

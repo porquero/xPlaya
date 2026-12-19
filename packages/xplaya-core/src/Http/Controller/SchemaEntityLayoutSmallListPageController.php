@@ -20,6 +20,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Admin\SchemaSynchronizer;
+use Xplaya\Core\Http\NumberFields;
 
 /**
  * GET/POST /admin/schema/entities/{entity}/layout/small-list (B041, pedido
@@ -84,6 +85,8 @@ final class SchemaEntityLayoutSmallListPageController
                 'shown' => $shown,
                 'available' => $this->availableFields($meta, $shown),
                 'widths' => $copied ? $meta->layout->listColumnWidths : $meta->layout->smallListColumnWidths,
+                'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
+                'hiddenCurrency' => $copied ? $meta->layout->listCurrencyHidden : $meta->layout->smallListCurrencyHidden,
                 'copied' => $copied,
                 // B048: default GLOBAL (cualquier padre) de mostrar cada
                 // boton para esta entidad como hijo - null (ninguna
@@ -114,9 +117,14 @@ final class SchemaEntityLayoutSmallListPageController
         // en una entidad que nunca paso por esta pantalla.
         $showCreateButton = $request->request->has('showCreateButton');
         $showAttachButton = $request->request->has('showAttachButton');
+        $shownCurrency = array_keys($request->request->all('showCurrency'));
+        $hiddenCurrency = array_values(array_filter(
+            array_keys(NumberFields::currencyFieldOf($meta)),
+            static fn (string $name): bool => in_array($name, $columns, true) && !in_array($name, $shownCurrency, true),
+        ));
 
         try {
-            $this->synchronizer->setSmallListColumns($entity, $columns, $widths, $showCreateButton, $showAttachButton);
+            $this->synchronizer->setSmallListColumns($entity, $columns, $widths, $showCreateButton, $showAttachButton, $hiddenCurrency);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
@@ -125,6 +133,8 @@ final class SchemaEntityLayoutSmallListPageController
                 'shown' => $columns,
                 'available' => $this->availableFields($meta, $columns),
                 'widths' => $widths,
+                'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
+                'hiddenCurrency' => $hiddenCurrency,
                 'showCreateButton' => $showCreateButton,
                 'showAttachButton' => $showAttachButton,
                 'error' => $e->getMessage(),

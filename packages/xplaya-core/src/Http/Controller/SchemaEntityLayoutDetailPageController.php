@@ -14,6 +14,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Admin\ReportAdministrator;
+use Xplaya\Core\Http\NumberFields;
 
 /**
  * GET /admin/schema/entities/{entity}/layout/detail - la pantalla
@@ -57,6 +58,7 @@ final class SchemaEntityLayoutDetailPageController
             'meta' => $meta,
             'placedItems' => $this->placedItems($meta),
             'availableFields' => $this->availableFields($meta),
+            'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
             'availableReports' => $this->availableReports($meta),
         ]));
     }
@@ -76,10 +78,15 @@ final class SchemaEntityLayoutDetailPageController
     private function placedItems(EntityMeta $meta): array
     {
         $items = [];
+        // El selector de moneda va pegado a su monto: ya no es una celda propia.
+        $attached = array_values(NumberFields::currencyFieldOf($meta));
 
         foreach ($meta->detailLayout->rows as $y => $row) {
             $x = 0;
             foreach ($row->cells as $cell) {
+                if ($cell->name !== null && in_array($cell->name, $attached, true)) {
+                    continue;
+                }
                 if (!$cell->isSpacer()) {
                     $items[] = [
                         'x' => $x,
@@ -87,6 +94,7 @@ final class SchemaEntityLayoutDetailPageController
                         'w' => $cell->width,
                         'type' => $cell->type,
                         'name' => $cell->name,
+                        'showCurrency' => !$cell->hideCurrency,
                     ] + ($cell->isReport() ? ['reportName' => $this->reportName((string) $cell->name)] : []);
                 }
                 $x += $cell->width;
@@ -152,9 +160,14 @@ final class SchemaEntityLayoutDetailPageController
             }
         }
 
+        $attached = array_values(NumberFields::currencyFieldOf($meta));
+
         $available = [];
         foreach ($meta->fields as $field) {
             if ($field->visibility === FieldVisibility::Internal || $field->visibility === FieldVisibility::Deprecated) {
+                continue;
+            }
+            if (in_array($field->logicalName, $attached, true)) {
                 continue;
             }
             if (!isset($placedNames[$field->logicalName])) {

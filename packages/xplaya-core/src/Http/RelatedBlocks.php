@@ -35,6 +35,7 @@ final class RelatedBlocks
         private readonly EntityMetaProviderInterface $entities,
         private readonly FieldDependencyEvaluator $dependencyEvaluator,
         private readonly EntityFormFields $formFields,
+        private readonly CurrencySymbols $currencySymbols,
     ) {
     }
 
@@ -138,7 +139,18 @@ final class RelatedBlocks
         $field = $targetMeta->fieldByLogicalName($fieldName);
 
         if ($field !== null && $field->type === FieldType::Decimal) {
-            return NumberFields::format($raw, (NumberFields::of($targetMeta)[$fieldName] ?? null) === NumberFields::MONEY);
+            if ((NumberFields::of($targetMeta)[$fieldName] ?? null) !== NumberFields::MONEY) {
+                return NumberFields::format($raw);
+            }
+
+            $currency = $this->currencySymbols->forRow($targetMeta, $targetRow, $actor)[$fieldName] ?? null;
+
+            $text = NumberFields::format($raw, $currency['symbol'] ?? true);
+            $showsCode = isset(NumberFields::currencyFieldOf($targetMeta)[$fieldName])
+                && !in_array($fieldName, $targetMeta->layout->smallListCurrencyHidden, true)
+                && ($currency['code'] ?? '') !== '';
+
+            return $showsCode ? $text . ' ' . $currency['code'] : $text;
         }
 
         $targetEntity = null;

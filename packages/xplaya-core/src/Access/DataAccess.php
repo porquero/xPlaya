@@ -2229,21 +2229,53 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     private function applyComputedFields(EntityMeta $meta, array $columns, array $recordSource): array
     {
         $script = $meta->formula;
-        if ($script === null) {
+        if ($script !== null) {
+            $record = $this->logicalRecordFrom($meta, $recordSource);
+            $computed = $this->formulas->evaluate($script, $meta, $record);
+
+            foreach ($computed as $logicalName => $value) {
+                $field = $meta->fieldByLogicalName($logicalName);
+                // validate() ya garantizo que cada nombre del script es un
+                // campo real al momento de guardarlo - este chequeo es
+                // defensivo nada mas, nunca deberia disparar en la practica.
+                if ($field !== null) {
+                    $columns[$field->column] = $value;
+                }
+            }
+        }
+
+        return $this->applyFieldCalculations($meta, $columns, $recordSource);
+    }
+
+    /**
+     * Un campo de solo lectura con una expresión propia (por ejemplo el
+     * monto convertido de un campo Moneda) se calcula en cada guardado a
+     * partir del resto del registro. Para un campo editable la misma
+     * expresión es solo un valor por defecto del alta (evaluatedDefaults()).
+     *
+     * @param array<string, mixed> $columns
+     * @param array<string, mixed> $recordSource
+     * @return array<string, mixed>
+     */
+    private function applyFieldCalculations(EntityMeta $meta, array $columns, array $recordSource): array
+    {
+        if ($this->expressions === null) {
             return $columns;
         }
 
-        $record = $this->logicalRecordFrom($meta, $recordSource);
-        $computed = $this->formulas->evaluate($script, $meta, $record);
+        $calculated = array_filter(
+            $meta->fields,
+            static fn (FieldDefinition $f): bool => $f->readOnly && $f->defaultExpression !== null && $f->defaultExpression !== '',
+        );
+        if ($calculated === []) {
+            return $columns;
+        }
 
-        foreach ($computed as $logicalName => $value) {
-            $field = $meta->fieldByLogicalName($logicalName);
-            // validate() ya garantizo que cada nombre del script es un
-            // campo real al momento de guardarlo - este chequeo es
-            // defensivo nada mas, nunca deberia disparar en la practica.
-            if ($field !== null) {
-                $columns[$field->column] = $value;
-            }
+        $record = $this->logicalRecordFrom($meta, [...$recordSource, ...$columns]);
+        foreach ($calculated as $field) {
+            $value = $this->expressions->evaluateExpression($field->defaultExpression, $meta, $record);
+            $columns[$field->column] = $value;
+            $record[$field->logicalName] = $value;
         }
 
         return $columns;

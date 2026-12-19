@@ -36,6 +36,7 @@ use Xplaya\Core\Access\FieldDependencyEvaluator;
 use Xplaya\Core\Http\ActivityFeed;
 use Xplaya\Core\Http\PrintMenu;
 use Xplaya\Core\Http\FormDependencyRules;
+use Xplaya\Core\Http\CurrencySymbols;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Http\RelatedBlocks;
@@ -77,6 +78,7 @@ final class EntityDetailPageController
         private readonly PrintMenu $printMenu,
         private readonly RecordLockAccess $lockAccess,
         private readonly ReportStrips $reportStrips,
+        private readonly CurrencySymbols $currencySymbols,
     ) {
     }
 
@@ -130,6 +132,8 @@ final class EntityDetailPageController
             'enumLabels' => $this->enumLabels($meta) + $this->enumSourceLabels($meta, $row, $actor),
             'enumColors' => $this->enumColors($meta),
             'numberFields' => NumberFields::of($meta),
+            'currencySymbols' => $this->currencySymbols->forRow($meta, $row, $actor),
+            'currencyFields' => NumberFields::currencyFieldOf($meta),
             'relationLabels' => $this->relationLabels($meta, $row, $actor),
             'fileFields' => $this->fileFieldNames($meta),
             'relationTargets' => $this->relationTargets($meta),

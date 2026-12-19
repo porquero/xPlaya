@@ -34,12 +34,14 @@ final class DetailLayoutCell
         public readonly string $type,
         public readonly ?string $name,
         public readonly int $width,
+        /** Solo un campo de moneda: su selector de moneda no se muestra (se usa la moneda del sistema). */
+        public readonly bool $hideCurrency = false,
     ) {
     }
 
-    public static function field(string $name, int $width): self
+    public static function field(string $name, int $width, bool $hideCurrency = false): self
     {
-        return new self('field', $name, $width);
+        return new self('field', $name, $width, $hideCurrency);
     }
 
     public static function separator(int $width = 12): self

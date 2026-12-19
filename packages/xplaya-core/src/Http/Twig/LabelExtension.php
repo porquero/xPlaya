@@ -32,7 +32,7 @@ final class LabelExtension extends AbstractExtension
     public function getFilters(): array
     {
         return [
-            new TwigFilter('amount', static fn (mixed $value, bool $withSymbol = false): string => NumberFields::format($value, $withSymbol)),
+            new TwigFilter('amount', static fn (mixed $value, bool|string $withSymbol = false): string => NumberFields::format($value, $withSymbol)),
         ];
     }
 

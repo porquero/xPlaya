@@ -2643,9 +2643,10 @@ final class SchemaSynchronizerTest extends KernelTestCase
         self::assertSame(FieldType::Decimal, $convertido->type);
         self::assertTrue($convertido->readOnly, 'el tercer campo del bundle nace de solo lectura');
 
+        self::assertNull($meta->formula, 'el calculo vive en el campo, no en el script de la entidad');
         self::assertSame(
-            "montoConvertido: related(\"montoMonedaId\") ? monto * related(\"montoMonedaId\")['tasaConversion'] : null",
-            $meta->formula,
+            "related(\"montoMonedaId\") ? monto * related(\"montoMonedaId\")['tasaConversion'] : monto",
+            $convertido->defaultExpression,
         );
     }
 
@@ -2721,9 +2722,10 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
         $facturaId = $this->dataAccess->create('Factura', ['monto' => '2'], $camila);
 
-        self::assertNull(
-            $this->connection->fetchOne('SELECT monto_convertido FROM xplaya_factura WHERE id = ?', [$facturaId]),
-            'sin moneda seleccionada, el calculado queda en null - nunca revienta el guardado',
+        self::assertSame(
+            '2.00',
+            (string) $this->connection->fetchOne('SELECT monto_convertido FROM xplaya_factura WHERE id = ?', [$facturaId]),
+            'sin moneda seleccionada el monto ya esta en la moneda base: se copia tal cual, y nunca revienta el guardado',
         );
     }
 
@@ -2863,8 +2865,7 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $this->synchronizer->addCurrencyField('Factura', 'monto', 'monto');
 
         $formula = $this->entities->get('Factura')->formula;
-        self::assertStringContainsString('folio: 1', $formula, 'la linea preexistente sigue ahi');
-        self::assertStringContainsString('montoConvertido: related(', $formula, 'la linea nueva se agrego, no reemplazo la anterior');
+        self::assertSame('folio: 1', $formula, 'la linea preexistente sigue ahi, sin lineas nuevas');
 
         $camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
         $facturaId = $this->dataAccess->create('Factura', ['monto' => '2', 'montoMonedaId' => 'moneda-clp'], $camila);

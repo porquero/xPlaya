@@ -40,6 +40,6 @@ Siempre que el plan cree al menos una entidad nueva (aunque sea una sola), decla
 - `linkTemplate` solo con `type: link` (y es obligatorio ahí). `datePrecision` solo con `date`. `validationPattern` solo con `string` o `text`. `extraColumns` solo con `actions`.
 - `addEnumValue` solo sobre campos `enum`, sin repetir `value`. Un campo `enum` usa valores fijos o una entidad fuente, no ambos.
 - Si `baseCurrencyConfigured` es false en el esquema, un campo Moneda no calculará su valor convertido hasta que alguien configure la moneda base: anótalo en `supuestos`.
-- Una fórmula nueva debe conservar las líneas que ya tenga la entidad (por ejemplo las de `…Convertido`); cada línea es `campo: expresión` sobre campos de la misma entidad.
+- Una fórmula nueva debe conservar las líneas que ya tenga la entidad; el cálculo de un `…Convertido` de moneda vive en el propio campo y no se escribe aquí; cada línea es `campo: expresión` sobre campos de la misma entidad.
 - Todo campo que nombres en `columns` o `rows` debe existir en la entidad en ese punto del plan.
 - `addEntityToModule` exige que el plan declare `modulo`, que la entidad ya exista en ese punto y que no se repita.

@@ -108,5 +108,7 @@
         id="layout-editor-root"
         data-save-url="{{ path('xplaya_admin_schema_entity_layout_small_detail_save', { entity: meta.name }) }}"
         data-back-url="{{ path('xplaya_admin_schema_entity_detail', { entity: meta.name }) }}"
+        data-currency-fields="{{ currencyFields|json_encode|e('html_attr') }}"
+        data-currency-label="{{ label('Ui.selectorDeMoneda', 'Selector de moneda')|e('html_attr') }}"
     ></div>
 {% endblock %}

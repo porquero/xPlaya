@@ -28,6 +28,11 @@ final class RecordLabel
             array_unshift($candidates, 'name');
         }
 
+        // A currency is identified by its code (CLP, USD), not by its long name.
+        if ($meta->name === 'Moneda' && $meta->fieldByLogicalName('codigo') !== null) {
+            array_unshift($candidates, 'codigo');
+        }
+
         foreach ($candidates as $name) {
             $value = $row[$name] ?? null;
             if ($value === null || $value === '' || is_array($value)) {

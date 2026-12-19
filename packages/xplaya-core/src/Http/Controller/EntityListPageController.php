@@ -30,6 +30,7 @@ use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\CurrencySymbols;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Http\RecordLockAccess;
@@ -63,6 +64,7 @@ final class EntityListPageController
         private readonly GlobalPermissionResolver $globalPermissions,
         private readonly RecordLockAccess $lockAccess,
         private readonly ReportStrips $reportStrips,
+        private readonly CurrencySymbols $currencySymbols,
     ) {
     }
 
@@ -136,6 +138,9 @@ final class EntityListPageController
             'filters' => $filters,
             'fieldFormats' => $this->fieldFormats($meta),
             'numberFields' => NumberFields::of($meta),
+            'currencySymbols' => $this->currencySymbols->forRows($meta, $result->rows, $actor),
+            'currencyFields' => NumberFields::currencyFieldOf($meta),
+            'currencyHidden' => $meta->layout->listCurrencyHidden,
             'enumLabels' => $this->enumLabels($meta),
             'enumColors' => $this->enumColors($meta),
             'enumSourceLabels' => $this->enumSourceLabels($meta, $result->rows, $actor),

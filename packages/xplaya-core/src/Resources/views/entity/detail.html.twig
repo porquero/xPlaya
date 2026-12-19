@@ -235,10 +235,13 @@
                este actor no puede leer, así que una celda de un campo
                ausente simplemente no se pinta, sea cual sea su lugar en la
                grilla - el layout nunca decide qué se oculta. #}
+            {# El selector de moneda de un monto se pinta pegado al monto: su celda propia (de un layout anterior) no se repite. #}
+            {% set managedCurrency = [] %}
+            {% for layoutRow in layoutRows %}{% for cell in layoutRow.cells %}{% if cell.type == 'field' and currencyFields[cell.name] is defined %}{% set managedCurrency = managedCurrency|merge([currencyFields[cell.name]]) %}{% endif %}{% endfor %}{% endfor %}
             {% for layoutRow in layoutRows %}
                 {% set rowHasVisibleCell = false %}
                 {% for cell in layoutRow.cells %}
-                    {% if cell.type == 'separator' or (cell.type == 'report' and reportCells[cell.name] is defined) or (cell.type == 'field' and row[cell.name] is defined and cell.name not in (hiddenFields ?? [])) %}
+                    {% if cell.type == 'separator' or (cell.type == 'report' and reportCells[cell.name] is defined) or (cell.type == 'field' and row[cell.name] is defined and cell.name not in (hiddenFields ?? []) and cell.name not in managedCurrency) %}
                         {% set rowHasVisibleCell = true %}
                     {% endif %}
                 {% endfor %}
@@ -259,6 +262,8 @@
                                         {% include '@XplayaCore/dashboard/_report_widget.html.twig' with { name: reportCells[cell.name].name, url: reportCells[cell.name].url } only %}
                                     </div>
                                 {% endif %}
+                            {% elseif cell.name in managedCurrency %}
+                                <div class="col-{{ cell.width }}"></div>
                             {% elseif row[cell.name] is defined and cell.name not in (hiddenFields ?? []) %}
                                 <div class="col-{{ cell.width }}">
                                     <div class="datagrid-item">
@@ -274,7 +279,8 @@
                                             {%- elseif matrixColumns[cell.name] is defined -%}
                                                 {% include '@XplayaCore/entity/_matrix_table.html.twig' with { columns: matrixColumns[cell.name], rows: value } only %}
                                             {%- elseif numberFields[cell.name] is defined -%}
-                                                {{ value|amount(numberFields[cell.name] == 'money') }}
+                                                {%- set currency = currencySymbols[cell.name] ?? null -%}
+                                                <div class="text-end">{{ value|amount(numberFields[cell.name] == 'money' ? (currency ? currency.symbol : true) : false) }}{% if currency and currencyFields[cell.name] is defined and not cell.hideCurrency and currency.code != '' %} <span class="text-secondary small">{{ currency.code }}</span>{% endif %}</div>
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'location' -%}
                                                 <a href="https://www.google.com/maps?q={{ value|replace({' ': ''}) }}" target="_blank" rel="noopener"><i class="ti ti-map-pin"></i> {{ value }}</a>
                                             {%- elseif fieldFormats[cell.name] is defined and fieldFormats[cell.name] == 'phone' -%}

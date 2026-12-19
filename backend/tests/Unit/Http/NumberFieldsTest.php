@@ -21,6 +21,12 @@ final class NumberFieldsTest extends TestCase
         self::assertSame('$50.000', NumberFields::format('50000.00', true));
     }
 
+    public function test_a_given_symbol_replaces_the_default_one(): void
+    {
+        self::assertSame('US$2.000', NumberFields::format('2000.00', 'US$'));
+        self::assertSame('€1.234,50', NumberFields::format('1234.5', '€'));
+    }
+
     public function test_non_numeric_value_is_returned_unchanged(): void
     {
         self::assertSame('abc', NumberFields::format('abc'));

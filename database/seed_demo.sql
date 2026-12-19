@@ -365,8 +365,8 @@ VALUES
 -- "usar el manejo de entidades para anadir monedas") y se compara contra
 -- esta.
 -- ------------------------------------------------------------
-INSERT INTO xplaya_moneda (id, name, detail, codigo, tasa_conversion, created_at, modified_at, deleted) VALUES
-    ('moneda-clp', 'Peso Chileno', NULL, 'CLP', 1.00, NOW(), NOW(), 0);
+INSERT INTO xplaya_moneda (id, name, detail, codigo, tasa_conversion, simbolo, created_at, modified_at, deleted) VALUES
+    ('moneda-clp', 'Peso Chileno', NULL, 'CLP', 1.00, '$', NOW(), NOW(), 0);
 
 INSERT INTO xplaya_system_setting (id, base_currency_id, created_at, modified_at) VALUES
     (1, 'moneda-clp', NOW(), NOW());
@@ -1638,3 +1638,11 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-b41cc39172f5c264', 'Ui.copiarDeDetalle', 'en_US', 'Copy from Detail'),
     ('en-1a76ada3f6e48dcc', 'Ui.copiarDeLista', 'en_US', 'Copy from List'),
     ('en-963b291a597473bb', 'Ui.copiadoRevisaYGuarda', 'en_US', 'Copied: review it and press Save to apply it.');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('lbl-mon-simbolo-es', 'Moneda.simbolo', 'es_ES', 'Símbolo'),
+    ('en-a8ce976d0e2b361d', 'Moneda.simbolo', 'en_US', 'Symbol');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-2e7ff816731e2337', 'Ui.selectorDeMoneda', 'en_US', 'Currency selector'),
+    ('en-2011ff0a807ab5f6', 'Ui.moneda', 'en_US', 'Currency');
