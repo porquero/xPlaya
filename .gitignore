@@ -15,6 +15,7 @@
 /backend/.env.local
 /backend/.env.*.local
 /backend/public/bundles/
+/backend/public/assets/
 
 # Herramientas
 /backend/.phpunit.cache/
