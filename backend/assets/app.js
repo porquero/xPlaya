@@ -2684,3 +2684,51 @@ document.addEventListener('DOMContentLoaded', function () {
 
     sync();
 });
+
+// Casillas en tablas (listados, grillas): Mayús + clic marca o desmarca todo el
+// tramo entre la última casilla tocada y esta, en la misma columna, hacia abajo
+// o hacia arriba. Las filas intermedias toman el estado que quedó en la casilla clicada.
+(function () {
+    var anchors = new WeakMap();
+
+    function columnOf(box) {
+        var cell = box.closest('td');
+        return cell ? cell.cellIndex : -1;
+    }
+
+    document.addEventListener('click', function (event) {
+        var box = event.target;
+        if (!box || box.type !== 'checkbox' || !box.closest('tbody') || box.disabled) {
+            return;
+        }
+        var table = box.closest('table');
+        var column = columnOf(box);
+        if (!table || column < 0) {
+            return;
+        }
+
+        var previous = anchors.get(table);
+        if (event.shiftKey && previous && previous.column === column && previous.box !== box && table.contains(previous.box)) {
+            var boxes = Array.prototype.slice.call(table.querySelectorAll('tbody tr')).map(function (tr) {
+                var cell = tr.cells[column];
+                var candidate = cell ? cell.querySelector('input[type=checkbox]') : null;
+                return candidate && !candidate.disabled ? candidate : null;
+            });
+            var from = boxes.indexOf(previous.box);
+            var to = boxes.indexOf(box);
+            if (from !== -1 && to !== -1) {
+                var low = Math.min(from, to);
+                var high = Math.max(from, to);
+                for (var i = low; i <= high; i++) {
+                    if (boxes[i] && boxes[i].checked !== box.checked) {
+                        boxes[i].checked = box.checked;
+                        boxes[i].dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }
+            }
+            // Evita que el navegador deje texto seleccionado por el Mayús + clic.
+            if (window.getSelection) { window.getSelection().removeAllRanges(); }
+        }
+        anchors.set(table, { column: column, box: box });
+    });
+})();
