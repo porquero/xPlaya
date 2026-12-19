@@ -16,6 +16,12 @@
             var saved = localStorage.getItem('xplaya-theme');
             var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
             document.documentElement.setAttribute('data-bs-theme', theme);
+            // Distribución (menú lateral / historial): también se fija antes
+            // del CSS para que no parpadee. Solo vive en este navegador.
+            var layout = localStorage.getItem('xplaya-layout');
+            if (layout === 'no-menu' || layout === 'float-history' || layout === 'bare') {
+                document.documentElement.setAttribute('data-xp-layout', layout);
+            }
         })();
     </script>
     {# AssetMapper: un solo entrypoint JS que a su vez

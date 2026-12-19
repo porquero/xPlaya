@@ -2001,9 +2001,19 @@ document.addEventListener('DOMContentLoaded', function () {
         return node || (toggle.parentElement ? toggle.parentElement.querySelector('.dropdown-menu') : null);
     }
 
+    // Con el menú lateral en columna de íconos, el submenú es un panel flotante
+    // que sale entero: sin acordeón.
+    function inRail(menu) {
+        var mode = document.documentElement.getAttribute('data-xp-layout');
+        return !!menu && (mode === 'no-menu' || mode === 'bare') && window.innerWidth >= 992 && !!menu.closest('aside.navbar-vertical');
+    }
+
     // Bootstrap dispara estos eventos sobre el botón que abre el menú.
     document.addEventListener('shown.bs.dropdown', function (event) {
         var menu = menuOf(event.target);
+        if (inRail(menu)) {
+            return;
+        }
         if (menu && !reduced.matches) {
             expand(menu);
         }
@@ -2023,7 +2033,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.addEventListener('hide.bs.dropdown', function (event) {
         var menu = menuOf(event.target);
-        if (!menu || reduced.matches || menu.dataset.closing === '1' || !menu.classList.contains('show')) {
+        if (!menu || inRail(menu) || reduced.matches || menu.dataset.closing === '1' || !menu.classList.contains('show')) {
             return;
         }
         event.preventDefault();
@@ -2475,3 +2485,154 @@ document.addEventListener('click', function (event) {
         }
     });
 })();
+
+// Distribución de la pantalla (menú lateral / historial flotante). El valor
+// inicial lo fija el script de base.html.twig; aquí se atienden los botones
+// y el historial flotante. Solo se guarda en este navegador.
+document.addEventListener('DOMContentLoaded', function () {
+    var html = document.documentElement;
+    var buttons = document.querySelectorAll('.xp-layout-options [data-xp-layout]');
+    var side = document.querySelector('.xp-side-col');
+    var tab = document.getElementById('xp-history-tab');
+    var hoverOpened = false;
+    function floating() {
+        var m = html.getAttribute('data-xp-layout');
+        return m === 'float-history' || m === 'bare';
+    }
+
+    function setOpen(open) {
+        if (!side) {
+            return;
+        }
+        side.classList.toggle('is-open', open);
+        if (open) {
+            html.setAttribute('data-xp-history-open', '');
+        } else {
+            html.removeAttribute('data-xp-history-open');
+        }
+    }
+
+    function sync() {
+        var mode = html.getAttribute('data-xp-layout') || '';
+        buttons.forEach(function (b) {
+            var on = b.getAttribute('data-xp-layout') === mode;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (side && (mode === 'float-history' || mode === 'bare')) {
+            html.setAttribute('data-xp-has-history', '');
+        } else {
+            html.removeAttribute('data-xp-has-history');
+        }
+        hoverOpened = false;
+        setOpen(false);
+        syncRail(mode === 'no-menu' || mode === 'bare');
+    }
+
+    // Menú en columna de íconos: los submenús salen como panel flotante junto
+    // al ícono y se cierran al hacer clic fuera. En el modo normal, el grupo
+    // activo vuelve a quedar desplegado.
+    var rail = false;
+    function closeFlyouts() {
+        document.querySelectorAll('aside.navbar-vertical .dropdown-menu.show').forEach(function (m) {
+            m.classList.remove('show', 'xp-open');
+            var t = m.parentElement.querySelector('.dropdown-toggle');
+            if (t) { t.setAttribute('aria-expanded', 'false'); t.classList.remove('show'); }
+        });
+    }
+    function syncRail(on) {
+        rail = on;
+        if (on) {
+            closeFlyouts();
+        } else {
+            document.querySelectorAll('aside.navbar-vertical .nav-item.dropdown.active > .dropdown-menu').forEach(function (m) {
+                m.classList.add('show');
+                m.classList.remove('xp-open');
+                m.style.top = '';
+            });
+        }
+    }
+    document.querySelectorAll('aside.navbar-vertical .nav-link').forEach(function (a) {
+        var title = a.querySelector('.nav-link-title');
+        if (title && !a.getAttribute('title')) { a.setAttribute('data-xp-title', title.textContent.trim()); }
+        a.addEventListener('click', function () {
+            if (!rail || !a.classList.contains('dropdown-toggle')) { return; }
+            var menu = a.parentElement.querySelector('.dropdown-menu');
+            // Bootstrap alterna "show" en su propio manejador; se ubica ya hecho.
+            setTimeout(function () {
+                document.querySelectorAll('aside.navbar-vertical .dropdown-menu.show').forEach(function (m) { if (m !== menu) { m.classList.remove('show', 'xp-open'); } });
+                if (menu && menu.classList.contains('show')) {
+                    menu.classList.add('xp-open');
+                    var r = a.getBoundingClientRect();
+                    menu.style.top = Math.max(8, Math.min(r.top, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+                }
+            }, 0);
+        });
+    });
+    document.addEventListener('click', function (event) {
+        if (rail && !event.target.closest('aside.navbar-vertical')) { closeFlyouts(); }
+    });
+
+    buttons.forEach(function (b) {
+        b.addEventListener('click', function (event) {
+            // El menú de ajustes sigue abierto para poder probar las opciones.
+            event.stopPropagation();
+            var mode = b.getAttribute('data-xp-layout');
+            if (html.getAttribute('data-xp-layout') === mode) {
+                html.removeAttribute('data-xp-layout');
+                localStorage.removeItem('xplaya-layout');
+            } else {
+                html.setAttribute('data-xp-layout', mode);
+                localStorage.setItem('xplaya-layout', mode);
+            }
+            sync();
+        });
+    });
+
+    if (tab) {
+        tab.addEventListener('click', function (event) {
+            event.stopPropagation();
+            hoverOpened = false;
+            setOpen(true);
+        });
+        // Al acercar el cursor a su ícono, el historial se asoma; si no se
+        // hace clic en él, se repliega al sacar el cursor.
+        // Con un pequeño retardo, para que no salte al pasar el cursor de largo.
+        var hoverTimer = null;
+        tab.addEventListener('mouseenter', function () {
+            clearTimeout(hoverTimer);
+            hoverTimer = setTimeout(function () {
+                hoverOpened = true;
+                setOpen(true);
+            }, 200);
+        });
+        tab.addEventListener('mouseleave', function () { clearTimeout(hoverTimer); });
+    }
+    if (side) {
+        side.addEventListener('mouseleave', function () {
+            if (hoverOpened) {
+                hoverOpened = false;
+                setOpen(false);
+            }
+        });
+        side.addEventListener('click', function () { hoverOpened = false; });
+    }
+
+    // Clic fuera del historial flotante, o Escape: se oculta.
+    document.addEventListener('click', function (event) {
+        if (!side || !side.classList.contains('is-open') || !floating()) {
+            return;
+        }
+        if (side.contains(event.target) || (tab && tab.contains(event.target)) || event.target.closest('.modal, .modal-backdrop, .popover')) {
+            return;
+        }
+        setOpen(false);
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && side && side.classList.contains('is-open') && floating()) {
+            setOpen(false);
+        }
+    });
+
+    sync();
+});

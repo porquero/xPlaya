@@ -17,7 +17,7 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <h1 class="navbar-brand navbar-brand-autodark">
-                    <a href="{{ path('xplaya_dashboard') }}"><img src="{{ brand_url('logo') }}" alt="xPlaya" class="xp-brand-logo xp-brand-logo-light"><img src="{{ brand_url('logo-oscuro') }}" alt="xPlaya" class="xp-brand-logo xp-brand-logo-dark"></a>
+                    <a href="{{ path('xplaya_dashboard') }}"><img src="{{ brand_url('logo') }}" alt="xPlaya" class="xp-brand-logo xp-brand-logo-light"><img src="{{ brand_url('logo-oscuro') }}" alt="xPlaya" class="xp-brand-logo xp-brand-logo-dark"><img src="{{ brand_url('favicon') }}" alt="xPlaya" class="xp-rail-mark"></a>
                 </h1>
                 <div class="collapse navbar-collapse" id="sidebar-menu">
                     {# El menu ya no vive escrito a mano aca (antes se fue
@@ -31,7 +31,7 @@
                         {% for item in main_menu() %}
                             {% if item.kind == 'group' %}
                                 <li class="nav-item dropdown {% if item.active %}active{% endif %}">
-                                    <a class="nav-link dropdown-toggle" href="#navbar-{{ loop.index }}" data-bs-toggle="dropdown" data-bs-auto-close="false" role="button" aria-expanded="{{ item.active ? 'true' : 'false' }}">
+                                    <a class="nav-link dropdown-toggle" title="{{ item.label }}" href="#navbar-{{ loop.index }}" data-bs-toggle="dropdown" data-bs-auto-close="false" role="button" aria-expanded="{{ item.active ? 'true' : 'false' }}">
                                         <span class="nav-link-icon"><i class="ti ti-{{ item.icon }}"></i></span>
                                         <span class="nav-link-title">{{ item.label }}</span>
                                     </a>
@@ -46,7 +46,7 @@
                                     {# Un item 'link' externo (http(s)://) abre en pestaña
                                        nueva - uno interno (empieza con "/") navega igual que
                                        cualquier otro item del menú. #}
-                                    <a class="nav-link" href="{{ item.href }}" {% if item.kind == 'link' and item.href starts with 'http' %}target="_blank" rel="noopener"{% endif %}>
+                                    <a class="nav-link" title="{{ item.label }}" href="{{ item.href }}" {% if item.kind == 'link' and item.href starts with 'http' %}target="_blank" rel="noopener"{% endif %}>
                                         <span class="nav-link-icon"><i class="ti ti-{{ item.icon }}"></i></span>
                                         <span class="nav-link-title">{{ item.label }}</span>
                                     </a>
@@ -92,7 +92,7 @@
                                         <span class="d-none d-md-inline">{{ app.user.name }}</span>
                                     </a>
                                 {% endif %}
-                                <div class="dropdown d-inline-block">
+                                <div class="dropdown d-inline-block xp-session-menu">
                                     <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="{{ label('Ui.menuDeSesion', 'Menú de sesión') }}">
                                         <i class="ti ti-settings"></i>
                                     </button>
@@ -102,6 +102,15 @@
                                             <i class="ti ti-sun theme-icon-to-light me-2"></i>
                                             {{ label('Ui.cambiarTema', 'Cambiar tema') }}
                                         </button>
+                                        <div class="dropdown-divider"></div>
+                                        <h6 class="dropdown-header"><i class="ti ti-layout me-1"></i>{{ label('Ui.distribucion', 'Distribución') }}</h6>
+                                        <div class="px-3 pb-1">
+                                            <div class="btn-group xp-layout-options" role="group" aria-label="{{ label('Ui.distribucion', 'Distribución') }}">
+                                                <button type="button" class="btn btn-outline-secondary" data-xp-layout="no-menu" aria-pressed="false" title="{{ label('Ui.distribucionSinMenu', 'Sin menú lateral') }}" aria-label="{{ label('Ui.distribucionSinMenu', 'Sin menú lateral') }}"><i class="ti ti-layout-sidebar-left-collapse"></i></button>
+                                                <button type="button" class="btn btn-outline-secondary" data-xp-layout="float-history" aria-pressed="false" title="{{ label('Ui.distribucionHistorialFlotante', 'Historial flotante') }}" aria-label="{{ label('Ui.distribucionHistorialFlotante', 'Historial flotante') }}"><i class="ti ti-layout-sidebar-right"></i></button>
+                                                <button type="button" class="btn btn-outline-secondary" data-xp-layout="bare" aria-pressed="false" title="{{ label('Ui.distribucionSinMenuNiHistorial', 'Sin menú ni historial') }}" aria-label="{{ label('Ui.distribucionSinMenuNiHistorial', 'Sin menú ni historial') }}"><i class="ti ti-layout-off"></i></button>
+                                            </div>
+                                        </div>
                                         {% if available_locales()|length > 1 %}
                                             <div class="dropdown-divider"></div>
                                             <h6 class="dropdown-header"><i class="ti ti-language me-1"></i>{{ label('Ui.idioma', 'Idioma') }}</h6>
@@ -170,6 +179,8 @@
                 </div>
             </footer>
         </div>
+        {# Pestaña para reabrir el historial cuando está flotante (solo se ve en ese modo, si la pantalla tiene historial). #}
+        <button type="button" id="xp-history-tab" class="btn btn-primary d-print-none" title="{{ label('Ui.historial', 'Historial') }}" aria-label="{{ label('Ui.historial', 'Historial') }}"><i class="ti ti-history"></i></button>
         {% include '@XplayaCore/_help_panel.html.twig' %}
     </div>
 {% endblock %}

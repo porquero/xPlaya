@@ -1628,3 +1628,8 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
 
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-1586779e8beb0927', 'Ui.editarGrilla', 'en_US', 'Edit grid');
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-27d73173b9a23653', 'Ui.distribucionSinMenu', 'en_US', 'No side menu'),
+    ('en-143424071240ecae', 'Ui.distribucionHistorialFlotante', 'en_US', 'Floating history'),
+    ('en-8732d73ea85b4e88', 'Ui.distribucionSinMenuNiHistorial', 'en_US', 'No menu or history');

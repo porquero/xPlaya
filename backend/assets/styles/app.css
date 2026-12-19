@@ -1008,3 +1008,111 @@ body.json-editor-open { overflow: hidden; }
 .xp-footer-note:hover, .xp-footer-note:hover a { color: #1f2937; }
 html[data-bs-theme="dark"] .xp-footer-note, html[data-bs-theme="dark"] .xp-footer-note a { color: #8b97a6; }
 html[data-bs-theme="dark"] .xp-footer-note:hover, html[data-bs-theme="dark"] .xp-footer-note:hover a { color: #f1f5f9; }
+
+/* Distribución elegida por la persona (solo en su navegador): data-xp-layout en <html>.
+   no-menu: el menú lateral queda como una columna de íconos y se despliega sobre el contenido al acercar el cursor.
+   float-history: el historial del registro flota a la derecha y se abre al cargar.
+   bare: menú y historial ocultos; cada uno se asoma al acercar el cursor a su ícono. */
+.xp-layout-options .btn.active { background: var(--tblr-primary); border-color: var(--tblr-primary); color: #fff; }
+#xp-history-tab { display: none; }
+.xp-rail-mark { display: none; height: 1.9rem; width: 1.9rem; object-fit: contain; }
+@media (min-width: 992px) {
+    /* Columna de íconos fija: no se mueve ni se ensancha; los submenús salen a un costado al hacer clic. */
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical { width: 4rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; z-index: 1045; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical::-webkit-scrollbar { display: none; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) .navbar-vertical ~ .page-wrapper { margin-left: 4rem; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .xp-brand-logo { display: none; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .xp-rail-mark { display: inline-block; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .navbar-brand { padding: 1rem 0 .5rem; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .navbar-nav { align-items: center; gap: .35rem; padding: .75rem 0; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-item { width: 100%; display: flex; justify-content: center; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link {
+        width: 2.9rem; height: 2.9rem; padding: 0; justify-content: center; align-items: center;
+        border-radius: .75rem; border-left: 0 !important;
+    }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link-icon { margin: 0; font-size: 1.6rem; display: inline-flex; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link-icon .ti { font-size: 1.6rem; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link-title,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-toggle::after { display: none; }
+    /* Submenú: panel flotante, posicionado por JS junto al ícono. */
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu { display: none; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu.show.xp-open {
+        display: block; position: fixed; left: 4.75rem; min-width: 15rem; margin: 0; padding: .5rem;
+        background: var(--tblr-bg-surface, var(--xp-site-bg)); border: 1px solid var(--tblr-border-color, rgba(128,128,128,.25));
+        border-radius: .75rem; box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .25); z-index: 1060;
+    }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu.show.xp-open .dropdown-item { border-radius: .5rem; padding: .5rem .75rem; border-left: 0; }
+}
+html[data-xp-layout="float-history"] .xp-main-col,
+html[data-xp-layout="bare"] .xp-main-col { flex: 0 0 100%; width: 100%; max-width: 100%; }
+html[data-xp-layout="float-history"] .xp-side-col,
+html[data-xp-layout="bare"] .xp-side-col {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 1040;
+    width: min(26rem, 100vw); max-width: none; padding: 1rem; overflow-y: auto;
+    background: var(--tblr-bg-surface, #fff);
+    box-shadow: -.5rem 0 1.5rem rgba(0, 0, 0, .25);
+    transform: translateX(105%); transition: transform .2s ease;
+}
+html[data-xp-layout="float-history"] .xp-side-col.is-open,
+html[data-xp-layout="bare"] .xp-side-col.is-open { transform: none; }
+html[data-xp-has-history] #xp-history-tab {
+    display: flex; align-items: center; position: fixed; top: 50%; right: 0; z-index: 1039;
+    border-radius: .5rem 0 0 .5rem; padding: .6rem .5rem;
+}
+html[data-xp-history-open] #xp-history-tab { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    html[data-xp-layout] aside.navbar-vertical, html[data-xp-layout] .xp-side-col { transition: none; }
+}
+
+/* Menú lateral sin barras de desplazamiento visibles (se sigue pudiendo desplazar). */
+aside.navbar-vertical { overflow-y: auto; scrollbar-width: none; }
+aside.navbar-vertical::-webkit-scrollbar { display: none; }
+/* Submenú de la columna de íconos: entra desde la izquierda con un fundido. */
+@keyframes xp-flyout-in {
+    from { opacity: 0; clip-path: inset(-2rem 100% -2rem 0); }
+    to   { opacity: 1; clip-path: inset(-2rem -2rem -2rem 0); }
+}
+@media (min-width: 992px) {
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu.show.xp-open { animation: xp-flyout-in .22s ease-out; }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu.show.xp-open * { animation: none !important; transition: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu.show.xp-open { animation: none; }
+}
+
+/* Columna de íconos: el submenú sale entero, sin la animación de acordeón que Tabler aplica por altura. */
+@media (min-width: 992px) {
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu.show.xp-open {
+        height: auto !important; max-height: calc(100vh - 1rem); overflow-y: auto; overflow-x: hidden;
+        transition: none !important; scrollbar-width: none;
+    }
+}
+
+/* Columna de íconos: el ítem activo se marca coloreando el ícono, sin fondo ni barra lateral. */
+@media (min-width: 992px) {
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-item.active > .nav-link { background: transparent; color: var(--tblr-primary); }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-item.active > .nav-link .nav-link-icon { color: var(--tblr-primary); }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-item.active::before,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-item.active::after,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-item.active > .nav-link::before,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-item.active > .nav-link::after { display: none; }
+}
+
+/* Columna de íconos: sin fondo claro al pasar el cursor; el ícono toma el amarillo del logo. */
+@media (min-width: 992px) {
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link:hover,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link:focus,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link.show,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-item.active > .nav-link:hover { background: transparent; color: var(--tblr-warning, #F0C830); }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link:hover .nav-link-icon,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link:focus .nav-link-icon,
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link.show .nav-link-icon { color: var(--tblr-warning, #F0C830); }
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .nav-link { transition: color .15s ease; }
+}
+
+/* Fondo del submenú flotante según el tema de la página (el <aside> siempre declara tema oscuro). */
+:root { --xp-flyout-bg: #ffffff; --xp-flyout-border: rgba(15, 23, 42, .14); }
+html[data-bs-theme="dark"] { --xp-flyout-bg: #182433; --xp-flyout-border: rgba(255, 255, 255, .12); }
+@media (min-width: 992px) {
+    html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu.show.xp-open { background: var(--xp-flyout-bg); border-color: var(--xp-flyout-border); }
+}

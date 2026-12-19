@@ -57,7 +57,7 @@
     {% endif %}
 
     <div class="row">
-    <div class="col-12{{ activity|default(null) is not null ? ' col-xl-8' : '' }}">
+    <div class="col-12 xp-main-col{{ activity|default(null) is not null ? ' col-xl-8' : '' }}">
     <div class="card">
         <div class="card-body">
             <form id="entity-form" method="post" action="{{ path('xplaya_entity_edit', parentContext is defined and parentContext is not null ? { type: type, id: id, parentType: parentContext.type, parentId: parentContext.id, parentRelation: parentContext.relation } : { type: type, id: id }) }}">
@@ -95,7 +95,7 @@
     {% endif %}
     </div>
     {% if activity|default(null) is not null %}
-        <div class="col-12 col-xl-4">
+        <div class="col-12 col-xl-4 xp-side-col">
             {% include '@XplayaCore/entity/_activity.html.twig' with { activityRoute: 'xplaya_entity_edit', recordLabel: recordLabel } %}
         </div>
     {% endif %}
