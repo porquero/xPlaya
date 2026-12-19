@@ -109,10 +109,10 @@
     {
       "id": "op10",
       "op": "setEntityFormula",
-      "motivo": "Conservar la conversión de moneda y dejar el detalle en mayúsculas",
+      "motivo": "Dejar el detalle con el nombre del surtidor (la relación no existe, a propósito)",
       "args": {
         "entity": "Articulo",
-        "script": "detail: upper(name)"
+        "script": "detail: related('proveedorInexistente') ? related('proveedorInexistente')['name'] : null"
       }
     },
     {

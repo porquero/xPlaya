@@ -456,9 +456,7 @@ final class SetupPlanValidator
             $sim->setRequired($entity, $base, true);
         }
 
-        $line = sprintf('%s: related("%s") ? %s * related("%s")[\'tasaConversion\'] : null', $convertido, $moneda, $base, $moneda);
-        $existing = $sim->formula($entity);
-        $sim->setFormula($entity, $existing === null ? $line : rtrim($existing) . "\n" . $line);
+        // El cálculo de "{base}Convertido" vive en el propio campo, no en la fórmula de la entidad.
     }
 
     private function addEnumValue(PlanOperation $op, SimulatedSchema $sim): void
@@ -728,8 +726,8 @@ final class SetupPlanValidator
 
         $ok = true;
 
-        // addCurrencyField (o una fórmula existente) ya dejó líneas: este script
-        // las reemplazaría enteras, así que tiene que repetirlas.
+        // Una fórmula que ya tenga la entidad se reemplaza entera: el nuevo script
+        // tiene que repetir sus líneas.
         $existing = $sim->formula($entity);
         if ($existing !== null) {
             $kept = $this->formulaTargets($script);
@@ -741,7 +739,7 @@ final class SetupPlanValidator
             }
             if ($missing !== []) {
                 $ok = $this->fail($op, 'V13', sprintf(
-                    'Este script reemplaza la fórmula completa de "%s" y le faltan %d línea(s) que ya estaban en ella (las agregó un campo de moneda u otra operación anterior del plan). Copia %s dentro de "script": %s',
+                    'Este script reemplaza la fórmula completa de "%s" y le faltan %d línea(s) que ya estaban en ella (las agregó una operación anterior del plan). Copia %s dentro de "script": %s',
                     $entity,
                     count($missing),
                     count($missing) === 1 ? 'esta línea' : 'estas líneas',

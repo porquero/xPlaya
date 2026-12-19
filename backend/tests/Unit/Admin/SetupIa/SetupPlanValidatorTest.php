@@ -706,19 +706,7 @@ final class SetupPlanValidatorTest extends TestCase
 
     // --------------------------------------------------------------- V13 fórmulas
 
-    public function testFormulaThatWouldEraseCurrencyLineIsV13(): void
-    {
-        $issues = $this->validatePlan([
-            ['op1', 'addCurrencyField', ['entity' => 'Account', 'baseName' => 'precio', 'baseColumn' => 'precio']],
-            ['op2', 'setEntityFormula', ['entity' => 'Account', 'script' => 'detail: upper(name)']],
-        ]);
-
-        self::assertSame(['op2:V13'], self::keys($issues));
-        self::assertStringContainsString('precioConvertido', self::messages($issues));
-        self::assertStringContainsString('related("precioMonedaId")', self::messages($issues), 'el mensaje trae la línea completa que hay que copiar');
-    }
-
-    public function testFormulaMissingSeveralCurrencyLinesIsReportedOnceWithAllOfThem(): void
+    public function testAFormulaDoesNotNeedToRepeatTheCurrencyConversionLines(): void
     {
         $issues = $this->validatePlan([
             ['op1', 'addCurrencyField', ['entity' => 'Account', 'baseName' => 'precio', 'baseColumn' => 'precio']],
@@ -726,9 +714,7 @@ final class SetupPlanValidatorTest extends TestCase
             ['op3', 'setEntityFormula', ['entity' => 'Account', 'script' => 'detail: upper(name)']],
         ]);
 
-        self::assertSame(['op3:V13'], self::keys($issues));
-        self::assertStringContainsString('precioConvertido', self::messages($issues));
-        self::assertStringContainsString('costoConvertido', self::messages($issues));
+        self::assertSame([], self::keys($issues), 'la conversión vive en el propio campo, no en la fórmula');
     }
 
     public function testRelatedOnCollectionRelationIsV13(): void
