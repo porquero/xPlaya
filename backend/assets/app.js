@@ -266,6 +266,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (confirmBtn) {
                 confirmBtn.classList.toggle('d-none', on);
             }
+            // Más ancho al crear, para que el formulario respete su layout compacto en vez de apilar los campos.
+            var dialog = modal.querySelector('.modal-dialog');
+            if (dialog) { dialog.classList.toggle('xp-modal-wide', on); }
             frame.src = on ? frame.getAttribute('data-src') : 'about:blank';
         }
 

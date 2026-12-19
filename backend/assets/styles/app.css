@@ -1116,3 +1116,10 @@ html[data-bs-theme="dark"] { --xp-flyout-bg: #182433; --xp-flyout-border: rgba(2
 @media (min-width: 992px) {
     html:is([data-xp-layout="no-menu"], [data-xp-layout="bare"]) aside.navbar-vertical .dropdown-menu.show.xp-open { background: var(--xp-flyout-bg); border-color: var(--xp-flyout-border); }
 }
+
+/* Modal de selección: al pulsar "Crear nuevo" se ensancha con una transición suave. */
+.modal-dialog:has(.picker-create-frame) { transition: max-width .3s ease, transform .3s ease-out; }
+.modal-dialog.xp-modal-wide { max-width: min(1100px, calc(100vw - 2rem)); }
+@media (prefers-reduced-motion: reduce) {
+    .modal-dialog:has(.picker-create-frame) { transition: none; }
+}

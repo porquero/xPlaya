@@ -187,7 +187,7 @@
                contexto embebido, nunca confía en la URL a ciegas. #}
             {% for related in section.rows %}
                 <div class="modal modal-blur fade" id="edit-child-modal-{{ section.name }}-{{ related.id }}" tabindex="-1">
-                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                    <div class="modal-dialog modal-dialog-centered xp-modal-wide">
                         <div class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title">{{ label('Ui.editarRegistroDe', 'Editar registro de') }} {{ label(section.targetEntity, section.targetEntity) }}</h5>
@@ -218,7 +218,7 @@
                termina cerrandose solo con la pagina entera ya actualizada -
                no hace falta ningun postMessage ni polling desde aca. #}
             <div class="modal modal-blur fade" id="create-child-modal-{{ section.name }}" tabindex="-1">
-                <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-dialog modal-dialog-centered xp-modal-wide">
                     <div class="modal-content">
                         <div class="modal-header">
                             <h5 class="modal-title">{{ label(section.targetEntity, section.targetEntity) }}</h5>
