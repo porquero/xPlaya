@@ -119,9 +119,33 @@
                 window.addEventListener('load', function () { initial = snapshot(); });
                 var leaving = false;
                 var message = 'Hay cambios sin guardar. ¿Salir sin guardar?';
-                function dirty() { return initial !== null && !leaving && snapshot() !== initial; }
+                function gridsDirty() { return !!(window.xpGridsDirty && window.xpGridsDirty()); }
+                function dirty() { return !leaving && ((initial !== null && snapshot() !== initial) || gridsDirty()); }
+                function leave() { leaving = true; window.xpGridLeaving = true; }
 
-                form.addEventListener('submit', function () { leaving = true; });
+                // Guardar el registro también guarda las filas editadas de la grilla (primero la grilla; si alguna fila falla, no se guarda el padre).
+                var savingGrids = false;
+                form.addEventListener('submit', function (event) {
+                    if (gridsDirty()) {
+                        event.preventDefault();
+                        if (savingGrids) { return; }
+                        savingGrids = true;
+                        window.xpGridsSave().then(function (ok) {
+                            savingGrids = false;
+                            if (ok) {
+                                var flag = document.createElement('input');
+                                flag.type = 'hidden';
+                                flag.name = '_gridsSaved';
+                                flag.value = '1';
+                                form.appendChild(flag);
+                                leave();
+                                form.submit();
+                            }
+                        });
+                        return;
+                    }
+                    leave();
+                });
                 document.querySelectorAll('[data-leave-guard]').forEach(function (link) {
                     link.addEventListener('click', function (event) {
                         if (!dirty()) {
@@ -129,7 +153,7 @@
                         }
                         if (window.confirm(message)) {
                             // Ya confirmó: el aviso nativo del navegador no vuelve a preguntar.
-                            leaving = true;
+                            leave();
                         } else {
                             event.preventDefault();
                         }

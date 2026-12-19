@@ -2271,6 +2271,7 @@ document.addEventListener('click', function (event) {
         var status = form.querySelector('.grid-status');
         var template = form.querySelector('template.grid-new-row');
         var counter = 0;
+        var committed = false;
 
         function rows() { return Array.prototype.slice.call(tbody.querySelectorAll('tr[data-row-id]')); }
         function fieldsOf(tr) { return Array.prototype.slice.call(tr.querySelectorAll('[data-field]')); }
@@ -2394,7 +2395,9 @@ document.addEventListener('click', function (event) {
             });
         }
 
-        saveBtn.addEventListener('click', function () {
+        // Guarda la grilla. Resuelve true si no quedó nada por guardar. Con
+        // fromParent=true (guardado del registro padre) no recarga la página.
+        function save(fromParent) {
             var payload = { _csrf_token: form.dataset.csrf, rows: {}, 'new': {}, 'delete': [] };
             var valid = true;
             var deleting = false;
@@ -2419,26 +2422,31 @@ document.addEventListener('click', function (event) {
                 }
             });
 
-            if (!valid) { return; }
-            if (deleting && !window.confirm(form.dataset.msgConfirmDelete)) { return; }
+            if (!valid) {
+                var bad = form.querySelector('.is-invalid');
+                if (bad && bad.scrollIntoView) { bad.scrollIntoView({ block: 'center' }); }
+                return Promise.resolve(false);
+            }
+            if (deleting && !window.confirm(form.dataset.msgConfirmDelete)) { return Promise.resolve(false); }
             if (!Object.keys(payload.rows).length && !Object.keys(payload['new']).length && !payload['delete'].length) {
                 status.textContent = form.dataset.msgNochanges;
-                return;
+                return Promise.resolve(true);
             }
 
             saveBtn.disabled = true;
-            fetch(form.dataset.saveUrl, {
+            return fetch(form.dataset.saveUrl, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                 body: JSON.stringify(payload),
             }).then(function (r) { return r.json(); }).then(function (data) {
-                if (data.error) { status.textContent = data.error; saveBtn.disabled = false; return; }
+                if (data.error) { status.textContent = data.error; saveBtn.disabled = false; return false; }
                 var failed = Object.keys(data.errors || {});
                 if (failed.length === 0) {
                     status.textContent = form.dataset.msgSaved;
-                    window.location.reload();
-                    return;
+                    committed = true;
+                    if (!fromParent) { window.location.reload(); }
+                    return true;
                 }
                 // Lo que sí se guardó sale de la grilla (o queda limpio); lo que falló se queda con su motivo.
                 rows().forEach(function (tr) {
@@ -2457,17 +2465,55 @@ document.addEventListener('click', function (event) {
                 });
                 status.textContent = form.dataset.msgErrors + ' (' + failed.length + ')';
                 refresh();
+                var firstBad = form.querySelector('.is-invalid');
+                if (firstBad && firstBad.scrollIntoView) { firstBad.scrollIntoView({ block: 'center' }); }
+                return false;
             }).catch(function () {
                 status.textContent = form.dataset.msgErrors;
                 saveBtn.disabled = false;
+                return false;
             });
-        });
+        }
+
+        saveBtn.addEventListener('click', function () { save(false); });
+
+        // Lo usan el aviso de cambios sin guardar y el botón Guardar del registro padre.
+        form.xpGrid = {
+            isDirty: function () {
+                return !committed && rows().some(function (tr) {
+                    return tr.dataset.dirty === '1' || tr.hasAttribute('data-new') || tr.dataset.delete === '1';
+                });
+            },
+            save: function () { return save(true); }
+        };
 
         refresh();
     }
 
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('form.related-grid').forEach(initGrid);
+    });
+
+    function gridForms() {
+        return Array.prototype.slice.call(document.querySelectorAll('form.related-grid')).filter(function (f) { return f.xpGrid; });
+    }
+    // ¿Hay filas de alguna grilla con cambios sin guardar?
+    window.xpGridsDirty = function () {
+        return gridForms().some(function (f) { return f.xpGrid.isDirty(); });
+    };
+    // Guarda en orden todas las grillas con cambios; resuelve true si todas quedaron guardadas.
+    window.xpGridsSave = function () {
+        var pending = gridForms().filter(function (f) { return f.xpGrid.isDirty(); });
+        return pending.reduce(function (chain, f) {
+            return chain.then(function (ok) { return ok ? f.xpGrid.save() : false; });
+        }, Promise.resolve(true));
+    };
+    // Salir de la pantalla con filas editadas sin guardar: aviso nativo del navegador.
+    window.addEventListener('beforeunload', function (event) {
+        if (!window.xpGridLeaving && window.xpGridsDirty()) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
     });
 
     // "Editar grilla" abre la grilla en el detalle del padre; "Cancelar" descarta lo editado.
@@ -2481,6 +2527,7 @@ document.addEventListener('click', function (event) {
             return;
         }
         if (e.target.closest('.grid-cancel')) {
+            window.xpGridLeaving = true;
             window.location.reload();
         }
     });

@@ -276,7 +276,9 @@ final class EntityEditPageController
                 }
             }
 
-            if ($changes === [] && $userNotices === []) {
+            // _gridsSaved: la grilla de registros hijos ya se guardó desde esta misma
+            // pantalla, así que aunque el padre no cambie no es "sin modificaciones".
+            if ($changes === [] && $userNotices === [] && !$request->request->has('_gridsSaved')) {
                 $fields = $this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
 
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
