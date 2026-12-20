@@ -2877,8 +2877,9 @@ final class SchemaSynchronizer
      * @param array<int, string> $columns
      * @param array<string, ?string> $widths
      * @param array<int, string> $hiddenCurrency Columnas de monto cuyo selector de moneda no se muestra
+     * @param array<string, bool>|null $links Columna => lleva enlace; null deja el comportamiento por defecto
      */
-    public function setListColumns(string $entityName, array $columns, array $widths = [], array $hiddenCurrency = []): void
+    public function setListColumns(string $entityName, array $columns, array $widths = [], array $hiddenCurrency = [], ?array $links = null): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -2892,6 +2893,9 @@ final class SchemaSynchronizer
         foreach ($saved as $i => $entry) {
             if (in_array($entry['field'], $hiddenCurrency, true)) {
                 $saved[$i]['noCurrency'] = true;
+            }
+            if ($links !== null) {
+                $saved[$i]['link'] = (bool) ($links[$entry['field']] ?? false);
             }
         }
         $this->listLayouts->save($entityName, $saved);
@@ -3048,7 +3052,7 @@ final class SchemaSynchronizer
      * @param array<int, string> $columns
      * @param array<string, ?string> $widths
      */
-    public function setSmallListColumns(string $entityName, array $columns, array $widths = [], ?bool $showCreateButton = null, ?bool $showAttachButton = null, array $hiddenCurrency = []): void
+    public function setSmallListColumns(string $entityName, array $columns, array $widths = [], ?bool $showCreateButton = null, ?bool $showAttachButton = null, array $hiddenCurrency = [], ?array $links = null): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -3062,6 +3066,9 @@ final class SchemaSynchronizer
         foreach ($saved as $i => $entry) {
             if (in_array($entry['field'], $hiddenCurrency, true)) {
                 $saved[$i]['noCurrency'] = true;
+            }
+            if ($links !== null) {
+                $saved[$i]['link'] = (bool) ($links[$entry['field']] ?? false);
             }
         }
         $this->smallListLayouts->save($entityName, $saved, $showCreateButton, $showAttachButton);

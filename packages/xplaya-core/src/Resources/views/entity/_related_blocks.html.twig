@@ -123,8 +123,8 @@
                                 {% if related.cells|length > 0 %}
                                     {% for cell in related.cells %}
                                         <td>
-                                            {% if loop.first %}
-                                                <a href="{{ path('xplaya_entity_detail', { type: section.targetEntity, id: related.id }) }}">{{ cell }}</a>
+                                            {% if related.links[loop.index0] is defined and related.links[loop.index0] is not null %}
+                                                <a href="{{ path('xplaya_entity_detail', { type: related.links[loop.index0].type, id: related.links[loop.index0].id }) }}">{{ cell }}</a>
                                             {% else %}
                                                 {{ cell }}
                                             {% endif %}

@@ -525,6 +525,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallListColumnWidths: $meta->layout->smallListColumnWidths,
                 listCurrencyHidden: $meta->layout->listCurrencyHidden,
                 smallListCurrencyHidden: $meta->layout->smallListCurrencyHidden,
+                listLinks: $meta->layout->listLinks,
+                smallListLinks: $meta->layout->smallListLinks,
             ),
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
@@ -548,14 +550,15 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
      * ancho explícito (`width` ausente, null, o cadena vacía) simplemente
      * no entra al mapa - mismo "reparto proporcional" de siempre.
      *
-     * @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool}> $columns
-     * @return array{0: array<int, string>, 1: array<string, string>, 2: array<int, string>}
+     * @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool, link?: bool}> $columns
+     * @return array{0: array<int, string>, 1: array<string, string>, 2: array<int, string>, 3: array<string, bool>}
      */
     private function splitColumnsAndWidths(array $columns): array
     {
         $fields = [];
         $widths = [];
         $hiddenCurrency = [];
+        $links = [];
 
         foreach ($columns as $entry) {
             if (is_string($entry)) {
@@ -575,9 +578,12 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             if (($entry['noCurrency'] ?? false) === true) {
                 $hiddenCurrency[] = $entry['field'];
             }
+            if (isset($entry['link']) && is_bool($entry['link'])) {
+                $links[$entry['field']] = $entry['link'];
+            }
         }
 
-        return [$fields, $widths, $hiddenCurrency];
+        return [$fields, $widths, $hiddenCurrency, $links];
     }
 
     /**
@@ -723,10 +729,10 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         );
     }
 
-    /** @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool}> $columns */
+    /** @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool, link?: bool}> $columns */
     private function withListColumns(EntityMeta $meta, array $columns): EntityMeta
     {
-        [$fields, $widths, $hiddenCurrency] = $this->splitColumnsAndWidths($columns);
+        [$fields, $widths, $hiddenCurrency, $links] = $this->splitColumnsAndWidths($columns);
 
         return new EntityMeta(
             $meta->name,
@@ -744,6 +750,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallListColumnWidths: $meta->layout->smallListColumnWidths,
                 listCurrencyHidden: $hiddenCurrency,
                 smallListCurrencyHidden: $meta->layout->smallListCurrencyHidden,
+                listLinks: $links,
+                smallListLinks: $meta->layout->smallListLinks,
             ),
             $meta->formula,
             $meta->detailLayout,
@@ -755,10 +763,10 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         );
     }
 
-    /** @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool}> $columns */
+    /** @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool, link?: bool}> $columns */
     private function withSmallListColumns(EntityMeta $meta, array $columns): EntityMeta
     {
-        [$fields, $widths, $hiddenCurrency] = $this->splitColumnsAndWidths($columns);
+        [$fields, $widths, $hiddenCurrency, $links] = $this->splitColumnsAndWidths($columns);
 
         return new EntityMeta(
             $meta->name,
@@ -776,6 +784,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallListColumnWidths: $widths,
                 listCurrencyHidden: $meta->layout->listCurrencyHidden,
                 smallListCurrencyHidden: $hiddenCurrency,
+                listLinks: $meta->layout->listLinks,
+                smallListLinks: $links,
             ),
             $meta->formula,
             $meta->detailLayout,
@@ -807,6 +817,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallListShowAttachButton: $showAttachButton,
                 listCurrencyHidden: $meta->layout->listCurrencyHidden,
                 smallListCurrencyHidden: $meta->layout->smallListCurrencyHidden,
+                listLinks: $meta->layout->listLinks,
+                smallListLinks: $meta->layout->smallListLinks,
             ),
             $meta->formula,
             $meta->detailLayout,

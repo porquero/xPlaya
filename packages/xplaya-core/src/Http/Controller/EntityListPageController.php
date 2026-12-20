@@ -30,6 +30,7 @@ use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\CurrencySymbols;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
@@ -141,6 +142,7 @@ final class EntityListPageController
             'currencySymbols' => $this->currencySymbols->forRows($meta, $result->rows, $actor),
             'currencyFields' => NumberFields::currencyFieldOf($meta),
             'currencyHidden' => $meta->layout->listCurrencyHidden,
+            'columnLinks' => ColumnLinks::resolve($meta, $meta->layout->listFields, $meta->layout->listLinks),
             'enumLabels' => $this->enumLabels($meta),
             'enumColors' => $this->enumColors($meta),
             'enumSourceLabels' => $this->enumSourceLabels($meta, $result->rows, $actor),

@@ -254,7 +254,11 @@
                                                 {# B045: campo Date/Time/DateTime - texto ya formateado segun "/admin/settings" (Http\Controller\EntityListPageController::dateDisplayValues()). #}
                                                 {%- set value = dateDisplayValues[column][value] -%}
                                             {%- endif -%}
-                                            {%- if loop.first -%}
+                                            {%- set linkFlag = columnLinks[column] ?? null -%}
+                                            {%- set linked = linkFlag is null ? (loop.first or relationTargets[column] is defined) : linkFlag -%}
+                                            {%- set linkRelation = linked and relationTargets[column] is defined and relationLabels[column][rawValue] is defined -%}
+                                            {%- set linkSelf = linked and not linkRelation and (relationTargets[column] is not defined or (loop.first and linkFlag is null)) and value is not same as(true) and value is not same as(false) -%}
+                                            {%- if linkSelf -%}
                                                 {#- La primera columna de listFields es siempre el campo
                                                    identificador del registro (name, firstName, etc. - ver
                                                    Schema/Definition/*.php) - el link a detalle vive ahi en
@@ -273,7 +277,7 @@
                                                         <span style="white-space: pre-line;">{{- value -}}</span>
                                                     {%- endif -%}
                                                 </a>
-                                                {%- if row.id in lockedIds %} <i class="ti ti-lock text-muted" title="{{ label('Ui.registroBloqueado', 'Registro bloqueado') }}" aria-label="{{ label('Ui.registroBloqueado', 'Registro bloqueado') }}"></i>{% endif -%}
+                                                {%- if loop.first and row.id in lockedIds %} <i class="ti ti-lock text-muted" title="{{ label('Ui.registroBloqueado', 'Registro bloqueado') }}" aria-label="{{ label('Ui.registroBloqueado', 'Registro bloqueado') }}"></i>{% endif -%}
                                             {%- elseif value is same as(true) -%}
                                                 <span class="badge bg-green-lt">{{ label('Ui.si', 'Sí') }}</span>
                                             {%- elseif value is same as(false) -%}
@@ -288,7 +292,7 @@
                                                 <a href="mailto:{{ value }}">{{ value }}</a>
                                             {%- elseif fieldFormats[column] is defined and fieldFormats[column] == 'url' -%}
                                                 <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
-                                            {%- elseif relationTargets[column] is defined and relationLabels[column][rawValue] is defined -%}
+                                            {%- elseif linkRelation -%}
                                                 {#- Solo hay etiqueta (y por lo tanto enlace) cuando la persona puede leer el registro foráneo. -#}
                                                 <a href="{{ path('xplaya_entity_detail', { type: relationTargets[column], id: rawValue }) }}">{{ value }}</a>
                                             {%- elseif enumColors[column] is defined and enumColors[column][rawValue] is defined -%}

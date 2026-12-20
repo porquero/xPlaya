@@ -20,6 +20,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Admin\SchemaSynchronizer;
+use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\NumberFields;
 
 /**
@@ -87,6 +88,7 @@ final class SchemaEntityLayoutSmallListPageController
                 'widths' => $copied ? $meta->layout->listColumnWidths : $meta->layout->smallListColumnWidths,
                 'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
                 'hiddenCurrency' => $copied ? $meta->layout->listCurrencyHidden : $meta->layout->smallListCurrencyHidden,
+                'links' => ColumnLinks::resolve($meta, $copied ? $meta->layout->listFields : $meta->smallListFields, $copied ? $meta->layout->listLinks : $meta->layout->smallListLinks),
                 'copied' => $copied,
                 // B048: default GLOBAL (cualquier padre) de mostrar cada
                 // boton para esta entidad como hijo - null (ninguna
@@ -123,8 +125,14 @@ final class SchemaEntityLayoutSmallListPageController
             static fn (string $name): bool => in_array($name, $columns, true) && !in_array($name, $shownCurrency, true),
         ));
 
+        $linked = array_keys($request->request->all('linkField'));
+        $links = [];
+        foreach ($columns as $name) {
+            $links[$name] = in_array($name, $linked, true);
+        }
+
         try {
-            $this->synchronizer->setSmallListColumns($entity, $columns, $widths, $showCreateButton, $showAttachButton, $hiddenCurrency);
+            $this->synchronizer->setSmallListColumns($entity, $columns, $widths, $showCreateButton, $showAttachButton, $hiddenCurrency, $links);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
@@ -135,6 +143,7 @@ final class SchemaEntityLayoutSmallListPageController
                 'widths' => $widths,
                 'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
                 'hiddenCurrency' => $hiddenCurrency,
+                'links' => $links,
                 'showCreateButton' => $showCreateButton,
                 'showAttachButton' => $showAttachButton,
                 'error' => $e->getMessage(),

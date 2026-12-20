@@ -262,9 +262,28 @@ final class RelatedBlocks
                 $columns = $fallbackField !== null ? [$fallbackField] : [];
             }
 
+            $linkedColumns = ColumnLinks::resolve($targetMeta, $columns, $targetMeta->layout->smallListLinks);
+            $relationFields = ColumnLinks::relationFields($targetMeta);
+
             $rows = array_map(
                 fn (array $targetRow): array => [
                     'id' => (string) $targetRow['id'],
+                    // Where each cell links to: its own record, or the record it points to.
+                    'links' => array_map(
+                        static function (string $field) use ($linkedColumns, $relationFields, $targetMeta, $targetRow): ?array {
+                            if (!($linkedColumns[$field] ?? false)) {
+                                return null;
+                            }
+                            if (isset($relationFields[$field])) {
+                                $foreignId = (string) ($targetRow[$field] ?? '');
+
+                                return $foreignId === '' ? null : ['type' => $relationFields[$field], 'id' => $foreignId];
+                            }
+
+                            return ['type' => $targetMeta->name, 'id' => (string) $targetRow['id']];
+                        },
+                        $columns,
+                    ),
                     'label' => RecordLabel::of($targetMeta, $targetRow, (string) $targetRow['id']),
                     'cells' => array_map(
                         fn (string $field): string => $this->relatedCell($targetMeta, $field, $targetRow, $actor),

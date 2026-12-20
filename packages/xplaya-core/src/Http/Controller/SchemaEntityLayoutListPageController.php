@@ -20,6 +20,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Admin\SchemaSynchronizer;
+use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\NumberFields;
 
 /**
@@ -82,6 +83,7 @@ final class SchemaEntityLayoutListPageController
                 'widths' => $meta->layout->listColumnWidths,
                 'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
                 'hiddenCurrency' => $meta->layout->listCurrencyHidden,
+                'links' => ColumnLinks::resolve($meta, $meta->layout->listFields, $meta->layout->listLinks),
                 'error' => null,
             ]));
         }
@@ -102,8 +104,14 @@ final class SchemaEntityLayoutListPageController
             static fn (string $name): bool => in_array($name, $columns, true) && !in_array($name, $shownCurrency, true),
         ));
 
+        $linked = array_keys($request->request->all('linkField'));
+        $links = [];
+        foreach ($columns as $name) {
+            $links[$name] = in_array($name, $linked, true);
+        }
+
         try {
-            $this->synchronizer->setListColumns($entity, $columns, $widths, $hiddenCurrency);
+            $this->synchronizer->setListColumns($entity, $columns, $widths, $hiddenCurrency, $links);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
@@ -114,6 +122,7 @@ final class SchemaEntityLayoutListPageController
                 'widths' => $widths,
                 'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
                 'hiddenCurrency' => $hiddenCurrency,
+                'links' => $links,
                 'error' => $e->getMessage(),
             ]));
         }

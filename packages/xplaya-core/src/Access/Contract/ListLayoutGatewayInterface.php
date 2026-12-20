@@ -43,7 +43,7 @@ namespace Xplaya\Core\Access\Contract;
 interface ListLayoutGatewayInterface
 {
     /**
-     * @return array<string, array<int, string|array{field: string, width?: ?string, noCurrency?: bool}>> Keyed por nombre de
+     * @return array<string, array<int, string|array{field: string, width?: ?string, noCurrency?: bool, link?: bool}>> Keyed por nombre de
      *         entidad - una sola consulta para todas las entidades con
      *         fila aca, nunca una por entidad (mismo motivo que
      *         LayoutGatewayInterface::findAll()).
@@ -53,7 +53,7 @@ interface ListLayoutGatewayInterface
     /**
      * Upsert del array completo de columnas de $entityName.
      *
-     * @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool}> $columns
+     * @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool, link?: bool}> $columns
      */
     public function save(string $entityName, array $columns): void;
 }

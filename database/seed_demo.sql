@@ -1647,4 +1647,5 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
 INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-2e7ff816731e2337', 'Ui.selectorDeMoneda', 'en_US', 'Currency selector'),
     ('en-2011ff0a807ab5f6', 'Ui.moneda', 'en_US', 'Currency'),
-    ('en-f6e2f7e065161eaf', 'Ui.etiquetaALaIzquierda', 'en_US', 'Label on the left');
+    ('en-f6e2f7e065161eaf', 'Ui.etiquetaALaIzquierda', 'en_US', 'Label on the left'),
+    ('en-b3d5445090f5bc27', 'Ui.campoConEnlace', 'en_US', 'Links to the record');

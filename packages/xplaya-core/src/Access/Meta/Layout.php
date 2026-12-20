@@ -97,6 +97,10 @@ final class Layout
         public readonly array $listCurrencyHidden = [],
         /** @var array<int, string> Igual que $listCurrencyHidden, para la lista compacta. */
         public readonly array $smallListCurrencyHidden = [],
+        /** @var array<string, bool> Lista: columna => si lleva enlace (ausente = comportamiento por defecto). */
+        public readonly array $listLinks = [],
+        /** @var array<string, bool> Igual que $listLinks, para la lista compacta. */
+        public readonly array $smallListLinks = [],
     ) {
     }
 }
