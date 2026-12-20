@@ -15,6 +15,8 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Http\NumberFields;
+use Xplaya\Core\Http\RelatedPathCatalog;
+use Xplaya\Core\Http\RelatedPathValues;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 
 /**
@@ -39,6 +41,8 @@ final class SchemaEntityLayoutSmallDetailPageController
     public function __construct(
         private readonly EntityMetaProviderInterface $entities,
         private readonly Environment $twig,
+        private readonly RelatedPathValues $relatedValues,
+        private readonly RelatedPathCatalog $relatedCatalog,
     ) {
     }
 
@@ -63,6 +67,8 @@ final class SchemaEntityLayoutSmallDetailPageController
             'availableFields' => $this->availableFields($meta, $layout),
             'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
             'copied' => $copied,
+            'pathLabels' => $this->relatedValues->labelsFor($meta, $this->relatedValues->layoutPaths($layout)),
+            'relatedCatalog' => $this->relatedCatalog->for($meta),
         ]));
     }
 

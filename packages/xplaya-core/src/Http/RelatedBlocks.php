@@ -16,6 +16,7 @@ use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\RelatedPath;
 use Xplaya\Core\Access\UserContext;
 
 /**
@@ -36,6 +37,7 @@ final class RelatedBlocks
         private readonly FieldDependencyEvaluator $dependencyEvaluator,
         private readonly EntityFormFields $formFields,
         private readonly CurrencySymbols $currencySymbols,
+        private readonly RelatedPathValues $relatedValues,
     ) {
     }
 
@@ -126,6 +128,14 @@ final class RelatedBlocks
      */
     private function relatedCell(EntityMeta $targetMeta, string $fieldName, array $targetRow, UserContext $actor): string
     {
+        // Campo de un registro relacionado: RelatedPathValues ya lo dejó
+        // resuelto (y vacío si quien mira no puede leerlo) en la fila.
+        if (RelatedPath::isPath($fieldName)) {
+            $resolved = $targetRow[$fieldName] ?? null;
+
+            return is_string($resolved) ? $resolved : '';
+        }
+
         $raw = $targetRow[$fieldName] ?? null;
         if ($raw === null || $raw === '') {
             return '';
@@ -265,6 +275,10 @@ final class RelatedBlocks
             $linkedColumns = ColumnLinks::resolve($targetMeta, $columns, $targetMeta->layout->smallListLinks);
             $relationFields = ColumnLinks::relationFields($targetMeta);
 
+            // Columnas que son un campo de un registro relacionado: se
+            // resuelven una vez para todas las filas.
+            $childRows = $this->relatedValues->withValues($targetMeta, $result->rows, $columns, $actor);
+
             $rows = array_map(
                 fn (array $targetRow): array => [
                     'id' => (string) $targetRow['id'],
@@ -290,7 +304,7 @@ final class RelatedBlocks
                         $columns,
                     ),
                 ],
-                $result->rows,
+                $childRows,
             );
 
             // Una dependencia del padre puede dejar esta relación de solo
@@ -306,6 +320,7 @@ final class RelatedBlocks
                 'lockedBy' => $locked ? $this->lockCondition($meta, $relation->name, $row, $actor) : null,
                 'targetEntity' => $relation->targetEntity,
                 'columns' => $columns,
+                'columnLabels' => $this->relatedValues->labelsFor($targetMeta, $columns),
                 // Pedido de Cristian, con capturas: ancho explícito por
                 // columna, configurable en layout/small-list (ver el
                 // docblock de Access\Meta\Layout::$smallListColumnWidths) -
@@ -406,9 +421,10 @@ final class RelatedBlocks
         // no queda ninguna columna (la lista compacta del hijo solo traía esa
         // clave), se usan las columnas de su lista normal.
         $withoutParent = static fn (array $names): array => array_values(array_filter($names, static fn (string $c): bool => $c !== $fkField));
-        $columns = $withoutParent($columns);
+        // Un campo de un registro relacionado solo se muestra: no entra a la grilla editable.
+        $columns = RelatedPath::withoutPaths($withoutParent($columns));
         if ($columns === []) {
-            $columns = $withoutParent($childMeta->layout->listFields);
+            $columns = RelatedPath::withoutPaths($withoutParent($childMeta->layout->listFields));
         }
         if ($columns === []) {
             return null;

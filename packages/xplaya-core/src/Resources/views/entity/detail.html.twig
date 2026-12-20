@@ -267,7 +267,7 @@
                             {% elseif row[cell.name] is defined and cell.name not in (hiddenFields ?? []) %}
                                 <div class="col-{{ cell.width }}">
                                     <div class="datagrid-item{{ cell.labelLeft ? ' xp-label-left' : '' }}">
-                                        <div class="datagrid-title">{{ parentLinks[cell.name] is defined ? 'Padre' : label(type ~ '.' ~ cell.name) }}</div>
+                                        <div class="datagrid-title">{{ parentLinks[cell.name] is defined ? 'Padre' : (pathLabels[cell.name] ?? label(type ~ '.' ~ cell.name)) }}</div>
                                         <div class="datagrid-content">
                                             {%- set value = row[cell.name] -%}
                                             {%- if value is same as(true) -%}

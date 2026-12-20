@@ -1,0 +1,115 @@
+{#- Selector encadenado de "campo de un registro relacionado" para los cuatro
+   editores de layout (lista, lista compacta, detalle y detalle compacto): se
+   elige una relación "pertenece a", y luego un campo de la entidad a la que
+   lleva o, si se quiere ir un salto más allá, otra relación y un campo de
+   ésa. Al agregar entrega la ruta ("relacion.relacion.campo") y su etiqueta
+   a la función global que nombra data-on-add; cada editor decide qué hace con
+   ella. Solo se muestra, nunca se edita.
+
+   Variables: relatedCatalog (Http\RelatedPathCatalog::for()). -#}
+{% if relatedCatalog.entities[relatedCatalog.root].relations is defined and relatedCatalog.entities[relatedCatalog.root].relations|length > 0 %}
+<div class="card mt-3" id="related-path-picker" data-catalog="{{ relatedCatalog|json_encode|e('html_attr') }}" data-on-add="{{ onAdd|e('html_attr') }}">
+    <div class="card-header">
+        <h3 class="card-title">{{ label('Ui.campoDeRegistroRelacionado', 'Campo de un registro relacionado') }}</h3>
+    </div>
+    <div class="card-body">
+        <p class="text-secondary small">{{ label('Ui.campoDeRegistroRelacionadoAyuda', 'Muestra un dato del registro al que éste apunta. Solo se ve, no se edita, y cada persona lo ve únicamente si puede leer ese registro.') }}</p>
+        <select class="form-select form-select-sm mb-2" data-rp-level="1" aria-label="{{ label('Ui.relacion', 'Relación') }}"></select>
+        <select class="form-select form-select-sm mb-2 d-none" data-rp-level="2" aria-label="{{ label('Ui.campoORelacion', 'Campo o relación') }}"></select>
+        <select class="form-select form-select-sm mb-2 d-none" data-rp-level="3" aria-label="{{ label('Ui.campo', 'Campo') }}"></select>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-rp-add disabled><i class="ti ti-plus"></i> {{ label('Ui.agregar', 'Agregar') }}</button>
+    </div>
+</div>
+<script>
+    (function () {
+        var root = document.getElementById('related-path-picker');
+        if (!root) { return; }
+        var catalog = JSON.parse(root.getAttribute('data-catalog'));
+        var s1 = root.querySelector('[data-rp-level="1"]');
+        var s2 = root.querySelector('[data-rp-level="2"]');
+        var s3 = root.querySelector('[data-rp-level="3"]');
+        var add = root.querySelector('[data-rp-add]');
+        var placeholders = {
+            1: {{ label('Ui.elegirRelacion', 'Elegir relación…')|json_encode|raw }},
+            2: {{ label('Ui.elegirCampoORelacion', 'Elegir campo o relación…')|json_encode|raw }},
+            3: {{ label('Ui.elegirCampo', 'Elegir campo…')|json_encode|raw }}
+        };
+
+        function entity(name) { return catalog.entities[name] || { relations: [], fields: [] }; }
+        function option(value, text) {
+            var o = document.createElement('option');
+            o.value = value;
+            o.textContent = text;
+            return o;
+        }
+        function reset(select, level) {
+            select.innerHTML = '';
+            select.appendChild(option('', placeholders[level]));
+        }
+        function find(list, name) {
+            for (var i = 0; i < list.length; i++) { if (list[i].name === name) { return list[i]; } }
+            return null;
+        }
+
+        reset(s1, 1);
+        entity(catalog.root).relations.forEach(function (r) { s1.appendChild(option(r.name, r.label)); });
+
+        function refresh() {
+            add.disabled = !(s3.classList.contains('d-none') ? s2.value.indexOf('f:') === 0 : s3.value !== '');
+        }
+
+        s1.addEventListener('change', function () {
+            reset(s2, 2);
+            s3.classList.add('d-none');
+            s2.classList.toggle('d-none', s1.value === '');
+            var rel = find(entity(catalog.root).relations, s1.value);
+            if (rel) {
+                var target = entity(rel.target);
+                target.fields.forEach(function (f) { s2.appendChild(option('f:' + f.name, f.label)); });
+                target.relations.forEach(function (r) { s2.appendChild(option('r:' + r.name, '→ ' + r.label)); });
+            }
+            refresh();
+        });
+
+        s2.addEventListener('change', function () {
+            reset(s3, 3);
+            var first = find(entity(catalog.root).relations, s1.value);
+            if (first && s2.value.indexOf('r:') === 0) {
+                var second = find(entity(first.target).relations, s2.value.slice(2));
+                if (second) {
+                    entity(second.target).fields.forEach(function (f) { s3.appendChild(option(f.name, f.label)); });
+                    s3.classList.remove('d-none');
+                }
+            } else {
+                s3.classList.add('d-none');
+            }
+            refresh();
+        });
+
+        s3.addEventListener('change', refresh);
+
+        add.addEventListener('click', function () {
+            var first = find(entity(catalog.root).relations, s1.value);
+            if (!first) { return; }
+            var path;
+            var text;
+            if (s2.value.indexOf('f:') === 0) {
+                var field = find(entity(first.target).fields, s2.value.slice(2));
+                path = first.name + '.' + s2.value.slice(2);
+                text = s2.value === 'f:name' ? first.label : (field ? field.label : s2.value.slice(2));
+            } else {
+                var second = find(entity(first.target).relations, s2.value.slice(2));
+                var leaf = second ? find(entity(second.target).fields, s3.value) : null;
+                path = first.name + '.' + s2.value.slice(2) + '.' + s3.value;
+                text = s3.value === 'name' ? (second ? second.label : s2.value.slice(2)) : (leaf ? leaf.label : s3.value);
+            }
+            var callback = window[root.getAttribute('data-on-add')];
+            if (typeof callback === 'function') { callback(path, text); }
+            s1.value = '';
+            s1.dispatchEvent(new Event('change'));
+        });
+
+        s1.dispatchEvent(new Event('change'));
+    })();
+</script>
+{% endif %}

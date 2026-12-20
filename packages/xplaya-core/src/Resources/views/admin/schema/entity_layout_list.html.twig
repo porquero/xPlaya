@@ -31,7 +31,7 @@
                     <ul class="list-group list-group-flush" id="shown-list">
                         {% for name in shown %}
                             <li class="list-group-item d-flex align-items-center gap-2" data-field="{{ name }}">
-                                <span class="flex-fill">{{ label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
+                                <span class="flex-fill">{{ pathLabels[name] ?? label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
                                 <span class="layout-grid-item-opts"><label class="layout-opt" title="{{ label('Ui.campoConEnlace', 'Con enlace al registro') }}"><input type="checkbox" name="linkField[{{ name }}]" value="1" hidden{% if links[name] ?? false %} checked{% endif %}><i class="ti ti-link"></i></label>{% if name in currencyFields %}<label class="layout-opt" title="{{ label('Ui.selectorDeMoneda', 'Selector de moneda') }}"><input type="checkbox" name="showCurrency[{{ name }}]" value="1" hidden{% if name not in hiddenCurrency %} checked{% endif %}><i class="ti ti-coin"></i></label>{% endif %}</span>
                                 <input type="text" class="form-control form-control-sm width-input" style="width: 4.5rem;" name="widths[{{ name }}]" value="{{ widths[name] ?? '' }}" placeholder="auto" title="{{ label('Ui.anchoDeColumnaEj120pxO', 'Ancho de columna: ej. 120px o 20%') }}">
                                 <span class="btn-list">
@@ -61,6 +61,7 @@
                         {% endfor %}
                     </ul>
                 </div>
+                {% include '@XplayaCore/admin/schema/_related_path_picker.html.twig' with { relatedCatalog: relatedCatalog, onAdd: 'xpAddListPath' } only %}
             </div>
         </div>
 
@@ -182,7 +183,9 @@
                     if (availableEmptyRow) {
                         availableEmptyRow.remove();
                     }
-                    availableList.appendChild(makeAvailableRow(row.dataset.field, fieldLabel(row)));
+                    if (row.dataset.field.indexOf('.') === -1) {
+                        availableList.appendChild(makeAvailableRow(row.dataset.field, fieldLabel(row)));
+                    }
                     row.remove();
                     refreshEmptyState();
                 }
@@ -211,6 +214,23 @@
             // en el orden final de #shown-list - nunca antes, para no mandar nada
             // a medio mover mientras el administrador todavía está moviendo filas
             // de una lista a la otra.
+            // Campo de un registro relacionado, elegido en el selector
+            // encadenado: se suma como columna (nunca como primera: la
+            // primera identifica al registro, y el guardado lo valida).
+            window.xpAddListPath = function (path, pathLabel) {
+                if (shownList.querySelector('li[data-field="' + path + '"]')) {
+                    return;
+                }
+                var shownEmptyRow = document.getElementById('shown-empty');
+                if (shownEmptyRow) {
+                    shownEmptyRow.remove();
+                }
+                var escaped = document.createElement('span');
+                escaped.textContent = pathLabel;
+                shownList.appendChild(makeShownRow(path, escaped.innerHTML + ' <code class="text-secondary">' + path + '</code>'));
+                refreshEmptyState();
+            };
+
             form.addEventListener('submit', function () {
                 hiddenContainer.innerHTML = '';
                 shownList.querySelectorAll('li[data-field]').forEach(function (row) {

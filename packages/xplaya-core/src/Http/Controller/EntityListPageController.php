@@ -28,12 +28,14 @@ use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Query\QueryCriteria;
+use Xplaya\Core\Access\RelatedPath;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\CurrencySymbols;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
+use Xplaya\Core\Http\RelatedPathValues;
 use Xplaya\Core\Http\RecordLockAccess;
 use Xplaya\Core\Http\ReportStrips;
 use Xplaya\Core\Security\UserContextFactory;
@@ -66,6 +68,7 @@ final class EntityListPageController
         private readonly RecordLockAccess $lockAccess,
         private readonly ReportStrips $reportStrips,
         private readonly CurrencySymbols $currencySymbols,
+        private readonly RelatedPathValues $relatedValues,
     ) {
     }
 
@@ -99,11 +102,15 @@ final class EntityListPageController
         // el listado ya muestra (nunca un campo cualquiera de la URL), igualdad
         // simple. El resto del acceso sigue siendo el de siempre.
         $sort = (string) $request->query->get('sort', '');
-        $sort = in_array($sort, $meta->layout->listFields, true) ? $sort : null;
+        // Una columna que es un campo de un registro relacionado solo se
+        // muestra: no se ordena ni se filtra, porque eso es SQL sobre la
+        // tabla propia.
+        $ownColumns = RelatedPath::withoutPaths($meta->layout->listFields);
+        $sort = in_array($sort, $ownColumns, true) ? $sort : null;
         $dir = $request->query->get('dir') === 'desc' ? 'desc' : 'asc';
         $filters = [];
         $rawFilters = $request->query->all('f');
-        foreach ($meta->layout->listFields as $column) {
+        foreach ($ownColumns as $column) {
             $value = $rawFilters[$column] ?? null;
             if (is_string($value) && trim($value) !== '') {
                 $filters[$column] = trim($value);
@@ -128,7 +135,13 @@ final class EntityListPageController
             // columna ausente de este mapa reparte el espacio sobrante
             // proporcionalmente, mismo comportamiento de siempre.
             'columnWidths' => $meta->layout->listColumnWidths,
-            'rows' => array_map(fn (array $row): array => $this->summarizeMatrices($meta, $row), $result->rows),
+            'rows' => $this->relatedValues->withValues(
+                $meta,
+                array_map(fn (array $row): array => $this->summarizeMatrices($meta, $row), $result->rows),
+                $meta->layout->listFields,
+                $actor,
+            ),
+            'pathLabels' => $this->relatedValues->labelsFor($meta, $meta->layout->listFields),
             'lockedIds' => $this->dataAccess->lockedIds($type, array_map(static fn (array $row): string => (string) ($row['id'] ?? ''), $result->rows)),
             'total' => $result->total,
             'limit' => $limit,

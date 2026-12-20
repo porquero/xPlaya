@@ -44,6 +44,7 @@ use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\SchemaJobStatus;
 use Xplaya\Core\Access\Meta\TableNaming;
+use Xplaya\Core\Access\RelatedPath;
 use Xplaya\Core\Access\SchemaJob;
 use Xplaya\Core\Schema\EntityRegistry;
 
@@ -2820,7 +2821,10 @@ final class SchemaSynchronizer
                 }
 
                 $name = $cell['name'] ?? null;
-                if (!is_string($name) || $name === '' || !in_array($name, $knownFieldNames, true)) {
+                if (is_string($name) && RelatedPath::isPath($name)) {
+                    // Campo de un registro relacionado: solo se muestra.
+                    RelatedPath::trace($name, $meta, $this->entities);
+                } elseif (!is_string($name) || $name === '' || !in_array($name, $knownFieldNames, true)) {
                     throw new \LogicException(sprintf('Campo desconocido en el layout de "%s": "%s".', $meta->name, (string) $name));
                 }
 
@@ -2948,6 +2952,21 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Una columna que es una ruta a un campo de un registro relacionado
+     * (solo se muestra): tiene que poder recorrerse contra el catálogo y no
+     * puede ser la primera, que es la que identifica al registro en todas
+     * las pantallas que lo nombran.
+     */
+    private function assertValidRelatedPathColumn(string $path, int|string $position, EntityMeta $meta): void
+    {
+        if ($position === 0) {
+            throw new \LogicException(sprintf('La primera columna debe ser un campo propio de "%s", no un campo de un registro relacionado ("%s").', $meta->name, $path));
+        }
+
+        RelatedPath::trace($path, $meta, $this->entities);
+    }
+
+    /**
      * @param array<int, mixed> $columns
      */
     private function assertValidListColumns(array $columns, EntityMeta $meta): void
@@ -2958,8 +2977,10 @@ final class SchemaSynchronizer
         );
         $seenFieldNames = [];
 
-        foreach ($columns as $name) {
-            if (!is_string($name) || $name === '' || !in_array($name, $knownFieldNames, true)) {
+        foreach ($columns as $position => $name) {
+            if (is_string($name) && RelatedPath::isPath($name)) {
+                $this->assertValidRelatedPathColumn($name, $position, $meta);
+            } elseif (!is_string($name) || $name === '' || !in_array($name, $knownFieldNames, true)) {
                 throw new \LogicException(sprintf('Campo desconocido en la vista lista de "%s": "%s".', $meta->name, is_string($name) ? $name : gettype($name)));
             }
 

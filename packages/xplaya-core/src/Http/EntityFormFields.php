@@ -302,7 +302,7 @@ final class EntityFormFields
         $currencyFields = NumberFields::currencyFieldOf($meta);
         foreach ($meta->detailLayout->rows as $row) {
             foreach ($row->cells as $cell) {
-                if ($cell->name !== null && !$cell->isReport()) {
+                if ($cell->name !== null && !$cell->isReport() && !\Xplaya\Core\Access\RelatedPath::isPath($cell->name)) {
                     $names[] = $cell->name;
                     // El selector de moneda viaja con su monto: se arma aunque no tenga celda propia.
                     $selector = $currencyFields[$cell->name] ?? null;

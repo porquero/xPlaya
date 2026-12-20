@@ -40,6 +40,7 @@ use Xplaya\Core\Http\CurrencySymbols;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Http\RelatedBlocks;
+use Xplaya\Core\Http\RelatedPathValues;
 use Xplaya\Core\Http\RecordLockAccess;
 use Xplaya\Core\Http\ReportStrips;
 use Xplaya\Core\Security\UserContextFactory;
@@ -79,6 +80,7 @@ final class EntityDetailPageController
         private readonly RecordLockAccess $lockAccess,
         private readonly ReportStrips $reportStrips,
         private readonly CurrencySymbols $currencySymbols,
+        private readonly RelatedPathValues $relatedValues,
     ) {
     }
 
@@ -115,7 +117,10 @@ final class EntityDetailPageController
             'sideReports' => $this->reportStrips->for($type, ReportPlacement::RIGHT_OF_DETAIL, $id),
             'reportCells' => $this->reportStrips->cells($meta, $id),
             'layoutRows' => $meta->detailLayout->rows,
-            'row' => $row,
+            // Las celdas que son un campo de un registro relacionado se
+            // resuelven con el actor que mira y se leen como cualquier campo.
+            'row' => $this->relatedValues->withValues($meta, [$row], $this->relatedValues->layoutPaths($meta->detailLayout), $actor)[0],
+            'pathLabels' => $this->relatedValues->labelsFor($meta, $this->relatedValues->layoutPaths($meta->detailLayout)),
             'recordLabel' => RecordLabel::of($meta, $row, $id),
             'neighbours' => $this->dataAccess->neighbours($type, $id, $actor),
             // Un registro bloqueado no se edita ni se borra: los botones se

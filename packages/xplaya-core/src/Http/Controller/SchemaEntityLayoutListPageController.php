@@ -22,6 +22,8 @@ use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Admin\SchemaSynchronizer;
 use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\NumberFields;
+use Xplaya\Core\Http\RelatedPathCatalog;
+use Xplaya\Core\Http\RelatedPathValues;
 
 /**
  * GET/POST /admin/schema/entities/{entity}/layout/list - la pantalla
@@ -62,6 +64,8 @@ final class SchemaEntityLayoutListPageController
         private readonly Environment $twig,
         private readonly UrlGeneratorInterface $router,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly RelatedPathValues $relatedValues,
+        private readonly RelatedPathCatalog $relatedCatalog,
     ) {
     }
 
@@ -85,6 +89,8 @@ final class SchemaEntityLayoutListPageController
                 'hiddenCurrency' => $meta->layout->listCurrencyHidden,
                 'links' => ColumnLinks::resolve($meta, $meta->layout->listFields, $meta->layout->listLinks),
                 'error' => null,
+                'pathLabels' => $this->relatedValues->labelsFor($meta, $meta->layout->listFields),
+                'relatedCatalog' => $this->relatedCatalog->for($meta),
             ]));
         }
 
@@ -124,6 +130,8 @@ final class SchemaEntityLayoutListPageController
                 'hiddenCurrency' => $hiddenCurrency,
                 'links' => $links,
                 'error' => $e->getMessage(),
+                'pathLabels' => $this->relatedValues->labelsFor($meta, $columns),
+                'relatedCatalog' => $this->relatedCatalog->for($meta),
             ]));
         }
     }

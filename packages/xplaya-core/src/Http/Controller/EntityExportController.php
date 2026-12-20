@@ -109,7 +109,8 @@ final class EntityExportController
             $selectedIds = array_fill_keys(array_map('strval', $rawIds), true);
         }
 
-        $columns = $meta->layout->listFields;
+        // Los campos de registros relacionados (rutas) solo se muestran en pantalla.
+        $columns = \Xplaya\Core\Access\RelatedPath::withoutPaths($meta->layout->listFields);
         $enumLabels = $this->enumLabels($meta);
 
         $response = new StreamedResponse(function () use ($type, $meta, $columns, $enumLabels, $search, $actor, $selectedIds): void {

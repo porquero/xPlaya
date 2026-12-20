@@ -35,7 +35,7 @@
     {% set placedItemsWithLabels = [] %}
     {% for item in placedItems %}
         {% set placedItemsWithLabels = placedItemsWithLabels|merge([item|merge({
-            'label': item.type == 'separator' ? 'Separador' : label(meta.name ~ '.' ~ item.name),
+            'label': item.type == 'separator' ? 'Separador' : (pathLabels[item.name] ?? label(meta.name ~ '.' ~ item.name)),
         })]) %}
     {% endfor %}
 
@@ -87,6 +87,7 @@
                     </div>
                 </div>
             </div>
+            {% include '@XplayaCore/admin/schema/_related_path_picker.html.twig' with { relatedCatalog: relatedCatalog, onAdd: 'xpAddLayoutField' } only %}
         </div>
         <div class="col-12 col-lg-8">
             <div class="card">

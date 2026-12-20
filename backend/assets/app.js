@@ -1041,6 +1041,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    // Un campo de un registro relacionado (ruta "relacion.campo"), elegido en
+    // el selector encadenado: no está en "Campos disponibles", se agrega
+    // directo a la grilla como fila nueva. Evita repetir una ruta ya puesta.
+    window.xpAddLayoutField = function (path, pathLabel) {
+        var already = gridEl.querySelector('.grid-stack-item[data-field-name="' + path + '"]');
+        if (already) {
+            return;
+        }
+        addLayoutWidget(grid, { x: 0, y: grid.getRow(), w: 6 }, 'field', path, pathLabel);
+    };
+
     // Arrastrar un campo "disponible" hacia la grilla.
     GridStack.setupDragIn('.layout-available-field', { appendTo: 'body', helper: 'clone' });
     grid.on('dropped', function (event, previousWidget, newWidget) {

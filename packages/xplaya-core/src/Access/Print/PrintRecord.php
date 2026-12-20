@@ -74,6 +74,9 @@ final class PrintRecord implements \ArrayAccess, \Stringable
     public function __toString(): string
     {
         foreach ($this->meta->layout->listFields as $name) {
+            if (\Xplaya\Core\Access\RelatedPath::isPath($name)) {
+                continue;
+            }
             $value = $this->row[$name] ?? null;
             if (is_scalar($value) && (string) $value !== '') {
                 return (string) $this[$name];

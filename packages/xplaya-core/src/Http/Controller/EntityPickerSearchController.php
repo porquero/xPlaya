@@ -95,7 +95,7 @@ final class EntityPickerSearchController
         // declarar la suya propia), se cae al mismo listFields[0] de
         // siempre, para no dejar la fila del resultado completamente en
         // blanco.
-        $columns = $meta->smallListFields;
+        $columns = \Xplaya\Core\Access\RelatedPath::withoutPaths($meta->smallListFields);
         if ($columns === []) {
             $columns = $labelField !== null ? [$labelField] : [];
         }

@@ -111,7 +111,7 @@
                                     {#- Pedido de Cristian: ancho explícito por columna, configurable
                                        en layout/small-list (section.columnWidths, ver
                                        EntityDetailPageController::relatedSections()). #}
-                                    <th{% if section.columnWidths[columnName] is defined %} style="width: {{ section.columnWidths[columnName] }};"{% endif %}>{{ label(section.targetEntity ~ '.' ~ columnName) }}</th>
+                                    <th{% if section.columnWidths[columnName] is defined %} style="width: {{ section.columnWidths[columnName] }};"{% endif %}>{{ section.columnLabels[columnName] ?? label(section.targetEntity ~ '.' ~ columnName) }}</th>
                                 {% endfor %}
                                 <th class="w-1"></th>
                             </tr>

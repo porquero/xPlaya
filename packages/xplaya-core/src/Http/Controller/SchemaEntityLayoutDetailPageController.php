@@ -15,6 +15,8 @@ use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Admin\ReportAdministrator;
 use Xplaya\Core\Http\NumberFields;
+use Xplaya\Core\Http\RelatedPathCatalog;
+use Xplaya\Core\Http\RelatedPathValues;
 
 /**
  * GET /admin/schema/entities/{entity}/layout/detail - la pantalla
@@ -41,6 +43,8 @@ final class SchemaEntityLayoutDetailPageController
         private readonly EntityMetaProviderInterface $entities,
         private readonly Environment $twig,
         private readonly ReportAdministrator $reports,
+        private readonly RelatedPathValues $relatedValues,
+        private readonly RelatedPathCatalog $relatedCatalog,
     ) {
     }
 
@@ -60,6 +64,8 @@ final class SchemaEntityLayoutDetailPageController
             'availableFields' => $this->availableFields($meta),
             'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
             'availableReports' => $this->availableReports($meta),
+            'pathLabels' => $this->relatedValues->labelsFor($meta, $this->relatedValues->layoutPaths($meta->detailLayout)),
+            'relatedCatalog' => $this->relatedCatalog->for($meta),
         ]));
     }
 

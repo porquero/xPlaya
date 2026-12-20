@@ -125,10 +125,12 @@
                     <input type="hidden" name="sort" value="{{ sort }}">
                     <input type="hidden" name="dir" value="{{ dir }}">
                     {% for column in columns %}
-                        <div class="col-6 col-md-4 col-lg-3">
-                            <label class="form-label small mb-0" for="filter-{{ column }}">{{ label(type ~ '.' ~ column) }}</label>
-                            <input type="text" id="filter-{{ column }}" name="f[{{ column }}]" value="{{ filters[column] ?? '' }}" class="form-control form-control-sm">
-                        </div>
+                        {% if pathLabels[column] is not defined %}
+                            <div class="col-6 col-md-4 col-lg-3">
+                                <label class="form-label small mb-0" for="filter-{{ column }}">{{ label(type ~ '.' ~ column) }}</label>
+                                <input type="text" id="filter-{{ column }}" name="f[{{ column }}]" value="{{ filters[column] ?? '' }}" class="form-control form-control-sm">
+                            </div>
+                        {% endif %}
                     {% endfor %}
                     <div class="col-12 d-flex gap-2">
                         <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="ti ti-filter"></i> {{ label('Ui.aplicarFiltros', 'Aplicar filtros') }}</button>
@@ -205,7 +207,7 @@
                                        en layout/list (columnWidths, ver EntityListPageController) - una
                                        columna sin ancho guardado no lleva "style" y reparte el espacio
                                        sobrante proporcionalmente, igual que siempre. #}
-                                    <th{% if numberFields[column] is defined %} class="text-end"{% endif %}{% if columnWidths[column] is defined %} style="width: {{ columnWidths[column] }};{% if columnWidths[column] ends with 'px' %} min-width: {{ columnWidths[column] }}; max-width: {{ columnWidths[column] }};{% endif %}"{% endif %}><a href="{{ path('xplaya_entity_list', keep|merge({ type: type, sort: column, dir: (sort == column and dir == 'asc') ? 'desc' : 'asc', offset: 0 })) }}" class="text-reset text-decoration-none">{{ label(type ~ '.' ~ column) }}{% if sort == column %} <i class="ti ti-chevron-{{ dir == 'asc' ? 'up' : 'down' }}"></i>{% endif %}</a></th>
+                                    <th{% if numberFields[column] is defined %} class="text-end"{% endif %}{% if columnWidths[column] is defined %} style="width: {{ columnWidths[column] }};{% if columnWidths[column] ends with 'px' %} min-width: {{ columnWidths[column] }}; max-width: {{ columnWidths[column] }};{% endif %}"{% endif %}>{% if pathLabels[column] is defined %}{#- Campo de un registro relacionado: solo se muestra, no se ordena. -#}{{ pathLabels[column] }}{% else %}<a href="{{ path('xplaya_entity_list', keep|merge({ type: type, sort: column, dir: (sort == column and dir == 'asc') ? 'desc' : 'asc', offset: 0 })) }}" class="text-reset text-decoration-none">{{ label(type ~ '.' ~ column) }}{% if sort == column %} <i class="ti ti-chevron-{{ dir == 'asc' ? 'up' : 'down' }}"></i>{% endif %}</a>{% endif %}</th>
                                 {% endfor %}
                                 {% if hasWidths and allWidths %}<th></th>{% endif %}
                                 <th class="w-1"></th>

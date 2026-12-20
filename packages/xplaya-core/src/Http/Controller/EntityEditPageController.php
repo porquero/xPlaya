@@ -32,7 +32,9 @@ use Twig\Markup as TwigMarkup;
 use Xplaya\Core\Http\Labels;
 use Xplaya\Core\Http\UserAdminAssignment;
 use Xplaya\Core\Http\PrintMenu;
+use Xplaya\Core\Http\EntityFormField;
 use Xplaya\Core\Http\RelatedBlocks;
+use Xplaya\Core\Http\RelatedPathValues;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DetailLayout;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -122,7 +124,22 @@ final class EntityEditPageController
         private readonly ActivityFeed $activityFeed,
         private readonly PrintMenu $printMenu,
         private readonly UserAdminAssignment $adminAssignment,
+        private readonly RelatedPathValues $relatedValues,
     ) {
+    }
+
+    /**
+     * Suma al formulario las celdas del layout que son un campo de un
+     * registro relacionado: solo se muestran, con lo que quien edita puede
+     * leer; las que no puede leer no aparecen.
+     *
+     * @param array<int, EntityFormField> $fields
+     * @param array<string, mixed> $row
+     * @return array<int, EntityFormField>
+     */
+    private function withPathFields(array $fields, EntityMeta $formMeta, array $row, UserContext $actor): array
+    {
+        return [...$fields, ...$this->relatedValues->formFields($formMeta, $row, $actor)];
     }
 
     /**
@@ -280,7 +297,7 @@ final class EntityEditPageController
             // _gridsSaved: la grilla de registros hijos ya se guardó desde esta misma
             // pantalla, así que aunque el padre no cambie no es "sin modificaciones".
             if ($changes === [] && $userNotices === [] && !$request->request->has('_gridsSaved')) {
-                $fields = $this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
+                $fields = $this->withPathFields($this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields), $formMeta, $currentRow, $actor);
 
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                     'type' => $type,
@@ -310,7 +327,7 @@ final class EntityEditPageController
                     $this->dataAccess->update($type, $id, $changes, $actor);
                 } catch (AccessException $e) {
                     $mergedValues = [...$currentRow, ...$changes];
-                    $fields = $this->formFields->build($formMeta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
+                    $fields = $this->withPathFields($this->formFields->build($formMeta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields), $formMeta, $mergedValues, $actor);
 
                     return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                         'type' => $type,
@@ -360,7 +377,7 @@ final class EntityEditPageController
             ));
         }
 
-        $fields = $this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
+        $fields = $this->withPathFields($this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields), $formMeta, $currentRow, $actor);
 
         return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
             'type' => $type,
