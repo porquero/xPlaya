@@ -40,13 +40,12 @@
             <div class="mb-3">
                 <label class="form-label" for="agent-instructions">{{ label('Ui.agenteInstrucciones', 'Instrucciones del negocio') }}</label>
                 <textarea id="agent-instructions" name="instructions" class="form-control" rows="{{ config.instructions ? 14 : 30 }}">{{ config.instructions ?: template }}</textarea>
-                <span class="form-hint">{{ label('Ui.agenteInstruccionesGuia', 'Completa los campos entre corchetes y borra lo que no aplique. Acepta Markdown. Mientras no la cambies, el agente no responde. El agente solo conoce lo que escribas aquí: no consulta registros. Ya tiene prohibido inventar precios u horarios, confirmar horas y pedir documentos o tarjetas.') }}</span>
             </div>
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label" for="agent-model">{{ label('Ui.agenteModelo', 'Modelo') }}</label>
                     <input type="text" id="agent-model" name="model" class="form-control" value="{{ config.model }}">
-                    <span class="form-hint">{{ label('Ui.agenteModeloGeneral', 'En Configuración general (solo informativo):') }} <strong>{{ generalModel }}</strong>. {{ label('Ui.agenteModeloAyuda', 'El agente usa esa misma clave, con su propio modelo.') }}</span>
+                    <span class="form-hint">{{ label('Ui.agenteModeloGeneral', 'En Configuración general (solo informativo):') }} <strong>{{ generalModel }}</strong>.</span>
                     {% if generalModel starts with 'OpenRouter' and '/' not in config.model %}
                         <div class="alert alert-warning mt-2 mb-0"><div>{{ label('Ui.agenteModeloOpenRouterAviso', 'Con OpenRouter este modelo no va a funcionar: escríbelo como proveedor/modelo, igual que el de Configuración general.') }}</div></div>
                     {% endif %}
@@ -56,7 +55,6 @@
                     <select id="agent-effort" name="effort" class="form-select">
                         {% for effort in efforts %}<option value="{{ effort }}" {{ effort == config.effort ? 'selected' }}>{{ effort }}</option>{% endfor %}
                     </select>
-                    <span class="form-hint">{{ label('Ui.agenteEsfuerzoAyuda', '«off» para modelos que no lo admiten.') }}</span>
                 </div>
                 <div class="col-md-3 mb-3">
                     <label class="form-label" for="agent-limit">{{ label('Ui.agenteTope', 'Respuestas por día') }}</label>
@@ -84,7 +82,6 @@
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_agent') }}">
         <div class="card-header"><h3 class="card-title">{{ label('Ui.canalesProbar', 'Probar') }}</h3></div>
         <div class="card-body">
-            <p class="text-secondary">{{ label('Ui.agenteProbarAyuda', 'Consulta a la IA con la configuración guardada. No envía ni guarda nada.') }}</p>
             <label class="form-label" for="agent-message">{{ label('Ui.agenteMensaje', 'Mensaje de ejemplo') }}</label>
             <textarea id="agent-message" name="message" class="form-control" rows="2">{{ test.message }}</textarea>
 

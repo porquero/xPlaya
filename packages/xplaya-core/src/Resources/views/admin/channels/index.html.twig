@@ -41,7 +41,6 @@
             <label class="form-check mb-3">
                 <input type="checkbox" class="form-check-input" name="enabled" value="1" {{ form.enabled ? 'checked' }}>
                 <span class="form-check-label">{{ label('Ui.canalesHabilitado', 'Habilitado') }}</span>
-                <span class="form-check-description">{{ label('Ui.canalesHabilitadoAyuda', 'Deshabilitado, el webhook responde que no existe y no se procesa ni se envía nada. Meta desactiva la suscripción tras una hora de fallos.') }}</span>
             </label>
             <div class="mb-3">
                 <label class="form-label" for="channel-secret">{{ label('Ui.canalesAppSecret', 'Secreto de la aplicación (App secret)') }}</label>

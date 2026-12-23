@@ -507,3 +507,227 @@
     - text: >-
         Para comprobarlo, abre un registro de la entidad que elige y busca en el selector: solo aparecen los que cumplen la regla.
       context: Admin.schema_entity_selection_relations
+
+- key: admin-canales-antes-de-empezar
+  version: 1
+  title: Canales de Meta, qué necesitas
+  summary: Lo que hay que tener antes de conectar formularios de anuncios, Messenger e Instagram.
+  roles: [role-admin]
+  contexts: [Admin.channels]
+  sort_order: 113
+  next: admin-canales-app-meta
+  steps:
+    - text: "Una página de Facebook del negocio, con **control total**, y su portafolio comercial (Meta Business)."
+      context: Admin.channels
+    - text: "Para Instagram, una cuenta profesional vinculada a esa página."
+      context: Admin.channels
+    - text: "Este sistema publicado en una dirección con `https`."
+      context: Admin.channels
+    - text: "Una política de privacidad y una página de eliminación de datos publicadas."
+      context: Admin.channels
+    - text: "Si el asistente va a responder mensajes, una clave de IA en **Configuración general**."
+      context: Admin.channels
+    - text: "Meta cambia a menudo los nombres de sus menús: si algo no aparece igual, busca el más parecido."
+      context: Admin.channels
+
+- key: admin-canales-app-meta
+  version: 1
+  title: Crear la aplicación y el token en Meta
+  summary: La aplicación, el usuario del sistema y el token de página.
+  roles: [role-admin]
+  contexts: [Admin.channels]
+  sort_order: 114
+  next: admin-canales-conectar
+  steps:
+    - text: "En `developers.facebook.com/apps` elige **Crear app** y asóciala al portafolio comercial del negocio."
+      context: Admin.channels
+    - text: "Elige los casos de uso de clientes potenciales con anuncios, mensajes de Messenger y, si corresponde, de Instagram."
+      context: Admin.channels
+    - text: "En la configuración básica completa nombre, correo de contacto, categoría, ícono, propósito y las direcciones de privacidad, condiciones y eliminación de datos. Copia el **secreto de la aplicación**."
+      context: Admin.channels
+    - text: "En la configuración del negocio agrega un **usuario del sistema** y asígnale la página, la app y la cuenta de Instagram con control total."
+      context: Admin.channels
+    - text: "Genera su token, sin caducidad si se puede, con `leads_retrieval`, `pages_messaging`, `pages_show_list`, `pages_read_engagement`, `pages_manage_metadata`, `pages_manage_ads` y `business_management`."
+      context: Admin.channels
+    - text: "Para Instagram agrega `instagram_basic` e `instagram_manage_messages`."
+      context: Admin.channels
+    - text: "En el Explorador de la API Graph pega ese token, consulta `me/accounts` y copia el `access_token` y el `id` de tu página. Ese es el **token de página**."
+      context: Admin.channels
+    - text: "No envíes tokens ni secretos por correo ni por chat."
+      context: Admin.channels
+
+- key: admin-canales-conectar
+  version: 1
+  title: Conectar la página con el sistema
+  summary: Guardar las credenciales, verificar el webhook, suscribir la página y publicar.
+  roles: [role-admin]
+  sort_order: 115
+  next: admin-canales-destino
+  steps:
+    - text: "Pega el **secreto de la aplicación** y el **token de página**. Después de guardar no se vuelven a mostrar; en blanco se conservan."
+      context: Admin.channels
+    - text: "Marca **Habilitado** y guarda. Deshabilitado, el webhook responde que no existe y no se procesa ni se envía nada; Meta desactiva la suscripción tras una hora de fallos."
+      context: Admin.channels
+    - text: "En tu app de Meta, en **Webhooks**, pega la **dirección del webhook** y el **token de verificación**. Si regeneras el token, Meta deja de verificar con el anterior."
+      context: Admin.channels
+    - text: "Suscribe el objeto **Page** a `leadgen` y `messages`; para Instagram, el objeto **Instagram** a `messages`."
+      context: Admin.channels
+    - text: "Suscribe la página (se olvida mucho): en el Explorador de la API Graph, con el token de página, envía por `POST` a `ID_DE_LA_PAGINA/subscribed_apps?subscribed_fields=leadgen,messages`."
+      context: Admin.channels
+    - text: "Publica la app (**Publicar** o *Go live*). Sin publicar, los formularios de prueba pueden quedar en `pending`."
+      context: Admin.channels
+    - text: "Con página y app del mismo negocio en principio basta el acceso estándar. Para otro negocio o personas sin rol en la app, Meta puede pedir revisión y verificación: compruébalo antes de prometer fechas."
+      context: Admin.channels
+    - text: "Pide a quien administre el servidor que programe cada minuto `xplaya:channel:process` y `xplaya:notification:send`, y una vez al día `xplaya:channel:purge`."
+      context: Admin.channels
+
+- key: admin-canales-instagram
+  version: 1
+  title: Vincular Instagram
+  summary: Los pasos que Instagram necesita además de los de la página.
+  roles: [role-admin]
+  contexts: [Admin.channels]
+  sort_order: 116
+  steps:
+    - text: "Usa una cuenta profesional (empresa o creador) y vincúlala a la página de Facebook."
+      context: Admin.channels
+    - text: "En la configuración de mensajes de Instagram, permite el acceso desde herramientas conectadas. El nombre de la opción puede variar."
+      context: Admin.channels
+    - text: "Asigna la cuenta al usuario del sistema y genera de nuevo el token con los permisos de Instagram."
+      context: Admin.channels
+
+- key: admin-canales-destino
+  version: 1
+  title: Elegir dónde se guardan los contactos
+  summary: Entidad de destino, mapeo de datos y preguntas de tus formularios.
+  roles: [role-admin]
+  sort_order: 117
+  next: admin-canales-probar-formulario
+  steps:
+    - text: "**Preparar Lead** crea la entidad Lead (o completa la que tengas), la credencial de servicio y el mapeo. No borra ni cambia tus campos."
+      context: Admin.channel_leads
+    - text: "Si eliges otra entidad, se cargan sus campos y lo que no hayas guardado se pierde."
+      context: Admin.channel_leads
+    - text: "La **credencial de servicio** es con la que se escriben los registros: sus roles definen qué se puede tocar. Debe leer todos los registros, crear y editar."
+      context: Admin.channel_leads
+    - text: "El **identificador externo** es un campo de texto que solo use este módulo: evita registros duplicados."
+      context: Admin.channel_leads
+    - text: "Indica a qué campo va cada dato y qué valores se escriben en origen y estado, tal como existen en el campo."
+      context: Admin.channel_leads
+    - text: "Nombre, teléfono y correo estándar de Meta se reconocen solos. Agrega tus preguntas propias y el campo de cada respuesta; guarda para obtener más filas."
+      context: Admin.channel_leads
+
+- key: admin-canales-probar-formulario
+  version: 1
+  title: Probar un formulario de anuncios
+  summary: Comprobar la configuración antes y después de conectar Meta.
+  roles: [role-admin]
+  sort_order: 118
+  next: admin-canales-agente
+  steps:
+    - text: "**Probar** usa la configuración guardada. Con respuestas de ejemplo no depende de Meta; sin marcar **Guardar el registro**, solo muestra qué se guardaría."
+      context: Admin.channel_leads
+    - text: "Con la app publicada, crea un envío en `developers.facebook.com/tools/lead-ads-testing`."
+      context: Admin.channel_leads
+    - text: "Revisa **Últimos eventos recibidos** y el registro creado."
+      context: Admin.channels
+    - text: "Si el evento no llega pero tienes su `leadgen_id`, pruébalo con **Un formulario real**."
+      context: Admin.channel_leads
+
+- key: admin-canales-agente
+  version: 1
+  title: Configurar el asistente de mensajes
+  summary: Instrucciones, modelo, tope diario y derivación a una persona.
+  roles: [role-admin]
+  sort_order: 119
+  next: admin-canales-probar-conversacion
+  steps:
+    - text: "Completa en las **instrucciones** lo que va entre corchetes y borra lo que no aplique. Acepta Markdown. Mientras no cambies la plantilla, el asistente no responde."
+      context: Admin.channel_agent
+    - text: "El asistente solo conoce lo que escribas ahí: no consulta registros. Ya tiene prohibido inventar precios u horarios, confirmar horas y pedir documentos o tarjetas."
+      context: Admin.channel_agent
+    - text: "El **modelo** es propio del asistente y usa la clave de Configuración general. Con OpenRouter se escribe `proveedor/modelo`. En **Esfuerzo**, usa `off` si el modelo no lo admite."
+      context: Admin.channel_agent
+    - text: "Con datos de clientes reales, revisa las condiciones del modelo: algunos gratuitos pueden guardar lo que reciben."
+      context: Admin.channel_agent
+    - text: "Define las respuestas por día, a quién avisar cuando derive y el texto que avisa que responde un asistente automático."
+      context: Admin.channel_agent
+
+- key: admin-canales-probar-conversacion
+  version: 1
+  title: Probar y seguir las conversaciones
+  summary: Ensayar el asistente y retomar conversaciones derivadas.
+  roles: [role-admin]
+  sort_order: 120
+  steps:
+    - text: "**Probar** consulta a la IA con la configuración guardada. No envía ni guarda nada."
+      context: Admin.channel_agent
+    - text: "Escribe a la página desde una cuenta que tenga un rol en la app y revisa la respuesta, el registro y la conversación."
+      context: Admin.channel_agent
+    - text: "Pide hablar con una persona: la conversación queda en **Una persona** y llega el aviso. Contesta desde la bandeja de Meta."
+      context: Admin.channel_agent
+    - text: "Para que el asistente vuelva a responder, usa **Reactivar asistente**."
+      context: Admin.channel_agent
+
+- key: admin-canales-datos-personales
+  version: 1
+  title: Anonimizar o borrar los datos de una persona
+  summary: Qué hace cada acción y qué no alcanza.
+  roles: [role-admin]
+  sort_order: 121
+  next: admin-canales-politica
+  steps:
+    - text: "Busca por teléfono, correo o identificador externo, o usa la lista de conversaciones."
+      context: Admin.channel_privacy
+    - text: "**Anonimizar** borra los mensajes y los datos de la persona, y conserva el registro sin identificarla. **Borrar** además quita el registro. Las dos son definitivas."
+      context: Admin.channel_privacy
+    - text: "No alcanzan copias en otros sistemas, correos enviados, respaldos, la bandeja de Meta ni registros creados a mano: atiende eso aparte."
+      context: Admin.channel_privacy
+    - text: "La tarea diaria `xplaya:channel:purge` vacía eventos y mensajes de más de 90 días (o los que se indiquen con `--days`); los registros se conservan."
+      context: Admin.channel_privacy
+
+- key: admin-canales-politica
+  version: 1
+  title: Qué debe decir la política de privacidad
+  summary: Contenido mínimo antes de atender a clientes reales. No reemplaza asesoría legal.
+  roles: [role-admin]
+  contexts: [Admin.channel_privacy]
+  sort_order: 122
+  steps:
+    - text: "Quién es el responsable y el correo de contacto para temas de datos."
+      context: Admin.channel_privacy
+    - text: "Qué datos se tratan, para qué y con qué base legal (Ley 19.628, modificada por la 21.719)."
+      context: Admin.channel_privacy
+    - text: "Que los mensajes pueden ser respondidos por una inteligencia artificial y que se puede pedir una persona."
+      context: Admin.channel_privacy
+    - text: "Qué proveedores tratan los datos: Meta, el proveedor de IA y el del modelo, y el alojamiento, indicando si están fuera de Chile."
+      context: Admin.channel_privacy
+    - text: "Cuánto tiempo se guardan, los derechos de la persona, cómo ejercerlos y que puede reclamar ante la Agencia de Protección de Datos Personales."
+      context: Admin.channel_privacy
+    - text: "Publica aparte las instrucciones para eliminar datos y pon esa dirección en la app de Meta."
+      context: Admin.channel_privacy
+
+- key: admin-canales-errores
+  version: 1
+  title: Errores frecuentes de los canales
+  summary: Qué significa cada problema y cómo resolverlo.
+  roles: [role-admin]
+  contexts: [Admin.channels]
+  sort_order: 123
+  steps:
+    - text: "**Meta no verifica el webhook:** el módulo está deshabilitado o el token de verificación no coincide."
+      context: Admin.channels
+    - text: "**No llega ningún evento:** la página no está suscrita o la app no está publicada."
+      context: Admin.channels
+    - text: "**Meta avisa y aquí se rechaza:** el secreto de la aplicación está mal."
+      context: Admin.channels
+    - text: "**Eventos pendientes:** falta una tarea programada, el destino, las instrucciones o el token de página."
+      context: Admin.channels
+    - text: "**Código 190:** el token venció o se revocó. **10 o 200:** faltan permisos o activos. **551:** la persona no puede recibir mensajes ahora."
+      context: Admin.channels
+    - text: "**Pasaron 24 horas:** Meta ya no permite responder; contesta desde su bandeja."
+      context: Admin.channels
+    - text: "**La IA no devolvió una respuesta válida:** cambia de modelo. **Error del proveedor de IA:** revisa clave, saldo y nombre del modelo."
+      context: Admin.channels
+    - text: "**La credencial no puede:** usa **Preparar Lead** o revisa sus permisos."
+      context: Admin.channels

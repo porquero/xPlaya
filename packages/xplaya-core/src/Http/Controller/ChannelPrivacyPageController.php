@@ -74,7 +74,6 @@ final class ChannelPrivacyPageController
             'results' => $results,
             'destination' => $destination,
             'conversations' => $this->privacy->conversations(),
-            'retention' => ChannelPrivacyAdministrator::RETENTION_DAYS,
         ]));
     }
 }

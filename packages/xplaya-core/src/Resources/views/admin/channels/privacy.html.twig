@@ -11,7 +11,6 @@
 {% block content %}
     {% set confirmAnonymize = label('Ui.datosConfirmaAnonimizar', '¿Anonimizar los datos de esta persona? No se puede deshacer.') %}
     {% set confirmDelete = label('Ui.datosConfirmaBorrar', '¿Borrar los datos de esta persona y su registro? No se puede deshacer.') %}
-    <p class="text-secondary">{{ label('Ui.datosAyuda', 'Anonimizar borra los mensajes y los datos de la persona, y conserva el registro sin identificarla. Borrar además quita el registro. Las dos cosas son definitivas.') }}</p>
 
     <form method="post" action="{{ path('xplaya_admin_channel_privacy') }}" class="card mb-3">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_privacy') }}">
@@ -83,5 +82,4 @@
         {% endif %}
     </div>
 
-    <p class="text-secondary mt-3">{{ label('Ui.datosPurga', 'Los eventos y mensajes antiguos se vacían con la tarea diaria xplaya:channel:purge; por defecto, después de estos días:') }} {{ retention }}</p>
 {% endblock %}

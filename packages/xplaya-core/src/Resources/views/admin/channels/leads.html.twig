@@ -38,8 +38,7 @@
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_leads') }}">
             <div class="card-body d-flex flex-wrap align-items-center gap-3">
                 <div class="flex-fill">
-                    <h3 class="card-title mb-1">{{ label('Ui.leadAuto', 'Configurar automáticamente') }}</h3>
-                    <p class="text-secondary mb-0">{{ label('Ui.leadAutoAyuda', 'Crea la entidad Lead (o completa la que ya tengas), su credencial de servicio y el mapeo. No borra ni cambia tus campos.') }}</p>
+                    <h3 class="card-title mb-0">{{ label('Ui.leadAuto', 'Configurar automáticamente') }}</h3>
                 </div>
                 <button type="submit" name="do" value="setup" class="btn btn-primary">{{ label('Ui.leadAutoBoton', 'Preparar Lead') }}</button>
             </div>
@@ -60,7 +59,6 @@
                         {% for name, text in entities %}<option value="{{ name }}" {{ name == config.entityType ? 'selected' }}>{{ text }}</option>{% endfor %}
                     </select>
                     <input type="hidden" name="entityType" value="{{ config.entityType }}">
-                    <span class="form-hint">{{ label('Ui.canalesEntidadAyuda', 'Al cambiarla se cargan sus campos; lo que no guardes se pierde.') }}</span>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label class="form-label" for="lead-credential">{{ label('Ui.canalesCredencial', 'Credencial de servicio') }}</label>
@@ -68,7 +66,6 @@
                         <option value="">—</option>
                         {% for id, name in serviceUsers %}<option value="{{ id }}" {{ id == config.serviceUserId ? 'selected' }}>{{ name }}</option>{% endfor %}
                     </select>
-                    <span class="form-hint">{{ label('Ui.canalesCredencialAyuda', 'Sus roles definen qué se puede tocar. Debe poder leer todos los registros, crear y editar.') }}</span>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label class="form-label" for="lead-external">{{ label('Ui.canalesIdentificador', 'Campo identificador externo') }}</label>
@@ -76,7 +73,6 @@
                         <option value="">—</option>
                         {% for name, field in fields %}<option value="{{ name }}" {{ name == config.externalIdField ? 'selected' }}>{{ field.label }}</option>{% endfor %}
                     </select>
-                    <span class="form-hint">{{ label('Ui.canalesIdentificadorAyuda', 'Un campo de texto que solo use este módulo: evita registros duplicados.') }}</span>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label class="form-label" for="lead-country">{{ label('Ui.canalesCodigoPais', 'Código de país de los teléfonos') }}</label>
@@ -111,7 +107,6 @@
             </div>
 
             <h4>{{ label('Ui.canalesPreguntas', 'Preguntas de tus formularios') }}</h4>
-            <p class="text-secondary">{{ label('Ui.canalesPreguntasAyuda', 'El nombre completo, el teléfono y el correo que Meta pide de forma estándar se reconocen solos. Agrega aquí tus preguntas propias y elige en qué campo se guarda cada respuesta; guarda para obtener más filas.') }}</p>
             {% for row in questions %}
                 <div class="row mb-2">
                     <div class="col-7">
@@ -137,7 +132,6 @@
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_leads') }}">
         <div class="card-header"><h3 class="card-title">{{ label('Ui.canalesProbar', 'Probar') }}</h3></div>
         <div class="card-body">
-            <p class="text-secondary">{{ label('Ui.canalesProbarAyuda', 'Usa la configuración ya guardada. Si no marcas «Guardar el registro», solo muestra qué se guardaría.') }}</p>
             <div class="mb-3">
                 <label class="form-check form-check-inline">
                     <input type="radio" class="form-check-input" name="mode" value="sample" {{ test.mode == 'sample' ? 'checked' }}>
