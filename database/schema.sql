@@ -1764,3 +1764,77 @@ CREATE TABLE xplaya_selection_rule_relation (
     modified_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (parent_entity, relation_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Canales Meta: configuracion del modulo (una sola fila) y cola de eventos del webhook.
+CREATE TABLE xplaya_channel_setting (
+    id            TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    enabled       TINYINT(1)    NOT NULL DEFAULT 0,
+    verify_token  VARCHAR(64)   NOT NULL DEFAULT '',
+    app_secret    TEXT          NULL,
+    page_token    TEXT          NULL,
+    graph_version VARCHAR(10)   NOT NULL DEFAULT 'v27.0',
+    lead_config   TEXT          NULL,
+    agent_config  TEXT          NULL,
+    modified_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO xplaya_channel_setting (id) VALUES (1);
+
+CREATE TABLE xplaya_channel_event (
+    id              VARCHAR(24)     NOT NULL,
+    seq             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    kind            VARCHAR(20)     NOT NULL,
+    platform        VARCHAR(20)     NOT NULL,
+    external_key    VARCHAR(80)     NOT NULL,
+    person_key      VARCHAR(80)     NOT NULL,
+    event_time      BIGINT          NOT NULL DEFAULT 0,
+    payload         TEXT            NULL,
+    status          VARCHAR(10)     NOT NULL DEFAULT 'pending',
+    attempts        INT             NOT NULL DEFAULT 0,
+    next_attempt_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    locked_until    DATETIME        NULL,
+    error_message   VARCHAR(500)    NULL,
+    created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at     DATETIME        NULL,
+    deleted         TINYINT(1)      NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_channel_event_seq (seq),
+    UNIQUE KEY uq_channel_event_external (external_key),
+    KEY idx_channel_event_due (status, next_attempt_at),
+    KEY idx_channel_event_person (person_key, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_channel_conversation (
+    id              VARCHAR(24)     NOT NULL,
+    person_key      VARCHAR(80)     NOT NULL,
+    platform        VARCHAR(20)     NOT NULL,
+    sender_id       VARCHAR(100)    NOT NULL,
+    record_id       VARCHAR(24)     NULL,
+    status          VARCHAR(10)     NOT NULL DEFAULT 'agent',
+    disclosed       TINYINT(1)      NOT NULL DEFAULT 0,
+    last_inbound_at BIGINT          NOT NULL DEFAULT 0,
+    created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted         TINYINT(1)      NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_channel_conversation_person (person_key),
+    KEY idx_channel_conversation_recent (last_inbound_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE xplaya_channel_message (
+    id              VARCHAR(24)     NOT NULL,
+    seq             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    conversation_id VARCHAR(24)     NOT NULL,
+    external_key    VARCHAR(80)     NOT NULL,
+    direction       VARCHAR(3)      NOT NULL,
+    body            TEXT            NULL,
+    sent_at         DATETIME        NULL,
+    created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         TINYINT(1)      NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_channel_message_seq (seq),
+    UNIQUE KEY uq_channel_message_external (external_key),
+    KEY idx_channel_message_conversation (conversation_id, seq),
+    KEY idx_channel_message_day (direction, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

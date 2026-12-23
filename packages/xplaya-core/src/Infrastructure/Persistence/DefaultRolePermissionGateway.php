@@ -40,7 +40,8 @@ final class DefaultRolePermissionGateway implements DefaultRolePermissionGateway
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('role_permission')}
                 (role_id, entity_type, action, access_level, created_at, modified_at, deleted)
-             VALUES (:roleId, :entityType, :action, 'all', NOW(), NOW(), 0)"
+             VALUES (:roleId, :entityType, :action, 'all', NOW(), NOW(), 0)
+             ON DUPLICATE KEY UPDATE access_level = 'all', deleted = 0, modified_at = NOW()"
         );
 
         foreach (self::ACTIONS as $action) {

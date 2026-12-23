@@ -1,0 +1,145 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Agente de mensajes — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.canalesAgente', 'Agente de mensajes') }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_channels') }}" class="btn btn-outline-secondary">{{ label('Ui.canales', 'Canales') }}</a>
+    <a href="{{ path('xplaya_admin_channel_leads') }}" class="btn btn-outline-primary">{{ label('Ui.canalesDestino', 'Destino de los registros') }}</a>
+{% endblock %}
+
+{% block content %}
+    {% if problems %}
+        <div class="alert alert-danger">
+            <ul class="mb-0">{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+        </div>
+    {% endif %}
+
+    {% if destination %}
+        <div class="alert alert-info"><div>{{ label('Ui.agenteDestino', 'Los datos de cada conversación se guardan en') }} <strong>{{ destination }}</strong>{{ label('Ui.agenteDestinoMapeo', ', con el mismo destino y mapeo que los formularios de anuncios.') }}</div></div>
+    {% else %}
+        <div class="alert alert-warning"><div>{{ label('Ui.agenteSinDestino', 'Falta elegir dónde se guardan los registros. Mientras tanto, los mensajes quedan en espera.') }}
+            <a href="{{ path('xplaya_admin_channel_leads') }}">{{ label('Ui.agenteElegirDestino', 'Elegir destino') }}</a></div></div>
+    {% endif %}
+
+    {% if missingValues %}
+        {% set valueNames = {
+            originFacebook: label('Ui.valorOrigenFacebook', 'Origen: Facebook'),
+            originInstagram: label('Ui.valorOrigenInstagram', 'Origen: Instagram'),
+            statusDerived: label('Ui.valorEstadoDerivado', 'Estado: derivado'),
+        } %}
+        <div class="alert alert-warning"><div>{{ label('Ui.agenteFaltanValores', 'Sin estos valores, los registros que vengan de mensajes quedarán sin origen o sin marcar como derivados:') }}
+            <ul class="mb-1">{% for key in missingValues %}<li>{{ valueNames[key] }}</li>{% endfor %}</ul>
+            <a href="{{ path('xplaya_admin_channel_leads') }}">{{ label('Ui.agenteCompletarValores', 'Completar en Destino de los registros') }}</a></div></div>
+    {% endif %}
+
+    <form method="post" action="{{ path('xplaya_admin_channel_agent') }}" class="card mb-3">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_agent') }}">
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" for="agent-instructions">{{ label('Ui.agenteInstrucciones', 'Instrucciones del negocio') }}</label>
+                <textarea id="agent-instructions" name="instructions" class="form-control" rows="{{ config.instructions ? 14 : 30 }}">{{ config.instructions ?: template }}</textarea>
+                <span class="form-hint">{{ label('Ui.agenteInstruccionesGuia', 'Completa los campos entre corchetes y borra lo que no aplique. Acepta Markdown. Mientras no la cambies, el agente no responde. El agente solo conoce lo que escribas aquí: no consulta registros. Ya tiene prohibido inventar precios u horarios, confirmar horas y pedir documentos o tarjetas.') }}</span>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label" for="agent-model">{{ label('Ui.agenteModelo', 'Modelo') }}</label>
+                    <input type="text" id="agent-model" name="model" class="form-control" value="{{ config.model }}">
+                    <span class="form-hint">{{ label('Ui.agenteModeloGeneral', 'En Configuración general (solo informativo):') }} <strong>{{ generalModel }}</strong>. {{ label('Ui.agenteModeloAyuda', 'El agente usa esa misma clave, con su propio modelo.') }}</span>
+                    {% if generalModel starts with 'OpenRouter' and '/' not in config.model %}
+                        <div class="alert alert-warning mt-2 mb-0"><div>{{ label('Ui.agenteModeloOpenRouterAviso', 'Con OpenRouter este modelo no va a funcionar: escríbelo como proveedor/modelo, igual que el de Configuración general.') }}</div></div>
+                    {% endif %}
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label" for="agent-effort">{{ label('Ui.agenteEsfuerzo', 'Esfuerzo') }}</label>
+                    <select id="agent-effort" name="effort" class="form-select">
+                        {% for effort in efforts %}<option value="{{ effort }}" {{ effort == config.effort ? 'selected' }}>{{ effort }}</option>{% endfor %}
+                    </select>
+                    <span class="form-hint">{{ label('Ui.agenteEsfuerzoAyuda', '«off» para modelos que no lo admiten.') }}</span>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label" for="agent-limit">{{ label('Ui.agenteTope', 'Respuestas por día') }}</label>
+                    <input type="number" id="agent-limit" name="dailyLimit" class="form-control" min="1" value="{{ config.dailyLimit }}">
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label" for="agent-notify">{{ label('Ui.agenteAvisar', 'Avisar al derivar a') }}</label>
+                    <select id="agent-notify" name="notifyUserId" class="form-select">
+                        <option value="">—</option>
+                        {% for id, name in people %}<option value="{{ id }}" {{ id == config.notifyUserId ? 'selected' }}>{{ name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label" for="agent-disclosure">{{ label('Ui.agenteAviso', 'Texto antes de la primera respuesta') }}</label>
+                    <input type="text" id="agent-disclosure" name="disclosure" class="form-control" maxlength="200" value="{{ config.disclosure }}">
+                </div>
+            </div>
+        </div>
+        <div class="card-footer text-end">
+            <button type="submit" name="do" value="save" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+        </div>
+    </form>
+
+    <form method="post" action="{{ path('xplaya_admin_channel_agent') }}" class="card mb-3">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_agent') }}">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.canalesProbar', 'Probar') }}</h3></div>
+        <div class="card-body">
+            <p class="text-secondary">{{ label('Ui.agenteProbarAyuda', 'Consulta a la IA con la configuración guardada. No envía ni guarda nada.') }}</p>
+            <label class="form-label" for="agent-message">{{ label('Ui.agenteMensaje', 'Mensaje de ejemplo') }}</label>
+            <textarea id="agent-message" name="message" class="form-control" rows="2">{{ test.message }}</textarea>
+
+            {% if test.problem %}<div class="alert alert-danger mt-3 mb-0">{{ test.problem }}</div>{% endif %}
+            {% if test.reply %}
+                <div class="alert alert-success mt-3" style="white-space: pre-line">{{ test.reply.text }}</div>
+                <dl class="row mb-0">
+                    {% for name, value in test.values %}
+                        <dt class="col-md-3">{{ fieldLabels[name] }}</dt>
+                        <dd class="col-md-9" style="white-space: pre-line">{{ value }}</dd>
+                    {% endfor %}
+                    <dt class="col-md-3">{{ label('Ui.agenteDeriva', '¿Deriva a una persona?') }}</dt>
+                    <dd class="col-md-9">{{ test.reply.handOff ? label('Ui.si', 'Sí') : label('Ui.no', 'No') }}</dd>
+                </dl>
+            {% endif %}
+        </div>
+        <div class="card-footer text-end">
+            <button type="submit" name="do" value="test" class="btn btn-outline-primary">{{ label('Ui.canalesProbar', 'Probar') }}</button>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.agenteConversaciones', 'Conversaciones') }}</h3></div>
+        {% if not conversations %}
+            <div class="card-body text-secondary">{{ label('Ui.agenteSinConversaciones', 'Todavía no hay conversaciones.') }}</div>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead><tr>
+                        <th>{{ label('Ui.agenteCanal', 'Canal') }}</th>
+                        <th>{{ label('Ui.agenteUltimoMensaje', 'Último mensaje') }}</th>
+                        <th>{{ label('Ui.agenteAtiende', 'Atiende') }}</th>
+                        <th></th>
+                    </tr></thead>
+                    <tbody>
+                        {% for conversation in conversations %}
+                            <tr>
+                                <td>{{ conversation.platform == 'instagram' ? 'Instagram' : 'Messenger' }}</td>
+                                <td>{{ conversation.lastInboundAt ? conversation.lastInboundAt|date('d/m/Y H:i') : '—' }}</td>
+                                <td>{% if conversation.status == 'derived' %}<span class="badge bg-orange-lt">{{ label('Ui.agentePersona', 'Una persona') }}</span>{% else %}<span class="badge bg-blue-lt">{{ label('Ui.agenteAsistente', 'El asistente') }}</span>{% endif %}</td>
+                                <td class="text-end">
+                                    {% if conversation.recordId and entityType %}<a href="{{ path('xplaya_entity_detail', { type: entityType, id: conversation.recordId }) }}" class="btn btn-sm btn-outline-secondary">{{ label('Ui.canalesVerRegistro', 'Ver el registro') }}</a>{% endif %}
+                                    {% if conversation.status == 'derived' %}
+                                        <form method="post" action="{{ path('xplaya_admin_channel_agent') }}" class="d-inline">
+                                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_agent') }}">
+                                            <input type="hidden" name="conversation" value="{{ conversation.id }}">
+                                            <button type="submit" name="do" value="reactivate" class="btn btn-sm btn-outline-primary">{{ label('Ui.agenteReactivar', 'Reactivar asistente') }}</button>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

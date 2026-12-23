@@ -45,6 +45,14 @@ final class ConnectionIsolationPass implements CompilerPassInterface
         'xplaya.pdo'
             => 'PDO handle derived from the DBAL connection',
 
+        // Settings and webhook queue of the Meta channels (fixed queries).
+        'Xplaya\Core\Infrastructure\Persistence\PdoChannelGateway'
+            => 'Meta channels gateway',
+
+        // Conversations of the Meta channels and their messages (fixed queries).
+        'Xplaya\Core\Infrastructure\Persistence\PdoConversationGateway'
+            => 'Meta channels conversation gateway',
+
         // Metadata of uploaded files (one small table, fixed queries).
         'Xplaya\Core\Infrastructure\Persistence\PdoFileGateway'
             => 'file metadata gateway',

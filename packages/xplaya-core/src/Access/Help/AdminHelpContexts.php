@@ -30,7 +30,7 @@ final class AdminHelpContexts
         'schema_entity_selection_rules', 'schema_entity_selection_relations',
         'schema_field_new', 'schema_field_edit', 'schema_field_enum_values', 'schema_field_type_change',
         'schema_relation_new', 'schema_type_change_job',
-        'settings', 'setup_ia',
+        'settings', 'setup_ia', 'channels', 'channel_leads', 'channel_agent', 'channel_privacy',
     ];
 
     /** The context of a route, or null when the route is not a listed administration screen. */

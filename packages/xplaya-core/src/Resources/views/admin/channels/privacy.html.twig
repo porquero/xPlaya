@@ -1,0 +1,87 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Datos personales — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.canalesDatos', 'Datos personales') }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_channels') }}" class="btn btn-outline-secondary">{{ label('Ui.canales', 'Canales') }}</a>
+{% endblock %}
+
+{% block content %}
+    {% set confirmAnonymize = label('Ui.datosConfirmaAnonimizar', '¿Anonimizar los datos de esta persona? No se puede deshacer.') %}
+    {% set confirmDelete = label('Ui.datosConfirmaBorrar', '¿Borrar los datos de esta persona y su registro? No se puede deshacer.') %}
+    <p class="text-secondary">{{ label('Ui.datosAyuda', 'Anonimizar borra los mensajes y los datos de la persona, y conserva el registro sin identificarla. Borrar además quita el registro. Las dos cosas son definitivas.') }}</p>
+
+    <form method="post" action="{{ path('xplaya_admin_channel_privacy') }}" class="card mb-3">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_privacy') }}">
+        <div class="card-body">
+            <label class="form-label" for="privacy-term">{{ label('Ui.datosBuscar', 'Buscar por teléfono, correo o identificador externo') }}</label>
+            <div class="input-group">
+                <input type="text" id="privacy-term" name="term" class="form-control" value="{{ term }}">
+                <button type="submit" name="do" value="search" class="btn btn-primary">{{ label('Ui.buscar', 'Buscar') }}</button>
+            </div>
+            {% if results is not null and not results %}<div class="alert alert-info mt-3 mb-0">{{ label('Ui.datosSinResultados', 'No hay registros con ese dato.') }}</div>{% endif %}
+        </div>
+    </form>
+
+    {% if results %}
+        <div class="card mb-3">
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <tbody>
+                        {% for row in results %}
+                            <tr>
+                                <td><a href="{{ path('xplaya_entity_detail', { type: destination.entityType, id: row.id }) }}">{{ attribute(row, destination.fields.name ?? 'name')|default(row[destination.externalIdField]) }}</a></td>
+                                <td class="text-end">
+                                    <form method="post" action="{{ path('xplaya_admin_channel_privacy') }}" class="d-inline">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_privacy') }}">
+                                        <input type="hidden" name="record" value="{{ row.id }}">
+                                        <button type="submit" name="do" value="anonymize" class="btn btn-sm btn-outline-secondary" data-confirm="{{ confirmAnonymize }}" onclick="return confirm(this.dataset.confirm)">{{ label('Ui.datosAnonimizar', 'Anonimizar') }}</button>
+                                        <button type="submit" name="do" value="delete" class="btn btn-sm btn-outline-danger" data-confirm="{{ confirmDelete }}" onclick="return confirm(this.dataset.confirm)">{{ label('Ui.datosBorrar', 'Borrar') }}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.agenteConversaciones', 'Conversaciones') }}</h3></div>
+        {% if not conversations %}
+            <div class="card-body text-secondary">{{ label('Ui.agenteSinConversaciones', 'Todavía no hay conversaciones.') }}</div>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead><tr>
+                        <th>{{ label('Ui.agenteCanal', 'Canal') }}</th>
+                        <th>{{ label('Ui.agenteUltimoMensaje', 'Último mensaje') }}</th>
+                        <th></th>
+                    </tr></thead>
+                    <tbody>
+                        {% for conversation in conversations %}
+                            <tr>
+                                <td>{{ conversation.platform == 'instagram' ? 'Instagram' : 'Messenger' }}</td>
+                                <td>{{ conversation.lastInboundAt ? conversation.lastInboundAt|date('d/m/Y H:i') : '—' }}</td>
+                                <td class="text-end">
+                                    {% if conversation.recordId and destination.entityType %}<a href="{{ path('xplaya_entity_detail', { type: destination.entityType, id: conversation.recordId }) }}" class="btn btn-sm btn-outline-secondary">{{ label('Ui.canalesVerRegistro', 'Ver el registro') }}</a>{% endif %}
+                                    <form method="post" action="{{ path('xplaya_admin_channel_privacy') }}" class="d-inline">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_privacy') }}">
+                                        <input type="hidden" name="conversation" value="{{ conversation.id }}">
+                                        <button type="submit" name="do" value="anonymize" class="btn btn-sm btn-outline-secondary" data-confirm="{{ confirmAnonymize }}" onclick="return confirm(this.dataset.confirm)">{{ label('Ui.datosAnonimizar', 'Anonimizar') }}</button>
+                                        <button type="submit" name="do" value="delete" class="btn btn-sm btn-outline-danger" data-confirm="{{ confirmDelete }}" onclick="return confirm(this.dataset.confirm)">{{ label('Ui.datosBorrar', 'Borrar') }}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+
+    <p class="text-secondary mt-3">{{ label('Ui.datosPurga', 'Los eventos y mensajes antiguos se vacían con la tarea diaria xplaya:channel:purge; por defecto, después de estos días:') }} {{ retention }}</p>
+{% endblock %}

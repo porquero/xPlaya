@@ -87,6 +87,16 @@ final class PdoMenuGateway implements MenuGatewayInterface
 
     public function appendEntityItem(string $entityType): void
     {
+        // An entity removed by hand can leave its item behind: one is enough.
+        $existing = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM {$this->naming->physical('menu_item')}
+             WHERE kind = 'entity' AND entity_type = :entityType AND deleted = 0"
+        );
+        $existing->execute(['entityType' => $entityType]);
+        if ((int) $existing->fetchColumn() > 0) {
+            return;
+        }
+
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('menu_item')}
                 (id, parent_id, kind, entity_type, route_name, active_route_prefix,

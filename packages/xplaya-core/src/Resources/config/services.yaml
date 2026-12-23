@@ -499,6 +499,56 @@ services:
     Xplaya\Core\Admin\OutboundCallAdministrator: ~
     Xplaya\Core\Command\PurgeConnectorCallsCommand: ~
 
+    # Canales de Meta: webhook firmado, cola de eventos y configuracion. Cada
+    # tipo de evento lo procesa un servicio etiquetado xplaya.channel_handler.
+    Xplaya\Core\Infrastructure\Persistence\PdoChannelGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ChannelGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoChannelGateway
+    Xplaya\Core\Access\Channel\ChannelInbox: ~
+    Xplaya\Core\Access\Channel\ChannelEventProcessor:
+        arguments:
+            $handlers: !tagged_iterator xplaya.channel_handler
+    Xplaya\Core\Access\Channel\GraphClient: ~
+    Xplaya\Core\Access\Channel\ChannelActor: ~
+    Xplaya\Core\Access\Channel\LeadStore: ~
+    Xplaya\Core\Access\Channel\LeadImporter: ~
+    Xplaya\Core\Access\Channel\LeadgenHandler:
+        tags: ['xplaya.channel_handler']
+    Xplaya\Core\Admin\LeadConfigAdministrator: ~
+    Xplaya\Core\Infrastructure\Persistence\PdoConversationGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\ConversationGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoConversationGateway
+    Xplaya\Core\Infrastructure\Ai\ChannelAgentCompletion:
+        arguments:
+            $http: '@http_client'
+            $provider: '%env(default::AI_PROVIDER)%'
+            $anthropicKey: '%env(default::ANTHROPIC_API_KEY)%'
+            $openRouterKey: '%env(default::OPENROUTER_API_KEY)%'
+    Xplaya\Core\Access\Contract\AgentCompletionInterface:
+        alias: Xplaya\Core\Infrastructure\Ai\ChannelAgentCompletion
+    Xplaya\Core\Access\Channel\MessageHandler:
+        tags: ['xplaya.channel_handler']
+    Xplaya\Core\Admin\AgentAdministrator: ~
+    Xplaya\Core\Admin\LeadSetup: ~
+    Xplaya\Core\Admin\ChannelPrivacyAdministrator: ~
+    Xplaya\Core\Command\PurgeChannelDataCommand: ~
+    Xplaya\Core\Http\Controller\ChannelPrivacyPageController:
+        tags: ['controller.service_arguments']
+    Xplaya\Core\Http\Controller\ChannelAgentPageController:
+        tags: ['controller.service_arguments']
+    Xplaya\Core\Http\Controller\ChannelLeadsPageController:
+        tags: ['controller.service_arguments']
+    Xplaya\Core\Admin\ChannelAdministrator: ~
+    Xplaya\Core\Command\ProcessChannelEventsCommand: ~
+    Xplaya\Core\Http\EventListener\ProcessChannelEventsListener: ~
+    Xplaya\Core\Http\Controller\ChannelPageController:
+        tags: ['controller.service_arguments']
+    Xplaya\Core\Http\Controller\MetaWebhookController: ~
+
     # Migraciones de esquema: aplica los .sql pendientes de database/migraciones/
     # y recuerda cuales corrio (xplaya:migrate).
     Xplaya\Core\Infrastructure\Persistence\PdoMigrationGateway:

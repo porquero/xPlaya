@@ -1,0 +1,47 @@
+-- Canales Meta, fase 2: entidad de destino y mapeo de los formularios de anuncios.
+-- NO es idempotente: el ALTER TABLE falla si la columna ya existe.
+
+ALTER TABLE xplaya_channel_setting ADD COLUMN lead_config TEXT NULL AFTER graph_version;
+
+-- Etiquetas en ingles (no pisan lo editado).
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-fa33e010523c071d', 'Ui.canalesFormularios', 'en_US', 'Ad forms'),
+    ('en-ec148b865317072b', 'Ui.datoNombre', 'en_US', 'Name'),
+    ('en-95a3239964fbb588', 'Ui.datoTelefono', 'en_US', 'Phone'),
+    ('en-31daddb2fad53a29', 'Ui.datoCorreo', 'en_US', 'Email'),
+    ('en-e7a9ae287d15a92c', 'Ui.datoDetalle', 'en_US', 'Detail (all the answers)'),
+    ('en-e686a4e1afabac9b', 'Ui.datoCampana', 'en_US', 'Campaign'),
+    ('en-9bd117955b7dca45', 'Ui.datoOrigen', 'en_US', 'Source'),
+    ('en-46e48106ce39a88c', 'Ui.datoEstado', 'en_US', 'Status'),
+    ('en-177777771127faa3', 'Ui.datoResumen', 'en_US', 'Conversation summary'),
+    ('en-731d7e78b35f6f07', 'Ui.valorOrigenFormulario', 'en_US', 'Source: form'),
+    ('en-40b5c81e43a337c7', 'Ui.valorOrigenFacebook', 'en_US', 'Source: Facebook'),
+    ('en-6cab94cc2eed869e', 'Ui.valorOrigenInstagram', 'en_US', 'Source: Instagram'),
+    ('en-4eb3682ba7881fdd', 'Ui.valorEstadoNuevo', 'en_US', 'Status: new'),
+    ('en-6b71133099cddeba', 'Ui.valorEstadoDerivado', 'en_US', 'Status: handed over'),
+    ('en-37e1076f054df5c8', 'Ui.canalesDestino', 'en_US', 'Where records are saved'),
+    ('en-fb017f3cc9eb4bf9', 'Ui.canalesEntidad', 'en_US', 'Destination entity'),
+    ('en-886b40fc69103d09', 'Ui.canalesEntidadAyuda', 'en_US', 'Changing it loads its fields; what you have not saved is lost.'),
+    ('en-ef40fda5f6630700', 'Ui.canalesCredencial', 'en_US', 'Service credential'),
+    ('en-1821f84c92631889', 'Ui.canalesCredencialAyuda', 'en_US', 'Its roles define what can be touched. It must be able to read every record, create and edit.'),
+    ('en-45bb16b154bf882d', 'Ui.canalesIdentificador', 'en_US', 'External identifier field'),
+    ('en-c6885445fa7f9d5f', 'Ui.canalesIdentificadorAyuda', 'en_US', 'A text field only this module uses: it prevents duplicate records.'),
+    ('en-ae214c9b71cb0717', 'Ui.canalesCodigoPais', 'en_US', 'Country code for phone numbers'),
+    ('en-9a6b7f1bfcf995f2', 'Ui.canalesCampos', 'en_US', 'Which field gets each piece of data'),
+    ('en-e1a53e59d5ab2bf0', 'Ui.canalesNoGuardar', 'en_US', 'Do not save'),
+    ('en-9a037d5bed279f26', 'Ui.canalesValores', 'en_US', 'Values written to source and status'),
+    ('en-127be8ae7b1765fc', 'Ui.canalesPreguntas', 'en_US', 'Questions in your forms'),
+    ('en-fbd1048150bbf18a', 'Ui.canalesPreguntasAyuda', 'en_US', 'The full name, phone and email Meta asks for by default are recognised automatically. Add your own questions here and choose which field stores each answer; save to get more rows.'),
+    ('en-4f503a26e37321ba', 'Ui.canalesPregunta', 'en_US', 'Form question'),
+    ('en-8ca5f03ee97f554b', 'Ui.canalesCampo', 'en_US', 'Field that stores it'),
+    ('en-bb5e5f16c4b47ead', 'Ui.canalesProbar', 'en_US', 'Try it'),
+    ('en-1d194707bf296afd', 'Ui.canalesProbarAyuda', 'en_US', 'Uses the saved settings. Unless you tick “Save the record”, it only shows what would be saved.'),
+    ('en-98c017b23a66b079', 'Ui.canalesProbarEjemplo', 'en_US', 'Sample answers (without Meta)'),
+    ('en-f4ce577476049819', 'Ui.canalesProbarMeta', 'en_US', 'A real form (leadgen_id)'),
+    ('en-44da97f784b73cfb', 'Ui.canalesRespuestas', 'en_US', 'Sample answers, one per line (question: answer)'),
+    ('en-5fbe0ff81d32bf84', 'Ui.canalesGuardarRegistro', 'en_US', 'Save the record'),
+    ('en-7a8dd83b25e88435', 'Ui.canalesCreado', 'en_US', 'Record created.'),
+    ('en-7ff39849f0d0915a', 'Ui.canalesActualizado', 'en_US', 'Record updated.'),
+    ('en-42d9e9956ebf33ed', 'Ui.canalesVerRegistro', 'en_US', 'View the record'),
+    ('en-53121aba90bcd0fd', 'Ui.canalesSeCrearia', 'en_US', 'A record would be created with this data:'),
+    ('en-c2d48f9594a892a0', 'Ui.canalesSeActualizaria', 'en_US', 'A record would be updated with this data:');

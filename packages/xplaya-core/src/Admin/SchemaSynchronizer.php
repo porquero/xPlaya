@@ -1763,6 +1763,22 @@ final class SchemaSynchronizer
         return $backfilled;
     }
 
+    /** Only sets the personal data mark: the rest of the definition stays as it is. */
+    public function markPersonalData(string $entityName, string $logicalName): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName);
+        $field = $entity === null ? null : $this->schema->findFieldDefinition($entity['id'], $logicalName);
+        if ($field === null || $field['deprecated']) {
+            return;
+        }
+        foreach ($this->entities->get($entityName)->fields as $current) {
+            if ($current->logicalName === $logicalName && !$current->isPersonalData) {
+                $this->schema->updateFieldDefinition($field['id'], $field['defaultValue'], true, $field['nullable'], $current->helpText);
+                $this->entities->invalidate();
+            }
+        }
+    }
+
     /**
      * Marca un campo como "Requerido" o lo desmarca, con un
      * valor de respaldo opcional - una regla de NEGOCIO, deliberadamente

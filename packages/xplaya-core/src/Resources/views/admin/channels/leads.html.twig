@@ -1,0 +1,186 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Formularios de anuncios — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.canalesFormularios', 'Formularios de anuncios') }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_channels') }}" class="btn btn-outline-secondary">{{ label('Ui.canales', 'Canales') }}</a>
+{% endblock %}
+
+{% block content %}
+    {% if problems %}
+        <div class="alert alert-danger">
+            <ul class="mb-0">{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+        </div>
+    {% endif %}
+
+    {% set dataLabels = {
+        name: label('Ui.datoNombre', 'Nombre'),
+        phone: label('Ui.datoTelefono', 'Teléfono'),
+        email: label('Ui.datoCorreo', 'Correo'),
+        detail: label('Ui.datoDetalle', 'Detalle (todas las respuestas)'),
+        campaign: label('Ui.datoCampana', 'Campaña'),
+        origin: label('Ui.datoOrigen', 'Origen'),
+        status: label('Ui.datoEstado', 'Estado'),
+        summary: label('Ui.datoResumen', 'Resumen de la conversación'),
+    } %}
+    {% set valueLabels = {
+        originForm: label('Ui.valorOrigenFormulario', 'Origen: formulario'),
+        originFacebook: label('Ui.valorOrigenFacebook', 'Origen: Facebook'),
+        originInstagram: label('Ui.valorOrigenInstagram', 'Origen: Instagram'),
+        statusNew: label('Ui.valorEstadoNuevo', 'Estado: nuevo'),
+        statusDerived: label('Ui.valorEstadoDerivado', 'Estado: derivado'),
+    } %}
+
+    {% if canSetUp %}
+        <form method="post" action="{{ path('xplaya_admin_channel_leads') }}" class="card mb-3">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_leads') }}">
+            <div class="card-body d-flex flex-wrap align-items-center gap-3">
+                <div class="flex-fill">
+                    <h3 class="card-title mb-1">{{ label('Ui.leadAuto', 'Configurar automáticamente') }}</h3>
+                    <p class="text-secondary mb-0">{{ label('Ui.leadAutoAyuda', 'Crea la entidad Lead (o completa la que ya tengas), su credencial de servicio y el mapeo. No borra ni cambia tus campos.') }}</p>
+                </div>
+                <button type="submit" name="do" value="setup" class="btn btn-primary">{{ label('Ui.leadAutoBoton', 'Preparar Lead') }}</button>
+            </div>
+        </form>
+    {% endif %}
+
+    <form method="get" action="{{ path('xplaya_admin_channel_leads') }}" id="channel-entity"></form>
+
+    <form method="post" action="{{ path('xplaya_admin_channel_leads') }}" class="card mb-3">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_leads') }}">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.canalesDestino', 'Destino de los registros') }}</h3></div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label" for="lead-entity">{{ label('Ui.canalesEntidad', 'Entidad de destino') }}</label>
+                    <select id="lead-entity" name="entity" form="channel-entity" class="form-select" onchange="this.form.submit()">
+                        <option value="">—</option>
+                        {% for name, text in entities %}<option value="{{ name }}" {{ name == config.entityType ? 'selected' }}>{{ text }}</option>{% endfor %}
+                    </select>
+                    <input type="hidden" name="entityType" value="{{ config.entityType }}">
+                    <span class="form-hint">{{ label('Ui.canalesEntidadAyuda', 'Al cambiarla se cargan sus campos; lo que no guardes se pierde.') }}</span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label" for="lead-credential">{{ label('Ui.canalesCredencial', 'Credencial de servicio') }}</label>
+                    <select id="lead-credential" name="serviceUserId" class="form-select">
+                        <option value="">—</option>
+                        {% for id, name in serviceUsers %}<option value="{{ id }}" {{ id == config.serviceUserId ? 'selected' }}>{{ name }}</option>{% endfor %}
+                    </select>
+                    <span class="form-hint">{{ label('Ui.canalesCredencialAyuda', 'Sus roles definen qué se puede tocar. Debe poder leer todos los registros, crear y editar.') }}</span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label" for="lead-external">{{ label('Ui.canalesIdentificador', 'Campo identificador externo') }}</label>
+                    <select id="lead-external" name="externalIdField" class="form-select">
+                        <option value="">—</option>
+                        {% for name, field in fields %}<option value="{{ name }}" {{ name == config.externalIdField ? 'selected' }}>{{ field.label }}</option>{% endfor %}
+                    </select>
+                    <span class="form-hint">{{ label('Ui.canalesIdentificadorAyuda', 'Un campo de texto que solo use este módulo: evita registros duplicados.') }}</span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label" for="lead-country">{{ label('Ui.canalesCodigoPais', 'Código de país de los teléfonos') }}</label>
+                    <input type="text" id="lead-country" name="countryCode" class="form-control" inputmode="numeric" value="{{ config.countryCode }}">
+                </div>
+            </div>
+
+            <h4>{{ label('Ui.canalesCampos', 'A qué campo va cada dato') }}</h4>
+            <div class="row">
+                {% for data, text in dataLabels %}
+                    <div class="col-md-6 col-lg-4 mb-3">
+                        <label class="form-label" for="field-{{ data }}">{{ text }}</label>
+                        <select id="field-{{ data }}" name="fields[{{ data }}]" class="form-select">
+                            <option value="">{{ label('Ui.canalesNoGuardar', 'No guardar') }}</option>
+                            {% for name, field in fields %}<option value="{{ name }}" {{ (config.fields[data] ?? '') == name ? 'selected' }}>{{ field.label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <h4>{{ label('Ui.canalesValores', 'Valores que se escriben en origen y estado') }}</h4>
+            {% for name, field in fields %}
+                {% if field.values %}<p class="text-secondary small mb-1">{{ field.label }}: {{ field.values|join(', ') }}</p>{% endif %}
+            {% endfor %}
+            <div class="row mt-2">
+                {% for key, text in valueLabels %}
+                    <div class="col-md-6 col-lg-4 mb-3">
+                        <label class="form-label" for="value-{{ key }}">{{ text }}</label>
+                        <input type="text" id="value-{{ key }}" name="values[{{ key }}]" class="form-control" value="{{ config.values[key] ?? '' }}">
+                    </div>
+                {% endfor %}
+            </div>
+
+            <h4>{{ label('Ui.canalesPreguntas', 'Preguntas de tus formularios') }}</h4>
+            <p class="text-secondary">{{ label('Ui.canalesPreguntasAyuda', 'El nombre completo, el teléfono y el correo que Meta pide de forma estándar se reconocen solos. Agrega aquí tus preguntas propias y elige en qué campo se guarda cada respuesta; guarda para obtener más filas.') }}</p>
+            {% for row in questions %}
+                <div class="row mb-2">
+                    <div class="col-7">
+                        <input type="text" name="question[{{ loop.index0 }}]" class="form-control" value="{{ row.question }}"
+                               aria-label="{{ label('Ui.canalesPregunta', 'Pregunta del formulario') }}"
+                               placeholder="{{ label('Ui.canalesPregunta', 'Pregunta del formulario') }}">
+                    </div>
+                    <div class="col-5">
+                        <select name="questionField[{{ loop.index0 }}]" class="form-select" aria-label="{{ label('Ui.canalesCampo', 'Campo donde se guarda') }}">
+                            <option value="">—</option>
+                            {% for name, field in fields %}<option value="{{ name }}" {{ row.field == name ? 'selected' }}>{{ field.label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="card-footer text-end">
+            <button type="submit" name="do" value="save" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+        </div>
+    </form>
+
+    <form method="post" action="{{ path('xplaya_admin_channel_leads') }}" class="card" id="channel-test">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_leads') }}">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.canalesProbar', 'Probar') }}</h3></div>
+        <div class="card-body">
+            <p class="text-secondary">{{ label('Ui.canalesProbarAyuda', 'Usa la configuración ya guardada. Si no marcas «Guardar el registro», solo muestra qué se guardaría.') }}</p>
+            <div class="mb-3">
+                <label class="form-check form-check-inline">
+                    <input type="radio" class="form-check-input" name="mode" value="sample" {{ test.mode == 'sample' ? 'checked' }}>
+                    <span class="form-check-label">{{ label('Ui.canalesProbarEjemplo', 'Respuestas de ejemplo (sin Meta)') }}</span>
+                </label>
+                <label class="form-check form-check-inline">
+                    <input type="radio" class="form-check-input" name="mode" value="meta" {{ test.mode == 'meta' ? 'checked' }}>
+                    <span class="form-check-label">{{ label('Ui.canalesProbarMeta', 'Un formulario real (leadgen_id)') }}</span>
+                </label>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="test-answers">{{ label('Ui.canalesRespuestas', 'Respuestas de ejemplo, una por línea (pregunta: respuesta)') }}</label>
+                <textarea id="test-answers" name="answers" class="form-control" rows="5">{{ test.answers }}</textarea>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="test-lead">leadgen_id</label>
+                <input type="text" id="test-lead" name="leadId" class="form-control" inputmode="numeric" value="{{ test.leadId }}">
+            </div>
+            <label class="form-check">
+                <input type="checkbox" class="form-check-input" name="write" value="1" {{ test.write ? 'checked' }}>
+                <span class="form-check-label">{{ label('Ui.canalesGuardarRegistro', 'Guardar el registro') }}</span>
+            </label>
+
+            {% if test.problem %}<div class="alert alert-danger mt-3 mb-0">{{ test.problem }}</div>{% endif %}
+            {% if test.result %}
+                <div class="alert alert-success mt-3">
+                    {% if test.result.written %}
+                        {{ test.result.created ? label('Ui.canalesCreado', 'Registro creado.') : label('Ui.canalesActualizado', 'Registro actualizado.') }}
+                        <a href="{{ path('xplaya_entity_detail', { type: config.entityType, id: test.result.recordId }) }}">{{ label('Ui.canalesVerRegistro', 'Ver el registro') }}</a>
+                    {% else %}
+                        {{ test.result.created ? label('Ui.canalesSeCrearia', 'Se crearía un registro con estos datos:') : label('Ui.canalesSeActualizaria', 'Se actualizaría un registro con estos datos:') }}
+                    {% endif %}
+                </div>
+                <dl class="row mb-0">
+                    {% for name, value in test.result.values %}
+                        <dt class="col-md-3">{{ fields[name].label ?? name }}</dt>
+                        <dd class="col-md-9" style="white-space: pre-line">{{ value }}</dd>
+                    {% endfor %}
+                </dl>
+            {% endif %}
+        </div>
+        <div class="card-footer text-end">
+            <button type="submit" name="do" value="test" class="btn btn-outline-primary">{{ label('Ui.canalesProbar', 'Probar') }}</button>
+        </div>
+    </form>
+{% endblock %}

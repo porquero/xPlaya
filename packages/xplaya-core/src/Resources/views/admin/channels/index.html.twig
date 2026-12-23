@@ -1,0 +1,117 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Canales — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.canales', 'Canales') }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ path('xplaya_admin_channel_leads') }}" class="btn btn-outline-primary">{{ label('Ui.canalesFormularios', 'Formularios de anuncios') }}</a>
+    <a href="{{ path('xplaya_admin_channel_agent') }}" class="btn btn-outline-primary">{{ label('Ui.canalesAgente', 'Agente de mensajes') }}</a>
+    <a href="{{ path('xplaya_admin_channel_privacy') }}" class="btn btn-outline-primary">{{ label('Ui.canalesDatos', 'Datos personales') }}</a>
+{% endblock %}
+
+{% block content %}
+    {% if problems %}
+        <div class="alert alert-danger">
+            <ul class="mb-0">{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+        </div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.canalesWebhook', 'Datos para tu aplicación de Meta') }}</h3></div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" for="channel-url">{{ label('Ui.canalesDireccion', 'Dirección del webhook') }}</label>
+                <input type="text" id="channel-url" class="form-control" value="{{ webhookUrl }}" readonly onfocus="this.select()">
+            </div>
+            <label class="form-label" for="channel-token">{{ label('Ui.canalesTokenVerificacion', 'Token de verificación') }}</label>
+            <form method="post" action="{{ path('xplaya_admin_channel_verify_token') }}" class="input-group"
+                  onsubmit="return confirm('{{ label('Ui.canalesRegenerarConfirmar', '¿Generar un token nuevo? Meta dejará de verificar con el anterior.')|e('js') }}');">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_verify_token') }}">
+                <input type="text" id="channel-token" class="form-control" value="{{ settings.verifyToken }}" readonly onfocus="this.select()">
+                <button type="submit" class="btn btn-outline-secondary">{{ label('Ui.canalesRegenerar', 'Regenerar') }}</button>
+            </form>
+        </div>
+    </div>
+
+    <form method="post" action="{{ path('xplaya_admin_channels') }}" class="card mb-3" autocomplete="off">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.canalesConexion', 'Conexión con Meta') }}</h3></div>
+        <div class="card-body">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channels') }}">
+            <label class="form-check mb-3">
+                <input type="checkbox" class="form-check-input" name="enabled" value="1" {{ form.enabled ? 'checked' }}>
+                <span class="form-check-label">{{ label('Ui.canalesHabilitado', 'Habilitado') }}</span>
+                <span class="form-check-description">{{ label('Ui.canalesHabilitadoAyuda', 'Deshabilitado, el webhook responde que no existe y no se procesa ni se envía nada. Meta desactiva la suscripción tras una hora de fallos.') }}</span>
+            </label>
+            <div class="mb-3">
+                <label class="form-label" for="channel-secret">{{ label('Ui.canalesAppSecret', 'Secreto de la aplicación (App secret)') }}</label>
+                <input type="password" id="channel-secret" name="appSecret" class="form-control" autocomplete="new-password"
+                       placeholder="{{ settings.hasAppSecret ? label('Ui.canalesGuardado', 'Guardado. Déjalo en blanco para conservarlo.') : '' }}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="channel-page-token">{{ label('Ui.canalesTokenPagina', 'Token de página') }}</label>
+                <input type="password" id="channel-page-token" name="pageToken" class="form-control" autocomplete="new-password"
+                       placeholder="{{ settings.hasPageToken ? label('Ui.canalesGuardado', 'Guardado. Déjalo en blanco para conservarlo.') : '' }}">
+            </div>
+            <div class="mb-0">
+                <label class="form-label" for="channel-version">{{ label('Ui.canalesVersion', 'Versión de Graph API') }}</label>
+                <input type="text" id="channel-version" name="graphVersion" class="form-control" value="{{ form.graphVersion }}" required>
+            </div>
+        </div>
+        <div class="card-footer text-end">
+            <button type="submit" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
+        </div>
+    </form>
+
+    {% set statusLabels = {
+        pending: label('Ui.eventoPendiente', 'Pendiente'),
+        processing: label('Ui.eventoProcesando', 'Procesando'),
+        failed: label('Ui.eventoReintentando', 'Esperando reintento'),
+        dead: label('Ui.eventoDescartado', 'Descartado'),
+        done: label('Ui.eventoProcesado', 'Procesado'),
+    } %}
+    {% set tones = { pending: 'bg-secondary-lt', processing: 'bg-blue-lt', failed: 'bg-orange-lt', dead: 'bg-red-lt', done: 'bg-green-lt' } %}
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">{{ label('Ui.canalesEventos', 'Últimos eventos recibidos') }}</h3></div>
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>{{ label('Ui.cuando', 'Cuándo') }}</th>
+                        <th>{{ label('Ui.canalesTipo', 'Tipo') }}</th>
+                        <th>{{ label('Ui.estado', 'Estado') }}</th>
+                        <th>{{ label('Ui.intentos', 'Intentos') }}</th>
+                        <th>{{ label('Ui.canalesError', 'Error') }}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for event in events %}
+                        <tr>
+                            <td class="text-nowrap">{{ event.createdAt }}</td>
+                            <td>
+                                {% if event.kind == 'leadgen' %}{{ label('Ui.canalesFormulario', 'Formulario de anuncio') }}
+                                {% elseif event.platform == 'instagram' %}{{ label('Ui.canalesMensajeInstagram', 'Mensaje de Instagram') }}
+                                {% else %}{{ label('Ui.canalesMensajeFacebook', 'Mensaje de Messenger') }}{% endif %}
+                            </td>
+                            <td><span class="badge {{ tones[event.status]|default('bg-secondary-lt') }}">{{ statusLabels[event.status]|default(event.status) }}</span></td>
+                            <td>{{ event.attempts }}</td>
+                            <td>{{ event.errorMessage|default('—') }}</td>
+                            <td class="text-end">
+                                {% if event.status in ['failed', 'dead'] %}
+                                    <form method="post" action="{{ path('xplaya_admin_channel_event_retry', { id: event.id }) }}">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_channel_event_retry') }}">
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">{{ label('Ui.reintentar', 'Reintentar') }}</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-secondary text-center">{{ label('Ui.canalesSinEventos', 'Todavía no ha llegado ningún evento.') }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

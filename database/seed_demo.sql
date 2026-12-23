@@ -1658,3 +1658,136 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-d23d8003eefd071a', 'Ui.elegirRelacion', 'en_US', 'Choose relation…'),
     ('en-061e698a7dedb305', 'Ui.elegirCampoORelacion', 'en_US', 'Choose field or relation…'),
     ('en-0ab196534a5fefa2', 'Ui.elegirCampo', 'en_US', 'Choose field…');
+
+-- Canales Meta: entrada de menu y etiquetas en ingles.
+INSERT INTO xplaya_menu_item
+    (id, parent_id, kind, entity_type, route_name, active_route_prefix, label_key, label_default, icon, requires_admin, visible, sort_order)
+VALUES
+    ('menu-admin-channels', 'menu-admin', 'route', NULL, 'xplaya_admin_channels', 'xplaya_admin_channel', 'Admin.channels', 'Canales', 'messages', 1, 1, 14);
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-5c82c432f2cb5e3f', 'Admin.channels', 'en_US', 'Channels'),
+    ('en-740be825990d1c51', 'Ui.canales', 'en_US', 'Channels'),
+    ('en-cdec08efbbeb79be', 'Ui.canalesWebhook', 'en_US', 'Data for your Meta app'),
+    ('en-85a08f0b586950ae', 'Ui.canalesDireccion', 'en_US', 'Webhook address'),
+    ('en-6979743f2402d027', 'Ui.canalesTokenVerificacion', 'en_US', 'Verification token'),
+    ('en-0b1f60e9bdf856ac', 'Ui.canalesRegenerarConfirmar', 'en_US', 'Generate a new token? Meta will stop verifying with the previous one.'),
+    ('en-dddd6c696a5a595f', 'Ui.canalesRegenerar', 'en_US', 'Regenerate'),
+    ('en-845d451a68b2485e', 'Ui.canalesConexion', 'en_US', 'Connection with Meta'),
+    ('en-a89c6cc1e876fd56', 'Ui.canalesHabilitado', 'en_US', 'Enabled'),
+    ('en-6c2b25867be27656', 'Ui.canalesHabilitadoAyuda', 'en_US', 'While disabled, the webhook answers that it does not exist and nothing is processed or sent. Meta turns the subscription off after an hour of failures.'),
+    ('en-6a926aa96bbbbf6b', 'Ui.canalesAppSecret', 'en_US', 'App secret'),
+    ('en-a4153b277d517f70', 'Ui.canalesGuardado', 'en_US', 'Saved. Leave it blank to keep it.'),
+    ('en-ce1300312119cc02', 'Ui.canalesTokenPagina', 'en_US', 'Page token'),
+    ('en-6ef0ab67a77ca331', 'Ui.canalesVersion', 'en_US', 'Graph API version'),
+    ('en-45e405bd5c55a077', 'Ui.canalesEventos', 'en_US', 'Latest events received'),
+    ('en-c8d1250bd623ef6f', 'Ui.canalesTipo', 'en_US', 'Type'),
+    ('en-81dddfcecf3a831b', 'Ui.canalesError', 'en_US', 'Error'),
+    ('en-63638224e9e1ed03', 'Ui.canalesFormulario', 'en_US', 'Ad form'),
+    ('en-827041783160130a', 'Ui.canalesMensajeInstagram', 'en_US', 'Instagram message'),
+    ('en-741c39ab6aa4358c', 'Ui.canalesMensajeFacebook', 'en_US', 'Messenger message'),
+    ('en-d72ca8cf9eb1b5be', 'Ui.canalesSinEventos', 'en_US', 'No event has arrived yet.'),
+    ('en-2b95bbe389d96cb8', 'Ui.eventoPendiente', 'en_US', 'Pending'),
+    ('en-11c6b29d4a2e8882', 'Ui.eventoProcesando', 'en_US', 'Processing'),
+    ('en-a73d806b82b97eff', 'Ui.eventoReintentando', 'en_US', 'Waiting to retry'),
+    ('en-f763c5f79dee5c2d', 'Ui.eventoDescartado', 'en_US', 'Dropped'),
+    ('en-fcdb9c33caedbbf0', 'Ui.eventoProcesado', 'en_US', 'Processed'),
+    ('en-de103434b1c31196', 'Ui.reintentar', 'en_US', 'Retry');
+
+-- Canales Meta: formularios de anuncios, etiquetas en ingles.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-fa33e010523c071d', 'Ui.canalesFormularios', 'en_US', 'Ad forms'),
+    ('en-ec148b865317072b', 'Ui.datoNombre', 'en_US', 'Name'),
+    ('en-95a3239964fbb588', 'Ui.datoTelefono', 'en_US', 'Phone'),
+    ('en-31daddb2fad53a29', 'Ui.datoCorreo', 'en_US', 'Email'),
+    ('en-e7a9ae287d15a92c', 'Ui.datoDetalle', 'en_US', 'Detail (all the answers)'),
+    ('en-e686a4e1afabac9b', 'Ui.datoCampana', 'en_US', 'Campaign'),
+    ('en-9bd117955b7dca45', 'Ui.datoOrigen', 'en_US', 'Source'),
+    ('en-46e48106ce39a88c', 'Ui.datoEstado', 'en_US', 'Status'),
+    ('en-177777771127faa3', 'Ui.datoResumen', 'en_US', 'Conversation summary'),
+    ('en-731d7e78b35f6f07', 'Ui.valorOrigenFormulario', 'en_US', 'Source: form'),
+    ('en-40b5c81e43a337c7', 'Ui.valorOrigenFacebook', 'en_US', 'Source: Facebook'),
+    ('en-6cab94cc2eed869e', 'Ui.valorOrigenInstagram', 'en_US', 'Source: Instagram'),
+    ('en-4eb3682ba7881fdd', 'Ui.valorEstadoNuevo', 'en_US', 'Status: new'),
+    ('en-6b71133099cddeba', 'Ui.valorEstadoDerivado', 'en_US', 'Status: handed over'),
+    ('en-37e1076f054df5c8', 'Ui.canalesDestino', 'en_US', 'Where records are saved'),
+    ('en-fb017f3cc9eb4bf9', 'Ui.canalesEntidad', 'en_US', 'Destination entity'),
+    ('en-886b40fc69103d09', 'Ui.canalesEntidadAyuda', 'en_US', 'Changing it loads its fields; what you have not saved is lost.'),
+    ('en-ef40fda5f6630700', 'Ui.canalesCredencial', 'en_US', 'Service credential'),
+    ('en-1821f84c92631889', 'Ui.canalesCredencialAyuda', 'en_US', 'Its roles define what can be touched. It must be able to read every record, create and edit.'),
+    ('en-45bb16b154bf882d', 'Ui.canalesIdentificador', 'en_US', 'External identifier field'),
+    ('en-c6885445fa7f9d5f', 'Ui.canalesIdentificadorAyuda', 'en_US', 'A text field only this module uses: it prevents duplicate records.'),
+    ('en-ae214c9b71cb0717', 'Ui.canalesCodigoPais', 'en_US', 'Country code for phone numbers'),
+    ('en-9a6b7f1bfcf995f2', 'Ui.canalesCampos', 'en_US', 'Which field gets each piece of data'),
+    ('en-e1a53e59d5ab2bf0', 'Ui.canalesNoGuardar', 'en_US', 'Do not save'),
+    ('en-9a037d5bed279f26', 'Ui.canalesValores', 'en_US', 'Values written to source and status'),
+    ('en-127be8ae7b1765fc', 'Ui.canalesPreguntas', 'en_US', 'Questions in your forms'),
+    ('en-fbd1048150bbf18a', 'Ui.canalesPreguntasAyuda', 'en_US', 'The full name, phone and email Meta asks for by default are recognised automatically. Add your own questions here and choose which field stores each answer; save to get more rows.'),
+    ('en-4f503a26e37321ba', 'Ui.canalesPregunta', 'en_US', 'Form question'),
+    ('en-8ca5f03ee97f554b', 'Ui.canalesCampo', 'en_US', 'Field that stores it'),
+    ('en-bb5e5f16c4b47ead', 'Ui.canalesProbar', 'en_US', 'Try it'),
+    ('en-1d194707bf296afd', 'Ui.canalesProbarAyuda', 'en_US', 'Uses the saved settings. Unless you tick “Save the record”, it only shows what would be saved.'),
+    ('en-98c017b23a66b079', 'Ui.canalesProbarEjemplo', 'en_US', 'Sample answers (without Meta)'),
+    ('en-f4ce577476049819', 'Ui.canalesProbarMeta', 'en_US', 'A real form (leadgen_id)'),
+    ('en-44da97f784b73cfb', 'Ui.canalesRespuestas', 'en_US', 'Sample answers, one per line (question: answer)'),
+    ('en-5fbe0ff81d32bf84', 'Ui.canalesGuardarRegistro', 'en_US', 'Save the record'),
+    ('en-7a8dd83b25e88435', 'Ui.canalesCreado', 'en_US', 'Record created.'),
+    ('en-7ff39849f0d0915a', 'Ui.canalesActualizado', 'en_US', 'Record updated.'),
+    ('en-42d9e9956ebf33ed', 'Ui.canalesVerRegistro', 'en_US', 'View the record'),
+    ('en-53121aba90bcd0fd', 'Ui.canalesSeCrearia', 'en_US', 'A record would be created with this data:'),
+    ('en-c2d48f9594a892a0', 'Ui.canalesSeActualizaria', 'en_US', 'A record would be updated with this data:');
+
+-- Canales Meta: agente de mensajes.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-179d173f57cb085b', 'Ui.canalesAgente', 'en_US', 'Message agent'),
+    ('en-7a1a88c90522d3ee', 'Ui.agenteDestino', 'en_US', 'The data of each conversation is saved in'),
+    ('en-f579af532a4a2814', 'Ui.agenteDestinoMapeo', 'en_US', ', with the same destination and mapping as the ad forms.'),
+    ('en-07b32fb8e689bfa9', 'Ui.agenteSinDestino', 'en_US', 'Where the records are saved has not been chosen. Meanwhile, messages wait.'),
+    ('en-99b4a707d14fba17', 'Ui.agenteElegirDestino', 'en_US', 'Choose destination'),
+    ('en-fc8ac2248baa9fc0', 'Ui.agenteInstrucciones', 'en_US', 'Business instructions'),
+    ('en-7b0c45280166ad39', 'Ui.agenteInstruccionesAyuda', 'en_US', 'What the business sells, which tone to use and what to find out. Without instructions the agent does not answer. It is already forbidden to make up prices or times, confirm appointments and ask for identity documents or cards.'),
+    ('en-1739642e836d2ce5', 'Ui.agenteModelo', 'en_US', 'Model'),
+    ('en-78a3b2198f2ad47e', 'Ui.agenteEsfuerzo', 'en_US', 'Effort'),
+    ('en-95534f1d9ca41b4a', 'Ui.agenteEsfuerzoAyuda', 'en_US', '“off” for models that do not accept it.'),
+    ('en-e74a9bb95c85705f', 'Ui.agenteTope', 'en_US', 'Answers per day'),
+    ('en-745895ec90efc774', 'Ui.agenteAvisar', 'en_US', 'Notify on hand-off'),
+    ('en-e2c3ce979aa74db8', 'Ui.agenteAviso', 'en_US', 'Text before the first answer'),
+    ('en-d286fd2b4bfe86cf', 'Ui.agenteProbarAyuda', 'en_US', 'Asks the AI with the saved settings. Nothing is sent or saved.'),
+    ('en-2b4abdbc6cbe6fdd', 'Ui.agenteMensaje', 'en_US', 'Sample message'),
+    ('en-c4b33107af9b43a7', 'Ui.agenteDeriva', 'en_US', 'Hands off to a person?'),
+    ('en-c344e49acd99e146', 'Ui.no', 'en_US', 'No'),
+    ('en-eebb645fb1a64e1d', 'Ui.agenteConversaciones', 'en_US', 'Conversations'),
+    ('en-a4acaaa8e66579d2', 'Ui.agenteSinConversaciones', 'en_US', 'There are no conversations yet.'),
+    ('en-0441b8397bb07e72', 'Ui.agenteCanal', 'en_US', 'Channel'),
+    ('en-a72b5617134dd49f', 'Ui.agenteUltimoMensaje', 'en_US', 'Last message'),
+    ('en-1b206e8bef9fe387', 'Ui.agenteAtiende', 'en_US', 'Handled by'),
+    ('en-ff85b2188f79be53', 'Ui.agentePersona', 'en_US', 'A person'),
+    ('en-404e72e909237e48', 'Ui.agenteAsistente', 'en_US', 'The assistant'),
+    ('en-4d7da2d006f82b15', 'Ui.agenteFaltanValores', 'en_US', 'Without these values, records coming from messages will have no origin or will not be marked as handed off:'),
+    ('en-249fc07f1ddbd791', 'Ui.agenteCompletarValores', 'en_US', 'Complete them in Record destination'),
+    ('en-eec30291928a07ef', 'Ui.agenteReactivar', 'en_US', 'Reactivate assistant');
+
+-- Canales Meta: preparacion automatica de Lead.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-2e88a404cb92c504', 'Ui.leadAuto', 'en_US', 'Set up automatically'),
+    ('en-986f9d637d51e84d', 'Ui.leadAutoAyuda', 'en_US', 'Creates the Lead entity (or completes the one you have), its service credential and the mapping. It does not delete or change your fields.'),
+    ('en-db94d59d52583416', 'Ui.leadAutoBoton', 'en_US', 'Prepare Lead');
+
+-- Canales Meta: plantilla de instrucciones y modelo general.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-b8b0651c9673c4ed', 'Ui.agenteInstruccionesGuia', 'en_US', 'Fill in the fields in brackets and delete what does not apply. Markdown is accepted. Until you change it, the agent does not answer. The agent only knows what you write here: it does not look up records. It is already forbidden to make up prices or times, confirm appointments and ask for identity documents or cards.'),
+    ('en-4f09975e83af4355', 'Ui.agenteModeloGeneral', 'en_US', 'In General settings (information only):'),
+    ('en-c1e56c503bb9aebe', 'Ui.agenteModeloAyuda', 'en_US', 'The agent uses that same key, with its own model.'),
+    ('en-328000984d41dc1f', 'Ui.agenteModeloOpenRouterAviso', 'en_US', 'With OpenRouter this model will not work: write it as provider/model, like the one in General settings.');
+
+-- Canales Meta: datos personales.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-7749f9a261c1c88c', 'Ui.canalesDatos', 'en_US', 'Personal data'),
+    ('en-23205053042d9590', 'Ui.datosConfirmaAnonimizar', 'en_US', 'Anonymize this person''s data? It cannot be undone.'),
+    ('en-8493cddf5e7feceb', 'Ui.datosConfirmaBorrar', 'en_US', 'Delete this person''s data and their record? It cannot be undone.'),
+    ('en-945db4d35e6f3058', 'Ui.datosAyuda', 'en_US', 'Anonymizing deletes the messages and the person''s data, and keeps the record without identifying them. Deleting also removes the record. Both are permanent.'),
+    ('en-3c625822a44ab832', 'Ui.datosBuscar', 'en_US', 'Search by phone, email or external identifier'),
+    ('en-56f187da431d517c', 'Ui.datosSinResultados', 'en_US', 'There are no records with that data.'),
+    ('en-0deec0155d455047', 'Ui.datosAnonimizar', 'en_US', 'Anonymize'),
+    ('en-f45e4ebcaeced944', 'Ui.datosBorrar', 'en_US', 'Delete'),
+    ('en-c0c33db56f1bfab0', 'Ui.datosPurga', 'en_US', 'Old events and messages are emptied by the daily task xplaya:channel:purge; by default, after this many days:');

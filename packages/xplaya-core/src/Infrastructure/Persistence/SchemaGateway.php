@@ -180,7 +180,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     {
         $stmt = $this->pdo->prepare(
             "INSERT INTO {$this->naming->physical('entity_type')} (name, is_custom, created_at)
-             VALUES (:name, 1, NOW())"
+             VALUES (:name, 1, NOW())
+             ON DUPLICATE KEY UPDATE name = name"
         );
         $stmt->execute(['name' => $name]);
     }
