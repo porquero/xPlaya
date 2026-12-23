@@ -211,6 +211,10 @@ final class FakeMigrationGateway implements MigrationGatewayInterface
     ) {
     }
 
+    public function allowLongIdle(): void
+    {
+    }
+
     public function tableExists(string $table): bool
     {
         return $this->existing === null || in_array($table, $this->existing, true);

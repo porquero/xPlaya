@@ -34,6 +34,12 @@ final class MigrationRunner
     ) {
     }
 
+    /** Call before waiting on a person: the next query still has to find the connection open. */
+    public function allowLongIdle(): void
+    {
+        $this->gateway->allowLongIdle();
+    }
+
     /**
      * Read-only view of where the instance stands.
      *

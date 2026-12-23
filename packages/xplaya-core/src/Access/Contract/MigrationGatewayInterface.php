@@ -11,6 +11,9 @@ namespace Xplaya\Core\Access\Contract;
  */
 interface MigrationGatewayInterface
 {
+    /** Stops the server from dropping the connection while it sits idle. */
+    public function allowLongIdle(): void;
+
     /** Creates the control table when it does not exist yet. */
     public function ensureTable(): void;
 

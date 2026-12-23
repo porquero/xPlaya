@@ -21,6 +21,13 @@ final class PdoMigrationGateway implements MigrationGatewayInterface
     ) {
     }
 
+    public function allowLongIdle(): void
+    {
+        // Session only. Shared servers often cut an idle connection after a
+        // minute or less; eight hours is MariaDB's own default.
+        $this->pdo->exec('SET SESSION wait_timeout = 28800');
+    }
+
     public function ensureTable(): void
     {
         $this->pdo->exec(

@@ -74,10 +74,14 @@ final class MigrateCommand extends Command
 
             // A real run is a one-way street: ask for the backup unless a script
             // (--no-interaction) is already taking responsibility for it.
-            if ($input->isInteractive() && !$io->confirm('MariaDB no deshace cambios de esquema. ¿Hiciste un respaldo de la base?', false)) {
-                $io->warning('Cancelado. Haz el respaldo y vuelve a correr el comando.');
+            if ($input->isInteractive()) {
+                // Making the backup first can take minutes.
+                $this->runner->allowLongIdle();
+                if (!$io->confirm('MariaDB no deshace cambios de esquema. ¿Hiciste un respaldo de la base?', false)) {
+                    $io->warning('Cancelado. Haz el respaldo y vuelve a correr el comando.');
 
-                return Command::FAILURE;
+                    return Command::FAILURE;
+                }
             }
 
             $ran = $this->runner->migrate($dir, static function (string $name) use ($io): void {
