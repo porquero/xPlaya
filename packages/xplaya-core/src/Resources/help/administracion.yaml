@@ -197,7 +197,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 15
+  version: 16
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -210,7 +210,7 @@
         Una regla **atómica** corre dentro del guardado y, si falla, se deshace todo. Una **eventual** corre después de guardar y, si falla, el registro queda guardado y la falla se puede reintentar desde **Ejecuciones**.
       context: Admin.automations
     - text: >-
-        La lista agrupa las reglas que se relacionan: misma entidad y mismo momento. El número y las flechas indican en qué orden corren dentro del grupo. En las reglas activas, el ícono de diagrama muestra la regla junto a las demás.
+        La lista agrupa las reglas que se relacionan: misma entidad y mismo momento. El número indica en qué orden corren dentro del grupo: arrastra las filas y pulsa **Aplicar orden**, o usa las flechas para un cambio puntual. En las reglas activas, el ícono de diagrama muestra la regla junto a las demás.
       context: Admin.automations
     - text: >-
         Los botones **<** y **>** abren la regla anterior y la siguiente, en el orden del listado.

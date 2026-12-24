@@ -183,4 +183,21 @@ final class AutomationAdministratorTest extends AutomationTestCase
         asort($orders);
         self::assertSame(['a', 'c', 'b'], array_keys($orders));
     }
+
+    public function test_reordering_a_group_leaves_the_other_rules_in_their_places(): void
+    {
+        $rules = new \Xplaya\Tests\Unit\Access\Automation\Support\InMemoryRuleGateway();
+        foreach (['a', 'other', 'b', 'c'] as $order => $id) {
+            $rules->insert($id, $id, 'Venta', 'afterUpdate', 'atomic', true, [], [['type' => 'lockRecord']], 'manual', $order);
+        }
+
+        $administrator = (new \ReflectionClass(\Xplaya\Core\Admin\AutomationAdministrator::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty($administrator, 'rules'))->setValue($administrator, $rules);
+
+        $administrator->reorder(['c', 'a', 'b']);
+
+        $orders = array_column($rules->findAll(), 'sortOrder', 'id');
+        asort($orders);
+        self::assertSame(['c', 'other', 'a', 'b'], array_keys($orders));
+    }
 }

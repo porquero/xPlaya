@@ -1842,3 +1842,8 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-7132d8a3296ba16b', 'Ui.alBorrar', 'en_US', 'On delete'),
     ('en-50690fdfe2043b95', 'Ui.programada', 'en_US', 'Scheduled'),
     ('en-86f901eb8b8a9c3b', 'Ui.verEnDiagrama', 'en_US', 'View in diagram');
+
+-- Orden de las reglas automaticas arrastrando.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-f6bc83c6d1559e6f', 'Ui.aplicarOrden', 'en_US', 'Apply order'),
+    ('en-6105ec2b48a8dfc3', 'Ui.arrastrarParaOrdenar', 'en_US', 'Drag to reorder');

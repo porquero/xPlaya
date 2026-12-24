@@ -1489,7 +1489,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var term = normalize(input.value).trim();
 
             tables.forEach(function (table) {
-                var body = table.tBodies[0];
+                var body = table.tBodies[table.tBodies.length - 1];
                 if (!body) {
                     return;
                 }
@@ -1498,7 +1498,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 // Una fila data-group-header titula las que siguen: su texto
                 // cuenta para ellas y se oculta si no queda ninguna visible.
                 var header = null;
-                Array.prototype.forEach.call(body.rows, function (row) {
+                var rows = [];
+                Array.prototype.forEach.call(table.tBodies, function (b) { rows.push.apply(rows, b.rows); });
+                rows.forEach(function (row) {
                     if (row === noMatch.get(table) || row.querySelector('.empty')) {
                         return;
                     }
@@ -2809,3 +2811,46 @@ document.addEventListener('DOMContentLoaded', function () {
         anchors.set(table, { column: column, box: box });
     });
 })();
+
+// Listado de reglas automáticas: arrastrar dentro de un grupo (nunca entre
+// grupos ni entre atómicas y eventuales, que corren en momentos distintos).
+// "Aplicar orden" aparece en el título del grupo mientras el orden difiera del
+// guardado; las flechas se ocultan entretanto porque descartarían lo arrastrado.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('tbody[data-rule-group]').forEach(function (body) {
+        var form = body.querySelector('[data-order-form]');
+        function rows() { return Array.prototype.slice.call(body.querySelectorAll('tr[data-rule-id]')); }
+        function order() { return rows().map(function (tr) { return tr.dataset.ruleId; }); }
+        var saved = order().join();
+
+        new Sortable(body, {
+            handle: '.rule-drag-handle',
+            draggable: 'tr[data-rule-id]',
+            animation: 150,
+            onMove: function (event) {
+                return event.related.dataset.mode === event.dragged.dataset.mode;
+            },
+            onEnd: function () {
+                var changed = order().join() !== saved;
+                rows().forEach(function (tr, index) {
+                    tr.querySelector('[data-rule-position]').textContent = index + 1;
+                });
+                body.querySelectorAll('[data-move-form]').forEach(function (move) {
+                    move.classList.toggle('invisible', changed);
+                });
+                form.classList.toggle('d-none', !changed);
+            }
+        });
+
+        form.addEventListener('submit', function () {
+            form.querySelectorAll('input[name="ids[]"]').forEach(function (input) { input.remove(); });
+            order().forEach(function (id) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ids[]';
+                input.value = id;
+                form.appendChild(input);
+            });
+        });
+    });
+});

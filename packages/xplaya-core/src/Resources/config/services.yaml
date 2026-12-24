@@ -876,6 +876,7 @@ services:
     Xplaya\Core\Http\Controller\AutomationRunsPageController: ~
     Xplaya\Core\Http\Controller\AutomationRetryController: ~
     Xplaya\Core\Http\Controller\AutomationMoveController: ~
+    Xplaya\Core\Http\Controller\AutomationReorderController: ~
     Xplaya\Core\Http\Controller\AutomationDiagramPageController: ~
     Xplaya\Core\Http\AutomationDiagram: ~
 

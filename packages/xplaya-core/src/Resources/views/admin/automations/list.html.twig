@@ -41,7 +41,6 @@
                         <th></th>
                     </tr>
                 </thead>
-                <tbody>
                     {% set moments = {
                         create: label('Ui.alCrear', 'Al crear'),
                         update: label('Ui.alModificar', 'Al modificar'),
@@ -50,17 +49,32 @@
                         scheduled: label('Ui.programada', 'Programada'),
                     } %}
                     {% for group in groups %}
+                    {% set sortable = group.moment != 'scheduled' and group.rules|length > 1 %}
+                    <tbody{% if sortable %} data-rule-group{% endif %}>
                         <tr data-group-header>
-                            <th colspan="7" class="bg-body-tertiary">{{ label(group.entityName, group.entityName) }} · {{ moments[group.moment] }}{% if group.schedule %} <code>{{ group.schedule }}</code>{% endif %}</th>
+                            <th colspan="7" class="bg-body-tertiary">
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <span>{{ label(group.entityName, group.entityName) }} · {{ moments[group.moment] }}{% if group.schedule %} <code>{{ group.schedule }}</code>{% endif %}</span>
+                                    {% if sortable %}
+                                        <form method="post" action="{{ path('xplaya_admin_automation_reorder') }}" data-order-form class="d-none">
+                                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_automation_reorder') }}">
+                                            <button type="submit" class="btn btn-primary btn-sm">{{ label('Ui.aplicarOrden', 'Aplicar orden') }}</button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </th>
                         </tr>
                     {% for rule in group.rules %}
-                        <tr>
+                        <tr data-rule-id="{{ rule.id }}" data-mode="{{ rule.executionMode }}">
                             <td class="text-nowrap">
-                                <span class="text-secondary me-1">{{ loop.index }}</span>
-                                {% if group.moment != 'scheduled' and group.rules|length > 1 %}
+                                {% if sortable %}
+                                    <span class="rule-drag-handle text-secondary me-1" style="cursor: grab; touch-action: none;" title="{{ label('Ui.arrastrarParaOrdenar', 'Arrastrar para ordenar') }}"><i class="ti ti-grip-vertical"></i></span>
+                                {% endif %}
+                                <span class="text-secondary me-1" data-rule-position>{{ loop.index }}</span>
+                                {% if sortable %}
                                     {% for direction, offset in { up: -1, down: 1 } %}
                                         {% set neighbour = attribute(group.rules, loop.parent.loop.index0 + offset)|default(null) %}
-                                        <form method="post" action="{{ path('xplaya_admin_automation_move', { id: rule.id }) }}" class="d-inline">
+                                        <form method="post" action="{{ path('xplaya_admin_automation_move', { id: rule.id }) }}" class="d-inline" data-move-form>
                                             <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_automation_move') }}">
                                             <input type="hidden" name="view" value="list">
                                             <input type="hidden" name="direction" value="{{ direction }}">
@@ -110,7 +124,9 @@
                             </td>
                         </tr>
                     {% endfor %}
+                    </tbody>
                     {% else %}
+                    <tbody>
                         <tr>
                             <td colspan="7">
                                 <div class="empty">
@@ -119,8 +135,8 @@
                                 </div>
                             </td>
                         </tr>
+                    </tbody>
                     {% endfor %}
-                </tbody>
             </table>
         </div>
     </div>

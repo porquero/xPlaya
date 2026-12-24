@@ -125,31 +125,54 @@ final class AutomationAdministrator
     /**
      * Moves a rule one place earlier or later among the rules that run at the
      * same moment and in the same mode. $together is that group, in execution
-     * order; the whole entity is renumbered so the order stays unambiguous.
+     * order.
      *
      * @param array<int, string> $together Rule ids.
      * @throws \LogicException When the rule does not exist.
      */
     public function move(string $id, int $offset, array $together): void
     {
-        $rule = $this->find($id);
         $from = array_search($id, $together, true);
-        $other = $from === false ? null : ($together[$from + ($offset < 0 ? -1 : 1)] ?? null);
-        if ($other === null) {
+        $to = $from === false ? null : $from + ($offset < 0 ? -1 : 1);
+        if ($to === null || !isset($together[$to])) {
             return;
         }
+        [$together[$from], $together[$to]] = [$together[$to], $together[$from]];
 
-        $all = array_values(array_filter($this->rules->findAll(), static fn (array $r): bool => $r['entityName'] === $rule['entityName']));
-        usort($all, static fn (array $a, array $b): int => [$a['sortOrder'], $a['createdAt'], $a['id']] <=> [$b['sortOrder'], $b['createdAt'], $b['id']]);
-        $ids = array_column($all, 'id');
-        $a = array_search($id, $ids, true);
-        $b = array_search($other, $ids, true);
-        if ($a === false || $b === false) {
+        $this->reorder($together);
+    }
+
+    /**
+     * Puts some rules of one entity in the given order. They share out the
+     * places they already had, so the other rules of the entity stay where
+     * they were; the whole entity is renumbered so the order is unambiguous.
+     *
+     * @param array<int, string> $ids Rule ids, first to run first.
+     * @throws \LogicException When the first rule does not exist.
+     */
+    public function reorder(array $ids): void
+    {
+        if ($ids === []) {
             return;
         }
-        [$all[$a], $all[$b]] = [$all[$b], $all[$a]];
+        $entity = $this->find($ids[0])['entityName'];
+
+        $all = array_values(array_filter($this->rules->findAll(), static fn (array $r): bool => $r['entityName'] === $entity));
+        usort($all, static fn (array $a, array $b): int => [$a['sortOrder'], $a['createdAt'], $a['id']] <=> [$b['sortOrder'], $b['createdAt'], $b['id']]);
+
+        $byId = array_column($all, null, 'id');
+        $moved = [];
+        foreach (array_unique($ids) as $id) {
+            if (isset($byId[$id])) {
+                $moved[] = $byId[$id];
+            }
+        }
+        $movedIds = array_column($moved, 'id');
 
         foreach ($all as $position => $row) {
+            if (in_array($row['id'], $movedIds, true)) {
+                $row = array_shift($moved);
+            }
             if ($row['sortOrder'] !== $position) {
                 $this->rules->update($row['id'], $row['name'], $row['event'], $row['executionMode'], $row['isActive'], $row['conditions'], $row['actions'], $position, $row['schedule'] ?? null, $row['repeatPolicy'] ?? 'once', $row['nextRunAt'] ?? null);
             }
