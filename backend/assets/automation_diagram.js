@@ -16,6 +16,8 @@ export function initAutomationDiagram(document) {
     const diagrams = JSON.parse(data.textContent);
     const canvasElement = card.querySelector('[data-diagram-canvas]');
     const error = card.querySelector('[data-diagram-error]');
+    const loading = card.querySelector('[data-diagram-loading]');
+    let requested = 0;
     const viewer = new NavigatedViewer({ container: canvasElement });
     let shown = null;
 
@@ -61,6 +63,10 @@ export function initAutomationDiagram(document) {
 
     async function show(key) {
         const diagram = diagrams.find((item) => item.key === key) || diagrams[0];
+        const request = ++requested;
+        loading.hidden = false;
+        // Placing a large process blocks the page: let the spinner be painted first.
+        await new Promise((resolve) => setTimeout(resolve, 50));
         try {
             const result = await layoutProcess(diagram.xml);
             await viewer.importXML(typeof result === 'string' ? result : result.xml);
@@ -68,6 +74,7 @@ export function initAutomationDiagram(document) {
             console.error(failure);
             error.hidden = false;
             canvasElement.hidden = true;
+            loading.hidden = true;
             return;
         }
         shown = diagram;
@@ -79,6 +86,9 @@ export function initAutomationDiagram(document) {
             }
         });
         focus();
+        if (request === requested) {
+            loading.hidden = true;
+        }
     }
 
     card.addEventListener('click', (event) => {

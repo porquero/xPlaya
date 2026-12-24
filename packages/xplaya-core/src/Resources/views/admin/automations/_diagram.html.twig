@@ -15,7 +15,14 @@
             <button type="button" class="btn btn-sm btn-icon btn-outline-secondary" data-diagram-zoom="fit" title="{{ label('Ui.ajustarALaPantalla', 'Ajustar a la pantalla') }}" aria-label="{{ label('Ui.ajustarALaPantalla', 'Ajustar a la pantalla') }}"><i class="ti ti-arrows-maximize"></i></button>
         </div>
     </div>
-    <div class="automation-diagram" data-diagram-canvas></div>
+    <div class="position-relative">
+        <div class="automation-diagram" data-diagram-canvas></div>
+        {# Visible desde que llega la página: cubre también la descarga de la librería. #}
+        <div class="automation-diagram-loading" role="status" data-diagram-loading>
+            <div class="spinner-border text-secondary" aria-hidden="true"></div>
+            <div class="text-secondary mt-2">{{ label('Ui.cargando', 'Cargando…') }}</div>
+        </div>
+    </div>
     <div class="alert alert-danger m-3" role="alert" data-diagram-error hidden>{{ label('Ui.noSePudoDibujarElDiagrama', 'No se pudo dibujar el diagrama.') }}</div>
 
     {% for diagram in diagrams %}
@@ -44,6 +51,8 @@
 <script type="application/json" id="automation-diagram-data">{{ diagrams|map(d => { key: d.key, xml: d.xml, links: d.links, highlight: d.highlight })|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
 <style>
     .automation-diagram { height: calc(100vh - 19rem); min-height: 28rem; background: #fff; }
+    .automation-diagram-loading { position: absolute; inset: 0; z-index: 110; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(255,255,255,.85); }
+    .automation-diagram-loading[hidden] { display: none; }
     .automation-diagram .djs-element.xp-link { cursor: pointer; }
     .automation-diagram .djs-element.xp-current > .djs-visual > :first-child { stroke: #c9440b !important; stroke-width: 4px !important; fill: #fff4ec !important; }
 </style>
