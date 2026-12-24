@@ -65,7 +65,7 @@ use Xplaya\Core\Security\UserContextFactory;
 #[AsController]
 final class EntityPickerSearchController
 {
-    private const LIMIT = 20;
+    private const LIMIT = 7;
 
     public function __construct(
         private readonly DataAccessInterface $dataAccess,
