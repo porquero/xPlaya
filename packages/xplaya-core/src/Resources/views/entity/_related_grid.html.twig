@@ -104,7 +104,7 @@
     {% endif %}
     {% if sample is not null and sample.widget == 'relation' and sample.relationTarget %}
         <div class="modal modal-blur fade" id="grid-picker-{{ section.name }}-{{ column }}" tabindex="-1">
-            <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title">{{ label('Ui.seleccionar', 'Seleccionar') }} {{ label(section.targetEntity ~ '.' ~ column) }}</h5>

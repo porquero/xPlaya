@@ -240,7 +240,7 @@
 
         {% if section.showAttachButton and section.canChangeLinks and not section.grid %}
             <div class="modal modal-blur fade" id="attach-modal-{{ section.name }}" tabindex="-1">
-                <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-dialog modal-dialog-centered modal-lg">
                     <form method="post" action="{{ path('xplaya_entity_relation_attach', { type: type, id: id, relationName: section.name }) }}" class="modal-content relation-attach-form">
                         <div class="modal-header">
                             <h5 class="modal-title">{{ label('Ui.seleccionar', 'Seleccionar') }} {{ label(type ~ '.' ~ section.name) }}</h5>
