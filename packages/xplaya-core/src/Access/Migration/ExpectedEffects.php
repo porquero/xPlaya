@@ -16,6 +16,12 @@ namespace Xplaya\Core\Access\Migration;
  */
 final class ExpectedEffects
 {
+    /**
+     * Columns an older file adds that schema.sql no longer creates. No file
+     * drops them, so existing data is kept, but a new database never has them.
+     */
+    private const RETIRED_COLUMNS = ['xplaya_task' => ['actions', 'response']];
+
     /** @var array<string, true> */
     private array $tables = [];
 
@@ -41,11 +47,12 @@ final class ExpectedEffects
         return array_keys($this->tables);
     }
 
-    /** @return array<string, list<string>> Table => columns added to it (and not dropped later). */
+    /** @return array<string, list<string>> Table => columns added to it (and not dropped or retired later). */
     public function columns(): array
     {
         $out = [];
         foreach ($this->columns as $table => $columns) {
+            $columns = array_diff_key($columns, array_flip(self::RETIRED_COLUMNS[$table] ?? []));
             if ($columns !== []) {
                 $out[$table] = array_keys($columns);
             }
