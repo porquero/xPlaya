@@ -109,6 +109,13 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
     cambia o borra una columna falla si se corre dos veces) — decilo en un
     comentario arriba del archivo en vez de intentar que lo sea.
 
+    **Una migración ya confirmada en git no se edita**: cada cambio va en un
+    archivo nuevo. `xplaya:migrate` no vuelve a correr un archivo aplicado y, si
+    su contenido cambió, se detiene sin aplicar las pendientes. Nunca se usa
+    `REPLACE` (pisa lo que editó un administrador y revive lo borrado): una fila
+    nueva va con `INSERT IGNORE`, y un texto ya sembrado se corrige con un
+    `UPDATE` que solo actúe si sigue igual (`... AND label = 'Texto anterior'`).
+
 16. **El sistema es bilingüe (es_ES / en_US): todo texto visible que se agregue
     o cambie lleva su etiqueta en español E inglés en `xplaya_label`.** En una
     plantilla Twig nunca va un texto suelto: se escribe
