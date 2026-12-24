@@ -197,7 +197,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 14
+  version: 15
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -212,6 +212,9 @@
     - text: >-
         La lista agrupa las reglas que se relacionan: misma entidad y mismo momento. El número y las flechas indican en qué orden corren dentro del grupo. En las reglas activas, el ícono de diagrama muestra la regla junto a las demás.
       context: Admin.automations
+    - text: >-
+        Los botones **<** y **>** abren la regla anterior y la siguiente, en el orden del listado.
+      context: Admin.automation_edit
     - text: >-
         La entidad de una regla no cambia: sus condiciones y acciones se refieren a los campos de esa entidad. Para otra entidad, crea otra regla.
       context: Admin.automation_edit

@@ -7,10 +7,22 @@
 {% block page_actions_class %}sticky-form-actions{% endblock %}
 
 {% block page_actions_left %}
-    <a href="{{ path('xplaya_admin_automations') }}" class="btn btn-outline-secondary">
+    <a href="{{ path('xplaya_admin_automations') }}" class="btn btn-outline-secondary" data-leave-guard>
         <i class="ti ti-arrow-left"></i>
         {{ label('Ui.volver', 'Volver') }}
     </a>
+    {% if existing %}
+        {% for neighbour in [
+            { id: neighbours.previous, title: label('Ui.reglaAnterior', 'Regla anterior'), sign: '<' },
+            { id: neighbours.next, title: label('Ui.reglaSiguiente', 'Regla siguiente'), sign: '>' },
+        ] %}
+            {% if neighbour.id %}
+                <a href="{{ path('xplaya_admin_automation_edit', { id: neighbour.id }) }}" class="btn btn-outline-secondary" title="{{ neighbour.title }}" aria-label="{{ neighbour.title }}" data-leave-guard>{{ neighbour.sign }}</a>
+            {% else %}
+                <span class="btn btn-outline-secondary disabled" aria-disabled="true" title="{{ neighbour.title }}">{{ neighbour.sign }}</span>
+            {% endif %}
+        {% endfor %}
+    {% endif %}
 {% endblock %}
 
 {% block page_actions %}
@@ -564,6 +576,35 @@
         cron.addEventListener('input', syncPreset);
         event.addEventListener('change', syncEvent);
         syncEvent(); syncPreset();
+    })();
+    </script>
+
+    <script>
+    // Salir a otra pantalla con cambios sin guardar pide confirmación, como en los registros.
+    (function () {
+        var form = document.getElementById('automation-form');
+        if (!form) { return; }
+        function snapshot() { return new URLSearchParams(new FormData(form)).toString(); }
+        var initial = null;
+        var leaving = false;
+        // Una regla rechazada se vuelve a mostrar con lo escrito, que sigue sin guardar.
+        var rejected = {{ issues ? 'true' : 'false' }};
+        window.addEventListener('load', function () { initial = snapshot(); });
+        function dirty() { return !leaving && (rejected || (initial !== null && snapshot() !== initial)); }
+        form.addEventListener('submit', function () { leaving = true; });
+        document.querySelectorAll('[data-leave-guard]').forEach(function (link) {
+            link.addEventListener('click', function (event) {
+                if (!dirty()) { return; }
+                if (window.confirm({{ label('Ui.hayCambiosSinGuardarSalir', 'Hay cambios sin guardar. ¿Salir sin guardar?')|json_encode|raw }})) {
+                    leaving = true;
+                } else {
+                    event.preventDefault();
+                }
+            });
+        });
+        window.addEventListener('beforeunload', function (event) {
+            if (dirty()) { event.preventDefault(); event.returnValue = ''; }
+        });
     })();
     </script>
 {% endblock %}

@@ -156,6 +156,28 @@ final class AutomationFormPageController
     }
 
     /**
+     * The rules before and after this one, in the order the list shows them.
+     *
+     * @param array<string, mixed>|null $existing
+     * @return array{previous: ?string, next: ?string}
+     */
+    private function neighbours(?array $existing): array
+    {
+        $ids = [];
+        if ($existing !== null) {
+            foreach (\Xplaya\Core\Http\AutomationDiagram::groups($this->automations->all()) as $group) {
+                $ids = [...$ids, ...array_column($group['rules'], 'id')];
+            }
+        }
+        $at = array_search($existing['id'] ?? null, $ids, true);
+
+        return [
+            'previous' => $at === false ? null : ($ids[$at - 1] ?? null),
+            'next' => $at === false ? null : ($ids[$at + 1] ?? null),
+        ];
+    }
+
+    /**
      * @param array<string, string> $form
      * @param array<int, string> $issues
      * @param array<string, mixed>|null $existing
@@ -174,6 +196,7 @@ final class AutomationFormPageController
             'existing' => $existing,
             'entityNames' => $entityNames,
             'events' => AutomationRule::EVENTS,
+            'neighbours' => $this->neighbours($existing),
         ]), $status);
     }
 }
