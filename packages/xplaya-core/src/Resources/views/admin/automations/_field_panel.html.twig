@@ -1,0 +1,207 @@
+<div class="border rounded" id="field-panel">
+    <div class="p-2 border-bottom"><input type="search" class="form-control form-control-sm" placeholder="{{ label('Ui.buscarCampo', 'Buscar campo…') }}" aria-label="{{ label('Ui.buscarCampo', 'Buscar campo…') }}" data-field-search form="field-panel-search"></div>
+    <div data-field-list style="max-height: 36rem; overflow-y: auto;"></div>
+</div>
+<style>
+    #field-panel summary { cursor: pointer; }
+    #field-panel .field-pick:hover, #field-panel summary:hover { background: rgba(128,128,128,.08); }
+</style>
+<script>
+// Campos de la entidad y de sus relaciones: se elige uno y luego la acción a insertar.
+document.addEventListener('DOMContentLoaded', function () {
+    var palette = {{ palette|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }};
+    var T = {
+        asignarValor: {{ label('Ui.asignarValor', 'Asignar valor')|json_encode|raw }},
+        asignarConFormula: {{ label('Ui.asignarConFormula', 'Asignar con fórmula')|json_encode|raw }},
+        sumarORestar: {{ label('Ui.sumarORestar', 'Sumar o restar')|json_encode|raw }},
+        ofrecerBotones: {{ label('Ui.ofrecerBotones', 'Ofrecer botones')|json_encode|raw }},
+        comentarSuValor: {{ label('Ui.comentarSuValor', 'Comentar su valor')|json_encode|raw }},
+        totalizarEn: {{ label('Ui.totalizarEn', 'Totalizar en')|json_encode|raw }},
+        contarAqui: {{ label('Ui.contarAqui', 'Contar estos registros aquí')|json_encode|raw }},
+        asignarPorCadaRegistro: {{ label('Ui.asignarPorCadaRegistro', 'Asignar por cada registro')|json_encode|raw }},
+        accionesSobreLaRelacion: {{ label('Ui.accionesSobreLaRelacion', 'Acciones sobre la relación')|json_encode|raw }},
+        porCadaRegistro: {{ label('Ui.porCadaRegistro', 'Por cada registro')|json_encode|raw }},
+        comentar: {{ label('Ui.comentar', 'Comentar')|json_encode|raw }},
+        bloquear: {{ label('Ui.bloquear', 'Bloquear')|json_encode|raw }},
+        desbloquear: {{ label('Ui.desbloquear', 'Desbloquear')|json_encode|raw }},
+        copiarNombre: {{ label('Ui.copiarNombre', 'Copiar nombre')|json_encode|raw }},
+        sinCoincidencias: {{ label('Ui.sinCoincidencias', 'Sin coincidencias.')|json_encode|raw }},
+        elijeUnaEntidad: {{ label('Ui.elijeUnaEntidad', 'Elige una entidad para ver sus campos.')|json_encode|raw }},
+        soloLectura: {{ label('Ui.soloLectura', 'Solo lectura')|json_encode|raw }}
+    };
+    var ICONS = { string: 'ti-letter-case', text: 'ti-align-left', int: 'ti-123', decimal: 'ti-123', bool: 'ti-toggle-left', date: 'ti-calendar', datetime: 'ti-calendar-time', time: 'ti-clock', enum: 'ti-list', matrix: 'ti-table', file: 'ti-paperclip', id: 'ti-key' };
+    var panel = document.getElementById('field-panel');
+    var list = panel.querySelector('[data-field-list]');
+    var search = panel.querySelector('[data-field-search]');
+    // Lista al crear la regla; texto fijo (deshabilitado) al editarla.
+    var select = document.getElementById('rule-entity');
+
+    function el(tag, cls, text) {
+        var node = document.createElement(tag);
+        if (cls) { node.className = cls; }
+        if (text !== undefined) { node.textContent = text; }
+        return node;
+    }
+    function sample(field) { return field.type === 'bool' ? true : (field.numeric ? 0 : 'valor'); }
+    // Una acción sobre este registro o, con relación, sobre los de la relación.
+    function on(action, relation) {
+        if (relation) { action.relation = relation.name; }
+        return action;
+    }
+
+    function fieldActions(field, relation) {
+        var items = [];
+        function add(label, action) { items.push([label, action]); }
+        if (field.writable && field.buttons && !relation) {
+            var offer = { type: 'updateRecord', set: [{ field: field.name, value: ['accion1', 'accion2'] }] };
+            if (field.matrix) { offer.answerBy = { roles: ['id-del-rol'] }; }
+            add(T.ofrecerBotones, offer);
+        }
+        if (field.writable) {
+            add(T.asignarValor, on({ type: 'updateRecord', set: [{ field: field.name, value: sample(field) }] }, relation));
+            // La fórmula lee este registro, que no tiene los campos de la relación: ahí va un valor de ejemplo.
+            var formula = relation ? JSON.stringify(sample(field)) : field.name;
+            add(T.asignarConFormula, on({ type: 'updateRecord', set: [{ field: field.name, formula: formula }] }, relation));
+            if (field.numeric) { add(T.sumarORestar, on({ type: 'adjustField', field: field.name, by: '1' }, relation)); }
+            if (relation && relation.many) {
+                add(T.asignarPorCadaRegistro, { type: 'forEachRelated', relation: relation.name, actions: [{ type: 'updateRecord', set: [{ field: field.name, formula: field.name }] }] });
+            }
+            if (relation && relation.parent && field.numeric) {
+                add(T.contarAqui, { type: 'sumToParent', relation: relation.name, 'function': 'count', field: field.name });
+            }
+        }
+        if (!relation) {
+            if (palette[select.value].history) { add(T.comentarSuValor, { type: 'addComment', formula: field.name }); }
+            if (field.numeric) {
+                palette[select.value].relations.filter(function (r) { return r.parent; }).forEach(function (r) {
+                    palette[r.target].fields.filter(function (t) { return t.writable && t.numeric; }).forEach(function (t) {
+                        add(T.totalizarEn + ' ' + r.label + ' › ' + t.label, { type: 'sumToParent', relation: r.name, source: field.name, field: t.name });
+                    });
+                });
+            }
+        }
+        return items;
+    }
+
+    function relationActions(relation) {
+        var items = [];
+        if (palette[relation.target].history) { items.push([T.comentar, on({ type: 'addComment', text: 'Texto del comentario' }, relation)]); }
+        items.push([T.bloquear, on({ type: 'lockRecord' }, relation)]);
+        items.push([T.desbloquear, on({ type: 'unlockRecord' }, relation)]);
+        var first = palette[relation.target].fields.filter(function (f) { return f.writable && !f.buttons; })[0];
+        if (relation.many && first) {
+            items.push([T.porCadaRegistro, { type: 'forEachRelated', relation: relation.name, actions: [{ type: 'updateRecord', set: [{ field: first.name, value: sample(first) }] }] }]);
+        }
+        return items;
+    }
+
+    function menu(items) {
+        var box = el('div', 'd-flex flex-wrap gap-1 px-2 pb-2');
+        items.forEach(function (item) {
+            var button = el('button', 'btn btn-sm btn-outline-primary', item[0]);
+            button.type = 'button';
+            button.addEventListener('click', function () {
+                if (window.xpRuleEditor.insert(item[1])) { box.remove(); }
+            });
+            box.appendChild(button);
+        });
+        return box;
+    }
+
+    // Un clic abre las acciones bajo la fila; otro las cierra. Solo una a la vez.
+    function toggle(row, items) {
+        var open = row.nextElementSibling && row.nextElementSibling.dataset.menu !== undefined;
+        list.querySelectorAll('[data-menu]').forEach(function (m) { m.remove(); });
+        if (open) { return; }
+        var box = menu(items);
+        box.dataset.menu = '';
+        row.after(box);
+    }
+
+    function fieldRow(field, relation) {
+        var row = el('div', 'd-flex align-items-center gap-1 px-2');
+        row.dataset.text = (field.label + ' ' + field.name).toLowerCase();
+        var pick = el('button', 'field-pick btn-reset border-0 bg-transparent text-start flex-fill py-1 px-0 d-flex align-items-center gap-2');
+        pick.type = 'button';
+        pick.style.minWidth = '0';
+        pick.title = field.name + (field.writable ? '' : ' · ' + T.soloLectura);
+        pick.appendChild(el('i', 'ti ' + (ICONS[field.type] || 'ti-point') + ' text-secondary'));
+        pick.appendChild(el('span', 'text-truncate' + (field.writable ? '' : ' text-secondary'), field.label));
+        pick.addEventListener('click', function () { toggle(row, fieldActions(field, relation)); });
+        var copy = el('button', 'btn btn-sm btn-icon btn-ghost-secondary');
+        copy.type = 'button';
+        copy.title = T.copiarNombre + ': ' + field.name;
+        copy.setAttribute('aria-label', copy.title);
+        copy.appendChild(el('i', 'ti ti-copy'));
+        copy.addEventListener('click', function () {
+            window.xpRuleEditor.copy(field.name).then(function () {
+                copy.firstChild.className = 'ti ti-check';
+                setTimeout(function () { copy.firstChild.className = 'ti ti-copy'; }, 1500);
+            });
+        });
+        row.appendChild(pick);
+        row.appendChild(copy);
+        return row;
+    }
+
+    function group(title, open) {
+        var details = el('details', 'border-bottom');
+        details.open = open;
+        details.appendChild(el('summary', 'px-2 py-1 fw-bold', title));
+        list.appendChild(details);
+        return details;
+    }
+
+    function render() {
+        var comment = document.querySelector('[data-templates="actions"] [data-template="addComment"]');
+        comment.classList.toggle('d-none', !!(select && palette[select.value] && !palette[select.value].history));
+        list.textContent = '';
+        var entity = select && palette[select.value];
+        if (!entity) { list.appendChild(el('div', 'p-2 small text-secondary', T.elijeUnaEntidad)); return; }
+        var own = group(select.options ? select.options[select.selectedIndex].text : entity.label, true);
+        entity.fields.forEach(function (field) { own.appendChild(fieldRow(field, null)); });
+        entity.relations.forEach(function (relation) {
+            var box = group(relation.label, false);
+            var all = el('div');
+            var button = el('button', 'field-pick border-0 bg-transparent text-start w-100 px-2 py-1 text-secondary', T.accionesSobreLaRelacion);
+            button.type = 'button';
+            all.appendChild(button);
+            button.addEventListener('click', function () { toggle(all, relationActions(relation)); });
+            box.appendChild(all);
+            palette[relation.target].fields.forEach(function (field) {
+                if (field.writable) { box.appendChild(fieldRow(field, relation)); }
+            });
+        });
+        filter();
+    }
+
+    function filter() {
+        var term = search.value.trim().toLowerCase();
+        var total = 0;
+        list.querySelectorAll('[data-menu]').forEach(function (m) { m.remove(); });
+        list.querySelectorAll('details').forEach(function (details, index) {
+            var shown = 0;
+            details.querySelectorAll('[data-text]').forEach(function (row) {
+                var visible = term === '' || row.dataset.text.indexOf(term) >= 0;
+                row.classList.toggle('d-none', !visible);
+                if (visible) { shown++; }
+            });
+            details.classList.toggle('d-none', term !== '' && shown === 0);
+            details.open = term === '' ? index === 0 : shown > 0;
+            total += shown;
+        });
+        var none = list.querySelector('[data-none]');
+        if (none) { none.remove(); }
+        if (term !== '' && total === 0) {
+            none = el('div', 'p-2 small text-secondary', T.sinCoincidencias);
+            none.dataset.none = '';
+            list.appendChild(none);
+        }
+    }
+
+    search.addEventListener('input', filter);
+    search.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); } });
+    if (select) { select.addEventListener('change', render); }
+    render();
+});
+</script>

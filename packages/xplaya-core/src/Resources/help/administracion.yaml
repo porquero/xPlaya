@@ -197,7 +197,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 16
+  version: 18
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -214,6 +214,9 @@
       context: Admin.automations
     - text: >-
         Los botones **<** y **>** abren la regla anterior y la siguiente, en el orden del listado.
+      context: Admin.automation_edit
+    - text: >-
+        En **Acciones**, elige un campo del panel y luego qué hacer con él; la acción se agrega al final y completas sus valores. El ícono de copiar entrega el nombre del campo. Lo que no necesita campo está en **Sin campo**.
       context: Admin.automation_edit
     - text: >-
         La entidad de una regla no cambia: sus condiciones y acciones se refieren a los campos de esa entidad. Para otra entidad, crea otra regla.
@@ -270,7 +273,7 @@
         **Comentar** (`addComment`) deja un comentario en el historial del registro con el nombre de la regla: `{"type": "addComment", "text": "Venta pagada."}`, o `"formula"` en vez de `text`. La entidad debe llevar historial. **Bloquear** (`lockRecord`) impide que las personas editen o borren el registro; `unlockRecord` lo libera. Las reglas sí pueden seguir escribiendo.
       context: Admin.automation_new
     - text: >-
-        En los editores de condiciones y acciones, el botón de la esquina superior derecha **edita a pantalla completa**; vuelve con el mismo botón o con Esc. Debajo de cada editor hay plantillas que se insertan al final.
+        En los editores de condiciones y acciones, el botón de la esquina superior derecha **edita a pantalla completa**; vuelve con el mismo botón o con Esc. Debajo de las condiciones hay plantillas; las acciones se insertan desde el panel de campos y la fila **Sin campo**. Todo se agrega al final.
       context: Admin.automation_new
     - text: >-
         En la lista, una regla programada tiene el botón **Ejecutar ahora** para probarla sin esperar la hora. **Ejecuciones** muestra cada vez que corrió y su resultado.

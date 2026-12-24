@@ -44,6 +44,7 @@ final class AutomationFormPageController
         private readonly UrlGeneratorInterface $router,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
         private readonly \Xplaya\Core\Admin\SystemSettingsAdministrator $settings,
+        private readonly \Xplaya\Core\Http\Labels $labels,
     ) {
     }
 
@@ -197,6 +198,7 @@ final class AutomationFormPageController
             'entityNames' => $entityNames,
             'events' => AutomationRule::EVENTS,
             'neighbours' => $this->neighbours($existing),
+            'palette' => \Xplaya\Core\Http\AutomationFieldPalette::build($this->entities->all(), $this->labels),
         ]), $status);
     }
 }
