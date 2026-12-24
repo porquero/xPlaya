@@ -123,10 +123,12 @@
                                 {% if related.cells|length > 0 %}
                                     {% for cell in related.cells %}
                                         <td>
+                                            {% set color = related.colors[loop.index0] ?? null %}
+                                            {% set shown %}{% if color %}<span class="badge" style="background-color: {{ color.bg }}; color: {{ color.fg }};">{{ cell }}</span>{% else %}{{ cell }}{% endif %}{% endset %}
                                             {% if related.links[loop.index0] is defined and related.links[loop.index0] is not null %}
-                                                <a href="{{ path('xplaya_entity_detail', { type: related.links[loop.index0].type, id: related.links[loop.index0].id }) }}">{{ cell }}</a>
+                                                <a href="{{ path('xplaya_entity_detail', { type: related.links[loop.index0].type, id: related.links[loop.index0].id }) }}">{{ shown }}</a>
                                             {% else %}
-                                                {{ cell }}
+                                                {{ shown }}
                                             {% endif %}
                                         </td>
                                     {% endfor %}

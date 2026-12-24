@@ -10,6 +10,7 @@ use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\FieldDependencyEvaluator;
 use Xplaya\Core\Access\Meta\DependencyEffect;
 use Xplaya\Core\Access\Meta\EntityMeta;
+use Xplaya\Core\Access\Meta\EnumColor;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -201,6 +202,27 @@ final class RelatedBlocks
     }
 
     /**
+     * @param array<string, mixed> $targetRow
+     *
+     * @return array{bg: string, fg: string}|null
+     */
+    private function cellColor(EntityMeta $targetMeta, string $fieldName, array $targetRow): ?array
+    {
+        $field = $targetMeta->fieldByLogicalName($fieldName);
+        if ($field === null || $field->type !== FieldType::Enum) {
+            return null;
+        }
+
+        foreach ($field->enumOptions as $option) {
+            if ($option->value === (string) ($targetRow[$fieldName] ?? '')) {
+                return $option->color === null ? null : ['bg' => $option->color, 'fg' => EnumColor::textColorFor($option->color)];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * One entry per HasMany relation with no junction table, plus (B004)
      * every admin-declared ManyToMany relation with a dedicated junction
      * table - the two shapes EntityRelationAttachController/
@@ -299,6 +321,8 @@ final class RelatedBlocks
                         $columns,
                     ),
                     'label' => RecordLabel::of($targetMeta, $targetRow, (string) $targetRow['id']),
+                    // Background and text of the list values that have a color.
+                    'colors' => array_map(fn (string $field): ?array => $this->cellColor($targetMeta, $field, $targetRow), $columns),
                     'cells' => array_map(
                         fn (string $field): string => $this->relatedCell($targetMeta, $field, $targetRow, $actor),
                         $columns,
@@ -453,7 +477,8 @@ final class RelatedBlocks
             }
             $cells = [];
             foreach ($columns as $column) {
-                $cells[$column] = $this->gridCell($childMeta, $column, $built[$column] ?? null, $this->relatedCell($childMeta, $column, $childRow, $actor));
+                $cells[$column] = $this->gridCell($childMeta, $column, $built[$column] ?? null, $this->relatedCell($childMeta, $column, $childRow, $actor))
+                    + ['color' => $this->cellColor($childMeta, $column, $childRow)];
             }
             $rows[] = ['id' => $childId, 'cells' => $cells, 'locked' => $childLocked];
         }

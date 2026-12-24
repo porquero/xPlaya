@@ -28,7 +28,11 @@
             <input type="{{ cell.widget in ['tel', 'email', 'url'] ? cell.widget : 'text' }}" class="form-control form-control-sm" data-field="{{ column }}" data-kind="text" value="{{ cell.value }}"{{ req }}>
         {% endif %}
     {% else %}
-        <span class="text-secondary">{{ cell.text }}</span>
+        {% if cell.color ?? null %}
+            <span class="badge" style="background-color: {{ cell.color.bg }}; color: {{ cell.color.fg }};">{{ cell.text }}</span>
+        {% else %}
+            <span class="text-secondary">{{ cell.text }}</span>
+        {% endif %}
     {% endif %}
 {% endmacro %}
 
