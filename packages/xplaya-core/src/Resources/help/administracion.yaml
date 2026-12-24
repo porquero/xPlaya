@@ -197,7 +197,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 10
+  version: 14
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -210,8 +210,17 @@
         Una regla **atómica** corre dentro del guardado y, si falla, se deshace todo. Una **eventual** corre después de guardar y, si falla, el registro queda guardado y la falla se puede reintentar desde **Ejecuciones**.
       context: Admin.automations
     - text: >-
+        La lista agrupa las reglas que se relacionan: misma entidad y mismo momento. El número y las flechas indican en qué orden corren dentro del grupo. En las reglas activas, el ícono de diagrama muestra la regla junto a las demás.
+      context: Admin.automations
+    - text: >-
         La entidad de una regla no cambia: sus condiciones y acciones se refieren a los campos de esa entidad. Para otra entidad, crea otra regla.
       context: Admin.automation_edit
+    - text: >-
+        El diagrama (notación BPMN) muestra la regla, resaltada, junto a las activas que corren en el mismo momento. Se lee de izquierda a derecha: primero **mientras se guarda** y luego **después de guardar**. Haz clic en otra regla para ver su diagrama.
+      context: Admin.automation_diagram
+    - text: >-
+        **Reglas de…** con [+] son reglas que se activan en cadena: ábrelas con la flecha azul. Las flechas de la lista inferior cambian el orden de ejecución y el nombre abre la edición de la regla.
+      context: Admin.automation_diagram
     - text: >-
         Para datos que deben cuadrar entre entidades, como stock o saldos, usa el modo **atómica**.
       context: Admin.automation_new

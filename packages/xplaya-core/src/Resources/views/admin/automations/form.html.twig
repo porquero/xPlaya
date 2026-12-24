@@ -14,6 +14,9 @@
 {% endblock %}
 
 {% block page_actions %}
+    {% if existing and existing.isActive %}
+        <a href="{{ path('xplaya_admin_automation_diagram', { id: existing.id }) }}" class="btn btn-outline-secondary"><i class="ti ti-sitemap"></i> {{ label('Ui.verEnDiagrama', 'Ver en diagrama') }}</a>
+    {% endif %}
     <button type="submit" form="automation-form" class="btn btn-primary">{{ label('Ui.guardar', 'Guardar') }}</button>
 {% endblock %}
 

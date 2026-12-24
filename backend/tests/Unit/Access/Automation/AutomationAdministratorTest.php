@@ -166,4 +166,21 @@ final class AutomationAdministratorTest extends AutomationTestCase
             }
         }
     }
+    public function test_moving_a_rule_swaps_it_with_its_neighbour(): void
+    {
+        $rules = new \Xplaya\Tests\Unit\Access\Automation\Support\InMemoryRuleGateway();
+        foreach (['a', 'b', 'c'] as $order => $id) {
+            $rules->insert($id, $id, 'Venta', 'afterUpdate', 'atomic', true, [], [['type' => 'lockRecord']], 'manual', $order);
+        }
+
+        $administrator = (new \ReflectionClass(\Xplaya\Core\Admin\AutomationAdministrator::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty($administrator, 'rules'))->setValue($administrator, $rules);
+
+        $administrator->move('c', -1, ['a', 'b', 'c']);
+        $administrator->move('a', -1, ['a', 'c', 'b']);
+
+        $orders = array_column($rules->findAll(), 'sortOrder', 'id');
+        asort($orders);
+        self::assertSame(['a', 'c', 'b'], array_keys($orders));
+    }
 }

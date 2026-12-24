@@ -1,0 +1,49 @@
+{% set wanted = app.request.query.get('momento') %}
+{% set keys = diagrams|map(d => d.key) %}
+{% set selected = wanted in keys ? wanted : keys|first %}
+<div class="card mb-3" data-automation-diagram>
+    <div class="card-header">
+        <h3 class="card-title">{{ label('Ui.diagrama', 'Diagrama') }}</h3>
+        <div class="card-actions d-flex gap-2 align-items-center">
+                <div class="btn-group" role="group">
+                    {% for diagram in diagrams %}
+                        <button type="button" class="btn btn-sm btn-outline-secondary {{ diagram.key == selected ? 'active' }}" data-diagram-tab="{{ diagram.key }}">{{ diagram.label }}</button>
+                    {% endfor %}
+                </div>
+            <button type="button" class="btn btn-sm btn-icon btn-outline-secondary" data-diagram-zoom="in" title="{{ label('Ui.acercar', 'Acercar') }}" aria-label="{{ label('Ui.acercar', 'Acercar') }}"><i class="ti ti-zoom-in"></i></button>
+            <button type="button" class="btn btn-sm btn-icon btn-outline-secondary" data-diagram-zoom="out" title="{{ label('Ui.alejar', 'Alejar') }}" aria-label="{{ label('Ui.alejar', 'Alejar') }}"><i class="ti ti-zoom-out"></i></button>
+            <button type="button" class="btn btn-sm btn-icon btn-outline-secondary" data-diagram-zoom="fit" title="{{ label('Ui.ajustarALaPantalla', 'Ajustar a la pantalla') }}" aria-label="{{ label('Ui.ajustarALaPantalla', 'Ajustar a la pantalla') }}"><i class="ti ti-arrows-maximize"></i></button>
+        </div>
+    </div>
+    <div class="automation-diagram" data-diagram-canvas></div>
+    <div class="alert alert-danger m-3" role="alert" data-diagram-error hidden>{{ label('Ui.noSePudoDibujarElDiagrama', 'No se pudo dibujar el diagrama.') }}</div>
+
+    {% for diagram in diagrams %}
+        <div class="list-group list-group-flush border-top" data-diagram-order="{{ diagram.key }}" {% if diagram.key != selected %}hidden{% endif %}>
+            {% for rule in diagram.rules %}
+                {% set previous = loop.first ? null : diagram.rules[loop.index0 - 1] %}
+                {% set next = loop.last ? null : diagram.rules[loop.index0 + 1] %}
+                <div class="list-group-item d-flex align-items-center gap-2 py-2 {{ rule.id == existing.id ? 'active' }}">
+                    <span class="badge bg-secondary-lt">{{ loop.index }}</span>
+                    <a href="{{ path('xplaya_admin_automation_edit', { id: rule.id }) }}" class="text-reset {{ rule.id == existing.id ? 'fw-bold' }}">{{ rule.name }}</a>
+                    <span class="text-secondary small">{{ rule.atomic ? label('Ui.diagramaMientrasSeGuarda', 'Mientras se guarda') : label('Ui.diagramaDespuesDeGuardar', 'Después de guardar') }}</span>
+                    {% if diagram.key != 'scheduled' %}
+                        <form method="post" action="{{ path('xplaya_admin_automation_move', { id: rule.id }) }}" class="ms-auto d-flex gap-1">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_admin_automation_move') }}">
+                            <input type="hidden" name="from" value="{{ existing.id }}">
+                            <input type="hidden" name="moment" value="{{ diagram.key }}">
+                            <button type="submit" name="direction" value="up" class="btn btn-sm btn-icon btn-ghost-secondary" title="{{ label('Ui.ejecutarAntes', 'Ejecutar antes') }}" aria-label="{{ label('Ui.ejecutarAntes', 'Ejecutar antes') }}" {% if previous is null or previous.atomic != rule.atomic %}disabled{% endif %}><i class="ti ti-arrow-up"></i></button>
+                            <button type="submit" name="direction" value="down" class="btn btn-sm btn-icon btn-ghost-secondary" title="{{ label('Ui.ejecutarDespues', 'Ejecutar después') }}" aria-label="{{ label('Ui.ejecutarDespues', 'Ejecutar después') }}" {% if next is null or next.atomic != rule.atomic %}disabled{% endif %}><i class="ti ti-arrow-down"></i></button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+</div>
+<script type="application/json" id="automation-diagram-data">{{ diagrams|map(d => { key: d.key, xml: d.xml, links: d.links, highlight: d.highlight })|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
+<style>
+    .automation-diagram { height: calc(100vh - 19rem); min-height: 28rem; background: #fff; }
+    .automation-diagram .djs-element.xp-link { cursor: pointer; }
+    .automation-diagram .djs-element.xp-current > .djs-visual > :first-child { stroke: #c9440b !important; stroke-width: 4px !important; fill: #fff4ec !important; }
+</style>

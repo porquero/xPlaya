@@ -1495,12 +1495,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 var shown = 0;
                 var total = 0;
+                // Una fila data-group-header titula las que siguen: su texto
+                // cuenta para ellas y se oculta si no queda ninguna visible.
+                var header = null;
                 Array.prototype.forEach.call(body.rows, function (row) {
                     if (row === noMatch.get(table) || row.querySelector('.empty')) {
                         return;
                     }
+                    if (row.hasAttribute('data-group-header')) {
+                        header = row;
+                        row.classList.add('d-none');
+                        return;
+                    }
                     total++;
-                    var visible = term === '' || normalize(row.textContent).indexOf(term) !== -1;
+                    var text = (header ? header.textContent + ' ' : '') + row.textContent;
+                    var visible = term === '' || normalize(text).indexOf(term) !== -1;
+                    if (visible && header) {
+                        header.classList.remove('d-none');
+                    }
                     row.classList.toggle('d-none', !visible);
                     if (visible) {
                         shown++;
@@ -1869,6 +1881,11 @@ document.addEventListener('show.bs.dropdown', function (event) {
 // Tarjetas de informes: el script que las dibuja (y ECharts) se descarga solo si la pagina tiene alguna.
 if (document.querySelector('[data-report-widget]')) {
     import('report_widget').then(function (module) { module.initReportWidgets(document); });
+}
+
+// Diagrama BPMN de las reglas automáticas: bpmn-js se descarga solo en esa pantalla.
+if (document.querySelector('[data-automation-diagram]')) {
+    import('automation_diagram').then(function (module) { module.initAutomationDiagram(document); });
 }
 
 // Distribución de los paneles de un tablero (admin/dashboards/form.html.twig):

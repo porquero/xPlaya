@@ -2628,6 +2628,8 @@ También implementado (docs/131): **campo autonumérico (folio)** y enlace de re
 
 También implementado (docs/132): **totales en el registro padre**. Acción de regla `sumToParent` (suma, cuenta o promedia un campo de las líneas y lo escribe en el padre), recalculada siempre desde los registros; dos reglas atómicas por entidad hija (guardar y borrar). Sin commitear.
 
+También implementado (docs/143): **diagrama BPMN de las reglas automáticas** en una vista propia (`/admin/automations/{id}/diagram`, `Http/Controller/AutomationDiagramPageController.php`; el listado las agrupa por entidad y momento): las reglas de la entidad que corren en el mismo momento, en orden, con la actual resaltada, las que encadena en otras entidades y flechas para cambiar el orden. Piezas: `Http/AutomationDiagram.php`, `Http/Controller/AutomationMoveController.php`, `Admin/AutomationAdministrator::move()`, `Resources/views/admin/automations/_diagram.html.twig`, `backend/assets/automation_diagram.js` (`bpmn-js` + `bpmn-auto-layout`; la marca de agua de bpmn.io no se oculta), `database/migraciones/143-diagrama-de-reglas.sql` (solo etiquetas).
+
 Cuando toque subir la LTS de Symfony (todas las instancias suben juntas,
 es política del proyecto, no algo a decidir por instancia), seguir el
 checklist de docs/06 antes de dar la migración por cerrada.

@@ -16,7 +16,7 @@ final class AdminHelpContexts
 
     private const SCREENS = [
         'activity',
-        'automations', 'automation_new', 'automation_edit', 'automation_runs',
+        'automations', 'automation_new', 'automation_edit', 'automation_diagram', 'automation_runs',
         'dashboards', 'dashboard_new', 'dashboard_edit',
         'help', 'help_new', 'help_edit',
         'menu_list', 'menu_item_edit',

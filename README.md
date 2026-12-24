@@ -200,6 +200,8 @@ directas del proyecto (las dependencias transitivas están en
 | [Tabler Icons](https://tabler.io/icons) | Iconos | MIT |
 | [GridStack](https://gridstackjs.com) | Editor de layouts por arrastrar y soltar | MIT |
 | [SortableJS](https://sortablejs.github.io/Sortable/) | Reordenar menús y columnas | MIT |
+| [bpmn-js](https://bpmn.io/toolkit/bpmn-js/) | Diagrama de las reglas automáticas | [Licencia bpmn.io](https://bpmn.io/license/): exige mantener visible la marca de agua |
+| [bpmn-auto-layout](https://github.com/bpmn-io/bpmn-auto-layout) | Ordenar ese diagrama | MIT |
 
 **Calidad y arquitectura**
 

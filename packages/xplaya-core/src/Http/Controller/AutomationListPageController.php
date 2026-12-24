@@ -11,6 +11,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Admin\AutomationAdministrator;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\AutomationDiagram;
 
 /**
  * GET /admin/automations - the automation rules, grouped by entity, with the
@@ -36,7 +37,7 @@ final class AutomationListPageController
         $hasScheduled = array_filter($rules, static fn (array $r): bool => $r['event'] === 'scheduled' && $r['isActive']) !== [];
 
         return new Response($this->twig->render('@XplayaCore/admin/automations/list.html.twig', [
-            'rules' => $rules,
+            'groups' => AutomationDiagram::groups($rules),
             'zoneName' => $this->settings->timeZone(),
             'schedulerStalled' => $hasScheduled && !$this->settings->schedulerRanWithin(300),
         ]));
