@@ -39,7 +39,6 @@ final class EntityActionAnswerController
         private readonly TokenStorageInterface $tokenStorage,
         private readonly UrlGeneratorInterface $router,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
-        private readonly \Xplaya\Core\Access\GlobalPermissionResolver $globalPermissions,
     ) {
     }
 
@@ -58,46 +57,11 @@ final class EntityActionAnswerController
         $back = new RedirectResponse($this->router->generate('xplaya_entity_detail', ['type' => $type, 'id' => $id]));
 
         $palette = $this->entities->get($type)->fieldByLogicalName((string) $request->request->get('field'));
-        if ($palette !== null && $palette->matrixActions) {
-            return $this->answerMatrix($type, $id, $palette->logicalName, trim((string) $request->request->get('value')), $request, $back);
+        if ($palette === null || !$palette->matrixActions) {
+            throw new NotFoundHttpException('Ese campo no es de botones de acción.');
         }
 
-        if ($palette === null || $palette->actionsTarget === null) {
-            throw new NotFoundHttpException('Ese campo no es una paleta de acciones.');
-        }
-
-        $value = trim((string) $request->request->get('value'));
-        $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
-
-        try {
-            $this->write($type, $id, [$palette->actionsTarget => $value], $actor);
-        } catch (AccessException $e) {
-            $request->getSession()->getFlashBag()->add('error', $e->getMessage());
-
-            return $back;
-        }
-
-        $request->getSession()->getFlashBag()->add('success', 'Respuesta registrada.');
-
-        return $back;
-    }
-
-    /**
-     * With the role permission to answer actions the answer is written
-     * without needing edit access to the entity; otherwise it is an ordinary
-     * edit, as before.
-     *
-     * @param array<string, mixed> $changes
-     */
-    private function write(string $type, string $id, array $changes, \Xplaya\Core\Access\UserContext $actor): void
-    {
-        if ($this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)) {
-            $this->dataAccess->answerAction($type, $id, $changes, $actor);
-
-            return;
-        }
-
-        $this->dataAccess->update($type, $id, $changes, $actor);
+        return $this->answerMatrix($type, $id, $palette->logicalName, trim((string) $request->request->get('value')), $request, $back);
     }
 
     private function answerMatrix(string $type, string $id, string $field, string $code, Request $request, RedirectResponse $back): RedirectResponse

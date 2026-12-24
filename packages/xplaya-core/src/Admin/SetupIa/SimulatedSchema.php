@@ -217,11 +217,6 @@ final class SimulatedSchema
         $this->entities[$entityName]['fields'][$fieldName]['enumSource'] = $sourceEntity;
     }
 
-    public function setActionsTarget(string $entityName, string $fieldName, ?string $responseField): void
-    {
-        $this->entities[$entityName]['fields'][$fieldName]['actionsTarget'] = $responseField;
-    }
-
     /**
      * Marks a field as an action-buttons field and records its columns, so a
      * rule that writes one cell of one action can be checked.
@@ -254,7 +249,6 @@ final class SimulatedSchema
             'readOnly' => $readOnly,
             'enumValues' => [],
             'enumSource' => null,
-            'actionsTarget' => null,
         ];
     }
 }

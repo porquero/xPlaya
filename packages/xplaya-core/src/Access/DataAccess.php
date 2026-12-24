@@ -759,9 +759,6 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             if ($field->matrixActions) {
                 $names[] = $field->logicalName;
             }
-            if ($field->actionsTarget !== null) {
-                $names[] = $field->actionsTarget;
-            }
         }
 
         return array_values(array_intersect(array_unique($names), $readable));
@@ -2082,9 +2079,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     }
 
     /**
-     * Un registro con botones de acción (FieldDefinition::$actionsTarget)
-     * solo acepta como respuesta una de las acciones que ofrece, y una vez
-     * respondido la respuesta no cambia. Regla de negocio, igual para la
+     * Un registro con botones de acción no cambia la acción elegida: una vez
+     * respondido, la respuesta queda. Regla de negocio, igual para la
      * pantalla, la API y las reglas automáticas.
      *
      * @param array<string, mixed> $columns Columnas que se van a escribir
@@ -2095,8 +2091,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
      * ActionAudience), however the write arrives (screen, API). Offering the
      * buttons is not answering them: the system actor (the rules) is exempt.
      * A button offered before audiences existed carries none, and keeps
-     * needing the role permission `actionAnswer`, as does the older kind of
-     * button (a list in a text field).
+     * needing the role permission `actionAnswer`.
      *
      * Nobody but an administrator may change a button's audience, and an
      * answer may change nothing but which button is chosen.
@@ -2134,12 +2129,6 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
                     }
                 }
             }
-            if ($field->actionsTarget !== null) {
-                $target = $meta->fieldByLogicalName($field->actionsTarget);
-                if ($target !== null && array_key_exists($target->column, $columns) && ($columns[$target->column] ?? null) !== ($row[$target->column] ?? null) && !$hasPermission()) {
-                    $deny();
-                }
-            }
         }
     }
 
@@ -2175,33 +2164,6 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
             }
             if ($before !== null && $after !== $before) {
                 throw new InvalidActionResponseException($matrix->logicalName, InvalidActionResponseException::ALREADY_ANSWERED);
-            }
-        }
-
-        foreach ($meta->fields as $palette) {
-            if ($palette->actionsTarget === null) {
-                continue;
-            }
-
-            $target = $meta->fieldByLogicalName($palette->actionsTarget);
-            if ($target === null || !array_key_exists($target->column, $columns)) {
-                continue;
-            }
-
-            $answer = $columns[$target->column];
-            if ($answer === null || $answer === '') {
-                continue;
-            }
-
-            $previous = $row[$target->column] ?? null;
-            if ($previous !== null && $previous !== '' && $previous !== $answer) {
-                throw new InvalidActionResponseException($target->logicalName, InvalidActionResponseException::ALREADY_ANSWERED);
-            }
-
-            $offeredRaw = array_key_exists($palette->column, $columns) ? $columns[$palette->column] : ($row[$palette->column] ?? null);
-            $offered = is_string($offeredRaw) && $offeredRaw !== '' ? explode(',', $offeredRaw) : [];
-            if (!in_array($answer, $offered, true)) {
-                throw new InvalidActionResponseException($target->logicalName, InvalidActionResponseException::NOT_OFFERED);
             }
         }
     }

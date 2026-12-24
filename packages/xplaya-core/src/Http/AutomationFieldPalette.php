@@ -37,7 +37,7 @@ final class AutomationFieldPalette
                     // The same rule the validator applies to what a rule writes.
                     'writable' => $field->visibility === FieldVisibility::Standard,
                     'numeric' => $field->type === FieldType::Int || $field->type === FieldType::Decimal,
-                    'buttons' => $field->actionsTarget !== null || $field->matrixActions,
+                    'buttons' => $field->matrixActions,
                     // Only a matrix field takes who may answer in the rule.
                     'matrix' => $field->matrixActions,
                 ];

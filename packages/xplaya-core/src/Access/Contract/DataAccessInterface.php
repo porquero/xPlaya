@@ -61,8 +61,7 @@ interface DataAccessInterface
     /**
      * Gives the answer to an action-button field. Needs the role permission
      * `actionAnswer` and only READ access to the record (no edit permission
-     * on the entity); only the answer field of an action-button field may be
-     * in $changes. Everything else update() checks still applies.
+     * on the entity); only action-button fields may be in $changes. Everything else update() checks still applies.
      *
      * @param array<string, mixed> $changes
      */

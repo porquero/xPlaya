@@ -153,14 +153,14 @@ final class EntityDetailPageController
                 $this->actionFieldNames($meta),
                 array_column($parentLinks, 'typeField'),
             ),
-            'actionPanels' => $this->actionPanels($meta, $row, $editableFields, $actor, $this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)),
+            'actionPanels' => $this->actionPanels($meta, $row, $actor, $this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)),
             'activity' => $this->activityFeed->build($meta, $type, $id, $row, $actor, $activity),
         ]));
     }
 
     /**
-     * Los campos que el panel de acciones reemplaza: cada campo de botones
-     * y su campo de respuesta. No se pintan como filas del detalle.
+     * Los campos que el panel de acciones reemplaza: no se pintan como filas
+     * del detalle.
      *
      * @return array<int, string>
      */
@@ -168,10 +168,6 @@ final class EntityDetailPageController
     {
         $names = [];
         foreach ($meta->fields as $field) {
-            if ($field->actionsTarget !== null) {
-                $names[] = $field->logicalName;
-                $names[] = $field->actionsTarget;
-            }
             if ($field->matrixActions) {
                 $names[] = $field->logicalName;
             }
@@ -183,13 +179,12 @@ final class EntityDetailPageController
     /**
      * Un panel por campo de botones de acción con acciones ofrecidas en este
      * registro: los botones mientras no se haya respondido y la persona
-     * pueda escribir el campo de respuesta, o la respuesta dada.
+     * pueda responder, o la respuesta dada.
      *
      * @param array<string, mixed> $row
-     * @param array<int, string> $editableFields
      * @return array<int, array{field: string, title?: ?string, buttons: array<int, array{value: string, label: string, bg: string, fg: string}>, answer: ?array{label: string, bg: string, fg: string}, canAnswer: bool}>
      */
-    private function actionPanels(EntityMeta $meta, array $row, array $editableFields, \Xplaya\Core\Access\UserContext $actor, bool $mayAnswer): array
+    private function actionPanels(EntityMeta $meta, array $row, \Xplaya\Core\Access\UserContext $actor, bool $mayAnswer): array
     {
         $panels = [];
         foreach ($meta->fields as $matrix) {
@@ -232,46 +227,6 @@ final class EntityDetailPageController
                 'buttons' => $buttons,
                 'answer' => $answer,
                 'canAnswer' => $answer === null && array_filter($buttons, static fn (array $b): bool => $b['allowed']) !== [],
-            ];
-        }
-
-        foreach ($meta->fields as $palette) {
-            if ($palette->actionsTarget === null) {
-                continue;
-            }
-
-            $offeredRaw = $row[$palette->logicalName] ?? null;
-            if (!is_string($offeredRaw) || $offeredRaw === '') {
-                continue;
-            }
-
-            $offered = explode(',', $offeredRaw);
-            $answerValue = $row[$palette->actionsTarget] ?? null;
-            $answerValue = is_string($answerValue) && $answerValue !== '' ? $answerValue : null;
-
-            $buttons = [];
-            $answer = null;
-            foreach ($palette->enumOptions as $option) {
-                $color = $option->color ?? EnumColor::GRAY;
-                $style = ['bg' => $color, 'fg' => EnumColor::textColorFor($color)];
-
-                if ($answerValue !== null && $option->value === $answerValue) {
-                    $answer = ['label' => $option->label] + $style;
-                }
-                if (in_array($option->value, $offered, true)) {
-                    $buttons[] = ['value' => $option->value, 'label' => $option->label] + $style;
-                }
-            }
-
-            if ($answerValue !== null && $answer === null) {
-                $answer = ['label' => $answerValue, 'bg' => EnumColor::GRAY, 'fg' => EnumColor::textColorFor(EnumColor::GRAY)];
-            }
-
-            $panels[] = [
-                'field' => $palette->logicalName,
-                'buttons' => $buttons,
-                'answer' => $answer,
-                'canAnswer' => $answerValue === null && $mayAnswer,
             ];
         }
 

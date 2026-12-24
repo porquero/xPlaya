@@ -157,13 +157,7 @@ final class RowMapper
                 }
 
                 if ($field->type === FieldType::Enum && $field->enumOptions !== [] && $value !== null && $value !== '') {
-                    if ($field->actionsTarget !== null) {
-                        // Botones de acción: el valor es la lista de acciones que
-                        // ofrece el registro, cada una del catálogo.
-                        $value = $this->normalizedActions($field, $value);
-                    } else {
-                        $this->assertEnumValue($field, $value);
-                    }
+                    $this->assertEnumValue($field, $value);
                 }
             } catch (FieldValueException $e) {
                 $e->entityType = $meta->name;
@@ -366,29 +360,6 @@ final class RowMapper
         }
 
         throw new InvalidEnumValueException($field->logicalName, $value, $field->enumOptions);
-    }
-
-    /**
-     * Valida cada acción de una lista separada por comas contra el catálogo y
-     * la devuelve limpia: sin espacios, sin vacías ni repetidas.
-     */
-    private function normalizedActions(FieldDefinition $field, mixed $value): string
-    {
-        if (!is_string($value)) {
-            throw new InvalidEnumValueException($field->logicalName, (string) $value, $field->enumOptions);
-        }
-
-        $actions = [];
-        foreach (explode(',', $value) as $part) {
-            $part = trim($part);
-            if ($part === '' || in_array($part, $actions, true)) {
-                continue;
-            }
-            $this->assertEnumValue($field, $part);
-            $actions[] = $part;
-        }
-
-        return implode(',', $actions);
     }
 
     private function cast(FieldDefinition $field, mixed $value): mixed

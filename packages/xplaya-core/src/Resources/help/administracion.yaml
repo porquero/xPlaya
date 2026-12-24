@@ -42,7 +42,7 @@
       context: Admin.schema_entity_options
 
 - key: admin-esquema-campos
-  version: 3
+  version: 5
   title: Agregar y editar campos
   summary: Tipos de campo, validaciones, valores de lista y cambio de tipo.
   roles: [role-admin]
@@ -100,7 +100,7 @@
         Con una **entidad de origen**, el desplegable del campo se llena en vivo con sus registros (hasta 200) en vez del catálogo manual. Volver a **Catálogo manual** no borra nada: los valores cargados siguen ahí.
       context: Admin.schema_field_enum_values
     - text: >-
-        Esta es la forma anterior de botones de acción; para campos nuevos usa el tipo **Botones de acción** al agregar el campo. Al elegir un campo de texto en **Botones de acción**, los valores de la lista aparecen como botones en el detalle de cada registro. Al pulsar uno, su valor se guarda en ese campo y los botones dejan de estar disponibles para ese registro. Qué ofrece cada registro lo define una regla de automatización. Volver a **Lista común** no borra ningún valor.
+        Los botones de acción no se configuran aquí: se definen en las reglas automáticas o con Setup IA.
       context: Admin.schema_field_enum_values
     - text: >-
         El **código** de un valor es lo que se guarda de verdad y no se puede cambiar después: para corregirlo, borra el valor y carga uno nuevo. Se autocompleta desde la etiqueta, pero puedes editarlo antes de guardar. Déjalo vacío, junto con la etiqueta, si solo quieres guardar cambios en las etiquetas de arriba.

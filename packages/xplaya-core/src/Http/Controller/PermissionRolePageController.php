@@ -61,7 +61,7 @@ final class PermissionRolePageController
         'automationManage' => 'Administrar Automations',
         'connectorManage' => 'Administrar conectores con sistemas externos',
         'menuManage' => 'Administrar el menú de navegación',
-        'actionAnswer' => 'Responder botones de acción antiguos (los nuevos se configuran en la regla que los ofrece)',
+        'actionAnswer' => 'Responder botones de acción que no indican quién responde',
         'massUpdate' => 'Actualización masiva',
         'groupEmailAccount' => 'Cuentas de correo grupales',
         'followerManagement' => 'Gestión de seguidores',

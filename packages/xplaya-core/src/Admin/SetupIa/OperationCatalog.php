@@ -48,10 +48,6 @@ final class OperationCatalog
             'required' => ['entity' => 'string', 'field' => 'string', 'sourceEntity' => 'string'],
             'optional' => [],
         ],
-        'setFieldActions' => [
-            'required' => ['entity' => 'string', 'field' => 'string'],
-            'optional' => ['responseField' => 'string'],
-        ],
         'setFieldRequired' => [
             'required' => ['entity' => 'string', 'field' => 'string', 'required' => 'bool'],
             'optional' => ['requiredDefault' => 'string'],

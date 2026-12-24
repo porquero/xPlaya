@@ -439,7 +439,7 @@ final class AutomationRuleValidator
                 $issues[] = sprintf('%s.set[%d].field: "%s" no es un campo de %s.', $path, $i, $assignment->field, $target->name);
             } elseif (!$this->isWritable($field)) {
                 $issues[] = sprintf('%s.set[%d].field: "%s" de %s no se puede modificar desde una regla.', $path, $i, $assignment->field, $target->name);
-            } elseif (is_array($assignment->value) && $field->actionsTarget === null && !$field->matrixActions) {
+            } elseif (is_array($assignment->value) && !$field->matrixActions) {
                 $issues[] = sprintf('%s.set[%d].value: una lista solo se puede asignar a un campo de botones de acción, y "%s" de %s no lo es.', $path, $i, $assignment->field, $target->name);
             }
 

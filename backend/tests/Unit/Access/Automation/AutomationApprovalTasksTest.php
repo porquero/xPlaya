@@ -203,37 +203,4 @@ final class AutomationApprovalTasksTest extends AutomationTestCase
 
         self::assertCount(0, $this->data->callsOf('create'));
     }
-
-    public function test_a_list_value_is_joined_into_the_comma_separated_value_of_a_palette_field(): void
-    {
-        $this->metas->addMeta($this->taskWithPalette());
-        $this->rules->add([
-            'event' => 'afterCreate',
-            'actions' => [['type' => 'createRecord', 'entity' => 'Task', 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]]],
-        ]);
-
-        $this->engine->run($this->created('Venta', 'v1', []), AutomationMode::Atomic);
-
-        self::assertSame('approve,reject', $this->data->callsOf('create')[0]['data']['actions']);
-    }
-
-    private function taskWithPalette(): \Xplaya\Core\Access\Meta\EntityMeta
-    {
-        $fields = [
-            new \Xplaya\Core\Access\Meta\FieldDefinition('id', 'id', \Xplaya\Core\Access\Meta\FieldType::Id, \Xplaya\Core\Access\Meta\FieldVisibility::System, nullable: false),
-            new \Xplaya\Core\Access\Meta\FieldDefinition('name', 'name', \Xplaya\Core\Access\Meta\FieldType::String),
-            new \Xplaya\Core\Access\Meta\FieldDefinition('response', 'response', \Xplaya\Core\Access\Meta\FieldType::String),
-            new \Xplaya\Core\Access\Meta\FieldDefinition('actions', 'actions', \Xplaya\Core\Access\Meta\FieldType::Enum, actionsTarget: 'response'),
-        ];
-
-        return new \Xplaya\Core\Access\Meta\EntityMeta(
-            name: 'Task',
-            table: 'task',
-            supportsOwnScope: false,
-            supportsTeamScope: false,
-            fields: $fields,
-            relations: [],
-            layout: new \Xplaya\Core\Access\Meta\Layout(listFields: ['id'], detailFields: ['id']),
-        );
-    }
 }

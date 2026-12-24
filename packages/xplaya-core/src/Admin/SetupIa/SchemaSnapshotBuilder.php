@@ -159,7 +159,6 @@ final class SchemaSnapshotBuilder implements SchemaSnapshotSource
                 $field->enumOptions,
             ),
             'enumSource' => $field->enumSourceEntity,
-            'actionsTarget' => $field->actionsTarget,
             'matrixActions' => $field->matrixActions,
             'matrixColumns' => \Xplaya\Core\Access\Meta\MatrixColumn::toStored($field->matrixColumns),
         ];

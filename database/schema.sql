@@ -278,8 +278,6 @@ CREATE TABLE xplaya_task (
     parent_id        VARCHAR(24)  NULL,
     -- Campos de tareas automaticas (ver la siembra de Task mas abajo).
     case_code        VARCHAR(100) NULL,
-    actions          VARCHAR(255) NULL,
-    response         VARCHAR(100) NULL,
     created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_by_id    VARCHAR(24) NULL,
@@ -391,11 +389,6 @@ CREATE TABLE xplaya_field_definition (
     -- formulario no lo deja editar y un guardado externo que lo escriba se
     -- rechaza. El sistema (formulas y reglas automaticas) si lo escribe.
     read_only             TINYINT(1)   NOT NULL DEFAULT 0,
-    -- Un campo Lista con este valor es una paleta de botones de accion: su
-    -- valor es la lista de acciones que ofrece cada registro y este es el
-    -- nombre logico del campo donde se guarda la que se elige. NULL en
-    -- cualquier otro campo.
-    actions_target        VARCHAR(60)  NULL,
     -- B045: granularidad de un campo field_type = 'date' (Access\Meta\
     -- DatePrecision: 'full'/'month'), NULL en cualquier otro tipo y
     -- tambien en un Date sembrado antes de B045 - cada consumidor lo trata
@@ -628,18 +621,14 @@ VALUES
     ('rd-contact-account', 'Contact', 'Account', 'account', 'contacts', 'account_id', NOW(), NOW(), 0);
 
 -- ------------------------------------------------------------
--- TASK: campos de tareas automaticas (caseCode / actions / response)
+-- TASK: personalizacion (caseCode / status)
 -- Task es una entidad de codigo; aca se le abre la personalizacion (la misma
 -- fila de extension que SchemaSynchronizer::enableCustomization() deja) y se
--- le siembran tres campos, con la forma exacta que addField() habria dejado:
+-- le siembran dos campos, con la forma exacta que addField() habria dejado:
 --   - caseCode:  texto corto que identifica de que se trata la tarea
 --                ('approve_discount'); lo fija la regla que la crea y es lo
 --                que su uniqueBy compara para no duplicarla.
---   - actions:   paleta de botones - las acciones que ESTA tarea ofrece,
---                tomadas del catalogo de abajo (actions_target = 'response').
---   - response: la accion que eligio la persona; solo acepta una de las
---                ofrecidas y, una vez escrita, ya no cambia.
--- Las acciones del catalogo son editables desde "Valores" del campo.
+--   - status:    estado de la tarea, con su lista de valores.
 -- ------------------------------------------------------------
 INSERT INTO xplaya_entity_definition
     (id, name, table_name, supports_own_scope, supports_team_scope, is_customizable, edit_by_default, is_ready, created_at, modified_at, deleted)
@@ -647,22 +636,16 @@ VALUES
     ('ed-task', 'Task', 'task', 1, 1, 1, 0, 1, NOW(), NOW(), 0);
 
 INSERT INTO xplaya_field_definition
-    (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, actions_target, created_at, modified_at, deleted)
+    (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
 VALUES
-    ('fd-task-case-code',      'ed-task', 'caseCode', 'case_code',      'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        NOW(), NOW(), 0),
-    ('fd-task-actions',  'ed-task', 'actions',  'actions',  'enum',   NULL, 1, NULL, 0, NULL, 0, 1, 0, 'response', DATE_ADD(NOW(), INTERVAL 1 SECOND), DATE_ADD(NOW(), INTERVAL 1 SECOND), 0),
-    ('fd-task-response', 'ed-task', 'response', 'response', 'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NULL,        DATE_ADD(NOW(), INTERVAL 2 SECOND), DATE_ADD(NOW(), INTERVAL 2 SECOND), 0),
+    ('fd-task-case-code',      'ed-task', 'caseCode', 'case_code',      'string', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
     -- status: el campo del codigo (TaskDefinition) se reemplaza por esta fila,
     -- asi que su lista de valores se administra desde "Valores".
-    ('fd-task-status',   'ed-task', 'status',   'status',   'enum',   NULL, 0, 'not_started', 0, NULL, 0, 1, 0, NULL, NOW(), NOW(), 0);
+    ('fd-task-status',   'ed-task', 'status',   'status',   'enum',   NULL, 0, 'not_started', 0, NULL, 0, 1, 0, NOW(), NOW(), 0);
 
 INSERT INTO xplaya_field_enum_value
     (id, field_definition_id, value, label, color, sort_order, created_at, modified_at, deleted)
 VALUES
-    ('fev-task-approve',   'fd-task-actions', 'approve',   'Aprobar',   '#2fb344', 1, NOW(), NOW(), 0),
-    ('fev-task-reject',  'fd-task-actions', 'reject',  'Rechazar',  '#d63939', 2, NOW(), NOW(), 0),
-    ('fev-task-acknowledge',  'fd-task-actions', 'acknowledge',  'Enterado',  '#4299e1', 3, NOW(), NOW(), 0),
-    ('fev-task-execute',  'fd-task-actions', 'execute',  'Ejecutar',  '#f59f00', 4, NOW(), NOW(), 0),
     ('fev-task-st-not-started', 'fd-task-status', 'not_started', 'Sin iniciar', '#667382', 1, NOW(), NOW(), 0),
     ('fev-task-st-in-progress', 'fd-task-status', 'in_progress', 'En curso',    '#4299e1', 2, NOW(), NOW(), 0),
     ('fev-task-st-completed',   'fd-task-status', 'completed',   'Completada',  '#2fb344', 3, NOW(), NOW(), 0),
