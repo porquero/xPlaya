@@ -136,9 +136,9 @@
                                     </td>
                                 {% endif %}
                                 <td class="w-1 text-nowrap">
-                                    {% set rowEdit = section.canEditChild %}
-                                    {% set rowDetach = section.canChangeLinks and section.canDetach %}
-                                    {% set rowDelete = section.canDeleteChild and not section.canDetach %}
+                                    {% set rowEdit = section.canEditChild and not related.locked %}
+                                    {% set rowDetach = section.canChangeLinks and section.canDetach and not (related.locked and section.detachEditsChild) %}
+                                    {% set rowDelete = section.canDeleteChild and not section.canDetach and not related.locked %}
                                     {% if rowEdit or rowDetach or rowDelete %}
                                     <div class="dropdown">
                                         <button type="button" class="btn btn-icon btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{ label('Ui.acciones', 'Acciones') }}" aria-label="{{ label('Ui.acciones', 'Acciones') }}"><i class="ti ti-dots-vertical"></i></button>

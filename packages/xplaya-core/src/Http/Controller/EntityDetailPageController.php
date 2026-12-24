@@ -130,7 +130,10 @@ final class EntityDetailPageController
             'canEdit' => $editableFields !== [] && !$locked,
             'canDelete' => !$locked && $this->dataAccess->isDeletable($type, $id, $actor),
             'printTemplates' => $this->printMenu->templatesFor($type, $actor),
-            'audit' => $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
+            'audit' => array_merge(
+                $this->auditInfo($meta, $type, $id, $row, $actor, $editableFields),
+                $locked ? ['canEditAssignment' => false, 'canEditTeams' => false] : [],
+            ),
             'userMemberships' => $type === 'User' ? $this->userMemberships($id, $actor) : null,
             'fieldFormats' => $this->fieldFormats($meta),
             'matrixColumns' => $this->matrixColumns($meta),

@@ -312,6 +312,14 @@ final class RelatedBlocks
             // agregar, seleccionar, quitar ni modificar. Solo UX: el
             // servidor lo exige igual (DataAccess::assertRelationUnlocked()).
             $locked = in_array($relation->name, $lockedRelations, true);
+            // Con el registro bloqueado tampoco se ofrecen acciones sobre sus
+            // relacionados; el aviso del registro ya lo explica.
+            $frozen = $locked || $this->dataAccess->isLocked($type, $id, $actor);
+            $lockedChildIds = $this->dataAccess->lockedIds($relation->targetEntity, array_column($rows, 'id'));
+            $rows = array_map(
+                static fn (array $child): array => $child + ['locked' => in_array((string) $child['id'], $lockedChildIds, true)],
+                $rows,
+            );
 
             $sections[] = [
                 'name' => $relation->name,
@@ -339,7 +347,7 @@ final class RelatedBlocks
                 // mismo criterio "revelar lo minimo" que canCreate en
                 // EntityListPageController) - un rol de solo lectura sobre
                 // el hijo no ve el boton.
-                'canCreateChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->creatableFieldNames($relation->targetEntity, $actor) !== [],
+                'canCreateChild' => !$frozen && $isForeignKeyHasMany && $this->dataAccess->creatableFieldNames($relation->targetEntity, $actor) !== [],
                 // B041: "Editar" en modal por fila - mismo caso FK que
                 // canCreateChild de arriba (editar un hijo en un modal
                 // embebido necesita el mismo contexto de padre/relación
@@ -350,12 +358,12 @@ final class RelatedBlocks
                 // el formulario en solo lectura (mismo comportamiento que
                 // la pantalla de edición de página completa) - el enforcement
                 // real sigue siendo DataAccess::update().
-                'canEditChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->canEditAny($relation->targetEntity, $actor),
+                'canEditChild' => !$frozen && $isForeignKeyHasMany && $this->dataAccess->canEditAny($relation->targetEntity, $actor),
                 // Relacionar / quitar: en el caso FK edita el campo de
                 // relación del hijo (permiso de edición sobre el hijo); en
                 // Muchos a Muchos edita este registro. Solo UX: el servidor
                 // sigue decidiendo.
-                'canChangeLinks' => !$locked && ($isForeignKeyHasMany
+                'canChangeLinks' => !$frozen && ($isForeignKeyHasMany
                     ? $this->dataAccess->canEditAny($relation->targetEntity, $actor)
                     : $this->dataAccess->editableFieldNames($type, $id, $actor) !== []),
                 // B048, pedido de Cristian: "los botones ... son opcionales
@@ -377,14 +385,17 @@ final class RelatedBlocks
                 // relación del hijo; si ese campo es requerido el guardado
                 // siempre falla, así que el botón no se ofrece y, con
                 // permiso de borrado sobre el hijo, se ofrece "Eliminar".
+                // En el caso FK, quitar o eliminar modifica al hijo: un hijo
+                // bloqueado no lo admite (en Muchos a Muchos sí).
+                'detachEditsChild' => $isForeignKeyHasMany,
                 'canDetach' => $isManagedManyToMany || !$this->reciprocalFkIsRequired($targetMeta, $relation, $type),
-                'canDeleteChild' => !$locked && $isForeignKeyHasMany && $this->dataAccess->canDeleteAny($relation->targetEntity, $actor),
+                'canDeleteChild' => !$frozen && $isForeignKeyHasMany && $this->dataAccess->canDeleteAny($relation->targetEntity, $actor),
                 'showCreateButton' => $relation->effectiveShowCreateButton($targetMeta->layout->smallListShowCreateButton ?? true),
                 'showAttachButton' => $relation->effectiveShowAttachButton($targetMeta->layout->smallListShowAttachButton ?? true),
                 // Grilla editable de los hijos (se activa por relación en
                 // layout/relations). Solo en el caso por clave foránea, sin
                 // bloqueo y con permiso de editar o crear en el hijo.
-                'grid' => $relation->gridEdit && !$locked && $isForeignKeyHasMany
+                'grid' => $relation->gridEdit && !$frozen && $isForeignKeyHasMany
                     ? $this->gridFor($meta, $relation, $targetMeta, $columns, $result->rows, $type, $id, $actor)
                     : null,
             ];
@@ -434,7 +445,8 @@ final class RelatedBlocks
         $rows = [];
         foreach ($childRows as $childRow) {
             $childId = (string) $childRow['id'];
-            $editable = $this->dataAccess->editableFieldNames($relation->targetEntity, $childId, $actor);
+            $childLocked = $this->dataAccess->isLocked($relation->targetEntity, $childId, $actor);
+            $editable = $childLocked ? [] : $this->dataAccess->editableFieldNames($relation->targetEntity, $childId, $actor);
             $built = [];
             foreach ($this->formFields->build($childMeta, $childRow, [], [], $editable, true, $enumOptions) as $field) {
                 $built[$field->name] = $field;
@@ -443,7 +455,7 @@ final class RelatedBlocks
             foreach ($columns as $column) {
                 $cells[$column] = $this->gridCell($childMeta, $column, $built[$column] ?? null, $this->relatedCell($childMeta, $column, $childRow, $actor));
             }
-            $rows[] = ['id' => $childId, 'cells' => $cells, 'locked' => $this->dataAccess->isLocked($relation->targetEntity, $childId, $actor)];
+            $rows[] = ['id' => $childId, 'cells' => $cells, 'locked' => $childLocked];
         }
 
         $new = [];

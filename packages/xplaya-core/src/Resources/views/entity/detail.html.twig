@@ -202,7 +202,7 @@
                 {% if panel.answer %}
                     <b>{{ label('Ui.respuesta', 'Respuesta:') }}</b>
                     <span class="badge" style="background-color: {{ panel.answer.bg }}; color: {{ panel.answer.fg }};">{{ panel.answer.label }}</span>
-                {% elseif panel.canAnswer %}
+                {% elseif panel.canAnswer and not locked %}
                     {% if not panel.title|default %}<b>{{ label('Ui.eligeUnaAccion', 'Elige una acción:') }}</b>{% endif %}
                     <form method="post" action="{{ path('xplaya_entity_answer', {type: type, id: id}) }}" class="d-flex flex-wrap gap-2 m-0">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_answer') }}">

@@ -310,12 +310,12 @@
                                            (ver DataAccessInterface::canEditAny()) - una fila puntual
                                            fuera del alcance own/team de este actor sigue avisando
                                            recien al enviar, a proposito. #}
-                                        {% if canEditAny %}
+                                        {% if canEditAny and row.id not in lockedIds %}
                                             <div class="dropdown">
                                                 <button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{ label('Ui.acciones', 'Acciones') }}" aria-label="{{ label('Ui.acciones', 'Acciones') }}"><i class="ti ti-dots-vertical"></i></button>
                                                 <div class="dropdown-menu dropdown-menu-end">
                                                     <button type="button" class="dropdown-item list-edit" data-bs-toggle="modal" data-bs-target="#list-edit-modal" data-edit-url="{{ path('xplaya_entity_edit', { type: type, id: row.id, embedded: 1 }) }}"><i class="ti ti-edit me-2"></i>{{ label('Ui.editar', 'Editar') }}</button>
-                                                    {% if canDeleteAny and row.id not in lockedIds %}
+                                                    {% if canDeleteAny %}
                                                         <button type="submit" class="dropdown-item text-danger" form="row-delete-form" formaction="{{ path('xplaya_entity_delete', { type: type, id: row.id }) }}" onclick="return confirm('{{ label('Ui.confirmarEliminarRegistro', '¿Eliminar este registro?')|e('js') }}');"><i class="ti ti-trash me-2"></i>{{ label('Ui.eliminar', 'Eliminar') }}</button>
                                                     {% endif %}
                                                 </div>
