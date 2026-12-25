@@ -233,14 +233,15 @@ final class FieldDependencyScreenTest extends KernelTestCase
         self::assertStringNotContainsString('attach-modal-lines', $closed);
     }
 
-    public function test_the_edit_screen_shows_related_panels_only_for_an_editable_by_default_entity(): void
+    public function test_the_edit_screen_shows_related_panels_for_any_entity(): void
     {
         $this->claimWithLines();
         $edit = self::getContainer()->get(EntityEditPageController::class);
 
         $this->request();
         $plain = (string) $edit('Claim', 'c-open', $this->request())->getContent();
-        self::assertStringNotContainsString('create-child-modal-lines', $plain, 'sin editableByDefault no hay paneles');
+        self::assertStringContainsString('create-child-modal-lines', $plain, 'sin editableByDefault también hay paneles');
+        self::assertStringContainsString('attach-modal-lines', $plain);
 
         self::getContainer()->get('test.xplaya.schema_synchronizer')->setEditableByDefault('Claim', true);
 

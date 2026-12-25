@@ -144,6 +144,7 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         ?array $groupFilter,
         int $limit,
         array $buckets = [],
+        ?string $excludeId = null,
     ): array {
         $qb = $this->connection->createQueryBuilder()
             ->from($table)
@@ -175,6 +176,10 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         $this->applyFilters($qb, $table, $filters);
 
         $this->applyWithin($qb, $table, $period, $buckets);
+
+        if ($excludeId !== null) {
+            $qb->andWhere($table . '.id <> :aggExcludeId')->setParameter('aggExcludeId', $excludeId);
+        }
 
         if ($groupFilter !== null) {
             $expression = $this->bucketExpression($table, $groupFilter['column'], $groupFilter['format']);

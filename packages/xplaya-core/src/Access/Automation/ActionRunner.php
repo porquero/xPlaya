@@ -396,12 +396,18 @@ final class ActionRunner
         };
         $foreignKey = (string) $action->relation . 'Id';
 
+        // The rules of a deletion run before the record is deleted, so it has
+        // to be left out by hand or the parent would keep counting it.
+        $change = $context->change;
+        $deletedId = $change->kind === ChangeKind::Deleted && $change->entityName === $scope->entityName ? $change->recordId : null;
+
         foreach ($this->targets($action, $scope, $context) as [$parentEntity, $parentId]) {
             $result = $this->dataAccess->aggregate(
                 $scope->entityName,
                 new AggregateCriteria(
                     measures: [new AggregateMeasure('total', $function, $function === MeasureFunction::Count ? null : $action->source)],
                     filters: [$foreignKey => $parentId],
+                    excludeId: $deletedId,
                 ),
                 $context->actor,
             );

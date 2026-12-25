@@ -24,6 +24,7 @@ final class AggregateCriteria
      * @param ?string $periodTo Last day included, 'Y-m-d'.
      * @param int $maxGroups Groups kept before the rest collapse into one "others" row.
      * @param list<AggregateBucket> $buckets Groups already chosen: only the records inside all of them count.
+     * @param ?string $excludeId Id of one record that does not count: the one being deleted, still present while its rules run.
      */
     public function __construct(
         public readonly array $measures,
@@ -37,6 +38,7 @@ final class AggregateCriteria
         public readonly ?string $periodTo = null,
         public readonly int $maxGroups = 12,
         public readonly array $buckets = [],
+        public readonly ?string $excludeId = null,
     ) {
     }
 }

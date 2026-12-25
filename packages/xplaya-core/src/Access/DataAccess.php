@@ -235,8 +235,8 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $measures = $this->aggregateMeasures($meta, $criteria->measures, $readable);
         $aliases = array_map(static fn (AggregateMeasure $m): string => $m->alias, $criteria->measures);
 
-        $run = function (?array $groupSpec, ?array $seriesSpec, ?array $groupFilter, int $limit) use ($meta, $predicate, $filters, $period, $measures, $buckets): array {
-            return $this->gateway->aggregateRows($meta->table, $predicate->where, $filters, $period, $groupSpec, $seriesSpec, $measures, $groupFilter, $limit, $buckets);
+        $run = function (?array $groupSpec, ?array $seriesSpec, ?array $groupFilter, int $limit) use ($meta, $predicate, $filters, $period, $measures, $buckets, $criteria): array {
+            return $this->gateway->aggregateRows($meta->table, $predicate->where, $filters, $period, $groupSpec, $seriesSpec, $measures, $groupFilter, $limit, $buckets, $criteria->excludeId);
         };
 
         $totalsRow = $run(null, null, null, 0)[0] ?? [];

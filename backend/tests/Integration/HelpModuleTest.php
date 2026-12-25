@@ -47,7 +47,9 @@ final class HelpModuleTest extends KernelTestCase
 
     private function seedFile(): string
     {
-        return (string) file_get_contents(dirname(__DIR__, 3) . '/database/ejemplos/ayuda-semilla.yaml');
+        // Git puede dejar el archivo con fin de línea de Windows, y las
+        // pruebas reemplazan trozos que abarcan dos líneas.
+        return str_replace("\r\n", "\n", (string) file_get_contents(dirname(__DIR__, 3) . '/database/ejemplos/ayuda-semilla.yaml'));
     }
 
     /** @param list<string> $roles */

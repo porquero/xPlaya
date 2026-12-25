@@ -84,6 +84,7 @@ interface EntityGatewayInterface
      * @param list<array{alias: string, function: string, column: ?string, filters: array<string, mixed>, denominatorFilters: array<string, mixed>}> $measures function: count|sum|avg|ratio
      * @param array{column: string, format: ?string, mode: string, values: list<string>}|null $groupFilter mode: in|notIn, on the group key
      * @param list<array{column: string, format: ?string, value: string}> $buckets Groups already chosen: only records inside every one of them count
+     * @param ?string $excludeId Id of one record left out
      * @return array<int, array<string, mixed>>
      */
     public function aggregateRows(
@@ -97,6 +98,7 @@ interface EntityGatewayInterface
         ?array $groupFilter,
         int $limit,
         array $buckets = [],
+        ?string $excludeId = null,
     ): array;
 
     /**

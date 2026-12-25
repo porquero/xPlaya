@@ -9,6 +9,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\DuplicateAutonumberException;
+use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Permission\UserType;
@@ -69,7 +70,11 @@ final class AutonumberFieldTest extends KernelTestCase
     public function test_the_folio_cannot_be_changed_afterwards(): void
     {
         $id = $this->dataAccess->create('Orden', ['name' => 'A'], $this->camila);
-        $this->dataAccess->update('Orden', $id, ['name' => 'A2', 'folio' => 'OC-9999'], $this->camila);
+        try {
+            $this->dataAccess->update('Orden', $id, ['name' => 'A2', 'folio' => 'OC-9999'], $this->camila);
+            self::fail('El folio no se puede cambiar');
+        } catch (FieldNotAllowedException) {
+        }
 
         self::assertSame('OC-0097', $this->folio($id));
     }
