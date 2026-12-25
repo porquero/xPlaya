@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Comprime packages/ y backend/ en un zip listo para subir al servidor.
+    Comprime backend/, packages/ y database/ en un zip listo para subir al servidor.
 
 .DESCRIPTION
     Deja fuera lo que no debe viajar: cache y logs (backend/var), archivos .env
@@ -8,7 +8,11 @@
     el control de versiones y las pruebas. Con las opciones se puede volver a
     incluir vendor o las pruebas.
 
-    Despues de subir y descomprimir en el servidor:
+    Instalacion nueva: subir, descomprimir y abrir la direccion en el navegador
+    (asistente de instalacion). El zip lleva backend/.env como .env.dist, asi no
+    pisa el .env de un servidor que ya existe.
+
+    Para actualizar una instancia:
         composer install --no-dev --optimize-autoloader   (si no se subio vendor)
         php bin/console cache:clear --env=prod
         aplicar los database/migraciones/*.sql nuevos
@@ -47,7 +51,7 @@ if (Test-Path $Salida) { Remove-Item $Salida -Force }
 # Carpetas que se omiten en cualquier nivel (por nombre).
 $carpetasOmitidas = @('.git', '.idea', '.vscode', 'node_modules', '.phpunit.cache')
 # Carpetas que se omiten solo en una ruta relativa exacta.
-$rutasOmitidas = @('backend/var', 'backend/public/bundles')
+$rutasOmitidas = @('backend/var', 'backend/public/bundles', 'backend/config/installed.lock')
 if (-not $IncluirVendor) { $carpetasOmitidas += 'vendor' }
 if (-not $IncluirPruebas) { $rutasOmitidas += @('backend/tests', 'packages/xplaya-core/tests') }
 
@@ -79,7 +83,7 @@ function Agregar([string]$carpeta, [string]$relativa) {
             if (Debe-Omitir $rel $true) { continue }
             Agregar $entrada.FullName $rel
         } else {
-            if (Debe-Omitir $rel $false) { continue }
+            if ($rutasOmitidas -contains $rel -or (Debe-Omitir $rel $false)) { continue }
             [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $entrada.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal)
             $script:archivos++
             $script:bytes += $entrada.Length
@@ -88,9 +92,12 @@ function Agregar([string]$carpeta, [string]$relativa) {
 }
 
 try {
-    foreach ($base in @('backend', 'packages')) {
+    foreach ($base in @('backend', 'packages', 'database')) {
         Agregar (Join-Path $raiz $base) $base
     }
+    # Valores base sin secretos, que Symfony usa solo si el servidor no tiene su .env.
+    [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $raiz 'backend/.env'), 'backend/.env.dist', [System.IO.Compression.CompressionLevel]::Optimal)
+    $script:archivos++
 } finally {
     $zip.Dispose()
     $fs.Dispose()

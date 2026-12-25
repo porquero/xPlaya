@@ -43,7 +43,7 @@ final class SetupPlanExecutorTest extends KernelTestCase
     {
         $database = dirname(__DIR__, 3) . '/database';
 
-        foreach (['schema.sql', 'seed_demo.sql'] as $file) {
+        foreach (['schema.sql', 'seed_base.sql', 'seed_demo.sql'] as $file) {
             $sql = file_get_contents($database . '/' . $file);
             self::assertIsString($sql, "cannot read {$file}");
 
@@ -53,8 +53,7 @@ final class SetupPlanExecutorTest extends KernelTestCase
                 }
             }
 
-            $sql = preg_replace('/--.*$/m', '', $sql) ?? '';
-            foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+            foreach ((new \Xplaya\Core\Access\Migration\SqlStatementSplitter())->split($sql) as $statement) {
                 $this->connection->executeStatement($statement);
             }
         }

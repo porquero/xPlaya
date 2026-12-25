@@ -27,6 +27,7 @@ final class SeededFieldIdsTest extends KernelTestCase
             $this->connection->executeStatement("DROP TABLE IF EXISTS `{$table}`");
         }
         $this->load('schema.sql');
+        $this->load('seed_base.sql');
         $this->load('seed_demo.sql');
     }
 
@@ -34,8 +35,7 @@ final class SeededFieldIdsTest extends KernelTestCase
     {
         $sql = file_get_contents($this->database . '/' . $file);
         self::assertIsString($sql);
-        $sql = preg_replace('/^\s*--.*$/m', '', $sql) ?? '';
-        foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+        foreach ((new \Xplaya\Core\Access\Migration\SqlStatementSplitter())->split($sql) as $statement) {
             $this->connection->executeStatement($statement);
         }
     }

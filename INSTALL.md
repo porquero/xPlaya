@@ -3,6 +3,7 @@
 Guía para clonar xPlaya desde GitHub y dejarlo corriendo, en desarrollo y en
 producción. Volver al [README](README.md).
 
+- [Instalar con el asistente](#instalar-con-el-asistente)
 - [Requisitos](#requisitos)
 - [1. Clonar e instalar dependencias](#1-clonar-e-instalar-dependencias)
 - [2. Crear las bases de datos](#2-crear-las-bases-de-datos)
@@ -14,6 +15,22 @@ producción. Volver al [README](README.md).
 - [Setup IA (opcional)](#setup-ia-opcional)
 - [Pasar a producción](#pasar-a-producción)
 - [Problemas frecuentes](#problemas-frecuentes)
+
+## Instalar con el asistente
+
+Para una instancia nueva de uso real no hace falta escribir `.env.local` ni cargar SQL a mano. Deja los datos justos para operar: el rol Administrador, el menú, las etiquetas, la ayuda, tu usuario, la zona horaria y la moneda base. No trae datos de ejemplo ni las entidades Cuenta y Contacto.
+
+1. **Sube el código.** Con git: clona y ejecuta, dentro de `backend/`, `composer install --no-dev --optimize-autoloader` y `php bin/console importmap:install`. Sin consola en el servidor: genera el paquete en tu equipo con `scripts/empaquetar.ps1 -IncluirVendor` (con las dependencias y los archivos de la interfaz ya descargados) y descomprímelo en el servidor.
+2. **Crea la base de datos** vacía y un usuario con todos los permisos sobre ella (por ejemplo desde cPanel).
+3. **Apunta el sitio a `backend/public`.** Si el sitio es una carpeta, copia `backend/_htaccess` como `backend/public/.htaccess` y ajusta `RewriteBase`. El usuario del servidor web debe poder escribir en `backend/`, `backend/var/`, `backend/config/` y `backend/public/`.
+4. **Abre la dirección del sitio.** El asistente pide una clave que está en `backend/var/install.key` (así solo instala quien tiene acceso al servidor), revisa los requisitos y pide la base de datos, el primer administrador, la región, la moneda y, si quieres, el correo.
+5. **Programa las tareas (cron)** que muestra la última pantalla.
+
+Se instala **una sola vez**: al terminar queda `backend/config/installed.lock`, y el asistente tampoco aparece si ya hay una `DATABASE_URL` configurada ni escribe sobre una base que ya tiene tablas de xPlaya. Si la instalación falla, no deja tablas creadas y se puede reintentar.
+
+Lo mismo se puede hacer por consola, desde `backend/`: `php bin/console xplaya:install` (pregunta lo que falte; con `-n` lee las claves de `XPLAYA_DB_PASSWORD` y `XPLAYA_ADMIN_PASSWORD`).
+
+Los pasos que siguen son la instalación manual, pensada para desarrollo.
 
 ## Requisitos
 
@@ -62,11 +79,13 @@ Carga el esquema y los datos iniciales (desde `backend/`):
 
 ```
 mysql -u xplaya -p xplaya -e "source ../database/schema.sql"
+mysql -u xplaya -p xplaya -e "source ../database/seed_base.sql"
 mysql -u xplaya -p xplaya -e "source ../database/seed_demo.sql"
 ```
 
 - `schema.sql` ya trae el esquema en su forma final. Los archivos de `database/migraciones/` sirven solo para actualizar una base que ya existía; en una instalación nueva no se ejecutan. Después de cargar el esquema, ejecuta una vez `php bin/console xplaya:migrate --baseline` para que las futuras actualizaciones partan desde aquí.
-- `seed_demo.sql` carga roles, usuarios de ejemplo, el menú lateral y datos de demostración (un CRM B2B de ejemplo). Sin él el menú queda vacío.
+- `seed_base.sql` carga lo que toda instalación necesita: el rol Administrador con sus permisos, el menú y las etiquetas en inglés. Sin él el menú queda vacío.
+- `seed_demo.sql` es opcional: un CRM B2B de ejemplo con las entidades Cuenta y Contacto, roles, equipos, usuarios y registros. Se carga después de `seed_base.sql`.
 - La forma `-e "source ..."` funciona igual en PowerShell, CMD, Linux y macOS.
 
 ## 3. Configurar el entorno
@@ -215,4 +234,5 @@ Para volver a desarrollo en la misma carpeta, borra `public/assets/`: si queda, 
 | `Malformed parameter "url"` | Tu versión no trae el escape automático de `DATABASE_URL`: actualiza (ver arriba) o escapa a mano la clave (`#` → `%23`, `}` → `%7D`, `[` → `%5B`). |
 | Subí cambios y no se ven en el navegador | `cache:clear` (plantillas compiladas), `asset-map:compile` si tocaste CSS o JS, y Ctrl+F5. |
 | Una pantalla de ayuda no muestra lo nuevo | Falta `xplaya:help:import` (la guía solo se actualiza si subió su `version`). |
-| El menú lateral aparece vacío | Falta cargar `seed_demo.sql` (paso 2). |
+| El menú lateral aparece vacío | Falta cargar `seed_base.sql` (paso 2). |
+| Aparece el asistente de instalación en una instancia que ya funcionaba | Falta su `.env.local` (o la `DATABASE_URL`): restáuralo. No completes el asistente. |

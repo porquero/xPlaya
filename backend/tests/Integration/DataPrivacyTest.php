@@ -40,7 +40,7 @@ final class DataPrivacyTest extends KernelTestCase
         $this->dataPrivacy = $container->get(DataPrivacyInterface::class);
 
         $database = dirname(__DIR__, 3) . '/database';
-        foreach (['schema.sql', 'seed_demo.sql'] as $file) {
+        foreach (['schema.sql', 'seed_base.sql', 'seed_demo.sql'] as $file) {
             if ($file === 'schema.sql') {
                 foreach ($this->connection->fetchFirstColumn('SHOW TABLES') as $table) {
                     $this->connection->executeStatement("DROP TABLE IF EXISTS `{$table}`");
@@ -50,8 +50,8 @@ final class DataPrivacyTest extends KernelTestCase
             // from '--' to end of line anywhere, not just whole-comment
             // lines: an inline comment's own semicolon can otherwise cut
             // a statement in half under a naive split on ';'.
-            $sql = preg_replace('/--.*$/m', '', (string) file_get_contents($database . '/' . $file)) ?? '';
-            foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+            $sql = (string) file_get_contents($database . '/' . $file);
+      foreach ((new \Xplaya\Core\Access\Migration\SqlStatementSplitter())->split($sql) as $statement) {
                 $this->connection->executeStatement($statement);
             }
         }

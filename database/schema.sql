@@ -41,7 +41,7 @@ CREATE TABLE xplaya_entity_type (
 
 INSERT INTO xplaya_entity_type (name, is_custom) VALUES
     ('User', 0), ('Team', 0), ('Role', 0), ('Label', 0),
-    ('Account', 0), ('Contact', 0), ('Task', 0), ('RecordActivity', 0);
+    ('Task', 0), ('RecordActivity', 0);
 
 -- ------------------------------------------------------------
 -- 2. IDENTITY
@@ -224,45 +224,6 @@ CREATE TABLE xplaya_role_permission_field (
 -- database/seed_demo.sql for why this domain and not
 -- the previous one.
 -- ------------------------------------------------------------
-CREATE TABLE xplaya_account (
-    id               VARCHAR(24)  NOT NULL,
-    name             VARCHAR(255) NOT NULL,
-    industry         VARCHAR(120) NULL,
-    website          VARCHAR(255) NULL,
-    credit_limit     DECIMAL(14,2) NULL, -- SAMPLE SENSITIVE FIELD - see role_permission_field / seed_demo.sql
-    description      MEDIUMTEXT NULL,
-    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    modified_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    created_by_id    VARCHAR(24) NULL, -- audit only, never used for ACL by itself
-    modified_by_id   VARCHAR(24) NULL,
-    assigned_user_id VARCHAR(24) NULL, -- the ACL 'own' scope is resolved against THIS field, not created_by_id
-    deleted          TINYINT(1) NOT NULL DEFAULT 0,
-    PRIMARY KEY (id),
-    KEY idx_account_name (name, deleted),
-    KEY idx_account_assigned_user (assigned_user_id, deleted),
-    KEY idx_account_created_by (created_by_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE xplaya_contact (
-    id               VARCHAR(24)  NOT NULL,
-    first_name       VARCHAR(100) NOT NULL,
-    last_name        VARCHAR(100) NOT NULL,
-    email            VARCHAR(190) NULL,
-    phone            VARCHAR(40)  NULL,
-    title            VARCHAR(120) NULL, -- job title at the account
-    account_id       VARCHAR(24)  NULL, -- primary employer, single-valued (no FK)
-    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    modified_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    created_by_id    VARCHAR(24) NULL,
-    modified_by_id   VARCHAR(24) NULL,
-    assigned_user_id VARCHAR(24) NULL,
-    deleted          TINYINT(1) NOT NULL DEFAULT 0,
-    PRIMARY KEY (id),
-    KEY idx_contact_account (account_id, deleted),
-    KEY idx_contact_assigned_user (assigned_user_id, deleted),
-    KEY idx_contact_created_by (created_by_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE xplaya_task (
     id               VARCHAR(24)  NOT NULL,
     name             VARCHAR(200) NOT NULL,
@@ -566,61 +527,6 @@ CREATE TABLE xplaya_relation_definition (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
--- 5c. ACCOUNT Y CONTACT COMO ENTIDADES DE USUARIO
--- Account y Contact tenian tabla y columnas desde el dia uno (mas arriba,
--- seccion 5) pero CERO fila en xplaya_entity_definition - ni entidad de
--- codigo pura ni entidad administrable desde /admin/schema, "en el limbo".
--- Estas filas describen esas columnas YA EXISTENTES exactamente como
--- Admin\SchemaSynchronizer::createEntity()/addField() las habria dejado si
--- Account/Contact hubieran nacido por ahi en vez de por una clase *Definition
--- escrita a mano (que ya no existe - ver services.yaml) - mismo nullable/
--- is_personal_data que esa clase ya declaraba, nunca un ALTER TABLE, porque
--- la columna fisica ya esta.
---
--- 'name' y 'description' entran tambien, aunque son dos campos de Account
--- que Cristian no pidio migrar explicitamente: son los dos campos de
--- negocio que la vieja AccountDefinition ya declaraba y que quedarian
--- huerfanos (sin fila en field_definition, invisibles para editField()/
--- deleteField()) si se dejaran afuera de esta conversion.
---
--- La relacion Contact.account (BelongsTo) que ContactDefinition ya
--- declaraba se reconstruye acá con la MISMA columna fisica account_id -
--- de vuelta, sin ALTER TABLE. Se pierden, aceptado a proposito (decision de
--- Cristian): Account.contacts/Contact.accounts (Muchos a Muchos via
--- account_contact - la tabla y sus filas quedan intactas, solo deja de
--- estar declarada para el motor), Account.tasks/Contact.tasks (relacion
--- polimorfica - no existe hoy una forma administrada de declarar esa
--- forma), y la franja "Equipos" del detalle para estas dos entidades (el
--- alcance 'team' en si sigue vigente e igual de exigido: ScopeResolver lee
--- entity_team por supportsTeamScope, independiente de esta tabla).
--- ------------------------------------------------------------
-INSERT INTO xplaya_entity_definition
-    (id, name, table_name, supports_own_scope, supports_team_scope, is_customizable, is_ready, created_at, modified_at, deleted)
-VALUES
-    ('ed-account', 'Account', 'account', 1, 1, 1, 1, NOW(), NOW(), 0),
-    ('ed-contact', 'Contact', 'contact', 1, 1, 1, 1, NOW(), NOW(), 0);
-
-INSERT INTO xplaya_field_definition
-    (id, entity_definition_id, logical_name, column_name, field_type, format, nullable, default_value, required, required_default, is_personal_data, is_ready, deprecated, created_at, modified_at, deleted)
-VALUES
-    ('fd-account-name',         'ed-account', 'name',        'name',         'string',  NULL, 0, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-account-industry',     'ed-account', 'industry',    'industry',     'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-account-website',      'ed-account', 'website',     'website',      'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-account-credit-limit', 'ed-account', 'creditLimit', 'credit_limit', 'decimal', NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-account-description',  'ed-account', 'description', 'description',  'text',    NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-contact-first-name',   'ed-contact', 'firstName',   'first_name',   'string',  NULL, 0, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
-    ('fd-contact-last-name',    'ed-contact', 'lastName',    'last_name',    'string',  NULL, 0, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
-    ('fd-contact-email',        'ed-contact', 'email',       'email',        'string',  NULL, 1, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
-    ('fd-contact-phone',        'ed-contact', 'phone',       'phone',        'string',  NULL, 1, NULL, 0, NULL, 1, 1, 0, NOW(), NOW(), 0),
-    ('fd-contact-title',        'ed-contact', 'title',       'title',        'string',  NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0),
-    ('fd-contact-account-id',   'ed-contact', 'accountId',   'account_id',   'id',      NULL, 1, NULL, 0, NULL, 0, 1, 0, NOW(), NOW(), 0);
-
-INSERT INTO xplaya_relation_definition
-    (id, many_entity, one_entity, belongs_to_name, has_many_name, fk_column, created_at, modified_at, deleted)
-VALUES
-    ('rd-contact-account', 'Contact', 'Account', 'account', 'contacts', 'account_id', NOW(), NOW(), 0);
-
--- ------------------------------------------------------------
 -- TASK: personalizacion (caseCode / status)
 -- Task es una entidad de codigo; aca se le abre la personalizacion (la misma
 -- fila de extension que SchemaSynchronizer::enableCustomization() deja) y se
@@ -818,26 +724,6 @@ CREATE TABLE xplaya_migration (
     applied_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (name)
 ) ENGINE = InnoDB;
-
--- ------------------------------------------------------------
--- 6. DEDICATED MANY-TO-MANY RELATIONSHIP - Account <-> Contact
--- Real junction table (matches Cristian's own EspoCRM `account_contact`
--- dump exactly: surrogate id, no FK, unique pair, per-side index, plus
--- `deleted`) because this is a relationship between two SPECIFIC, known
--- entity types - not a cross-cutting concern like team assignment, so
--- it does not use the generic entity_type/entity_id mechanism.
--- ------------------------------------------------------------
-CREATE TABLE xplaya_account_contact (
-    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    account_id  VARCHAR(24) NOT NULL,
-    contact_id  VARCHAR(24) NOT NULL,
-    role        VARCHAR(100) NULL, -- e.g. 'Decision Maker' - descriptive only, plays no part in ACL
-    deleted     TINYINT(1) NOT NULL DEFAULT 0,
-    PRIMARY KEY (id),
-    UNIQUE KEY uq_account_contact (account_id, contact_id),
-    KEY idx_account_contact_account (account_id),
-    KEY idx_account_contact_contact (contact_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
 -- 7. DATA PRIVACY AUDIT LOG

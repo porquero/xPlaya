@@ -124,7 +124,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
     camelCase; las de entidades y campos siguen la convención de `Http\Labels`
     (`Entidad`, `Entidad.plural`, `Entidad.campo`). Lo mismo vale para mensajes de
     error, avisos y textos de JavaScript. Cada cambio agrega, en el mismo commit,
-    las filas `en_US` a `database/seed_demo.sql` (instalación nueva) y a un `.sql`
+    las filas `en_US` a `database/seed_base.sql` (instalación nueva) y a un `.sql`
     de `database/migraciones/` (base existente), con `INSERT IGNORE` para no pisar
     lo que un administrador ya haya editado; el id de la fila va derivado de la
     clave y cabe en `VARCHAR(24)`. Una entidad o campo nuevo (`createEntity()`/
@@ -252,6 +252,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Canales de Meta, fase 2: formularios de anuncios (`/admin/channels/leads`: entidad de destino, credencial de servicio, mapeo y botón «Probar»; `LeadImporter` lee el lead de Graph API y lo crea o actualiza por identificador externo) (docs/142) | `Access/Channel/{LeadConfig,LeadMapper,LeadFields,LeadStore,LeadImporter,LeadgenHandler,GraphClient,ChannelActor,PhoneNumber}.php`, `Admin/LeadConfigAdministrator.php`, `Http/Controller/ChannelLeadsPageController.php`, `Resources/views/admin/channels/leads.html.twig`, `database/migraciones/142b-canales-meta-formularios.sql` |
 | Canales de Meta, fase 3: mensajes de Messenger e Instagram (`/admin/channels/agent`: agente con IA, conversaciones, derivación y avisos) (docs/142) | `Access/Channel/{MessageHandler,AgentConfig,AgentPrompt,AgentReply,Conversation,Reply}.php`, `Access/Contract/{AgentCompletion,ConversationGateway}Interface.php`, `Infrastructure/Ai/ChannelAgentCompletion.php`, `Infrastructure/Persistence/PdoConversationGateway.php`, `Admin/{AgentAdministrator,LeadSetup}.php` (botón «Preparar Lead»), `Http/Controller/ChannelAgentPageController.php`, `Resources/views/admin/channels/agent.html.twig`, `database/migraciones/142c-canales-meta-conversaciones.sql` |
 | Canales de Meta, fase 4: datos personales (`/admin/channels/privacy`, anonimizar o borrar) y purga (`xplaya:channel:purge --days=90`); guía en `docs/wiki-canales-meta.md` (docs/142) | `Admin/ChannelPrivacyAdministrator.php`, `Admin/SchemaSynchronizer.php::markPersonalData()`, `Command/PurgeChannelDataCommand.php`, `Http/Controller/ChannelPrivacyPageController.php`, `Resources/views/admin/channels/privacy.html.twig` |
+| Instalador de una instancia nueva: asistente web (corre fuera de la aplicación, desde `public/index.php`), `xplaya:install` y bloqueo de reinstalación; datos base en `database/seed_base.sql`, ejemplo en `seed_demo.sql` (docs/147) | `Access/Install/`, `Admin/Install/InstallService.php`, `Infrastructure/Install/`, `Http/Install/`, `Command/InstallCommand.php`, `backend/public/index.php` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 

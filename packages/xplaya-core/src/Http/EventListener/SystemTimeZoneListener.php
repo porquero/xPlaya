@@ -21,8 +21,10 @@ use Xplaya\Core\Admin\SystemSettingsAdministrator;
 final class SystemTimeZoneListener implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly SystemSettingsAdministrator $settings,
-        private readonly SessionTimeZoneInterface $sessionTimeZone,
+        /** @var \Closure(): SystemSettingsAdministrator */
+        private readonly \Closure $settings,
+        /** @var \Closure(): SessionTimeZoneInterface */
+        private readonly \Closure $sessionTimeZone,
     ) {
     }
 
@@ -49,7 +51,7 @@ final class SystemTimeZoneListener implements EventSubscriberInterface
     private function apply(): void
     {
         try {
-            $this->sessionTimeZone->apply($this->settings->getTimeZone());
+            ($this->sessionTimeZone)()->apply(($this->settings)()->getTimeZone());
         } catch (\Throwable) {
             // Se queda con la zona del servidor.
         }

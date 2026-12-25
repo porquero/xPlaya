@@ -226,9 +226,10 @@ cd xPlaya/backend
 composer install
 ```
 
-Después hay que crear la base de datos, cargar `database/schema.sql` y
-`database/seed_demo.sql`, configurar `.env.local`, descargar los assets y
-crear un usuario administrador. La guía completa, con la puesta en producción
+Para una instancia nueva: crea una base de datos vacía, descarga los assets
+(`php bin/console importmap:install`) y abre el sitio: el **asistente de
+instalación** pide el resto. Para desarrollo con datos de ejemplo, la
+instalación es manual. La guía completa, con la puesta en producción
 y los problemas frecuentes, está en **[INSTALL.md](INSTALL.md)**.
 
 ### Migraciones de base de datos
@@ -295,7 +296,7 @@ Reglas que sostienen el diseño (el detalle está en [`CLAUDE.md`](CLAUDE.md)):
 |---|---|
 | `packages/xplaya-core/` | El motor: `Access/` (permisos, `DataAccess`, reglas), `Schema/`, `Admin/` (Entity Manager, Setup IA), `Http/`, `Security/`, `Infrastructure/`, `Command/` |
 | `backend/` | La app Symfony de una instancia: configuración, assets, `src/Custom/` y los tests |
-| `database/` | `schema.sql` (instalación nueva), `seed_demo.sql` (datos de ejemplo) y `migraciones/` (para bases ya existentes) |
+| `database/` | `schema.sql` (instalación nueva), `seed_base.sql` (datos que toda instalación necesita), `seed_demo.sql` (ejemplo, opcional) y `migraciones/` (para bases ya existentes) |
 | `docs/` | Decisiones de diseño y guías, una por pieza |
 | `.claude/` | Skills y agente de revisión para asistentes de IA |
 | `deptrac.yaml` | Reglas de dependencias entre capas |

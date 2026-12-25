@@ -22,13 +22,14 @@ final class SystemRoleSeededEntitiesTest extends KernelTestCase
             $this->connection->executeStatement("DROP TABLE IF EXISTS `{$table}`");
         }
         $this->load('schema.sql');
+        $this->load('seed_base.sql');
         $this->load('seed_demo.sql');
     }
 
     private function load(string $file): void
     {
-        $sql = preg_replace('/^\s*--.*$/m', '', (string) file_get_contents($this->database . '/' . $file)) ?? '';
-        foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+        $sql = (string) file_get_contents($this->database . '/' . $file);
+    foreach ((new \Xplaya\Core\Access\Migration\SqlStatementSplitter())->split($sql) as $statement) {
             $this->connection->executeStatement($statement);
         }
     }

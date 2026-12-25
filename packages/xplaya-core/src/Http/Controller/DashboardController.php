@@ -17,6 +17,7 @@ use Xplaya\Core\Access\Dashboard\DashboardLayout;
 use Xplaya\Core\Access\Dashboard\DashboardPeriod;
 use Xplaya\Core\Access\Dashboard\PanelKindRegistry;
 use Xplaya\Core\Admin\DashboardAdministrator;
+use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
 
@@ -38,6 +39,7 @@ final class DashboardController
         private readonly PanelKindRegistry $kinds,
         private readonly UserContextFactory $userContexts,
         private readonly UrlGeneratorInterface $router,
+        private readonly EntityMetaProviderInterface $entities,
     ) {
     }
 
@@ -86,6 +88,8 @@ final class DashboardController
             'panels' => $panels,
             'period' => $period,
             'periods' => DashboardPeriod::cases(),
+            // Only the lists that exist in this installation get a shortcut.
+            'shortcuts' => array_values(array_filter(['Account', 'Contact', 'Task'], $this->entities->has(...))),
         ]));
     }
 }

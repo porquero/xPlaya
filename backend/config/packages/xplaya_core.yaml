@@ -1,5 +1,6 @@
 xplaya_core:
-    default_locale: es_ES
+    # Idioma de la instancia; el instalador lo deja en .env.local.
+    default_locale: '%env(XPLAYA_LOCALE)%'
 
     # Prefijo de TODAS las tablas del motor: xplaya_account, xplaya_role...
     # Se decide al instalar y NO se cambia después: cambiarlo no renombra
@@ -12,3 +13,6 @@ xplaya_core:
     # al registro. El servidor de correo es MAILER_DSN (config/packages/mailer.yaml).
     app_url: '%env(APP_URL)%'
     mail_from: '%env(MAILER_FROM)%'
+
+parameters:
+    env(XPLAYA_LOCALE): es_ES

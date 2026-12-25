@@ -9,6 +9,7 @@ use Xplaya\Core\Access\Contract\SchemaLockInterface;
 use Xplaya\Core\Access\Migration\ExpectedEffects;
 use Xplaya\Core\Access\Migration\MigrationFailedException;
 use Xplaya\Core\Access\Migration\MigrationFile;
+use Xplaya\Core\Access\Migration\MigrationFolder;
 use Xplaya\Core\Access\Migration\SqlStatementSplitter;
 
 /**
@@ -197,27 +198,7 @@ final class MigrationRunner
     /** @return list<MigrationFile> In application order. */
     public function files(string $directory): array
     {
-        if (!is_dir($directory)) {
-            throw new MigrationFailedException(sprintf('No existe la carpeta de migraciones: %s', $directory));
-        }
-
-        $paths = glob(rtrim($directory, '/\\') . DIRECTORY_SEPARATOR . '*.sql') ?: [];
-        $names = array_map('basename', $paths);
-        // "120-x" runs before "120b-x" and "93-x" before "120-x": natural order.
-        usort($names, 'strnatcasecmp');
-
-        $files = [];
-        foreach ($names as $name) {
-            $content = (string) file_get_contents(rtrim($directory, '/\\') . DIRECTORY_SEPARATOR . $name);
-            // Same checksum whether git checked the file out with CRLF or LF.
-            $content = str_replace("\r\n", "\n", $content);
-            if (str_starts_with($content, "\xEF\xBB\xBF")) {
-                $content = substr($content, 3);
-            }
-            $files[] = new MigrationFile($name, hash('sha256', $content), $this->splitter->split($content));
-        }
-
-        return $files;
+        return MigrationFolder::read($directory, $this->splitter);
     }
 
     private function run(MigrationFile $file): void

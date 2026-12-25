@@ -888,7 +888,31 @@ services:
 
     Xplaya\Core\Access\Contract\SessionTimeZoneInterface: '@Xplaya\Core\Infrastructure\Persistence\SessionTimeZone'
 
-    Xplaya\Core\Http\EventListener\SystemTimeZoneListener: ~
+    Xplaya\Core\Http\EventListener\SystemTimeZoneListener:
+        arguments:
+            # Perezosos: sin base configurada (xplaya:install) no se conecta.
+            $settings: !service_closure '@Xplaya\Core\Admin\SystemSettingsAdministrator'
+            $sessionTimeZone: !service_closure '@Xplaya\Core\Access\Contract\SessionTimeZoneInterface'
+
+    # ------------------------------------------------------------------
+    # Instalador (xplaya:install). Abre su propia conexion con los datos que
+    # se le dan; PostInstallInterface lo implementa la aplicacion.
+    # ------------------------------------------------------------------
+    Xplaya\Core\Infrastructure\Install\PdoInstallDatabase: ~
+    Xplaya\Core\Infrastructure\Install\EnvFileWriter:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+    Xplaya\Core\Access\Contract\InstallDatabaseInterface: '@Xplaya\Core\Infrastructure\Install\PdoInstallDatabase'
+    Xplaya\Core\Access\Contract\InstallConfigWriterInterface: '@Xplaya\Core\Infrastructure\Install\EnvFileWriter'
+    Xplaya\Core\Admin\Install\InstallService:
+        arguments:
+            $databaseDir: '%kernel.project_dir%/../database'
+            $projectDir: '%kernel.project_dir%'
+    Xplaya\Core\Infrastructure\Install\KernelPostInstall:
+        arguments:
+            $kernel: '@kernel'
+    Xplaya\Core\Access\Contract\PostInstallInterface: '@Xplaya\Core\Infrastructure\Install\KernelPostInstall'
+    Xplaya\Core\Command\InstallCommand: ~
 
     # ------------------------------------------------------------------
     # Admin: el unico punto de entrada autorizado de definicion a tabla
