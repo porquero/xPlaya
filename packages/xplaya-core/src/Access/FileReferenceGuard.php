@@ -8,10 +8,11 @@ use Xplaya\Core\Access\Contract\FileGatewayInterface;
 use Xplaya\Core\Access\Exception\InvalidFileException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FileList;
 
 /**
- * Keeps a file field honest. The only value a file field accepts is the id of
- * a file that was uploaded for that very field: by the person saving, still
+ * Keeps a file field honest. The only values a file field accepts are ids of
+ * files that were uploaded for that very field: by the person saving, still
  * waiting to be attached, or already attached to this same record. Without
  * this, anyone able to write the field could point it at another record's
  * file and then read it through their own record.
@@ -29,33 +30,32 @@ final class FileReferenceGuard
     public function assertReferences(EntityMeta $meta, array $columns, ?array $currentRow, UserContext $actor): void
     {
         foreach ($meta->fields as $field) {
-            if ($field->type !== FieldType::File || !array_key_exists($field->column, $columns)) {
+            if (!$this->holdsFiles($field->type) || !array_key_exists($field->column, $columns)) {
                 continue;
             }
-            $value = $columns[$field->column];
-            if ($value === null || $value === '') {
-                continue;
-            }
-            // Keeping the file already there is always fine.
-            if ($currentRow !== null && ($currentRow[$field->column] ?? null) === $value) {
-                continue;
-            }
+            // Keeping the files already there is always fine.
+            $current = $this->ids($field->type, $currentRow[$field->column] ?? null);
+            foreach ($this->ids($field->type, $columns[$field->column]) as $value) {
+                if (in_array($value, $current, true)) {
+                    continue;
+                }
 
-            $file = is_string($value) ? $this->files->find($value) : null;
-            $ownedHere = $file !== null
-                && $file['entity'] === $meta->name
-                && $file['field'] === $field->logicalName
-                && $file['recordId'] === null
-                && $file['uploadedById'] === $actor->userId;
-            if (!$ownedHere) {
-                throw new InvalidFileException($field->logicalName, 'el archivo no es válido, súbelo de nuevo.');
+                $file = is_string($value) ? $this->files->find($value) : null;
+                $ownedHere = $file !== null
+                    && $file['entity'] === $meta->name
+                    && $file['field'] === $field->logicalName
+                    && $file['recordId'] === null
+                    && $file['uploadedById'] === $actor->userId;
+                if (!$ownedHere) {
+                    throw new InvalidFileException($field->logicalName, 'el archivo no es válido, súbelo de nuevo.');
+                }
             }
         }
     }
 
     /**
-     * After the row is written: the new file becomes the record's, the one it
-     * replaces (or the one that was cleared) is marked deleted.
+     * After the row is written: the new files become the record's, the ones
+     * replaced or removed are marked deleted.
      *
      * @param array<string, mixed> $columns
      * @param array<string, mixed>|null $currentRow
@@ -63,20 +63,36 @@ final class FileReferenceGuard
     public function attach(EntityMeta $meta, array $columns, string $recordId, ?array $currentRow): void
     {
         foreach ($meta->fields as $field) {
-            if ($field->type !== FieldType::File || !array_key_exists($field->column, $columns)) {
+            if (!$this->holdsFiles($field->type) || !array_key_exists($field->column, $columns)) {
                 continue;
             }
-            $new = $columns[$field->column];
-            $old = $currentRow[$field->column] ?? null;
-            if ($new === $old) {
-                continue;
+            $new = $this->ids($field->type, $columns[$field->column]);
+            $old = $this->ids($field->type, $currentRow[$field->column] ?? null);
+            foreach ($new as $id) {
+                if (is_string($id) && !in_array($id, $old, true)) {
+                    $this->files->markAttached($id, $recordId);
+                }
             }
-            if (is_string($new) && $new !== '') {
-                $this->files->markAttached($new, $recordId);
-            }
-            if (is_string($old) && $old !== '') {
-                $this->files->markDeleted($old);
+            foreach ($old as $id) {
+                if (is_string($id) && !in_array($id, $new, true)) {
+                    $this->files->markDeleted($id);
+                }
             }
         }
+    }
+
+    private function holdsFiles(FieldType $type): bool
+    {
+        return $type === FieldType::File || $type === FieldType::Files;
+    }
+
+    /** @return list<mixed> the file ids a stored or submitted value refers to */
+    private function ids(FieldType $type, mixed $value): array
+    {
+        if ($value === null || $value === '') {
+            return [];
+        }
+
+        return $type === FieldType::Files ? FileList::parse($value) : [$value];
     }
 }

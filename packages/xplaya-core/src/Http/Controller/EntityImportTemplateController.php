@@ -55,7 +55,7 @@ final class EntityImportTemplateController
         $headers = [];
         foreach ($this->dataAccess->creatableFieldNames($type, $actor) as $name) {
             $type_ = $meta->fieldByLogicalName($name)?->type;
-            if ($type_ === FieldType::File || $type_ === FieldType::Matrix) {
+            if ($type_ === FieldType::File || $type_ === FieldType::Files || $type_ === FieldType::Matrix) {
                 continue;
             }
             $headers[] = $this->labels->field($type, $name);

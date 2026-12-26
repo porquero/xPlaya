@@ -19,6 +19,7 @@ use Xplaya\Core\Access\Contract\FileStorageInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Exception\StorageUnavailableException;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FileList;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Security\UserContextFactory;
 
@@ -62,7 +63,7 @@ final class FileDownloadController
                 $record = null;
             }
             // find() leaves out a field the actor may not read.
-            if ($field === null || $field->type !== FieldType::File || $record === null || ($record[$file['field']] ?? null) !== $id) {
+            if ($field === null || !in_array($field->type, [FieldType::File, FieldType::Files], true) || $record === null || !in_array($id, FileList::parse($record[$file['field']] ?? null), true)) {
                 throw new NotFoundHttpException('Archivo no encontrado.');
             }
         }

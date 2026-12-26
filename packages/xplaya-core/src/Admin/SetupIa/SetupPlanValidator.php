@@ -75,6 +75,7 @@ final class SetupPlanValidator
         'enum' => ['enum', null],
         'actions' => ['matrix', null],
         'file' => ['file', null],
+        'files' => ['files', null],
     ];
 
     private const LINK_TEMPLATES = ['mailto', 'tel', 'url', 'whatsapp'];
@@ -317,8 +318,8 @@ final class SetupPlanValidator
         if ($internal === 'text' && !$nullable) {
             $ok = $this->fail($op, 'V9', 'Un campo "text" no puede ser obligatorio (NOT NULL): la base no admite valor por defecto en columnas de texto largo. Déjalo nullable o usa "string".');
         }
-        if ($internal === 'file' && !$nullable) {
-            $ok = $this->fail($op, 'V9', 'Un campo "file" siempre es anulable: guarda solo el id del archivo subido.');
+        if (in_array($internal, ['file', 'files'], true) && !$nullable) {
+            $ok = $this->fail($op, 'V9', sprintf('Un campo "%s" siempre es anulable: guarda solo los ids de los archivos subidos.', $internal));
         }
         if ($internal === 'matrix' && !$nullable) {
             $ok = $this->fail($op, 'V9', 'Un campo "actions" siempre se crea nullable: sus botones los ofrece una regla después.');
@@ -330,13 +331,13 @@ final class SetupPlanValidator
                 $ok = false;
             }
         }
-        if (in_array($internal, ['text', 'enum', 'matrix', 'file'], true) && $default !== null) {
+        if (in_array($internal, ['text', 'enum', 'matrix', 'file', 'files'], true) && $default !== null) {
             $ok = $this->fail($op, 'V9', sprintf('Un campo "%s" no puede tener "default" al crearlo.', $uiType));
         }
         if ($internal === 'enum' && !$nullable) {
             $ok = $this->fail($op, 'V9', 'Un campo "enum" siempre se crea nullable: sus valores se cargan después de crearlo.');
         }
-        if (!$nullable && $default === null && !in_array($internal, ['text', 'enum', 'matrix', 'file'], true)) {
+        if (!$nullable && $default === null && !in_array($internal, ['text', 'enum', 'matrix', 'file', 'files'], true)) {
             $ok = $this->fail($op, 'V9', 'Un campo con "nullable": false necesita un "default" explícito.');
         }
         if ($default !== null && !$this->defaultFitsType($internal, $default)) {

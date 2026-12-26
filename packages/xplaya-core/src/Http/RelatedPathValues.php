@@ -237,6 +237,7 @@ final class RelatedPathValues
 
         switch ($field->type) {
             case FieldType::File:
+            case FieldType::Files:
                 return null;
 
             case FieldType::Enum:

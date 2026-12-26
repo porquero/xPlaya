@@ -64,7 +64,7 @@ final class EntityImportPageController
 
         $fillable = array_values(array_filter(
             $this->dataAccess->creatableFieldNames($type, $actor),
-            static fn (string $name): bool => !in_array($meta->fieldByLogicalName($name)?->type, [FieldType::File, FieldType::Matrix], true),
+            static fn (string $name): bool => !in_array($meta->fieldByLogicalName($name)?->type, [FieldType::File, FieldType::Files, FieldType::Matrix], true),
         ));
         if ($fillable === []) {
             throw new AccessDeniedException('No tiene permiso para crear registros de esta entidad.');

@@ -305,6 +305,7 @@ final class SetupPlanExecutor
             'enum' => [FieldType::Enum, null],
             'actions' => [FieldType::Matrix, null],
             'file' => [FieldType::File, null],
+            'files' => [FieldType::Files, null],
             default => throw new \InvalidArgumentException(sprintf('Tipo de campo desconocido "%s".', $planType)),
         };
     }

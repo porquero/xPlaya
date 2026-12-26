@@ -22,6 +22,8 @@ use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FileList;
+use Xplaya\Core\Access\Contract\FileGatewayInterface;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Meta\TimeDisplayFormat;
 use Xplaya\Core\Access\Permission\GlobalPermission;
@@ -69,6 +71,7 @@ final class EntityExportController
     private const BATCH_SIZE = 500;
 
     public function __construct(
+        private readonly FileGatewayInterface $files,
         private readonly DataAccessInterface $dataAccess,
         private readonly EntityMetaProviderInterface $entities,
         private readonly UserContextFactory $userContexts,
@@ -170,7 +173,7 @@ final class EntityExportController
                     foreach ($columns as $column) {
                         $line[] = $this->displayValue(
                             $column,
-                            $this->summarizeMatrices($meta, $row)[$column] ?? null,
+                            $this->summarizeMatrices($meta, $this->nameFileLists($meta, $row))[$column] ?? null,
                             $enumLabels,
                             $enumSourceLabels,
                             $relationLabels,
@@ -430,6 +433,24 @@ final class EntityExportController
         $timePart = $timeFormat->render($parts[1]) ?? $parts[1];
 
         return $datePart . ' ' . $timePart;
+    }
+
+    /**
+     * A file value (one or several) exported as the names of its files.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function nameFileLists(EntityMeta $meta, array $row): array
+    {
+        foreach ($meta->fields as $field) {
+            if (in_array($field->type, [FieldType::File, FieldType::Files], true) && isset($row[$field->logicalName])) {
+                $names = $this->files->findNames(FileList::parse($row[$field->logicalName]));
+                $row[$field->logicalName] = implode(', ', array_column($names, 'originalName')) ?: null;
+            }
+        }
+
+        return $row;
     }
 
     /**

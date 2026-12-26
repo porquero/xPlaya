@@ -35,7 +35,7 @@
        dos puede tener un DEFAULT de columna validable (catálogo el
        primero, columna TEXT el segundo) — "Requerido" no tiene esa
        restricción, funciona igual para cualquier tipo. #}
-    {% set noDbDefault = current.type in ['enum', 'text', 'matrix'] %}
+    {% set noDbDefault = current.type in ['enum', 'text', 'matrix', 'files'] %}
     <div class="card"{% if deprecated|default(false) %} style="opacity: .5; pointer-events: none;"{% endif %}>
         <div class="card-body">
             <div class="row mb-3">

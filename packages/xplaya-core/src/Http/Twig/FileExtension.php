@@ -7,6 +7,7 @@ namespace Xplaya\Core\Http\Twig;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 use Xplaya\Core\Access\Contract\FileGatewayInterface;
+use Xplaya\Core\Access\Meta\FileList;
 
 /** `file_info(id)` - name and size of an uploaded file, for showing it next to its field. */
 final class FileExtension extends AbstractExtension
@@ -20,7 +21,29 @@ final class FileExtension extends AbstractExtension
 
     public function getFunctions(): array
     {
-        return [new TwigFunction('file_info', $this->info(...))];
+        return [
+            new TwigFunction('file_info', $this->info(...)),
+            new TwigFunction('file_list', $this->listOf(...)),
+        ];
+    }
+
+    /**
+     * The files of a single or multiple file value, leaving out any that no
+     * longer exist.
+     *
+     * @return list<array{id: string, originalName: string, size: int, sizeText: string}>
+     */
+    public function listOf(mixed $value): array
+    {
+        $files = [];
+        foreach (FileList::parse($value) as $id) {
+            $info = $this->info($id);
+            if ($info !== null) {
+                $files[] = ['id' => $id] + $info;
+            }
+        }
+
+        return $files;
     }
 
     /** @return array{originalName: string, size: int, sizeText: string}|null */

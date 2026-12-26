@@ -47,7 +47,7 @@ final class FileUploads
     {
         $meta = $this->entities->get($entityType);
         $definition = $meta->fieldByLogicalName($field);
-        if ($definition === null || $definition->type !== FieldType::File) {
+        if ($definition === null || !in_array($definition->type, [FieldType::File, FieldType::Files], true)) {
             throw new FieldNotAllowedException($entityType, $field);
         }
 

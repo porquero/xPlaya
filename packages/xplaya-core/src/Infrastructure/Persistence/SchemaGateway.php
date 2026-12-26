@@ -938,6 +938,8 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             FieldType::Matrix => 'JSON',
             // The id of the file row (a VARCHAR(24) like every other id).
             FieldType::File => 'VARCHAR(24)',
+            // Comma-separated file ids (see FileList).
+            FieldType::Files => 'TEXT',
         };
     }
 
@@ -961,7 +963,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             // ofrece como ORIGEN, hacia String) - se agrupan con Id/Enum
             // en vez de sumarles un valor de CAST propio que jamas se va a
             // usar, mismo criterio que ya aplicaba a esos dos.
-            FieldType::Id, FieldType::Enum, FieldType::Date, FieldType::Time, FieldType::Matrix, FieldType::File => throw new \LogicException(sprintf(
+            FieldType::Id, FieldType::Enum, FieldType::Date, FieldType::Time, FieldType::Matrix, FieldType::File, FieldType::Files => throw new \LogicException(sprintf(
                 'SchemaGateway cannot CAST into FieldType::%s.',
                 $type->name,
             )),

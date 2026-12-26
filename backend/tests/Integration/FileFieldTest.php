@@ -12,6 +12,7 @@ use Xplaya\Core\Access\Contract\FileStorageInterface;
 use Xplaya\Core\Access\Exception\InvalidFileException;
 use Xplaya\Core\Access\FileUploads;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FileList;
 use Xplaya\Core\Access\Permission\UserType;
 use Xplaya\Core\Access\UserContext;
 
@@ -53,6 +54,8 @@ final class FileFieldTest extends KernelTestCase
         $synchronizer = $container->get('test.xplaya.schema_synchronizer');
         $synchronizer->createEntity('Contrato', 'contrato');
         $synchronizer->addField('Contrato', 'documento', 'documento', FieldType::File, nullable: true);
+
+        $synchronizer->addField('Contrato', 'anexos', 'anexos', FieldType::Files, nullable: true);
 
         $this->camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
         $this->other = new UserContext('user-otra', ['role-admin'], [], UserType::Regular);
@@ -127,5 +130,43 @@ final class FileFieldTest extends KernelTestCase
     {
         $this->expectException(InvalidFileException::class);
         $this->uploads->upload('Contrato', null, 'documento', 'x.txt', $this->tmp('<!DOCTYPE html><html><body><script>alert(1)</script></body></html>'), $this->camila);
+    }
+
+    public function test_several_files_attach_and_the_removed_one_is_marked_deleted(): void
+    {
+        $first = $this->uploads->upload('Contrato', null, 'anexos', 'a.txt', $this->tmp('uno'), $this->camila);
+        $second = $this->uploads->upload('Contrato', null, 'anexos', 'b.txt', $this->tmp('dos'), $this->camila);
+        $id = $this->dataAccess->create('Contrato', ['name' => 'C1', 'anexos' => "{$first},{$second}"], $this->camila);
+
+        self::assertSame($id, $this->files->find($first)['recordId']);
+        self::assertSame($id, $this->files->find($second)['recordId']);
+
+        $third = $this->uploads->upload('Contrato', $id, 'anexos', 'c.txt', $this->tmp('tres'), $this->camila);
+        $this->dataAccess->update('Contrato', $id, ['anexos' => [$second, $third]], $this->camila);
+
+        self::assertNull($this->files->find($first));
+        self::assertSame("{$second},{$third}", $this->dataAccess->find('Contrato', $id, $this->camila)['anexos']);
+
+        $this->dataAccess->update('Contrato', $id, ['anexos' => ''], $this->camila);
+
+        self::assertNull($this->files->find($second));
+        self::assertNull($this->dataAccess->find('Contrato', $id, $this->camila)['anexos']);
+    }
+
+    public function test_one_foreign_file_in_a_list_rejects_the_whole_save(): void
+    {
+        $mine = $this->uploads->upload('Contrato', null, 'anexos', 'a.txt', $this->tmp('uno'), $this->camila);
+        $foreign = $this->uploads->upload('Contrato', null, 'anexos', 'b.txt', $this->tmp('dos'), $this->other);
+
+        $this->expectException(InvalidFileException::class);
+        $this->dataAccess->create('Contrato', ['name' => 'C1', 'anexos' => "{$mine},{$foreign}"], $this->camila);
+    }
+
+    public function test_a_files_field_has_a_limit(): void
+    {
+        $ids = implode(',', array_map(static fn (int $n): string => "file-{$n}", range(1, FileList::MAX_FILES + 1)));
+
+        $this->expectException(InvalidFileException::class);
+        $this->dataAccess->create('Contrato', ['name' => 'C1', 'anexos' => $ids], $this->camila);
     }
 }

@@ -62,6 +62,7 @@ final class RelatedPathCatalog
                 if ($field->visibility === FieldVisibility::Internal
                     || $field->visibility === FieldVisibility::Deprecated
                     || $field->type === FieldType::File
+                    || $field->type === FieldType::Files
                     || $field->type === FieldType::Matrix) {
                     continue;
                 }

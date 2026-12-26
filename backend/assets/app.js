@@ -2195,6 +2195,100 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 })();
 
+// Campo de archivos multiples: sube cada archivo elegido y deja los ids, separados por comas, en el campo oculto.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-files-field]').forEach(function (box) {
+        var input = box.querySelector('[data-files-input]');
+        var value = box.querySelector('[data-files-value]');
+        var list = box.querySelector('[data-files-list]');
+        var template = box.querySelector('[data-files-item]');
+        var errorEl = box.querySelector('[data-files-error]');
+        var form = box.closest('form');
+        var pending = 0;
+        var errors = [];
+
+        function showErrors() {
+            errorEl.textContent = errors.join(' ');
+            errorEl.hidden = errors.length === 0;
+        }
+
+        // El valor sale siempre de la lista visible; las filas que aun suben no tienen id.
+        function sync() {
+            value.value = Array.prototype.map.call(list.querySelectorAll('[data-file-id]'), function (item) {
+                return item.dataset.fileId;
+            }).join(',');
+        }
+
+        function upload(file) {
+            var item = template.content.firstElementChild.cloneNode(true);
+            var nameEl = item.querySelector('[data-file-name]');
+            nameEl.textContent = box.dataset.uploading + ' ' + file.name;
+            list.appendChild(item);
+
+            var data = new FormData();
+            data.append('file', file);
+            data.append('entity', box.dataset.entity);
+            data.append('field', box.dataset.field);
+            data.append('recordId', box.dataset.record);
+            data.append('_csrf_token', box.dataset.token);
+            box.dataset.busy = String(++pending);
+
+            return fetch(box.dataset.uploadUrl, { method: 'POST', body: data, credentials: 'same-origin' })
+                .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+                .then(function (result) {
+                    if (!result.ok) {
+                        throw new Error(result.body.error || 'No se pudo subir el archivo.');
+                    }
+                    item.dataset.fileId = result.body.id;
+                    nameEl.textContent = result.body.name;
+                    sync();
+                })
+                .catch(function (error) {
+                    item.remove();
+                    errors.push(file.name + ': ' + error.message);
+                    showErrors();
+                })
+                .finally(function () {
+                    if (--pending === 0) { delete box.dataset.busy; }
+                });
+        }
+
+        function add(picker) {
+            var files = Array.prototype.slice.call(picker.files);
+            picker.value = '';
+            errors = [];
+            showErrors();
+            // De a uno, para que queden en el orden elegido.
+            files.reduce(function (chain, file) {
+                return chain.then(function () { return upload(file); });
+            }, Promise.resolve());
+            if (files.length > 0) { box.dataset.busy = '1'; }
+        }
+
+        input.addEventListener('change', function () { add(input); });
+
+        var camera = box.querySelector('[data-files-camera]');
+        if (camera) {
+            camera.addEventListener('change', function () { add(camera); });
+        }
+
+        list.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-file-remove]');
+            if (!button) { return; }
+            button.closest('li').remove();
+            sync();
+        });
+
+        if (form) {
+            form.addEventListener('submit', function (event) {
+                if (box.dataset.busy) {
+                    event.preventDefault();
+                }
+            });
+        }
+    });
+});
+
 // Campo Archivo: sube el archivo elegido al instante y deja su id en el campo oculto.
 document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-file-field]').forEach(function (box) {

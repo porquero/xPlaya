@@ -246,6 +246,7 @@ final class EntityFormFields
                 FieldType::Time => 'time',
                 FieldType::Matrix => 'matrix',
                 FieldType::File => 'file',
+                FieldType::Files => 'files',
                 // Enum sin catálogo cargado (o hardcodeado en código, ver
                 // el comentario de arriba) cae acá, igual que antes.
                 FieldType::Enum, FieldType::String, FieldType::Id => 'text',

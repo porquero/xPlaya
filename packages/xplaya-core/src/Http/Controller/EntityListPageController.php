@@ -545,7 +545,7 @@ final class EntityListPageController
     {
         $names = [];
         foreach ($meta->fields as $field) {
-            if ($field->type === FieldType::File) {
+            if ($field->type === FieldType::File || $field->type === FieldType::Files) {
                 $names[] = $field->logicalName;
             }
         }

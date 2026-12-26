@@ -14,6 +14,7 @@ use Xplaya\Core\Access\Meta\EnumColor;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FileList;
 use Xplaya\Core\Access\Meta\RelationDefinition;
 use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\Query\QueryCriteria;
@@ -148,6 +149,12 @@ final class RelatedBlocks
 
         $value = (string) $raw;
         $field = $targetMeta->fieldByLogicalName($fieldName);
+
+        if ($field !== null && $field->type === FieldType::Files) {
+            $count = count(FileList::parse($value));
+
+            return $count === 1 ? '1 archivo' : sprintf('%d archivos', $count);
+        }
 
         if ($field !== null && $field->type === FieldType::Decimal) {
             if ((NumberFields::of($targetMeta)[$fieldName] ?? null) !== NumberFields::MONEY) {

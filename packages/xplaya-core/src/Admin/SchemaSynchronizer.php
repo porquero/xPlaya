@@ -559,7 +559,7 @@ final class SchemaSynchronizer
         }
 
         // Un archivo guarda solo el id de su fila de archivo: siempre anulable y sin DEFAULT.
-        if ($type === FieldType::File && (!$nullable || $defaultValue !== null)) {
+        if (in_array($type, [FieldType::File, FieldType::Files], true) && (!$nullable || $defaultValue !== null)) {
             throw new \InvalidArgumentException('Un campo de archivo no puede ser NOT NULL ni tener un valor por defecto de columna: déjalo anulable.');
         }
 

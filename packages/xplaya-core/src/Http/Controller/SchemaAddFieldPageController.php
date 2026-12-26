@@ -81,6 +81,7 @@ final class SchemaAddFieldPageController
         'time' => ['type' => FieldType::Time, 'format' => null, 'label' => 'Hora'],
         'matrix' => ['type' => FieldType::Matrix, 'format' => null, 'label' => 'Botones de acción'],
         'file' => ['type' => FieldType::File, 'format' => null, 'label' => 'Archivo'],
+        'files' => ['type' => FieldType::Files, 'format' => null, 'label' => 'Archivos múltiples'],
         // B007: catálogo de valores. Se carga DESPUÉS de crear el campo,
         // desde "Valores" en el detalle de la entidad. Eso ya no le impide
         // ser "Requerido" con un valor de respaldo - ese respaldo es

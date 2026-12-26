@@ -14,6 +14,8 @@ use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\FileList;
+use Xplaya\Core\Access\Exception\InvalidFileException;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\LinkTemplate;
 use Xplaya\Core\Access\Meta\MatrixColumn;
@@ -129,6 +131,19 @@ final class RowMapper
                 }
 
                 continue;
+            }
+
+            // Varios archivos: llega como texto separado por comas o como
+            // lista, y se guarda siempre como texto (vacío es null).
+            if ($field->type === FieldType::Files) {
+                $ids = FileList::parse($value);
+                if (count($ids) > FileList::MAX_FILES) {
+                    $e = new InvalidFileException($field->logicalName, sprintf('admite hasta %d archivos.', FileList::MAX_FILES));
+                    $e->entityType = $meta->name;
+
+                    throw $e;
+                }
+                $value = FileList::encode($ids);
             }
 
             // Validaciones de FORMA (no de permiso) que este motor aplica a

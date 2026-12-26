@@ -44,4 +44,10 @@ enum FieldType: string
 
     /** One uploaded file: the column holds the id of its row in the file table. */
     case File = 'file';
+
+    /**
+     * Several uploaded files in one field: the column holds their ids (see
+     * FileList). Same rules as File for who may upload, read and reference.
+     */
+    case Files = 'files';
 }
