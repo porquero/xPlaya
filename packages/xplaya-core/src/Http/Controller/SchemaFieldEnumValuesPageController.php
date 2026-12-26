@@ -24,16 +24,11 @@ use Xplaya\Core\Admin\SchemaSynchronizer;
  * GET/POST /admin/schema/entities/{entity}/fields/{field}/enum-values -
  * catálogo de valores de un campo "Lista" (B007,
  * SchemaSynchronizer::addEnumValue()/enumValuesForField()). GET lista el
- * catálogo actual; POST guarda TODO de un solo golpe
- * (SchemaSynchronizer::saveEnumValues() - B046): las etiquetas
- * editadas de las filas ya cargadas MÁS, opcionalmente, un valor nuevo, un
- * único botón "Guardar" para las dos cosas (antes eran un POST por fila
- * más uno aparte para "Agregar valor" - UX confusa que Cristian encontró
- * en vivo). "Borrar" sigue siendo su propio botón/controlador
- * (SchemaFieldEnumValueDeleteController) pero vive DENTRO del mismo
- * <form> que "Guardar", vía formaction + su propio name="_csrf_token" en
- * el botón (mismo patrón que las acciones masivas de B031/B033, nunca un
- * <form> anidado dentro de otro).
+ * catálogo actual; POST guarda TODO con un único botón "Guardar": el
+ * origen de las opciones, las etiquetas y colores editados y,
+ * opcionalmente, un valor nuevo. "Borrar" sigue siendo su propio
+ * controlador (SchemaFieldEnumValueDeleteController) dentro del mismo
+ * <form>, vía formaction.
  *
  * Un campo deprecated se muestra igual (de solo lectura, sin ningún
  * formulario) - mismo criterio que SchemaEditFieldPageController.
@@ -73,6 +68,7 @@ final class SchemaFieldEnumValuesPageController
                 'entity' => $entity,
                 'field' => $field,
                 'current' => $current,
+                'sourceEntity' => $current['enumSourceEntity'],
                 'values' => $this->synchronizer->enumValuesForField($entity, $field),
                 'newValue' => ['value' => '', 'label' => '', 'color' => ''],
                 'presetColors' => EnumColor::PRESETS,
@@ -96,8 +92,14 @@ final class SchemaFieldEnumValuesPageController
             'color' => trim((string) $request->request->get('color', '')),
         ];
 
+        $sourceEntity = trim((string) $request->request->get('sourceEntity', ''));
+        $sourceEntity = $sourceEntity === '' ? null : $sourceEntity;
+
         try {
             $this->synchronizer->saveEnumValues($entity, $field, $labels, $newValue['value'], $newValue['label'], $colors, $newValue['color']);
+            if ($sourceEntity !== $current['enumSourceEntity']) {
+                $this->synchronizer->setFieldEnumSource($entity, $field, $sourceEntity);
+            }
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_field_enum_values', ['entity' => $entity, 'field' => $field]));
         } catch (\LogicException|\InvalidArgumentException $e) {
@@ -120,6 +122,7 @@ final class SchemaFieldEnumValuesPageController
                 'entity' => $entity,
                 'field' => $field,
                 'current' => $current,
+                'sourceEntity' => $sourceEntity,
                 'values' => $values,
                 'newValue' => $newValue,
                 'presetColors' => EnumColor::PRESETS,

@@ -42,7 +42,7 @@
       context: Admin.schema_entity_options
 
 - key: admin-esquema-campos
-  version: 5
+  version: 6
   title: Agregar y editar campos
   summary: Tipos de campo, validaciones, valores de lista y cambio de tipo.
   roles: [role-admin]
@@ -97,13 +97,13 @@
         Para cambiar el tipo se crea un campo nuevo y se copian los datos en segundo plano; el campo viejo pasa a *deprecated* solo cuando lo confirmas, y nunca se borran su columna ni sus datos. Aquí solo eliges el tipo: el nombre y la columna del campo nuevo se generan solos.
       context: Admin.schema_field_type_change
     - text: >-
-        Con una **entidad de origen**, el desplegable del campo se llena en vivo con sus registros (hasta 200) en vez del catálogo manual. Volver a **Catálogo manual** no borra nada: los valores cargados siguen ahí.
+        Con una **entidad de origen**, el desplegable del campo se llena en vivo con sus registros (hasta 200) en vez del catálogo manual. Volver a **Catálogo manual** no borra nada: los valores cargados siguen ahí. El botón **Guardar** del final guarda todo junto: el origen, las etiquetas, los colores y el valor nuevo.
       context: Admin.schema_field_enum_values
     - text: >-
         Los botones de acción no se configuran aquí: se definen en las reglas automáticas o con Setup IA.
       context: Admin.schema_field_enum_values
     - text: >-
-        El **código** de un valor es lo que se guarda de verdad y no se puede cambiar después: para corregirlo, borra el valor y carga uno nuevo. Se autocompleta desde la etiqueta, pero puedes editarlo antes de guardar. Déjalo vacío, junto con la etiqueta, si solo quieres guardar cambios en las etiquetas de arriba.
+        El **código** de un valor es lo que se guarda de verdad y no se puede cambiar después: para corregirlo, borra el valor y carga uno nuevo. Se autocompleta desde la etiqueta, pero puedes editarlo antes de guardar. Déjalo vacío, junto con la etiqueta, si solo quieres guardar cambios en lo de arriba.
       context: Admin.schema_field_enum_values
     - text: >-
         El **color** de un valor es opcional: elige uno de los cinco predefinidos o escribe uno propio en hexadecimal, por ejemplo `#1a73e8`.
