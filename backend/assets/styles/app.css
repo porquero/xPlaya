@@ -962,6 +962,12 @@ html[data-bs-theme="dark"] {
     overflow: auto;
 }
 
+/* Un gráfico se ajusta a su panel: nunca lleva barras de desplazamiento. Si las hubiera, al
+   cambiar el ancho quitarían espacio al gráfico y este no volvería a su tamaño. */
+.dashboard-cell .report-widget-body:has(> .report-chart-holder) {
+    overflow: hidden;
+}
+
 /* Panel de cifras: centrado y con la cifra proporcional al cuadro (unidades del contenedor). */
 .dashboard-cell .report-kpi .card-header {
     min-height: 0;

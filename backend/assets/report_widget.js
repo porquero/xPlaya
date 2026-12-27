@@ -345,7 +345,7 @@ function renderChart(body, result, card) {
         return Promise.resolve();
     }
 
-    const holder = element('div');
+    const holder = element('div', 'report-chart-holder');
     // Inside a dashboard cell the chart takes the height of its panel.
     holder.style.height = card.closest('.dashboard-cell') ? '100%' : '320px';
     body.textContent = 'Cargando gráfico…';
