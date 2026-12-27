@@ -74,6 +74,9 @@ use Xplaya\Core\Security\UserContextFactory;
 #[AsController]
 final class EntityCreatePageController
 {
+    /** parentRelation value for a record hanging from a polymorphic parent. */
+    private const LINK_PARENT = '@parent';
+
     public function __construct(
         private readonly DataAccessInterface $dataAccess,
         private readonly Labels $labels,
@@ -109,7 +112,9 @@ final class EntityCreatePageController
         // Se resuelve UNA sola vez, antes de distinguir GET/POST, porque
         // las tres ramas de abajo lo necesitan.
         $parentContext = $this->parentContext($request, $meta, $actor);
-        if ($parentContext !== null) {
+        // A record opened from the tasks section: its parent is the polymorphic pair, not a foreign key.
+        $isLinkParent = $parentContext !== null && $parentContext['relation'] === self::LINK_PARENT;
+        if ($parentContext !== null && !$isLinkParent) {
             // Una dependencia del padre puede dejar esta relación de solo
             // lectura según su estado: se rechaza de forma explícita.
             try {
@@ -118,7 +123,7 @@ final class EntityCreatePageController
                 throw new AccessDeniedException($e->getMessage(), $e);
             }
         }
-        $lockedFields =$parentContext !== null ? [$parentContext['fkField']] : [];
+        $lockedFields = $parentContext !== null && !$isLinkParent ? [$parentContext['fkField']] : [];
 
         // Alta embebida desde el selector de un campo de registro foráneo
         // (botón "Crear nuevo" del modal): corre en un iframe, igual que el
@@ -129,7 +134,8 @@ final class EntityCreatePageController
 
         // Embedded in a modal (child record or "create new" from a record
         // picker) the form uses the compact detail layout.
-        $formMeta = $parentContext !== null || $picker
+        // A task needs its dates and status, so its modal keeps the full form.
+        $formMeta = ($parentContext !== null && !$isLinkParent) || $picker
             ? $this->withDetailLayoutOverride($meta, $meta->smallDetailLayout)
             : $meta;
 
@@ -159,6 +165,9 @@ final class EntityCreatePageController
             // realidad mostro.
             if ($parentContext !== null) {
                 $data[$parentContext['fkField']] = $parentContext['id'];
+                if ($isLinkParent) {
+                    $data['parentType'] = $parentContext['type'];
+                }
             }
 
             try {
@@ -220,6 +229,8 @@ final class EntityCreatePageController
                 }
                 $fields = $this->formFields->build($formMeta, $data, $this->assignableUsers($meta, $actor), $relationLabelsForForm, $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields, parentTypes: $this->parentTypes($meta, $data, $actor));
 
+                $fields = $isLinkParent ? $this->withoutParentField($fields) : $fields;
+
                 return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
                     'type' => $type,
                     'fields' => $fields,
@@ -239,11 +250,16 @@ final class EntityCreatePageController
         // that looks one up): its text has to be resolved too, or the picker
         // shows the raw id.
         $relationLabelsForForm = $this->relationLabels($meta, $defaultValues, $actor);
-        if ($parentContext !== null) {
+        if ($parentContext !== null && !$isLinkParent) {
             $defaultValues[$parentContext['fkField']] = $parentContext['id'];
             $relationLabelsForForm[$parentContext['fkField']] = $parentContext['label'];
         }
+        if ($isLinkParent) {
+            $defaultValues += ['status' => 'not_started'];
+        }
         $fields = $this->formFields->build($formMeta, $defaultValues, $this->assignableUsers($meta, $actor), $relationLabelsForForm, editableFields: $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields, parentTypes: $this->parentTypes($meta, $defaultValues, $actor));
+
+        $fields = $isLinkParent ? $this->withoutParentField($fields) : $fields;
 
         return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
             'type' => $type,
@@ -517,6 +533,10 @@ final class EntityCreatePageController
             return null;
         }
 
+        if ($parentRelation === self::LINK_PARENT) {
+            return $this->linkParentContext($parentType, $parentId, $meta, $actor);
+        }
+
         $parentMeta = $this->entities->get($parentType);
         $relation = $parentMeta->relation($parentRelation);
         $isForeignKeyHasMany = $relation !== null
@@ -552,6 +572,39 @@ final class EntityCreatePageController
             'fkField' => $fkField,
             'label' => $label,
         ];
+    }
+
+    /** @return ?array{type: string, id: string, relation: string, fkField: string, label: string} */
+    private function linkParentContext(string $parentType, string $parentId, EntityMeta $meta, UserContext $actor): ?array
+    {
+        if (!in_array('parent', ParentLinkOptions::relationNames($meta), true) || !ParentLinkOptions::accepts($parentType)) {
+            return null;
+        }
+
+        try {
+            $row = $this->dataAccess->find($parentType, $parentId, $actor);
+        } catch (AccessException) {
+            return null;
+        }
+
+        return $row === null ? null : [
+            'type' => $parentType,
+            'id' => $parentId,
+            'relation' => self::LINK_PARENT,
+            'fkField' => 'parentId',
+            'label' => RecordLabel::of($this->entities->get($parentType), $row, $parentId),
+        ];
+    }
+
+    /**
+     * The parent is already decided, so the form does not offer it.
+     *
+     * @param array<int, \Xplaya\Core\Http\EntityFormField> $fields
+     * @return array<int, \Xplaya\Core\Http\EntityFormField>
+     */
+    private function withoutParentField(array $fields): array
+    {
+        return array_values(array_filter($fields, static fn ($field): bool => !in_array($field->name, ['parentType', 'parentId'], true)));
     }
 
     /**

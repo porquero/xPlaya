@@ -21,6 +21,12 @@ final class ParentLinkOptions
     /** Entities of the system itself: nothing hangs from them. */
     private const NOT_A_PARENT = ['User', 'Team', 'Role', 'Label', 'RecordActivity', 'Moneda', 'Parameter'];
 
+    /** Whether records of this entity can be somebody's parent. */
+    public static function accepts(string $entityType): bool
+    {
+        return !in_array($entityType, self::NOT_A_PARENT, true);
+    }
+
     /**
      * Entities the actor can read, plus the current ones so that saving an
      * untouched record never drops its parent type.

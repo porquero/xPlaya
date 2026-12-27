@@ -1,0 +1,15 @@
+{# Alta de una tarea de este registro: el formulario real de Task en un iframe
+   (mismo mecanismo que "Nuevo {hijo}"; al guardar recarga esta pantalla). #}
+<div class="modal modal-blur fade" id="create-task-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered xp-modal-wide">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">{{ label('Ui.nuevaTarea', 'Nueva tarea') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <iframe class="create-child-frame" style="width: 100%; min-height: 560px; border: 0;" data-src="{{ path('xplaya_entity_new', { type: 'Task', parentType: type, parentId: id, parentRelation: '@parent' }) }}"></iframe>
+            </div>
+        </div>
+    </div>
+</div>

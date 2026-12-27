@@ -748,6 +748,7 @@ services:
     Xplaya\Core\Http\RelatedPathValues: ~
     Xplaya\Core\Http\RelatedPathCatalog: ~
     Xplaya\Core\Http\ActivityFeed: ~
+    Xplaya\Core\Http\RecordTasks: ~
     Xplaya\Core\Http\PrintMenu: ~
     Xplaya\Core\Http\Controller\EntityDetailPageController: ~
     Xplaya\Core\Http\Controller\EntityCreatePageController: ~

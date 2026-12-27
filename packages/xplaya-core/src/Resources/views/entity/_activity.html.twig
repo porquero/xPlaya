@@ -2,11 +2,11 @@
    EntityDetailPageController::activityFeed(): ya filtrado por lo que este
    actor puede leer. El texto se arma acá, con las etiquetas administrables,
    a partir de datos estructurados - nunca se guarda armado. #}
-<div class="card xp-activity-card" style="position: sticky; top: 1rem;">
+<div class="card xp-activity-card"{% if tasks|default(null) is null %} style="position: sticky; top: 1rem;"{% endif %}>
     <div class="card-header">
         <h3 class="card-title">{{ label('Ui.historial', 'Historial') }}</h3>
     </div>
-    <div class="card-body" style="max-height: 75vh; overflow-y: auto; overflow-x: hidden;">
+    <div class="card-body" style="max-height: {{ tasks|default(null) is null ? '75vh' : '45vh' }}; overflow-y: auto; overflow-x: hidden;">
         <form method="post" action="{{ path('xplaya_entity_comment', {type: type, id: id}) }}" class="mb-3">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_comment') }}">
             <textarea name="body" class="form-control mb-2" rows="2" maxlength="2000" required placeholder="{{ label('Ui.escribeUnComentario', 'Escribe un comentario...') }}"></textarea>

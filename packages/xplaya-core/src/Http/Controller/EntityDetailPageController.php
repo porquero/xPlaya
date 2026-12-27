@@ -77,6 +77,7 @@ final class EntityDetailPageController
         private readonly FieldDependencyEvaluator $dependencyEvaluator,
         private readonly RelatedBlocks $relatedBlocks,
         private readonly ActivityFeed $activityFeed,
+        private readonly \Xplaya\Core\Http\RecordTasks $recordTasks,
         private readonly PrintMenu $printMenu,
         private readonly RecordLockAccess $lockAccess,
         private readonly ReportStrips $reportStrips,
@@ -156,6 +157,7 @@ final class EntityDetailPageController
             ),
             'actionPanels' => $this->actionPanels($meta, $row, $actor, $this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)),
             'activity' => $this->activityFeed->build($meta, $type, $id, $row, $actor, $activity),
+            'tasks' => $this->recordTasks->build($type, $id, $actor),
         ]));
     }
 

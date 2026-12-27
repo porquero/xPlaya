@@ -1198,3 +1198,8 @@ html[data-bs-theme="dark"] { --xp-flyout-bg: #182433; --xp-flyout-border: rgba(2
 .xp-bool-heart { --bool-on: #d63939; }
 .xp-bool-flag { --bool-on: #f76707; }
 .xp-bool-bookmark { --bool-on: #4299e1; }
+
+/* Tareas de un registro: la fila solo se subraya al pasar el cursor, y el estado nunca. */
+.xp-tasks-card .list-group-item-action,
+.xp-tasks-card .list-group-item-action:hover { text-decoration: none !important; }
+.xp-tasks-card .list-group-item-action:is(:hover, :focus-visible) .xp-task-text { text-decoration: underline; }

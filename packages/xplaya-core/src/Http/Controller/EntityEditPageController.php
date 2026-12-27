@@ -124,6 +124,7 @@ final class EntityEditPageController
         private readonly SystemSettingsAdministrator $systemSettings,
         private readonly RelatedBlocks $relatedBlocks,
         private readonly ActivityFeed $activityFeed,
+        private readonly \Xplaya\Core\Http\RecordTasks $recordTasks,
         private readonly PrintMenu $printMenu,
         private readonly UserAdminAssignment $adminAssignment,
         private readonly RelatedPathValues $relatedValues,
@@ -319,6 +320,7 @@ final class EntityEditPageController
                     'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
                     'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
             'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
+            'tasks' => $parentContext === null ? $this->recordTasks->build($type, $id, $actor) : null,
             'canDelete' => $this->canDeleteFromHere($meta, $type, $id, $actor, $parentContext),
             'printTemplates' => $this->printTemplatesFromHere($meta, $type, $actor, $parentContext),
                 ]));
@@ -349,6 +351,7 @@ final class EntityEditPageController
                         'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
                         'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
             'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
+            'tasks' => $parentContext === null ? $this->recordTasks->build($type, $id, $actor) : null,
             'canDelete' => $this->canDeleteFromHere($meta, $type, $id, $actor, $parentContext),
             'printTemplates' => $this->printTemplatesFromHere($meta, $type, $actor, $parentContext),
                     ]));
@@ -399,6 +402,7 @@ final class EntityEditPageController
             'recordLabel' => RecordLabel::of($meta, $currentRow, $id),
             'relationBlocks' => $this->relationBlocksFor($meta, $type, $id, $actor, $currentRow, $parentContext),
             'activity' => $this->activityFor($meta, $type, $id, $actor, $currentRow, $parentContext, $request),
+            'tasks' => $parentContext === null ? $this->recordTasks->build($type, $id, $actor) : null,
             'canDelete' => $this->canDeleteFromHere($meta, $type, $id, $actor, $parentContext),
             'printTemplates' => $this->printTemplatesFromHere($meta, $type, $actor, $parentContext),
         ]));

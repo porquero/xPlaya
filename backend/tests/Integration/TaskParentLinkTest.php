@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
+use Xplaya\Core\Http\Controller\EntityCreatePageController;
 use Xplaya\Core\Http\Controller\EntityDetailPageController;
 use Xplaya\Core\Http\Controller\EntityEditPageController;
 use Xplaya\Core\Security\Human\XplayaUser;
@@ -82,6 +83,48 @@ final class TaskParentLinkTest extends KernelTestCase
         self::assertStringContainsString('name="parentType" value="Account"', $html);
         self::assertStringNotContainsString('id="field-parentType"', $html);
         self::assertStringNotContainsString('<option value="User"', $html);
+    }
+
+    public function test_a_record_lists_its_tasks_and_creates_one_from_the_modal(): void
+    {
+        $this->connection->executeStatement("INSERT INTO xplaya_account (id, name, created_at, modified_at, deleted) VALUES ('acc-tasks', 'Cuenta con tareas', NOW(), NOW(), 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_task (id, name, status, parent_type, parent_id, created_at, modified_at, deleted) VALUES ('t-old', 'Tarea previa', 'not_started', 'Account', 'acc-tasks', NOW(), NOW(), 0)");
+
+        $request = Request::create('/entities/Account/acc-tasks', 'GET');
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        self::getContainer()->get('request_stack')->push($request);
+        $html = (string) self::getContainer()->get(EntityDetailPageController::class)('Account', 'acc-tasks')->getContent();
+
+        self::assertStringContainsString('xp-tasks-card', $html);
+        self::assertStringContainsString('Tarea previa', $html);
+        self::assertStringContainsString('create-task-modal', $html);
+
+        $query = '?parentType=Account&parentId=acc-tasks&parentRelation=%40parent';
+        $form = $this->newTask(Request::create('/entities/Task/new' . $query, 'GET'));
+        self::assertStringContainsString('name="name"', $form);
+        self::assertStringNotContainsString('data-parent-link', $form, 'the parent is already decided');
+
+        $post = Request::create('/entities/Task/new' . $query, 'POST', [
+            'name' => 'Desde el modal',
+            'status' => 'not_started',
+        ]);
+        $this->newTask($post);
+
+        self::assertSame(
+            ['parent_type' => 'Account', 'parent_id' => 'acc-tasks'],
+            $this->connection->fetchAssociative("SELECT parent_type, parent_id FROM xplaya_task WHERE name = 'Desde el modal'"),
+        );
+    }
+
+    private function newTask(Request $request): string
+    {
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        self::getContainer()->get('request_stack')->push($request);
+        if ($request->isMethod('POST')) {
+            $request->request->set('_csrf_token', self::getContainer()->get('security.csrf.token_manager')->getToken('xplaya_entity_create')->getValue());
+        }
+
+        return (string) self::getContainer()->get(EntityCreatePageController::class)('Task', $request)->getContent();
     }
 
     public function test_a_task_without_parent_keeps_showing_no_parent_field(): void

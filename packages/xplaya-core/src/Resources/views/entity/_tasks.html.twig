@@ -1,0 +1,33 @@
+{# Tareas del registro, debajo del historial. `tasks` viene de Http\RecordTasks
+   (null = no corresponde o no hay permiso). El modal de alta vive en
+   _task_modal.html.twig, fuera de la columna lateral. #}
+<div class="card mt-3 xp-tasks-card">
+    <div class="card-header">
+        <h3 class="card-title">{{ label('Task.plural', 'Tareas') }}</h3>
+        {% if tasks.canCreate %}
+            <div class="card-actions">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#create-task-modal"><i class="ti ti-plus"></i> {{ label('Ui.nuevaTarea', 'Nueva tarea') }}</button>
+            </div>
+        {% endif %}
+    </div>
+    {% if tasks.entries is empty %}
+        <div class="card-body text-secondary">{{ label('Ui.sinTareasTodavia', 'Sin tareas todavía.') }}</div>
+    {% else %}
+        <div class="list-group list-group-flush">
+            {% for task in tasks.entries %}
+                <a class="list-group-item list-group-item-action" href="{{ path('xplaya_entity_detail', { type: 'Task', id: task.id }) }}">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <span class="xp-task-text" style="overflow-wrap: anywhere;">{{ task.name }}</span>
+                        {% if task.status %}<span class="badge text-nowrap"{% if task.color %} style="background: {{ task.color }}; color: #fff;"{% endif %}>{{ task.status }}</span>{% endif %}
+                    </div>
+                    {% if task.dateEnd or task.assignee %}
+                        <div class="text-secondary small xp-task-text">{{ [task.dateEnd, task.assignee]|filter(v => v)|join(' · ') }}</div>
+                    {% endif %}
+                </a>
+            {% endfor %}
+        </div>
+        {% if tasks.total > tasks.entries|length %}
+            <div class="card-footer text-secondary small">{{ tasks.entries|length }} / {{ tasks.total }}</div>
+        {% endif %}
+    {% endif %}
+</div>

@@ -1725,3 +1725,10 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('es-9be87c3946b88393', 'Parameter.detail', 'es_ES', 'Detalle'),
     ('es-b7b79e02cc4bd547', 'Parameter.code', 'es_ES', 'Código'),
     ('es-a86dfaf72fce349e', 'Parameter.value', 'es_ES', 'Valor');
+
+-- Seccion de tareas en la vista de un registro.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('es-ui-nueva-tarea', 'Ui.nuevaTarea', 'es_ES', 'Nueva tarea'),
+    ('en-ui-nueva-tarea', 'Ui.nuevaTarea', 'en_US', 'New task'),
+    ('es-ui-sin-tareas', 'Ui.sinTareasTodavia', 'es_ES', 'Sin tareas todavía.'),
+    ('en-ui-sin-tareas', 'Ui.sinTareasTodavia', 'en_US', 'No tasks yet.');

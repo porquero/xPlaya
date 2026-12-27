@@ -94,12 +94,21 @@
         {% include '@XplayaCore/entity/_related_blocks.html.twig' with { gridOpen: true } %}
     {% endif %}
     </div>
-    {% if activity|default(null) is not null %}
+    {% if activity|default(null) is not null or tasks|default(null) is not null %}
         <div class="col-12 col-xl-4 xp-side-col">
-            {% include '@XplayaCore/entity/_activity.html.twig' with { activityRoute: 'xplaya_entity_edit', recordLabel: recordLabel } %}
+            {% if activity|default(null) is not null %}
+                {% include '@XplayaCore/entity/_activity.html.twig' with { activityRoute: 'xplaya_entity_edit', recordLabel: recordLabel } %}
+            {% endif %}
+            {% if tasks|default(null) is not null %}
+                {% include '@XplayaCore/entity/_tasks.html.twig' %}
+            {% endif %}
         </div>
     {% endif %}
     </div>
+
+    {% if tasks|default(null) is not null and tasks.canCreate %}
+        {% include '@XplayaCore/entity/_task_modal.html.twig' %}
+    {% endif %}
 
     {% if parentContext is not defined or parentContext is null %}
         <script>
