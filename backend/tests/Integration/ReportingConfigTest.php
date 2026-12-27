@@ -73,6 +73,9 @@ final class ReportingConfigTest extends KernelTestCase
         $this->presenter = $container->get('test.xplaya.report_result_presenter');
 
         $this->reloadFixtures();
+        // The sample reports the system ships are not part of these scenarios.
+        $this->connection->executeStatement('DELETE FROM xplaya_report_placement');
+        $this->connection->executeStatement('DELETE FROM xplaya_report');
 
         $this->camila = new UserContext('user-camila', ['role-admin'], [], UserType::Regular);
         $this->matias = new UserContext('user-matias', ['role-sales-rep'], ['team-sales'], UserType::Regular);

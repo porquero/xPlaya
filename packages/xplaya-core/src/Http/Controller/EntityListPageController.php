@@ -180,6 +180,7 @@ final class EntityListPageController
             'relationLabels' => $this->relationLabels($meta, $result->rows, $actor),
             'fileFields' => $this->fileFieldNames($meta),
             'relationTargets' => $this->relationTargets($meta),
+            'parentFields' => ColumnLinks::parentFields($meta),
             'dateDisplayValues' => $this->dateDisplayValues($meta, $result->rows),
             // B003: "Nuevo"/"Editar" ya no se muestran siempre - antes el
             // actor recien se enteraba de que no tenia el permiso al
@@ -407,14 +408,7 @@ final class EntityListPageController
      */
     private function relationTargets(EntityMeta $meta): array
     {
-        $targets = [];
-        foreach ($meta->relations as $relation) {
-            if ($relation->type === RelationType::BelongsTo) {
-                $targets[$relation->name . 'Id'] = $relation->targetEntity;
-            }
-        }
-
-        return $targets;
+        return ColumnLinks::relationFields($meta);
     }
 
 
@@ -442,12 +436,7 @@ final class EntityListPageController
             }
         }
 
-        foreach ($meta->relations as $relation) {
-            if ($relation->type !== RelationType::BelongsTo) {
-                continue;
-            }
-
-            $fkField = $relation->name . 'Id';
+        foreach (ColumnLinks::relationFields($meta) as $fkField => $targetEntity) {
 
             $values = [];
             foreach ($rows as $row) {
@@ -461,10 +450,10 @@ final class EntityListPageController
                 continue;
             }
 
-            $targetMeta = $this->entities->get($relation->targetEntity);
+            $targetMeta = $this->entities->get($targetEntity);
             foreach (array_keys($values) as $value) {
                 try {
-                    $targetRow = $this->dataAccess->find($relation->targetEntity, $value, $actor);
+                    $targetRow = $this->dataAccess->find($targetEntity, $value, $actor);
                 } catch (AccessException) {
                     continue;
                 }

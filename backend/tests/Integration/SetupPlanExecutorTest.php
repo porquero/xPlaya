@@ -37,6 +37,9 @@ final class SetupPlanExecutorTest extends KernelTestCase
         $this->entities = $container->get(EntityMetaProviderInterface::class);
 
         $this->reloadFixtures();
+        // The sample reports the system ships are not part of these scenarios.
+        $this->connection->executeStatement('DELETE FROM xplaya_report_placement');
+        $this->connection->executeStatement('DELETE FROM xplaya_report');
     }
 
     private function reloadFixtures(): void

@@ -14,6 +14,7 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Xplaya\Core\Http\Controller\EntityCreatePageController;
 use Xplaya\Core\Http\Controller\EntityDetailPageController;
 use Xplaya\Core\Http\Controller\EntityEditPageController;
+use Xplaya\Core\Http\Controller\EntityListPageController;
 use Xplaya\Core\Security\Human\XplayaUser;
 
 final class TaskParentLinkTest extends KernelTestCase
@@ -65,6 +66,23 @@ final class TaskParentLinkTest extends KernelTestCase
         self::assertStringContainsString('Cuenta enlazada', $html);
         self::assertStringNotContainsString('Parent type', $html);
         self::assertStringNotContainsString('acc-link</div>', $html, 'el id crudo no se muestra');
+    }
+
+    public function test_the_list_links_the_parent_column_to_the_parent_and_not_to_the_task(): void
+    {
+        $this->connection->executeStatement("INSERT INTO xplaya_account (id, name, created_at, modified_at, deleted) VALUES ('acc-link', 'Cuenta enlazada', NOW(), NOW(), 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_task (id, name, status, parent_type, parent_id, assigned_user_id, created_at, modified_at, deleted) VALUES ('t-link', 'Llamar', 'not_started', 'Account', 'acc-link', 'user-camila', NOW(), NOW(), 0)");
+        $this->connection->executeStatement("DELETE FROM xplaya_entity_list_layout WHERE entity_name = 'Task'");
+        $this->connection->executeStatement("INSERT INTO xplaya_entity_list_layout (entity_name, columns, created_at, modified_at) VALUES ('Task', '[{\"field\":\"name\",\"link\":true},{\"field\":\"parentId\",\"link\":true},{\"field\":\"assignedUserId\"}]', NOW(), NOW())");
+
+        $request = Request::create('/entities/Task', 'GET');
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        self::getContainer()->get('request_stack')->push($request);
+        $html = (string) self::getContainer()->get(EntityListPageController::class)('Task', $request)->getContent();
+
+        self::assertMatchesRegularExpression('#href="/entities/User/user-camila">\s*Camila#', $html);
+        self::assertMatchesRegularExpression('#href="/entities/Account/acc-link">\s*Cuenta enlazada\s*</a>#', $html);
+        self::assertDoesNotMatchRegularExpression('#href="/entities/Task/t-link[^"]*">[^<]*(<span[^>]*>)?\s*Cuenta enlazada#', $html);
     }
 
     public function test_the_edit_form_offers_the_type_and_a_record_picker_instead_of_two_text_boxes(): void

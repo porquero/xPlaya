@@ -55,7 +55,7 @@ final class ReportStrips
         return $cells;
     }
 
-    /** @return list<array{name: string, url: string}> */
+    /** @return list<array{name: string, url: string, chart: string}> */
     public function for(string $entityName, string $destination, ?string $recordId = null): array
     {
         $strips = [];
@@ -67,6 +67,7 @@ final class ReportStrips
 
             $strips[] = [
                 'name' => $report->name,
+                'chart' => $report->definition->chart->value,
                 'url' => $this->router->generate('xplaya_report_placement_data', ['id' => $placement->id] + ($recordId === null ? [] : ['recordId' => $recordId])),
             ];
         }

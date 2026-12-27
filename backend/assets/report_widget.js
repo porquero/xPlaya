@@ -16,6 +16,11 @@ function groupName(group) {
     return text(group.groupLabel ?? group.group, '(sin valor)');
 }
 
+/** The chart option that paints an item with its list value's own color, if it has one. */
+function colorStyle(color) {
+    return color ? { itemStyle: { color: color } } : {};
+}
+
 function seriesName(group) {
     return text(group.seriesLabel ?? group.series, '(sin valor)');
 }
@@ -180,6 +185,14 @@ export function buildOption(result, colors) {
         textStyle: { color: colors.text },
         legend: { type: 'scroll', bottom: 0, textStyle: { color: colors.text }, tooltip: { show: true } },
     };
+    // A small card has no room for labels around the chart: the legend and the
+    // tooltip already name everything.
+    const narrow = colors.width !== undefined && colors.width < 440;
+    if (narrow) {
+        Object.assign(base.legend, { itemWidth: 10, itemHeight: 10, itemGap: 8 });
+    }
+    // Room for each category's name on the axis; when it is tight they are tilted.
+    const room = narrow ? Math.floor((colors.width - 60) / Math.max(1, categories.length)) : 90;
 
     if (result.chart === 'pie') {
         const first = result.measures[0];
@@ -187,10 +200,13 @@ export function buildOption(result, colors) {
             tooltip: { trigger: 'item', valueFormatter: tooltipValue },
             series: [{
                 type: 'pie',
-                radius: ['40%', '68%'],
+                radius: narrow ? ['45%', '75%'] : ['40%', '68%'],
                 center: ['50%', '45%'],
-                label: { color: colors.text, formatter: '{b}', overflow: 'truncate', width: 90 },
-                data: result.groups.map(function (group) { return { name: groupName(group), value: group.values[first] ?? 0 }; }),
+                label: { show: !narrow, color: colors.text, formatter: '{b}', overflow: 'truncate', width: 90 },
+                labelLine: { show: !narrow },
+                data: result.groups.map(function (group) {
+                    return Object.assign({ name: groupName(group), value: group.values[first] ?? 0 }, colorStyle(group.groupColor));
+                }),
             }],
         });
     }
@@ -224,7 +240,7 @@ export function buildOption(result, colors) {
             axisLabel: {
                 color: colors.muted,
                 interval: 0,
-                rotate: categories.length > 8 ? 35 : 0,
+                rotate: categories.length > 8 || room < 90 ? 30 : 0,
                 width: 90,
                 overflow: 'truncate',
             },
@@ -232,11 +248,19 @@ export function buildOption(result, colors) {
         },
         yAxis: {
             type: 'value',
+            // Counts have no halves.
+            minInterval: series.every(function (s) { return s.values.every(function (v) { return v === null || Number.isInteger(Number(v)); }); }) ? 1 : 0,
             axisLabel: { color: colors.muted, formatter: function (value) { return formatNumber(value, format, true); } },
             splitLine: { lineStyle: { color: colors.line } },
         },
         series: series.map(function (s) {
-            return Object.assign({ name: s.name, type: kind, data: s.values, tooltip: tooltipOf(s.alias) }, stacked ? { stack: 'total' } : {}, kind === 'line' ? { smooth: false, connectNulls: false } : {});
+            const colored = result.groups.find(function (group) { return group.seriesColor && seriesName(group) === s.name; });
+            const data = s.values.map(function (value, index) {
+                // Without series, each bar takes the color of its own category.
+                const own = result.groups.find(function (group) { return group.groupColor && group.series == null && groupName(group) === categories[index]; });
+                return own ? Object.assign({ value: value }, colorStyle(own.groupColor)) : value;
+            });
+            return Object.assign({ name: s.name, type: kind, data: data, tooltip: tooltipOf(s.alias) }, colorStyle(colored && colored.seriesColor), stacked ? { stack: 'total' } : {}, kind === 'line' ? { smooth: false, connectNulls: false } : {});
         }),
         legend: series.length > 1 ? base.legend : { show: false },
     });
@@ -316,7 +340,7 @@ function renderChart(body, result, card) {
     // morph the bars (or slices) of one level into the next.
     const previous = card.reportChart;
     if (previous && !previous.isDisposed() && previous.getDom().isConnected && body.contains(previous.getDom())) {
-        previous.setOption(withTransition(buildOption(result, themeColors()), result, card), true);
+        previous.setOption(withTransition(buildOption(result, Object.assign(themeColors(), { width: previous.getWidth() })), result, card), true);
         previous.getZr().setCursorStyle(canDrill(card, result) ? 'pointer' : 'default');
         return Promise.resolve();
     }
@@ -329,7 +353,7 @@ function renderChart(body, result, card) {
     return loadEcharts().then(function (echarts) {
         body.replaceChildren(holder);
         const chart = echarts.init(holder);
-        const draw = function () { if (chart.isDisposed()) { return; } chart.setOption(withTransition(buildOption(card.reportResult, themeColors()), card.reportResult, card), true); };
+        const draw = function () { if (chart.isDisposed()) { return; } chart.setOption(withTransition(buildOption(card.reportResult, Object.assign(themeColors(), { width: chart.getWidth() })), card.reportResult, card), true); };
         draw();
 
         chart.getZr().setCursorStyle(canDrill(card, result) ? 'pointer' : 'default');

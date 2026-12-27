@@ -56,10 +56,13 @@ final class ActivityLog implements ActivityRecorderInterface
             if (ValueComparator::equals($before[$column] ?? null, $value)) {
                 continue;
             }
-            $logical = $meta->fieldByColumn($column)?->logicalName;
-            if ($logical !== null) {
-                $changed[] = $logical;
+            $field = $meta->fieldByColumn($column);
+            // Ofrecer o retirar botones de acción por una regla no es una
+            // novedad del registro; la respuesta de una persona sí.
+            if ($field === null || ($field->matrixActions && $this->activeRule?->id() !== null)) {
+                continue;
             }
+            $changed[] = $field->logicalName;
         }
 
         // Un guardado que no cambió nada real no es una novedad.

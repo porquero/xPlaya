@@ -9,7 +9,6 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldType;
-use Xplaya\Core\Access\Meta\RelationType;
 use Xplaya\Core\Access\UserContext;
 
 /**
@@ -69,6 +68,9 @@ final class ReportResultPresenter
             $result['groups'][$index]['seriesLabel'] = is_string($seriesField) && $group['series'] !== null
                 ? $this->labelOf($meta, $seriesField, $group['series'], $actor, $cache)
                 : $group['series'];
+            // A list value with its own color keeps it in the chart.
+            $result['groups'][$index]['groupColor'] = is_string($groupField) ? $this->colorOf($meta, $groupField, $group['group']) : null;
+            $result['groups'][$index]['seriesColor'] = is_string($seriesField) ? $this->colorOf($meta, $seriesField, $group['series']) : null;
         }
 
         return $result;
@@ -142,9 +144,16 @@ final class ReportResultPresenter
             return $definition->enumSourceEntity !== null ? $this->recordLabel($definition->enumSourceEntity, $value, $actor) : null;
         }
 
-        foreach ($meta->relations as $relation) {
-            if ($relation->type === RelationType::BelongsTo && $relation->name . 'Id' === $field) {
-                return $this->recordLabel($relation->targetEntity, $value, $actor);
+        $target = ColumnLinks::relationFields($meta)[$field] ?? null;
+
+        return $target === null ? null : $this->recordLabel($target, $value, $actor);
+    }
+
+    private function colorOf(EntityMeta $meta, string $field, mixed $value): ?string
+    {
+        foreach ($meta->fieldByLogicalName($field)?->enumOptions ?? [] as $option) {
+            if ($option->value === $value) {
+                return $option->color;
             }
         }
 

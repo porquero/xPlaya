@@ -171,13 +171,9 @@ final class RelatedBlocks
             return $showsCode ? $text . ' ' . $currency['code'] : $text;
         }
 
-        $targetEntity = null;
-        foreach ($targetMeta->relations as $relation) {
-            if ($relation->type === RelationType::BelongsTo && $relation->name . 'Id' === $fieldName) {
-                $targetEntity = $relation->targetEntity;
-                break;
-            }
-        }
+        $parentTypeField = ColumnLinks::parentFields($targetMeta)[$fieldName] ?? null;
+        $targetEntity = $parentTypeField === null ? null : (string) ($targetRow[$parentTypeField] ?? '');
+        $targetEntity = ColumnLinks::relationFields($targetMeta)[$fieldName] ?? $targetEntity;
 
         if ($targetEntity === null && $field !== null && $field->type === FieldType::Enum) {
             foreach ($field->enumOptions as $option) {
@@ -307,6 +303,7 @@ final class RelatedBlocks
 
             $linkedColumns = ColumnLinks::resolve($targetMeta, $columns, $targetMeta->layout->smallListLinks);
             $relationFields = ColumnLinks::relationFields($targetMeta);
+            $parentFields = ColumnLinks::parentFields($targetMeta);
 
             // Columnas que son un campo de un registro relacionado: se
             // resuelven una vez para todas las filas.
@@ -317,7 +314,7 @@ final class RelatedBlocks
                     'id' => (string) $targetRow['id'],
                     // Where each cell links to: its own record, or the record it points to.
                     'links' => array_map(
-                        static function (string $field) use ($linkedColumns, $relationFields, $targetMeta, $targetRow): ?array {
+                        static function (string $field) use ($linkedColumns, $relationFields, $parentFields, $targetMeta, $targetRow): ?array {
                             if (!($linkedColumns[$field] ?? false)) {
                                 return null;
                             }
@@ -325,6 +322,13 @@ final class RelatedBlocks
                                 $foreignId = (string) ($targetRow[$field] ?? '');
 
                                 return $foreignId === '' ? null : ['type' => $relationFields[$field], 'id' => $foreignId];
+                            }
+
+                            if (isset($parentFields[$field])) {
+                                $parentType = (string) ($targetRow[$parentFields[$field]] ?? '');
+                                $parentId = (string) ($targetRow[$field] ?? '');
+
+                                return $parentType === '' || $parentId === '' ? null : ['type' => $parentType, 'id' => $parentId];
                             }
 
                             return ['type' => $targetMeta->name, 'id' => (string) $targetRow['id']];

@@ -34,6 +34,7 @@ use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Access\FieldDependencyEvaluator;
 use Xplaya\Core\Http\ActivityFeed;
+use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\PrintMenu;
 use Xplaya\Core\Http\FormDependencyRules;
 use Xplaya\Core\Http\CurrencySymbols;
@@ -434,19 +435,14 @@ final class EntityDetailPageController
     {
         $labels = [];
 
-        foreach ($meta->relations as $relation) {
-            if ($relation->type !== RelationType::BelongsTo) {
-                continue;
-            }
-
-            $fkField = $relation->name . 'Id';
+        foreach (ColumnLinks::relationFields($meta) as $fkField => $targetEntity) {
             $value = $row[$fkField] ?? null;
             if ($value === null || $value === '') {
                 continue;
             }
 
             try {
-                $targetRow = $this->dataAccess->find($relation->targetEntity, (string) $value, $actor);
+                $targetRow = $this->dataAccess->find($targetEntity, (string) $value, $actor);
             } catch (AccessException) {
                 continue;
             }
@@ -455,7 +451,7 @@ final class EntityDetailPageController
                 continue;
             }
 
-            $targetMeta = $this->entities->get($relation->targetEntity);
+            $targetMeta = $this->entities->get($targetEntity);
             $labels[$fkField] = RecordLabel::of($targetMeta, $targetRow, (string) $value);
         }
 
@@ -539,14 +535,7 @@ final class EntityDetailPageController
      */
     private function relationTargets(EntityMeta $meta): array
     {
-        $targets = [];
-        foreach ($meta->relations as $relation) {
-            if ($relation->type === RelationType::BelongsTo) {
-                $targets[$relation->name . 'Id'] = $relation->targetEntity;
-            }
-        }
-
-        return $targets;
+        return ColumnLinks::relationFields($meta);
     }
 
     /**

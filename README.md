@@ -121,6 +121,9 @@ su lugar.
   registro con otro (por ejemplo, solo los productos activos para la venta),
   con condiciones Y/O anidadas, varias reglas por entidad y una por defecto
   que cada relación hereda, cambia o ignora.
+- **Informes de ejemplo**: la lista de tareas trae un resumen (pendientes,
+  atrasadas y cumplimiento), el estado de las tareas y las pendientes por
+  persona.
 - **Tareas con botones de acción**: flujos de aprobación (Aprobar / Rechazar /
   Enterado / Ejecutar) donde la respuesta de otra persona dispara su propia
   regla.

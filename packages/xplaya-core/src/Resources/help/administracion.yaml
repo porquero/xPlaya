@@ -344,7 +344,7 @@
         **Quién puede pulsar los botones.** Lo decide la regla que los ofrece: en esa acción agrega `"answerBy": {"roles": ["id-del-rol"]}`, o `"users": ["id-del-usuario"]`, o `"usersFormula": "assignedUserId"` (quien está asignado al registro), o `"all": true` (cualquiera que pueda leerlo). Sin `answerBy`, solo responden los administradores. La audiencia queda guardada con cada botón.
       context: Admin.automation_new
 - key: admin-informes-y-tableros
-  version: 1
+  version: 2
   title: Crear informes y tableros
   summary: Informes de contador, gráfico o listado, y tableros que los reúnen.
   roles: [role-admin]
@@ -352,6 +352,9 @@
   steps:
     - text: >-
         Un informe cuenta, suma o promedia los registros de una entidad y los muestra como contador, gráfico o listado. Cada persona ve solo lo que sus permisos le dejan leer. Para mostrarlos en el inicio, agrégalos como panel en un tablero.
+      context: Admin.reports
+    - text: >-
+        El sistema trae tres informes sobre la lista de tareas como ejemplo: un contador con varias medidas, un gráfico circular y barras apiladas. Puedes editarlos, quitarlos o copiar su idea para otra entidad.
       context: Admin.reports
     - text: >-
         Elige primero la entidad: los campos del informe son los de esa entidad, y no cambia después.

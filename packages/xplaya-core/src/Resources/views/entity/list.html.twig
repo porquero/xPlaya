@@ -259,9 +259,12 @@
                                                 {%- set value = dateDisplayValues[column][value] -%}
                                             {%- endif -%}
                                             {%- set linkFlag = columnLinks[column] ?? null -%}
-                                            {%- set linked = linkFlag is null ? (loop.first or relationTargets[column] is defined) : linkFlag -%}
-                                            {%- set linkRelation = linked and relationTargets[column] is defined and relationLabels[column][rawValue] is defined -%}
-                                            {%- set linkSelf = linked and not linkRelation and (relationTargets[column] is not defined or (loop.first and linkFlag is null)) and value is not same as(true) and value is not same as(false) -%}
+                                            {#- El registro foráneo de la columna: el de su relación o, en un padre, el del tipo de esta fila. -#}
+                                            {%- set isRelation = relationTargets[column] is defined or parentFields[column] is defined -%}
+                                            {%- set target = relationTargets[column] ?? (parentFields[column] is defined ? (row[parentFields[column]] ?? null) : null) -%}
+                                            {%- set linked = linkFlag is null ? (loop.first or isRelation) : linkFlag -%}
+                                            {%- set linkRelation = linked and target and relationLabels[column][rawValue] is defined -%}
+                                            {%- set linkSelf = linked and not linkRelation and (not isRelation or (loop.first and linkFlag is null)) and value is not same as(true) and value is not same as(false) -%}
                                             {%- set icon = bool_icon(type, column) -%}
                                             {%- if icon -%}
                                                 {% include '@XplayaCore/entity/_bool_value.html.twig' with { icon: icon, checked: value, name: label(type ~ '.' ~ column), toggle: bool_toggle(type, row.id, column) } only %}
@@ -301,7 +304,7 @@
                                                 <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
                                             {%- elseif linkRelation -%}
                                                 {#- Solo hay etiqueta (y por lo tanto enlace) cuando la persona puede leer el registro foráneo. -#}
-                                                <a href="{{ path('xplaya_entity_detail', { type: relationTargets[column], id: rawValue }) }}">{{ value }}</a>
+                                                <a href="{{ path('xplaya_entity_detail', { type: target, id: rawValue }) }}">{{ value }}</a>
                                             {%- elseif enumColors[column] is defined and enumColors[column][rawValue] is defined -%}
                                                 <span class="badge" style="background-color: {{ enumColors[column][rawValue].bg }}; color: {{ enumColors[column][rawValue].fg }};">{{ value }}</span>
                                             {%- else -%}

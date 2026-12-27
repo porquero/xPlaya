@@ -13,6 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\ParentLinkOptions;
 use Xplaya\Core\Http\ListSort;
 use Xplaya\Core\Access\Import\CsvCell;
@@ -355,12 +356,7 @@ final class EntityExportController
             }
         }
 
-        foreach ($meta->relations as $relation) {
-            if ($relation->type !== RelationType::BelongsTo) {
-                continue;
-            }
-
-            $fkField = $relation->name . 'Id';
+        foreach (ColumnLinks::relationFields($meta) as $fkField => $targetEntity) {
 
             $values = [];
             foreach ($rows as $row) {
@@ -374,10 +370,10 @@ final class EntityExportController
                 continue;
             }
 
-            $targetMeta = $this->entities->get($relation->targetEntity);
+            $targetMeta = $this->entities->get($targetEntity);
             foreach (array_keys($values) as $value) {
                 try {
-                    $targetRow = $this->dataAccess->find($relation->targetEntity, $value, $actor);
+                    $targetRow = $this->dataAccess->find($targetEntity, $value, $actor);
                 } catch (AccessException) {
                     continue;
                 }
