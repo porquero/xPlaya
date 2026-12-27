@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Access\Contract;
 
+use Xplaya\Core\Access\Meta\BoolIcon;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -130,7 +131,7 @@ interface SchemaGatewayInterface
     /** Whether a SOFT-DELETED field_definition row already holds this logical name - the unique key covers deleted rows too, so such a name can never be inserted again. */
     public function deletedFieldExists(string $entityDefinitionId, string $logicalName): bool;
 
-    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string, helpText: ?string, defaultExpression: ?string, readOnly: bool, validationPattern: ?string}|null */
+    /** @return array{id: string, logicalName: string, columnName: string, type: string, nullable: bool, isPersonalData: bool, deprecated: bool, defaultValue: ?string, required: bool, requiredDefault: ?string, enumSourceEntity: ?string, helpText: ?string, defaultExpression: ?string, readOnly: bool, validationPattern: ?string, boolIcon: ?string}|null */
     /**
      * Replaces the columns of a matrix field (metadata only).
      *
@@ -357,4 +358,7 @@ interface SchemaGatewayInterface
         ?string $afterId,
         int $batchSize,
     ): array;
+
+    /** Icon of a yes/no field; null goes back to the checkbox. No DDL. */
+    public function updateFieldBoolIcon(string $id, ?BoolIcon $icon): void;
 }

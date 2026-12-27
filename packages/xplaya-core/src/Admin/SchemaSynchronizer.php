@@ -26,6 +26,7 @@ use Xplaya\Core\Access\Contract\RelationGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
 use Xplaya\Core\Access\Contract\SchemaJobDispatcherInterface;
 use Xplaya\Core\Access\Contract\SchemaLockInterface;
+use Xplaya\Core\Access\Meta\BoolIcon;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\DependencyEffect;
 use Xplaya\Core\Access\Meta\EnumColor;
@@ -1942,6 +1943,31 @@ final class SchemaSynchronizer
         }
 
         $this->schema->updateFieldReadOnly($field['id'], $readOnly);
+
+        $this->entities->invalidate();
+    }
+
+    /**
+     * Shows a yes/no field as an off/on icon, or (null) as a checkbox again.
+     * Presentation only: no DDL and no change to what is stored.
+     */
+    public function setFieldBoolIcon(string $entityName, string $logicalName, ?BoolIcon $icon): void
+    {
+        $entity = $this->schema->findEntityDefinitionByName($entityName)
+            ?? throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
+
+        $field = $this->schema->findFieldDefinition($entity['id'], $logicalName)
+            ?? throw new \LogicException(sprintf('No field "%s" on "%s".', $logicalName, $entityName));
+
+        if ($field['deprecated']) {
+            throw new \LogicException(sprintf('Field "%s" on "%s" is deprecated - it cannot be edited.', $logicalName, $entityName));
+        }
+
+        if ($icon !== null && $field['type'] !== FieldType::Bool->value) {
+            throw new \LogicException('Solo un campo Sí / No puede mostrarse como icono.');
+        }
+
+        $this->schema->updateFieldBoolIcon($field['id'], $icon);
 
         $this->entities->invalidate();
     }

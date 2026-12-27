@@ -192,6 +192,7 @@ final class DbEntityMetaProvider implements EntityMetaProviderInterface
                 $row['readOnly'] ?? false,
                 $row['matrixColumns'] ?? [],
                 $row['matrixActions'] ?? false,
+                $row['boolIcon'] ?? null,
             );
         }
 

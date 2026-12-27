@@ -46,6 +46,12 @@
             </div>
 
             <form method="post" action="{{ path('xplaya_admin_schema_field_edit', { entity: entity, field: field }) }}" id="admin-form">
+                {% if current.type == 'bool' %}
+                    <div class="mb-3">
+                        {% include '@XplayaCore/admin/schema/_bool_icon_select.html.twig' %}
+                    </div>
+                {% endif %}
+
                 <div class="mb-3">
                     <label for="field-helpText" class="form-label">{{ label('Ui.textoDeAyudaOpcional', 'Texto de ayuda (opcional)') }}</label>
                     <textarea id="field-helpText" name="helpText" class="form-control" rows="2" maxlength="500">{{ values.helpText }}</textarea>

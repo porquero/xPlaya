@@ -218,6 +218,12 @@ final class FieldDefinition
          * el mismo motivo que los parámetros de arriba.
          */
         public readonly bool $matrixActions = false,
+        /**
+         * Solo para $type === Bool: el icono que lo representa en pantalla.
+         * Null es la casilla de siempre. No cambia lo que se guarda. Va al
+         * final del constructor por el mismo motivo que los de arriba.
+         */
+        public readonly ?BoolIcon $boolIcon = null,
     ) {
     }
 

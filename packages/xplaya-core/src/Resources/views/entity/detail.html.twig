@@ -270,7 +270,10 @@
                                         <div class="datagrid-title">{{ parentLinks[cell.name] is defined ? 'Padre' : (pathLabels[cell.name] ?? label(type ~ '.' ~ cell.name)) }}</div>
                                         <div class="datagrid-content">
                                             {%- set value = row[cell.name] -%}
-                                            {%- if value is same as(true) -%}
+                                            {%- set icon = bool_icon(type, cell.name) -%}
+                                            {%- if icon -%}
+                                                {% include '@XplayaCore/entity/_bool_value.html.twig' with { icon: icon, checked: value, name: label(type ~ '.' ~ cell.name), toggle: bool_toggle(type, row.id, cell.name) } only %}
+                                            {%- elseif value is same as(true) -%}
                                                 <span class="badge bg-green-lt">{{ label('Ui.si', 'Sí') }}</span>
                                             {%- elseif value is same as(false) -%}
                                                 <span class="badge bg-red-lt">No</span>

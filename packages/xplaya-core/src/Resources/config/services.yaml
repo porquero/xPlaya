@@ -732,6 +732,7 @@ services:
 
     Xplaya\Core\Http\Twig\LabelExtension: ~
     Xplaya\Core\Http\Twig\FileExtension: ~
+    Xplaya\Core\Http\Twig\BoolIconExtension: ~
     Xplaya\Core\Http\Twig\BrandingExtension: ~
 
     # Arma el arbol del sidebar a partir de xplaya_menu_item.
@@ -776,6 +777,7 @@ services:
     # Bug: quedaron fuera de este archivo desde que se escribieron - fallan
     # con "does not exist in the container" recién al usarlos de verdad.
     Xplaya\Core\Http\Controller\EntityAssignController: ~
+    Xplaya\Core\Http\Controller\EntityBoolToggleController: ~
     Xplaya\Core\Http\Controller\EntityTeamsController: ~
 
     # Picker/panel de registros relacionados: buscador

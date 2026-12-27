@@ -69,6 +69,10 @@
                     <div class="form-hint">{{ label('Ui.datosExtraAyuda1', 'Solo si cada botón debe guardar un dato propio. Escribe una línea por dato: nombre,Etiqueta,tipo (text, number o boolean). Por ejemplo') }} <code>color,Color</code> {{ label('Ui.datosExtraAyuda2', 'para pintar el botón, o') }} <code>value,Valor,number</code> {{ label('Ui.datosExtraAyuda3', 'para guardar un monto. Los botones en sí no se escriben aquí.') }}</div>
                 </div>
 
+                <div class="mb-3" id="bool-icon-wrapper">
+                    {% include '@XplayaCore/admin/schema/_bool_icon_select.html.twig' %}
+                </div>
+
                 <div class="mb-3" id="date-precision-wrapper">
                     <label for="field-datePrecision" class="form-label">{{ label('Ui.precision', 'Precisión') }}</label>
                     <select id="field-datePrecision" name="datePrecision" class="form-select">
@@ -245,6 +249,7 @@
             var linkTemplateWrapper = document.getElementById('link-template-wrapper');
             var patternWrapper = document.getElementById('validation-pattern-wrapper');
             var datePrecisionWrapper = document.getElementById('date-precision-wrapper');
+            var boolIconWrapper = document.getElementById('bool-icon-wrapper');
             var matrixWrapper = document.getElementById('matrix-columns-wrapper');
             var autonumberWrapper = document.getElementById('autonumber-wrapper');
             if (!matrixWrapper) {
@@ -261,6 +266,7 @@
                 linkTemplateWrapper.style.display = type === 'link' ? '' : 'none';
                 patternWrapper.style.display = PATTERN_CAPABLE_TYPES.indexOf(type) !== -1 ? '' : 'none';
                 datePrecisionWrapper.style.display = type === 'date' ? '' : 'none';
+                boolIconWrapper.style.display = type === 'bool' ? '' : 'none';
                 matrixWrapper.style.display = type === 'matrix' ? '' : 'none';
                 if (autonumberWrapper) {
                     autonumberWrapper.style.display = type === 'autonumber' ? '' : 'none';

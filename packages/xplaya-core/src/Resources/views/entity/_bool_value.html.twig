@@ -1,0 +1,7 @@
+{%- set text = checked ? label('Ui.si', 'Sí') : 'No' -%}
+{%- set classes = 'xp-bool-icon xp-bool-' ~ icon ~ (checked ? ' is-on' : '') -%}
+{%- if toggle|default(null) -%}
+    <button type="button" class="{{ classes }} xp-bool-button" aria-pressed="{{ checked ? 'true' : 'false' }}" aria-label="{{ name|default('') }}" title="{{ text }}" data-bool-toggle="{{ path('xplaya_entity_bool_toggle', { type: toggle.type, id: toggle.id }) }}" data-field="{{ toggle.field }}" data-csrf="{{ csrf_token('xplaya_entity_bool_toggle') }}" data-on="{{ label('Ui.si', 'Sí') }}" data-off="No"{{ reload|default(false) ? ' data-reload' : '' }}>{% include '@XplayaCore/entity/_bool_icon.html.twig' with { icon: icon } only %}</button>
+{%- else -%}
+    <span class="{{ classes }}" role="img" aria-label="{{ name|default('') }} {{ text }}" title="{{ text }}">{% include '@XplayaCore/entity/_bool_icon.html.twig' with { icon: icon } only %}</span>
+{%- endif -%}

@@ -77,7 +77,8 @@
                                 <label class="form-label">{{ field.label }}{{ _self.required_mark(field) }}{{ _self.help_icon(field) }}</label>
                                 <div class="form-control-plaintext">
                                     {% if field.widget == 'checkbox' %}
-                                        {{ field.value ? 'Sí' : 'No' }}
+                                        {% set icon = bool_icon(type, field.name) %}
+                                        {% if icon %}{% include '@XplayaCore/entity/_bool_value.html.twig' with { icon: icon, checked: field.value, name: field.label } only %}{% else %}{{ field.value ? 'Sí' : 'No' }}{% endif %}
                                     {% elseif field.widget == 'relation' %}
                                         {{ field.relationLabel ?? field.value ?? '—' }}
                                     {% elseif field.widget == 'file' %}
@@ -104,7 +105,15 @@
                             <div class="mb-3">
                                 <label class="form-label" for="field-{{ field.name }}">{{ field.label }}{{ _self.required_mark(field) }}{{ _self.help_icon(field) }}</label>
                                 <div>
-                                    <input type="checkbox" class="form-check-input m-0" id="field-{{ field.name }}" name="{{ field.name }}" value="1" {% if field.value %}checked{% endif %}>
+                                    {% set icon = bool_icon(type, field.name) %}
+                                    {% if icon %}
+                                        <label class="xp-bool-icon xp-bool-toggle xp-bool-{{ icon }}">
+                                            <input type="checkbox" class="visually-hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="1" {% if field.value %}checked{% endif %}>
+                                            {% include '@XplayaCore/entity/_bool_icon.html.twig' with { icon: icon } only %}
+                                        </label>
+                                    {% else %}
+                                        <input type="checkbox" class="form-check-input m-0" id="field-{{ field.name }}" name="{{ field.name }}" value="1" {% if field.value %}checked{% endif %}>
+                                    {% endif %}
                                 </div>
                             </div>
                         {% elseif field.widget == 'relation' and field.locked %}

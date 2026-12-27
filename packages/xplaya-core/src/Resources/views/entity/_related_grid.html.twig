@@ -4,7 +4,15 @@
         {% set cid = 'grid-' ~ section.name ~ '-' ~ rowKey ~ '-' ~ column %}
         {% set req = cell.required ? ' required' : '' %}
         {% if cell.widget == 'checkbox' %}
-            <input type="checkbox" class="form-check-input m-0" data-field="{{ column }}" data-kind="checkbox" {% if cell.value %}checked{% endif %}>
+            {% set icon = bool_icon(section.targetEntity, column) %}
+            {% if icon %}
+                <label class="xp-bool-icon xp-bool-toggle xp-bool-{{ icon }}">
+                    <input type="checkbox" class="visually-hidden" data-field="{{ column }}" data-kind="checkbox" aria-label="{{ label(section.targetEntity ~ '.' ~ column) }}" {% if cell.value %}checked{% endif %}>
+                    {% include '@XplayaCore/entity/_bool_icon.html.twig' with { icon: icon } only %}
+                </label>
+            {% else %}
+                <input type="checkbox" class="form-check-input m-0" data-field="{{ column }}" data-kind="checkbox" {% if cell.value %}checked{% endif %}>
+            {% endif %}
         {% elseif cell.widget == 'select' %}
             <select class="form-select form-select-sm" data-field="{{ column }}" data-kind="select"{{ req }}>
                 <option value=""></option>
@@ -28,7 +36,10 @@
             <input type="{{ cell.widget in ['tel', 'email', 'url'] ? cell.widget : 'text' }}" class="form-control form-control-sm" data-field="{{ column }}" data-kind="text" value="{{ cell.value }}"{{ req }}>
         {% endif %}
     {% else %}
-        {% if cell.color ?? null %}
+        {% set icon = bool_icon(section.targetEntity, column) %}
+        {% if icon %}
+            {% include '@XplayaCore/entity/_bool_value.html.twig' with { icon: icon, checked: cell.text == 'Sí', name: label(section.targetEntity ~ '.' ~ column) } only %}
+        {% elseif cell.color ?? null %}
             <span class="badge" style="background-color: {{ cell.color.bg }}; color: {{ cell.color.fg }};">{{ cell.text }}</span>
         {% else %}
             <span class="text-secondary">{{ cell.text }}</span>

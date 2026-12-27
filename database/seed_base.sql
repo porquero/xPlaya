@@ -1652,3 +1652,21 @@ INSERT INTO xplaya_label (id, label_key, locale, label, created_at, modified_at,
     ('es-10344d95c0eda0dd', 'Ui.sinReglasDeSeleccion', 'es_ES', 'Todavía no hay reglas para esta entidad.', NOW(), NOW(), 0),
     ('es-c4ddd5e75494e364', 'Ui.sinRelacionesParaElegir', 'es_ES', 'Esta entidad no tiene relaciones en las que se elija un registro de otra entidad.', NOW(), NOW(), 0),
     ('es-9c36a3973064fbcc', 'Ui.tambienRechazarAlGuardar', 'es_ES', 'También rechazar al guardar (API, importación CSV)', NOW(), NOW(), 0);
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted) VALUES
+    ('es-07e7b1f7d20a0c49', 'Ui.presentacion', 'es_ES', 'Presentación', NOW(), NOW(), 0),
+    ('es-95846952861d9d67', 'Ui.casilla', 'es_ES', 'Casilla', NOW(), NOW(), 0),
+    ('es-61cb4601fc5c4069', 'Ui.iconoEstrella', 'es_ES', 'Icono: estrella', NOW(), NOW(), 0),
+    ('es-4e29a753825d43d2', 'Ui.iconoCorazon', 'es_ES', 'Icono: corazón', NOW(), NOW(), 0),
+    ('es-088301f7d9fcb7c2', 'Ui.iconoBandera', 'es_ES', 'Icono: bandera', NOW(), NOW(), 0),
+    ('es-b397645431c936d6', 'Ui.iconoMarcador', 'es_ES', 'Icono: marcador', NOW(), NOW(), 0),
+    ('en-07e7b1f7d20a0c49', 'Ui.presentacion', 'en_US', 'Display', NOW(), NOW(), 0),
+    ('en-95846952861d9d67', 'Ui.casilla', 'en_US', 'Checkbox', NOW(), NOW(), 0),
+    ('en-61cb4601fc5c4069', 'Ui.iconoEstrella', 'en_US', 'Icon: star', NOW(), NOW(), 0),
+    ('en-4e29a753825d43d2', 'Ui.iconoCorazon', 'en_US', 'Icon: heart', NOW(), NOW(), 0),
+    ('en-088301f7d9fcb7c2', 'Ui.iconoBandera', 'en_US', 'Icon: flag', NOW(), NOW(), 0),
+    ('en-b397645431c936d6', 'Ui.iconoMarcador', 'en_US', 'Icon: bookmark', NOW(), NOW(), 0);
+
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label, created_at, modified_at, deleted) VALUES
+    ('es-386040f164c10277', 'Ui.noSePudoCambiar', 'es_ES', 'No se pudo cambiar el valor.', NOW(), NOW(), 0),
+    ('en-386040f164c10277', 'Ui.noSePudoCambiar', 'en_US', 'The value could not be changed.', NOW(), NOW(), 0);

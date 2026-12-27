@@ -8,6 +8,7 @@ use PDO;
 use Xplaya\Core\Access\Contract\EntityDefinitionGatewayInterface;
 use Xplaya\Core\Access\Contract\PhysicalTableCatalogInterface;
 use Xplaya\Core\Access\Contract\SchemaGatewayInterface;
+use Xplaya\Core\Access\Meta\BoolIcon;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
@@ -67,7 +68,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findReadyFields(string $entityDefinitionId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, help_text, date_precision, default_expression, read_only, matrix_columns, matrix_actions
+            "SELECT logical_name, column_name, field_type, format, link_template, validation_pattern, enum_source_entity, nullable, is_personal_data, deprecated, required, required_default, help_text, date_precision, default_expression, read_only, matrix_columns, matrix_actions, bool_icon
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND is_ready = 1 AND deleted = 0
              ORDER BY created_at ASC, (logical_name = 'name') DESC, (logical_name = 'detail') DESC, id ASC"
@@ -98,6 +99,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
                 'readOnly' => (bool) $row['read_only'],
                 'matrixColumns' => \Xplaya\Core\Access\Meta\MatrixColumn::fromStored($row['matrix_columns']),
                 'matrixActions' => (bool) $row['matrix_actions'],
+                'boolIcon' => BoolIcon::tryFrom((string) $row['bool_icon']),
             ];
         }
 
@@ -389,7 +391,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     public function findFieldDefinition(string $entityDefinitionId, string $logicalName): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text, default_expression, read_only, validation_pattern, matrix_columns, matrix_actions
+            "SELECT id, logical_name, column_name, field_type, nullable, is_personal_data, deprecated, default_value, required, required_default, enum_source_entity, help_text, default_expression, read_only, validation_pattern, matrix_columns, matrix_actions, bool_icon
              FROM {$this->naming->physical('field_definition')}
              WHERE entity_definition_id = :entityDefinitionId AND logical_name = :logicalName AND deleted = 0"
         );
@@ -418,6 +420,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
             'defaultExpression' => $row['default_expression'],
             'readOnly' => (bool) $row['read_only'],
             'validationPattern' => $row['validation_pattern'],
+            'boolIcon' => $row['bool_icon'],
         ];
     }
 
@@ -647,6 +650,16 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
              WHERE id = :id"
         );
         $stmt->execute(['id' => $id, 'readOnly' => $readOnly ? 1 : 0]);
+    }
+
+    public function updateFieldBoolIcon(string $id, ?BoolIcon $icon): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('field_definition')}
+             SET bool_icon = :icon, modified_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id, 'icon' => $icon?->value]);
     }
 
     public function updateFieldDefaultExpression(string $id, ?string $expression): void

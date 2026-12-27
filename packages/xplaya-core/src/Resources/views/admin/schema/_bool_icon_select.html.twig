@@ -1,0 +1,6 @@
+<label for="field-boolIcon" class="form-label">{{ label('Ui.presentacion', 'Presentación') }}</label>
+<select id="field-boolIcon" name="boolIcon" class="form-select">
+    {% for option in [['', label('Ui.casilla', 'Casilla')], ['star', label('Ui.iconoEstrella', 'Icono: estrella')], ['heart', label('Ui.iconoCorazon', 'Icono: corazón')], ['flag', label('Ui.iconoBandera', 'Icono: bandera')], ['bookmark', label('Ui.iconoMarcador', 'Icono: marcador')]] %}
+        <option value="{{ option[0] }}" {% if option[0] == values.boolIcon %}selected{% endif %}>{{ option[1] }}</option>
+    {% endfor %}
+</select>

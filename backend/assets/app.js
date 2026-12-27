@@ -2948,3 +2948,44 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 });
+
+// Campo Sí/No mostrado como icono en listado y detalle: un clic lo enciende o
+// apaga y lo guarda. Se muestra el valor que devuelve el servidor.
+document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-bool-toggle]');
+    if (!button || button.disabled) {
+        return;
+    }
+    event.preventDefault();
+    button.disabled = true;
+
+    var body = new URLSearchParams({
+        _csrf_token: button.dataset.csrf,
+        field: button.dataset.field,
+        value: button.getAttribute('aria-pressed') === 'true' ? '0' : '1',
+    });
+
+    fetch(button.dataset.boolToggle, { method: 'POST', body: body })
+        .then(function (response) {
+            return response.json().then(function (data) {
+                if (!response.ok) { throw new Error(data.error); }
+                return data;
+            });
+        })
+        .then(function (data) {
+            // Una tabla con modo grilla guarda la fila completa: se recarga
+            // para que la grilla no quede con el valor anterior.
+            if (button.hasAttribute('data-reload')) {
+                window.location.reload();
+                return;
+            }
+            button.classList.toggle('is-on', data.value);
+            button.setAttribute('aria-pressed', data.value ? 'true' : 'false');
+            button.title = data.value ? button.dataset.on : button.dataset.off;
+            button.disabled = false;
+        })
+        .catch(function (error) {
+            button.disabled = false;
+            window.alert(error.message);
+        });
+});

@@ -125,6 +125,8 @@
                                         <td>
                                             {% set color = related.colors[loop.index0] ?? null %}
                                             {% set shown %}{% if color %}<span class="badge" style="background-color: {{ color.bg }}; color: {{ color.fg }};">{{ cell }}</span>{% else %}{{ cell }}{% endif %}{% endset %}
+                                            {% set icon = bool_icon(section.targetEntity, section.columns[loop.index0]) %}
+                                            {% if icon %}{% set shown %}{% include '@XplayaCore/entity/_bool_value.html.twig' with { icon: icon, checked: cell == 'Sí', name: section.columnLabels[section.columns[loop.index0]] ?? label(section.targetEntity ~ '.' ~ section.columns[loop.index0]), toggle: bool_toggle(section.targetEntity, related.id, section.columns[loop.index0]), reload: section.grid ? true : false } only %}{% endset %}{% endif %}
                                             {% if related.links[loop.index0] is defined and related.links[loop.index0] is not null %}
                                                 <a href="{{ path('xplaya_entity_detail', { type: related.links[loop.index0].type, id: related.links[loop.index0].id }) }}">{{ shown }}</a>
                                             {% else %}

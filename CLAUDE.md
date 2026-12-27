@@ -255,6 +255,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Instalador de una instancia nueva: asistente web (corre fuera de la aplicación, desde `public/index.php`), `xplaya:install` y bloqueo de reinstalación; datos base en `database/seed_base.sql`, ejemplo en `seed_demo.sql` (docs/147) | `Access/Install/`, `Admin/Install/InstallService.php`, `Infrastructure/Install/`, `Http/Install/`, `Command/InstallCommand.php`, `backend/public/index.php` |
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
+| Campo Sí / No mostrado como icono apagado/encendido (estrella, corazón, bandera, marcador), solo presentación (docs/149) | `Access/Meta/BoolIcon.php`, `Admin/SchemaSynchronizer.php::setFieldBoolIcon()`, `Http/Twig/BoolIconExtension.php`, `Http/Controller/EntityBoolToggleController.php`, `Resources/views/entity/_bool_icon.html.twig`/`_bool_value.html.twig`, `database/migraciones/149-icono-en-campos-si-no.sql`, `150-icono-si-no-con-un-clic.sql` |
 
 ## Idiomas
 

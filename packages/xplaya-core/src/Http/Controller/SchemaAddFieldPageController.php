@@ -17,6 +17,7 @@ use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Meta\BoolIcon;
 use Xplaya\Core\Access\Meta\DatePrecision;
 use Xplaya\Core\Access\Meta\Autonumber;
 use Xplaya\Core\Access\Meta\FieldFormat;
@@ -153,7 +154,7 @@ final class SchemaAddFieldPageController
                 'typeOptions' => [],
                 'linkTemplateOptions' => [],
                 'datePrecisionOptions' => [],
-                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false, 'readOnly' => false],
+                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'boolIcon' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false, 'readOnly' => false],
                 'error' => null,
                 'unmanaged' => $customizable === null,
                 'disabled' => $customizable === false,
@@ -170,7 +171,7 @@ final class SchemaAddFieldPageController
                 'typeOptions' => $typeOptions,
                 'linkTemplateOptions' => $linkTemplateOptions,
                 'datePrecisionOptions' => $datePrecisionOptions,
-                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false, 'readOnly' => false],
+                'values' => ['label' => '', 'labelPlural' => '', 'field' => '', 'column' => '', 'type' => '', 'linkTemplate' => '', 'validationPattern' => '', 'helpText' => '', 'datePrecision' => '', 'boolIcon' => '', 'required' => false, 'requiredDefault' => '', 'personalData' => false, 'readOnly' => false],
                 'error' => null,
                 'unmanaged' => false,
             ]));
@@ -189,6 +190,7 @@ final class SchemaAddFieldPageController
             'linkTemplate' => (string) $request->request->get('linkTemplate', ''),
             'validationPattern' => trim((string) $request->request->get('validationPattern', '')),
             'helpText' => trim((string) $request->request->get('helpText', '')),
+            'boolIcon' => (string) $request->request->get('boolIcon', ''),
             'datePrecision' => (string) $request->request->get('datePrecision', ''),
             'autonumberPrefix' => trim((string) $request->request->get('autonumberPrefix', '')),
             'autonumberPad' => (string) $request->request->get('autonumberPad', ''),
@@ -299,6 +301,10 @@ final class SchemaAddFieldPageController
                     $values['required'],
                     $values['requiredDefault'] === '' ? null : $values['requiredDefault'],
                 );
+
+                if ($values['type'] === 'bool' && $values['boolIcon'] !== '') {
+                    $this->synchronizer->setFieldBoolIcon($entity, $values['field'], BoolIcon::tryFrom($values['boolIcon']));
+                }
 
                 if ($values['readOnly']) {
                     $this->synchronizer->setFieldReadOnly($entity, $values['field'], true);

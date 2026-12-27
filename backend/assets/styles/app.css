@@ -1180,3 +1180,17 @@ html[data-bs-theme="dark"] { --xp-flyout-bg: #182433; --xp-flyout-border: rgba(2
 @media (prefers-reduced-motion: reduce) {
     .modal-dialog:has(.picker-create-frame) { transition: none; }
 }
+
+/* Campo Sí/No mostrado como icono: contorno apagado, relleno encendido. */
+.xp-bool-icon { display: inline-flex; margin: 0; border-radius: 4px; color: var(--tblr-secondary); }
+.xp-bool-icon svg { fill: none; stroke: currentColor; }
+.xp-bool-toggle { cursor: pointer; }
+.xp-bool-button { padding: 0; border: 0; background: none; cursor: pointer; }
+.xp-bool-button:disabled { opacity: .5; cursor: progress; }
+.xp-bool-toggle input:focus-visible + svg { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+.xp-bool-icon.is-on, .xp-bool-toggle:has(input:checked) { color: var(--bool-on); }
+.xp-bool-icon.is-on svg, .xp-bool-toggle input:checked + svg { fill: currentColor; }
+.xp-bool-star { --bool-on: #f59f00; }
+.xp-bool-heart { --bool-on: #d63939; }
+.xp-bool-flag { --bool-on: #f76707; }
+.xp-bool-bookmark { --bool-on: #4299e1; }

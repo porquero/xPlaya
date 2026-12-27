@@ -42,7 +42,7 @@
       context: Admin.schema_entity_options
 
 - key: admin-esquema-campos
-  version: 6
+  version: 8
   title: Agregar y editar campos
   summary: Tipos de campo, validaciones, valores de lista y cambio de tipo.
   roles: [role-admin]
@@ -70,8 +70,14 @@
         **Requerido** es una regla de negocio, no de la base de datos: decide, sin tocar la columna, si el campo es obligatorio. El **valor de respaldo** se usa solo si el campo es requerido y llega vacío (por ejemplo desde la API); sin él, guardar sin ese dato se rechaza.
       context: Admin.schema_field_new
     - text: >-
+        En un campo **Sí / No**, la **presentación** decide si se ve como casilla o como un icono apagado/encendido (estrella, corazón, bandera o marcador), por ejemplo para marcar un registro con una estrella. El dato sigue siendo sí o no, y se puede cambiar cuando quieras. En el listado y el detalle, quien puede editar el registro lo enciende o apaga con un clic.
+      context: Admin.schema_field_new
+    - text: >-
         Un campo de **solo lectura** se ve pero las personas no lo editan, y una integración externa que intente escribirlo se rechaza. Las fórmulas y las reglas automáticas sí pueden escribirlo; sirve para lo que calcula o mantiene el sistema. Se puede cambiar en cualquier momento.
       context: Admin.schema_field_new
+    - text: >-
+        En un campo **Sí / No**, la **presentación** decide si se ve como casilla o como un icono apagado/encendido (estrella, corazón, bandera o marcador), por ejemplo para marcar un registro con una estrella. El dato sigue siendo sí o no, y se puede cambiar cuando quieras. En el listado y el detalle, quien puede editar el registro lo enciende o apaga con un clic.
+      context: Admin.schema_field_edit
     - text: >-
         El **texto de ayuda** aparece como un ícono "?" junto al campo en el formulario de un registro. No toca ninguna columna ni valida datos ya guardados, así que se puede cambiar cuando quieras.
       context: Admin.schema_field_edit

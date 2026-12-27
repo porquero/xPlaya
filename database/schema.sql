@@ -342,6 +342,7 @@ CREATE TABLE xplaya_field_definition (
     -- puramente cosmetica, sin ninguna implicancia de esquema/datos. Sin
     -- CHECK ni FK a proposito, misma regla 8 que el resto de esta tabla.
     help_text             VARCHAR(500) NULL,
+    bool_icon             VARCHAR(20)  NULL,
     -- Expresion que calcula el valor por defecto de un registro NUEVO (puede
     -- buscar otro registro con lookup() y usar currentUser()); editable en
     -- cualquier momento. Sin CHECK ni FK a proposito, misma regla 8.
