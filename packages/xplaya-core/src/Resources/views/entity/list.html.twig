@@ -122,8 +122,10 @@
                 <form method="get" action="{{ path('xplaya_entity_list', { type: type }) }}" class="row g-2 mt-1">
                     <input type="hidden" name="limit" value="{{ limit }}">
                     <input type="hidden" name="q" value="{{ search }}">
-                    <input type="hidden" name="sort" value="{{ sort }}">
-                    <input type="hidden" name="dir" value="{{ dir }}">
+                    {% if sort %}
+                        <input type="hidden" name="sort" value="{{ sort }}">
+                        <input type="hidden" name="dir" value="{{ dir }}">
+                    {% endif %}
                     {% for column in columns %}
                         {% if column in sortableColumns %}
                             <div class="col-6 col-md-4 col-lg-3">
@@ -332,7 +334,10 @@
                 </div>
                 <div class="card-footer d-flex align-items-center">
                     <p class="m-0 text-muted">{{ offset + 1 }}–{{ offset + rows|length }} {{ label('Ui.de', 'de') }} {{ total }}</p>
-                    <ul class="pagination m-0 ms-auto">
+                    {% if sort %}
+                        <a class="btn btn-sm btn-outline-secondary ms-auto" href="{{ path('xplaya_entity_list', { type: type, limit: limit, q: search, f: filters, sort: '' }) }}"><i class="ti ti-arrows-sort"></i> {{ label('Ui.ordenPorDefecto', 'Orden por defecto') }}</a>
+                    {% endif %}
+                    <ul class="pagination m-0 {{ sort ? 'ms-2' : 'ms-auto' }}">
                         <li class="page-item {% if offset <= 0 %}disabled{% endif %}">
                             <a class="page-link" href="{{ path('xplaya_entity_list', keep|merge({ type: type, offset: max(0, offset - limit) })) }}">
                                 <i class="ti ti-chevron-left"></i> {{ label('Ui.anterior', 'Anterior') }}

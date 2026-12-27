@@ -37,6 +37,7 @@ use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\Autonumber;
 use Xplaya\Core\Access\Meta\FieldFormat;
 use Xplaya\Core\Access\Meta\FieldType;
+use Xplaya\Core\Access\Meta\Layout;
 use Xplaya\Core\Access\Meta\FieldVisibility;
 use Xplaya\Core\Access\Meta\JunctionNaming;
 use Xplaya\Core\Access\Meta\LinkTemplate;
@@ -2882,7 +2883,7 @@ final class SchemaSynchronizer
      * @param array<int, string> $hiddenCurrency Columnas de monto cuyo selector de moneda no se muestra
      * @param array<string, bool>|null $links Columna => lleva enlace; null deja el comportamiento por defecto
      */
-    public function setListColumns(string $entityName, array $columns, array $widths = [], array $hiddenCurrency = [], ?array $links = null): void
+    public function setListColumns(string $entityName, array $columns, array $widths = [], array $hiddenCurrency = [], ?array $links = null, ?array $sort = null): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -2901,6 +2902,7 @@ final class SchemaSynchronizer
                 $saved[$i]['link'] = (bool) ($links[$entry['field']] ?? false);
             }
         }
+        $saved = $this->columnsWithSort($saved, $sort ?? array_intersect_key($meta->layout->listSort, array_flip($columns)), $meta);
         $this->listLayouts->save($entityName, $saved);
 
         // Mismo bug fix que setDetailLayout(): $listFields viaja dentro de
@@ -3020,6 +3022,49 @@ final class SchemaSynchronizer
     }
 
     /**
+     * Agrega a cada columna guardada su lugar en el orden fijado. Solo se
+     * ordena por campos propios que se muestran en la lista, con un valor
+     * comparable, y por tres como máximo.
+     *
+     * @param array<int, array<string, mixed>> $saved
+     * @param array<mixed> $sort Campo => 'asc'|'desc', en orden de prioridad
+     * @return array<int, array<string, mixed>>
+     */
+    private function columnsWithSort(array $saved, array $sort, EntityMeta $meta): array
+    {
+        if (count($sort) > Layout::MAX_SORT_FIELDS) {
+            throw new \LogicException(sprintf('Se puede ordenar por %d columnas como máximo.', Layout::MAX_SORT_FIELDS));
+        }
+
+        $sortable = [];
+        foreach ($meta->fields as $field) {
+            if (!in_array($field->type, [FieldType::Matrix, FieldType::File, FieldType::Files], true)) {
+                $sortable[$field->logicalName] = true;
+            }
+        }
+
+        $positions = [];
+        foreach (array_keys($sort) as $position => $name) {
+            if (!isset($sortable[$name]) || !in_array($name, array_column($saved, 'field'), true)) {
+                throw new \LogicException(sprintf('No se puede ordenar por "%s".', $name));
+            }
+            if (!in_array($sort[$name], ['asc', 'desc'], true)) {
+                throw new \LogicException(sprintf('Sentido de orden inválido para "%s".', $name));
+            }
+            $positions[$name] = $position + 1;
+        }
+
+        foreach ($saved as $i => $entry) {
+            if (isset($positions[$entry['field']])) {
+                $saved[$i]['sort'] = $sort[$entry['field']];
+                $saved[$i]['sortPosition'] = $positions[$entry['field']];
+            }
+        }
+
+        return $saved;
+    }
+
+    /**
      * @param array<int, string> $columns
      * @param array<string, ?string> $widths
      * @return array<int, array{field: string, width: ?string}>
@@ -3072,7 +3117,7 @@ final class SchemaSynchronizer
      * @param array<int, string> $columns
      * @param array<string, ?string> $widths
      */
-    public function setSmallListColumns(string $entityName, array $columns, array $widths = [], ?bool $showCreateButton = null, ?bool $showAttachButton = null, array $hiddenCurrency = [], ?array $links = null): void
+    public function setSmallListColumns(string $entityName, array $columns, array $widths = [], ?bool $showCreateButton = null, ?bool $showAttachButton = null, array $hiddenCurrency = [], ?array $links = null, ?array $sort = null): void
     {
         if (!$this->entities->has($entityName)) {
             throw new \LogicException(sprintf('No entity named "%s" exists.', $entityName));
@@ -3091,6 +3136,7 @@ final class SchemaSynchronizer
                 $saved[$i]['link'] = (bool) ($links[$entry['field']] ?? false);
             }
         }
+        $saved = $this->columnsWithSort($saved, $sort ?? array_intersect_key($meta->layout->smallListSort, array_flip($columns)), $meta);
         $this->smallListLayouts->save($entityName, $saved, $showCreateButton, $showAttachButton);
 
         // Mismo bug fix que setListColumns(): EntityMeta::$smallListFields

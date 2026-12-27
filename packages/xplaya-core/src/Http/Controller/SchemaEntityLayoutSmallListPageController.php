@@ -90,6 +90,7 @@ final class SchemaEntityLayoutSmallListPageController
                 'shown' => $shown,
                 'available' => $this->availableFields($meta, $shown),
                 'widths' => $copied ? $meta->layout->listColumnWidths : $meta->layout->smallListColumnWidths,
+                'sort' => $copied ? $meta->layout->listSort : $meta->layout->smallListSort,
                 'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
                 'hiddenCurrency' => $copied ? $meta->layout->listCurrencyHidden : $meta->layout->smallListCurrencyHidden,
                 'links' => ColumnLinks::resolve($meta, $copied ? $meta->layout->listFields : $meta->smallListFields, $copied ? $meta->layout->listLinks : $meta->layout->smallListLinks),
@@ -118,6 +119,8 @@ final class SchemaEntityLayoutSmallListPageController
             static fn ($name): bool => is_string($name) && $name !== '',
         ));
         $widths = $this->parseWidths($request);
+        // 'sort[campo]=asc|desc', en el orden de prioridad en que se marcaron.
+        $sort = $request->request->all('sort');
         // B048: checkbox HTML clasico (ausente del POST = destildado) -
         // mismo patron ya establecido para "personalData"/"required" en
         // Schema{Add,Edit}FieldPageController. Siempre explicito (nunca
@@ -138,7 +141,7 @@ final class SchemaEntityLayoutSmallListPageController
         }
 
         try {
-            $this->synchronizer->setSmallListColumns($entity, $columns, $widths, $showCreateButton, $showAttachButton, $hiddenCurrency, $links);
+            $this->synchronizer->setSmallListColumns($entity, $columns, $widths, $showCreateButton, $showAttachButton, $hiddenCurrency, $links, $sort);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
@@ -147,6 +150,7 @@ final class SchemaEntityLayoutSmallListPageController
                 'shown' => $columns,
                 'available' => $this->availableFields($meta, $columns),
                 'widths' => $widths,
+                'sort' => $sort,
                 'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
                 'hiddenCurrency' => $hiddenCurrency,
                 'links' => $links,

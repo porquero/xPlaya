@@ -268,7 +268,11 @@ final class RelatedBlocks
             }
 
             try {
-                $result = $this->dataAccess->relate($type, $id, $relation->name, new QueryCriteria(limit: self::RELATED_LIMIT), $actor);
+                $orderBy = ListSort::pinned(
+                    $this->entities->get($relation->targetEntity)->layout->smallListSort,
+                    $this->dataAccess->readableFieldNames($relation->targetEntity, $actor),
+                );
+                $result = $this->dataAccess->relate($type, $id, $relation->name, new QueryCriteria(orderBy: $orderBy, limit: self::RELATED_LIMIT), $actor);
             } catch (AccessException) {
                 // Incluye UnknownEntityException (subclase de AccessException) -
                 // el lado destino de esta relación fue borrado

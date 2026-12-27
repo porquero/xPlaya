@@ -615,6 +615,28 @@ final class CompositeEntityMetaProviderTest extends TestCase
      * que solo agrega) - detailFields queda intacto, porque son
      * independientes (Access\Meta\Layout).
      */
+    public function test_the_pinned_list_order_follows_the_saved_priority(): void
+    {
+        $composite = new CompositeEntityMetaProvider(
+            new EntityRegistry([new TaskDefinition()]),
+            $this->dbProvider($this->fakeGateway([])),
+            $this->fakeFormulas(),
+            $this->fakeRelations(),
+            $this->fakeLayouts(),
+            $this->fakeListLayouts(['Task' => [
+                ['field' => 'name', 'sort' => 'asc', 'sortPosition' => 2],
+                ['field' => 'assignedUserId', 'sort' => 'desc', 'sortPosition' => 1],
+            ]]),
+            $this->fakeSmallListLayouts(),
+            $this->fakeSmallDetailLayouts(),
+            $this->fakeRelationButtonLayouts(),
+            $this->fakeCache(),
+        );
+
+        self::assertSame(['assignedUserId' => 'desc', 'name' => 'asc'], $composite->get('Task')->layout->listSort);
+        self::assertSame([], $composite->get('Task')->layout->smallListSort);
+    }
+
     public function test_list_layout_columns_replace_list_fields_entirely(): void
     {
         $composite = new CompositeEntityMetaProvider(

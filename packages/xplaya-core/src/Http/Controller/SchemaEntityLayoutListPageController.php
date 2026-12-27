@@ -85,6 +85,7 @@ final class SchemaEntityLayoutListPageController
                 'shown' => $meta->layout->listFields,
                 'available' => $this->availableFields($meta, $meta->layout->listFields),
                 'widths' => $meta->layout->listColumnWidths,
+                'sort' => $meta->layout->listSort,
                 'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
                 'hiddenCurrency' => $meta->layout->listCurrencyHidden,
                 'links' => ColumnLinks::resolve($meta, $meta->layout->listFields, $meta->layout->listLinks),
@@ -103,6 +104,8 @@ final class SchemaEntityLayoutListPageController
             static fn ($name): bool => is_string($name) && $name !== '',
         ));
         $widths = $this->parseWidths($request);
+        // 'sort[campo]=asc|desc', en el orden de prioridad en que se marcaron.
+        $sort = $request->request->all('sort');
         // Un monto con su casilla de selector sin marcar usa la moneda del sistema.
         $shownCurrency = array_keys($request->request->all('showCurrency'));
         $hiddenCurrency = array_values(array_filter(
@@ -117,7 +120,7 @@ final class SchemaEntityLayoutListPageController
         }
 
         try {
-            $this->synchronizer->setListColumns($entity, $columns, $widths, $hiddenCurrency, $links);
+            $this->synchronizer->setListColumns($entity, $columns, $widths, $hiddenCurrency, $links, $sort);
 
             return new RedirectResponse($this->router->generate('xplaya_admin_schema_entity_detail', ['entity' => $entity]));
         } catch (\LogicException $e) {
@@ -126,6 +129,7 @@ final class SchemaEntityLayoutListPageController
                 'shown' => $columns,
                 'available' => $this->availableFields($meta, $columns),
                 'widths' => $widths,
+                'sort' => $sort,
                 'currencyFields' => array_keys(NumberFields::currencyFieldOf($meta)),
                 'hiddenCurrency' => $hiddenCurrency,
                 'links' => $links,

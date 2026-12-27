@@ -1,0 +1,67 @@
+{# Orden fijado de una lista: cada columna tiene un botón que alterna sin
+   orden, ascendente y descendente. El número indica la prioridad, que es el
+   orden en que se marcaron. Al guardar viaja como sort[campo]=asc|desc. #}
+<script>
+    (function () {
+        var list = document.getElementById('shown-list');
+        var form = list.closest('form');
+        var max = {{ constant('Xplaya\\Core\\Access\\Meta\\Layout::MAX_SORT_FIELDS') }};
+        var titles = {
+            '': {{ label('Ui.sinOrdenFijado', 'Sin orden: haz clic para ordenar por esta columna')|json_encode|raw }},
+            asc: {{ label('Ui.ordenAscendente', 'Orden ascendente')|json_encode|raw }},
+            desc: {{ label('Ui.ordenDescendente', 'Orden descendente')|json_encode|raw }}
+        };
+        var icons = { '': 'ti-selector', asc: 'ti-triangle', desc: 'ti-triangle-inverted' };
+
+        function sorted() {
+            return Array.from(list.querySelectorAll('.layout-sort[data-dir]')).sort(function (a, b) {
+                return a.dataset.position - b.dataset.position;
+            });
+        }
+
+        function paint() {
+            var marked = sorted();
+            marked.forEach(function (button, index) { button.dataset.position = index + 1; });
+            list.querySelectorAll('.layout-sort').forEach(function (button) {
+                var dir = button.dataset.dir || '';
+                button.title = titles[dir];
+                button.setAttribute('aria-label', titles[dir]);
+                button.classList.toggle('is-active', dir !== '');
+                button.disabled = dir === '' && marked.length >= max;
+                button.innerHTML = '<i class="ti ' + icons[dir] + '"></i>' + (dir === '' ? '' : '<small>' + button.dataset.position + '</small>');
+            });
+        }
+
+        list.addEventListener('click', function (event) {
+            var button = event.target.closest('.layout-sort');
+            if (button) {
+                if (!button.dataset.dir) {
+                    button.dataset.dir = 'asc';
+                    button.dataset.position = max + 1;
+                } else if (button.dataset.dir === 'asc') {
+                    button.dataset.dir = 'desc';
+                } else {
+                    delete button.dataset.dir;
+                    delete button.dataset.position;
+                }
+            }
+            paint();
+        });
+
+        // Columnas agregadas desde la otra lista o quitadas de esta.
+        new MutationObserver(paint).observe(list, { childList: true });
+
+        form.addEventListener('submit', function () {
+            var container = document.getElementById('hidden-columns');
+            sorted().forEach(function (button) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'sort[' + button.closest('li[data-field]').dataset.field + ']';
+                input.value = button.dataset.dir;
+                container.appendChild(input);
+            });
+        });
+
+        paint();
+    })();
+</script>

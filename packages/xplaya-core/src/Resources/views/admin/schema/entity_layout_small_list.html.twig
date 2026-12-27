@@ -61,7 +61,7 @@
                         {% for name in shown %}
                             <li class="list-group-item d-flex align-items-center gap-2" data-field="{{ name }}">
                                 <span class="flex-fill">{{ pathLabels[name] ?? label(meta.name ~ '.' ~ name) }} <code class="text-secondary">{{ name }}</code></span>
-                                <span class="layout-grid-item-opts"><label class="layout-opt" title="{{ label('Ui.campoConEnlace', 'Con enlace al registro') }}"><input type="checkbox" name="linkField[{{ name }}]" value="1" hidden{% if links[name] ?? false %} checked{% endif %}><i class="ti ti-link"></i></label>{% if name in currencyFields %}<label class="layout-opt" title="{{ label('Ui.selectorDeMoneda', 'Selector de moneda') }}"><input type="checkbox" name="showCurrency[{{ name }}]" value="1" hidden{% if name not in hiddenCurrency %} checked{% endif %}><i class="ti ti-coin"></i></label>{% endif %}</span>
+                                <span class="layout-grid-item-opts">{% if '.' not in name %}<button type="button" class="layout-opt layout-sort"{% if sort[name] is defined %} data-dir="{{ sort[name] }}"{% for field in sort|keys %}{% if field == name %} data-position="{{ loop.index }}"{% endif %}{% endfor %}{% endif %}></button>{% endif %}<label class="layout-opt" title="{{ label('Ui.campoConEnlace', 'Con enlace al registro') }}"><input type="checkbox" name="linkField[{{ name }}]" value="1" hidden{% if links[name] ?? false %} checked{% endif %}><i class="ti ti-link"></i></label>{% if name in currencyFields %}<label class="layout-opt" title="{{ label('Ui.selectorDeMoneda', 'Selector de moneda') }}"><input type="checkbox" name="showCurrency[{{ name }}]" value="1" hidden{% if name not in hiddenCurrency %} checked{% endif %}><i class="ti ti-coin"></i></label>{% endif %}</span>
                                 <input type="text" class="form-control form-control-sm width-input" style="width: 4.5rem;" name="widths[{{ name }}]" value="{{ widths[name] ?? '' }}" placeholder="auto" title="{{ label('Ui.anchoDeColumnaEj120pxO', 'Ancho de columna: ej. 120px o 20%') }}">
                                 <span class="btn-list">
                                     <button type="button" class="btn btn-icon btn-sm btn-outline-secondary move-up" title="{{ label('Ui.subir', 'Subir') }}"><i class="ti ti-arrow-up"></i></button>
@@ -173,6 +173,7 @@
                 li.className = 'list-group-item d-flex align-items-center gap-2';
                 li.innerHTML = '<span class="flex-fill">' + labelHtml + '</span>' +
                     '<span class="layout-grid-item-opts">' +
+                    (name.indexOf('.') === -1 ? '<button type="button" class="layout-opt layout-sort"></button>' : '') +
                     '<label class="layout-opt" title="' + linkLabel + '"><input type="checkbox" name="linkField[' + name + ']" value="1" hidden><i class="ti ti-link"></i></label>' +
                     (currencyFields.indexOf(name) !== -1
                         ? '<label class="layout-opt" title="' + currencyLabel + '"><input type="checkbox" name="showCurrency[' + name + ']" value="1" hidden checked><i class="ti ti-coin"></i></label>'
@@ -274,4 +275,5 @@
             });
         })();
     </script>
+    {% include '@XplayaCore/admin/schema/_sort_toggle.html.twig' %}
 {% endblock %}

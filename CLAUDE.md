@@ -256,6 +256,7 @@ están razonadas ahí, con sus contrapuntos y sus fuentes.
 | Recursos reales de Symfony que el motor necesita (Messenger, Lock, Workflow) | `packages/xplaya-core/src/Infrastructure/` — nunca en `Access/`, `Schema/` o `Admin/` (regla 13) |
 | Ver/anonimizar datos personales (docs/08 §2) | `packages/xplaya-core/src/Access/DataPrivacy.php` (interfaz `Access/Contract/DataPrivacyInterface`) |
 | Campo Sí / No mostrado como icono apagado/encendido (estrella, corazón, bandera, marcador), solo presentación (docs/149) | `Access/Meta/BoolIcon.php`, `Admin/SchemaSynchronizer.php::setFieldBoolIcon()`, `Http/Twig/BoolIconExtension.php`, `Http/Controller/EntityBoolToggleController.php`, `Resources/views/entity/_bool_icon.html.twig`/`_bool_value.html.twig`, `database/migraciones/149-icono-en-campos-si-no.sql`, `150-icono-si-no-con-un-clic.sql` |
+| Orden fijado de la lista y la lista compacta (hasta 3 columnas) y orden elegido por cada persona, recordado en su navegador (docs/153) | `Access/Meta/Layout.php` (`$listSort`, `$smallListSort`), `Admin/SchemaSynchronizer.php::columnsWithSort()`, `Http/ListSort.php`, `Resources/views/admin/schema/_sort_toggle.html.twig`, `database/migraciones/153-orden-fijado-en-listas.sql` |
 
 ## Idiomas
 

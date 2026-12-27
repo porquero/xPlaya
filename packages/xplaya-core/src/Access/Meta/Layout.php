@@ -29,6 +29,8 @@ namespace Xplaya\Core\Access\Meta;
  */
 final class Layout
 {
+    public const MAX_SORT_FIELDS = 3;
+
     /**
      * @param array<int, string> $listFields Logical field names, in order
      * @param array<int, string> $detailFields Logical field names, in order
@@ -101,6 +103,10 @@ final class Layout
         public readonly array $listLinks = [],
         /** @var array<string, bool> Igual que $listLinks, para la lista compacta. */
         public readonly array $smallListLinks = [],
+        /** @var array<string, string> Orden fijado de la lista: columna => 'asc'|'desc', en orden de prioridad. */
+        public readonly array $listSort = [],
+        /** @var array<string, string> Igual que $listSort, para la lista compacta. */
+        public readonly array $smallListSort = [],
     ) {
     }
 }

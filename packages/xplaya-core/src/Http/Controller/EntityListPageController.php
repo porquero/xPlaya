@@ -33,6 +33,7 @@ use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\CurrencySymbols;
+use Xplaya\Core\Http\ListSort;
 use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Http\RelatedPathValues;
@@ -111,8 +112,18 @@ final class EntityListPageController
             RelatedPath::withoutPaths($meta->layout->listFields),
             $this->dataAccess->readableFieldNames($type, $actor),
         ));
-        $sort = in_array($sort, $ownColumns, true) ? $sort : null;
         $dir = $request->query->get('dir') === 'desc' ? 'desc' : 'asc';
+        // La columna elegida a mano se recuerda en este navegador, igual que
+        // la búsqueda; 'sort' vacío la olvida y vuelve el orden fijado.
+        $sortCookie = ListSort::cookieName($actor->userId, $type);
+        $sortGiven = $request->query->has('sort');
+        if (!$sortGiven) {
+            [$sort, $dir] = ListSort::remembered((string) $request->cookies->get($sortCookie, ''));
+        }
+        $sort = in_array($sort, $ownColumns, true) ? $sort : null;
+        $order = $sort !== null
+            ? [$sort => $dir]
+            : ListSort::pinned($meta->layout->listSort, $this->dataAccess->readableFieldNames($type, $actor));
         $filters = [];
         $rawFilters = $request->query->all('f');
         foreach ($ownColumns as $column) {
@@ -124,7 +135,7 @@ final class EntityListPageController
 
         $result = $this->dataAccess->list($type, new QueryCriteria(
             filters: $filters,
-            orderBy: $sort === null ? [] : [$sort => $dir],
+            orderBy: $order,
             limit: $limit,
             offset: $offset,
             search: $search,
@@ -221,6 +232,14 @@ final class EntityListPageController
                 $search === null
                     ? Cookie::create($cookieName, null, 1, '/')
                     : Cookie::create($cookieName, $search, new \DateTimeImmutable('+1 year'), '/', null, null, true, false, Cookie::SAMESITE_LAX),
+            );
+        }
+
+        if ($sortGiven) {
+            $response->headers->setCookie(
+                $sort === null
+                    ? Cookie::create($sortCookie, null, 1, '/')
+                    : Cookie::create($sortCookie, $sort . ':' . $dir, new \DateTimeImmutable('+1 year'), '/', null, null, true, false, Cookie::SAMESITE_LAX),
             );
         }
 

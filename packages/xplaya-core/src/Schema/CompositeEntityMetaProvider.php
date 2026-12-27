@@ -527,6 +527,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallListCurrencyHidden: $meta->layout->smallListCurrencyHidden,
                 listLinks: $meta->layout->listLinks,
                 smallListLinks: $meta->layout->smallListLinks,
+                listSort: $meta->layout->listSort,
+                smallListSort: $meta->layout->smallListSort,
             ),
             searchFields: $meta->searchFields,
             editableByDefault: $meta->editableByDefault,
@@ -551,7 +553,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
      * no entra al mapa - mismo "reparto proporcional" de siempre.
      *
      * @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool, link?: bool}> $columns
-     * @return array{0: array<int, string>, 1: array<string, string>, 2: array<int, string>, 3: array<string, bool>}
+     * @return array{0: array<int, string>, 1: array<string, string>, 2: array<int, string>, 3: array<string, bool>, 4: array<string, string>}
      */
     private function splitColumnsAndWidths(array $columns): array
     {
@@ -559,6 +561,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
         $widths = [];
         $hiddenCurrency = [];
         $links = [];
+        $sort = [];
+        $sortPositions = [];
 
         foreach ($columns as $entry) {
             if (is_string($entry)) {
@@ -581,9 +585,15 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
             if (isset($entry['link']) && is_bool($entry['link'])) {
                 $links[$entry['field']] = $entry['link'];
             }
+            if (in_array($entry['sort'] ?? null, ['asc', 'desc'], true)) {
+                $sort[$entry['field']] = $entry['sort'];
+                $sortPositions[$entry['field']] = (int) ($entry['sortPosition'] ?? 0);
+            }
         }
 
-        return [$fields, $widths, $hiddenCurrency, $links];
+        uksort($sort, static fn (string $a, string $b): int => $sortPositions[$a] <=> $sortPositions[$b]);
+
+        return [$fields, $widths, $hiddenCurrency, $links, $sort];
     }
 
     /**
@@ -732,7 +742,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
     /** @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool, link?: bool}> $columns */
     private function withListColumns(EntityMeta $meta, array $columns): EntityMeta
     {
-        [$fields, $widths, $hiddenCurrency, $links] = $this->splitColumnsAndWidths($columns);
+        [$fields, $widths, $hiddenCurrency, $links, $sort] = $this->splitColumnsAndWidths($columns);
 
         return new EntityMeta(
             $meta->name,
@@ -752,6 +762,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallListCurrencyHidden: $meta->layout->smallListCurrencyHidden,
                 listLinks: $links,
                 smallListLinks: $meta->layout->smallListLinks,
+                listSort: $sort,
+                smallListSort: $meta->layout->smallListSort,
             ),
             $meta->formula,
             $meta->detailLayout,
@@ -766,7 +778,7 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
     /** @param array<int, string|array{field: string, width?: ?string, noCurrency?: bool, link?: bool}> $columns */
     private function withSmallListColumns(EntityMeta $meta, array $columns): EntityMeta
     {
-        [$fields, $widths, $hiddenCurrency, $links] = $this->splitColumnsAndWidths($columns);
+        [$fields, $widths, $hiddenCurrency, $links, $sort] = $this->splitColumnsAndWidths($columns);
 
         return new EntityMeta(
             $meta->name,
@@ -786,6 +798,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallListCurrencyHidden: $hiddenCurrency,
                 listLinks: $meta->layout->listLinks,
                 smallListLinks: $links,
+                listSort: $meta->layout->listSort,
+                smallListSort: $sort,
             ),
             $meta->formula,
             $meta->detailLayout,
@@ -819,6 +833,8 @@ final class CompositeEntityMetaProvider implements EntityMetaProviderInterface
                 smallListCurrencyHidden: $meta->layout->smallListCurrencyHidden,
                 listLinks: $meta->layout->listLinks,
                 smallListLinks: $meta->layout->smallListLinks,
+                listSort: $meta->layout->listSort,
+                smallListSort: $meta->layout->smallListSort,
             ),
             $meta->formula,
             $meta->detailLayout,

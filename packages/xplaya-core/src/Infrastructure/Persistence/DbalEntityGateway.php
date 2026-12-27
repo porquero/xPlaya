@@ -759,5 +759,12 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
                 strtolower((string) $direction) === 'desc' ? 'DESC' : 'ASC',
             );
         }
+
+        // Entre filas empatadas, el orden de siempre: sin esto la paginación
+        // podría repetir o saltar registros.
+        if (!isset($orderBy['id'])) {
+            $qb->addOrderBy($table . '.created_at', 'DESC')
+                ->addOrderBy($table . '.id', 'DESC');
+        }
     }
 }

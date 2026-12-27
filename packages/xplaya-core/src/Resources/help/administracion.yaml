@@ -116,7 +116,7 @@
       context: Admin.schema_field_enum_values
 
 - key: admin-esquema-diseno
-  version: 3
+  version: 4
   title: Diseñar pantallas, fórmulas y dependencias de una entidad
   summary: Los layouts de detalle, lista y lista compacta, la búsqueda, las fórmulas y las dependencias entre campos.
   roles: [role-admin]
@@ -138,10 +138,16 @@
         Elige qué campos muestra el listado de la entidad y en qué orden. Es independiente del layout de **Detalle**, y una entidad sin nada guardado mantiene el conjunto que ya tenía.
       context: Admin.schema_entity_layout_list
     - text: >-
+        Con el botón de triángulo de cada columna fijas el **orden** de los registros: un clic ordena de forma ascendente, otro descendente y el tercero lo quita. Puedes combinar hasta tres columnas; el número indica la prioridad, según el orden en que las marcaste. Quien mira el listado puede ordenar por otra columna haciendo clic en su título: su navegador lo recuerda hasta que pulse **Orden por defecto**.
+      context: Admin.schema_entity_layout_list
+    - text: >-
         El **ancho** junto a cada columna es opcional: escribe `120px` o `20%`. Si lo dejas vacío, el espacio sobrante se reparte entre las columnas sin ancho propio.
       context: Admin.schema_entity_layout_list
     - text: >-
         Elige qué campos muestra la entidad cuando aparece como registro relacionado en la vista de un padre (la tabla compacta). Es independiente de la pantalla **Lista**. Sin nada guardado se muestran `name` y `description`, si existen; el ancho es opcional, como en la lista.
+      context: Admin.schema_entity_layout_small_list
+    - text: >-
+        El botón de triángulo de cada columna fija el **orden** de los registros relacionados, hasta tres columnas, igual que en la pantalla **Lista**.
       context: Admin.schema_entity_layout_small_list
     - text: >-
         Los botones del panel de registros relacionados se controlan aquí cuando la entidad aparece como hija de cualquier padre. Una relación padre-hijo puntual puede cambiarlo desde **Relaciones**, en el menú Layout de la entidad padre.

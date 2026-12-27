@@ -13,6 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Xplaya\Core\Http\ListSort;
 use Xplaya\Core\Access\Import\CsvCell;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
@@ -118,7 +119,15 @@ final class EntityExportController
         $columns = \Xplaya\Core\Access\RelatedPath::withoutPaths($meta->layout->listFields);
         $enumLabels = $this->enumLabels($meta);
 
-        $response = new StreamedResponse(function () use ($type, $meta, $columns, $enumLabels, $search, $actor, $selectedIds): void {
+        // El mismo orden que se ve en pantalla: el elegido y recordado en
+        // este navegador o, sin él, el fijado en el layout.
+        $readable = $this->dataAccess->readableFieldNames($type, $actor);
+        [$sort, $dir] = ListSort::remembered((string) $request->cookies->get(ListSort::cookieName($actor->userId, $type), ''));
+        $order = $sort !== null && in_array($sort, $columns, true) && in_array($sort, $readable, true)
+            ? [$sort => $dir]
+            : ListSort::pinned($meta->layout->listSort, $readable);
+
+        $response = new StreamedResponse(function () use ($type, $meta, $columns, $enumLabels, $search, $order, $actor, $selectedIds): void {
             $out = fopen('php://output', 'wb');
 
             // BOM UTF-8: sin esto, Excel en Windows abre el CSV
@@ -142,7 +151,7 @@ final class EntityExportController
             while ($total === null || $offset < $total) {
                 $result = $this->dataAccess->list(
                     $type,
-                    new QueryCriteria(limit: self::BATCH_SIZE, offset: $offset, search: $search),
+                    new QueryCriteria(orderBy: $order, limit: self::BATCH_SIZE, offset: $offset, search: $search),
                     $actor,
                 );
 
