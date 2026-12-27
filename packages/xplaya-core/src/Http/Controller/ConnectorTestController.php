@@ -43,12 +43,12 @@ final class ConnectorTestController
         $flashes = $request->getSession()->getFlashBag();
         try {
             $response = $this->connectors->testConnection($id);
-        } catch (\LogicException $e) {
-            throw new NotFoundHttpException($e->getMessage());
         } catch (InvalidConnectorException $e) {
             $flashes->add('error', $e->getMessage());
 
             return new RedirectResponse($this->router->generate('xplaya_admin_connector_edit', ['id' => $id]));
+        } catch (\LogicException $e) {
+            throw new NotFoundHttpException($e->getMessage());
         }
 
         if ($response->gotAnswer()) {

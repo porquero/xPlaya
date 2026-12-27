@@ -410,3 +410,21 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-1dec6b2169784de3', 'Contact.modifiedById', 'en_US', 'Modified by'),
     ('en-0b6e6c2128239ff7', 'Contact.teams', 'en_US', 'Teams'),
     ('en-49b9c90c624fadc6', 'Contact.tasks', 'en_US', 'Tasks');
+
+-- Nombres en espanol de los contactos de demostracion.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('es-bbaff12800505b22', 'Contact', 'es_ES', 'Contacto'),
+    ('es-f0ed24573bcad799', 'Contact.firstName', 'es_ES', 'Nombre'),
+    ('es-b275e4fd1ae75862', 'Contact.lastName', 'es_ES', 'Apellido'),
+    ('es-cff7d6d77697c9f6', 'Contact.email', 'es_ES', 'Correo'),
+    ('es-2373d98b065c2524', 'Contact.phone', 'es_ES', 'Teléfono'),
+    ('es-220da38b53f55663', 'Contact.title', 'es_ES', 'Cargo'),
+    ('es-28db83f2cd89aa8c', 'Contact.accountId', 'es_ES', 'Cuenta'),
+    ('es-788f638f7ef0d98d', 'Contact.account', 'es_ES', 'Cuenta'),
+    ('es-a369ed33995dfa17', 'Contact.assignedUserId', 'es_ES', 'Usuario asignado'),
+    ('es-27d9f8bca025c702', 'Contact.createdAt', 'es_ES', 'Creado el'),
+    ('es-1db5001e09be99fb', 'Contact.modifiedAt', 'es_ES', 'Modificado el'),
+    ('es-1da8eebf47672bdc', 'Contact.createdById', 'es_ES', 'Creado por'),
+    ('es-1dec6b2169784de3', 'Contact.modifiedById', 'es_ES', 'Modificado por'),
+    ('es-0b6e6c2128239ff7', 'Contact.teams', 'es_ES', 'Equipos'),
+    ('es-49b9c90c624fadc6', 'Contact.tasks', 'es_ES', 'Tareas');

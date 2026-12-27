@@ -105,7 +105,12 @@ final class EntityListPageController
         // Una columna que es un campo de un registro relacionado solo se
         // muestra: no se ordena ni se filtra, porque eso es SQL sobre la
         // tabla propia.
-        $ownColumns = RelatedPath::withoutPaths($meta->layout->listFields);
+        // Y solo sobre las que el rol puede leer: ordenar o filtrar por un
+        // campo oculto lo rechaza DataAccess.
+        $ownColumns = array_values(array_intersect(
+            RelatedPath::withoutPaths($meta->layout->listFields),
+            $this->dataAccess->readableFieldNames($type, $actor),
+        ));
         $sort = in_array($sort, $ownColumns, true) ? $sort : null;
         $dir = $request->query->get('dir') === 'desc' ? 'desc' : 'asc';
         $filters = [];
@@ -129,6 +134,7 @@ final class EntityListPageController
             'type' => $type,
             'reportStrips' => $this->reportStrips->for($type, ReportPlacement::ABOVE_LIST),
             'columns' => $meta->layout->listFields,
+            'sortableColumns' => $ownColumns,
             // Pedido de Cristian, con capturas: ancho explícito por
             // columna en % o px, configurable en layout/list (ver el
             // docblock de Access\Meta\Layout::$listColumnWidths) - una

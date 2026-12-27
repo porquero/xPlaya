@@ -129,7 +129,7 @@ final class EntityImportPageController
             return $view;
         }
 
-        $view['report'] = $this->importer->run($meta, $parsed['rows'], $mapping['map'], $mapping['ignored'], $keyField === '' ? null : $keyField, $actor);
+        $view['report'] = $this->importer->run($meta, $parsed['rows'], $mapping['map'], $mapping['ignored'], $keyField === '' ? null : $keyField, $actor, fn (string $name): string => $this->labels->field($type, $name));
         $view['rowsRead'] = count($parsed['rows']);
 
         return $view;

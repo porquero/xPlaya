@@ -262,6 +262,10 @@ final class EntityFormFields
                 $value = substr($value, 0, 7);
             }
 
+            if ($widget === 'decimal' && is_string($value)) {
+                $value = NumberFields::plain($value);
+            }
+
             $currencyField = $widget === 'decimal' ? ($currencyFields[$logicalName] ?? null) : null;
 
             $fields[] = new EntityFormField(

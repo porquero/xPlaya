@@ -17,7 +17,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
-use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
+use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
@@ -352,7 +352,7 @@ final class EntityCreatePageController
 
             $raw = (string) $request->request->get($logicalName);
             $data[$logicalName] = match ($field->type) {
-                FieldType::Int => $raw === '' ? null : (int) $raw,
+                FieldType::Int => $raw === '' ? null : (preg_match('/^\s*-?\d+\s*$/', $raw) === 1 ? (int) $raw : $raw),
                 // B045: un <input type="month"> (precision "Solo mes y
                 // ano", Access\Meta\DatePrecision::MonthYear) manda
                 // 'YYYY-MM' - la columna sigue siendo DATE, asi que

@@ -337,6 +337,9 @@ final class AutomationActionMatrixTest extends KernelTestCase
             ['type' => 'updateRecord', 'answerBy' => ['usersFormula' => 'assignedUserId'], 'set' => [['field' => 'actions', 'value' => ['approve', 'reject']]]],
         ], 'manual', 0);
 
+        // The assigned user must exist.
+        $this->connection->executeStatement("INSERT INTO xplaya_user (id, name, email, user_type) VALUES ('user-named', 'Named', 'named@example.com', 'regular')");
+
         $withOwner = $this->dataAccess->create('Pedido', ['name' => 'P1', 'assignedUserId' => 'user-named'], $this->camila);
         $withoutOwner = $this->dataAccess->create('Pedido', ['name' => 'P2'], $this->camila);
         $named = new UserContext('user-named', ['role-clerk'], [], UserType::Regular);

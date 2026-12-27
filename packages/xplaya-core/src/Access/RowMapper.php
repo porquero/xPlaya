@@ -8,6 +8,7 @@ use Xplaya\Core\Access\Exception\FieldNotAllowedException;
 use Xplaya\Core\Access\Exception\FieldValueException;
 use Xplaya\Core\Access\Exception\InvalidEnumValueException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
+use Xplaya\Core\Access\Exception\InvalidFieldValueException;
 use Xplaya\Core\Access\Exception\InvalidFieldPatternException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Meta\EntityMeta;
@@ -166,6 +167,10 @@ final class RowMapper
                     $this->assertPattern($field, $value);
                 }
 
+                if ($value !== null && $value !== '') {
+                    $value = $this->fitToType($field, $value);
+                }
+
                 if ($field->type === FieldType::Matrix) {
                     // Una matriz se valida contra sus columnas y se guarda como JSON.
                     $value = MatrixValue::encode(MatrixValue::normalize($field, $value));
@@ -218,6 +223,79 @@ final class RowMapper
         }
 
         return $columns;
+    }
+
+    /**
+     * The value as its column can hold it, or a message for the person
+     * instead of a database error (or a silent zero). A decimal written with
+     * a comma ("12,5", "1.234,56") is accepted.
+     */
+    private function fitToType(FieldDefinition $field, mixed $value): mixed
+    {
+        $fail = static fn (string $problem) => new InvalidFieldValueException($field->logicalName, $problem);
+
+        switch ($field->type) {
+            case FieldType::Int:
+                if (is_bool($value)) {
+                    return (int) $value;
+                }
+                if (!is_int($value) && !(is_scalar($value) && preg_match('/^\s*-?\d+\s*$/', (string) $value) === 1)) {
+                    throw $fail('debe ser un número entero.');
+                }
+                if (abs((float) $value) > 2147483647) {
+                    throw $fail('está fuera del rango permitido.');
+                }
+
+                return $value;
+
+            case FieldType::Decimal:
+                if (is_string($value) && preg_match('/^\s*-?(\d{1,3}(\.\d{3})+|\d+),\d+\s*$/', $value) === 1) {
+                    $value = str_replace(',', '.', str_replace('.', '', trim($value)));
+                }
+                if (!is_bool($value) && !is_numeric($value)) {
+                    throw $fail('debe ser un número (por ejemplo 1234,5).');
+                }
+                if (abs((float) $value) >= 1.0e12) {
+                    throw $fail('está fuera del rango permitido.');
+                }
+
+                return $value;
+
+            case FieldType::Date:
+            case FieldType::DateTime:
+                $pattern = $field->type === FieldType::Date
+                    ? '/^(\d{4})-(\d{2})-(\d{2})$/'
+                    : '/^(\d{4})-(\d{2})-(\d{2})([ T]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?)?(Z|[+-]\d{2}:?\d{2})?$/';
+                if (!is_string($value) || preg_match($pattern, $value, $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+                    throw $fail($field->type === FieldType::Date ? 'debe ser una fecha válida.' : 'debe ser una fecha y hora válida.');
+                }
+
+                return $value;
+
+            case FieldType::Time:
+                if (!is_string($value) || preg_match('/^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?$/', $value) !== 1) {
+                    throw $fail('debe ser una hora válida.');
+                }
+
+                return $value;
+
+            case FieldType::String:
+                if (is_string($value) && mb_strlen($value) > 255) {
+                    throw $fail('es demasiado largo (máximo 255 caracteres).');
+                }
+
+                return $value;
+
+            case FieldType::Text:
+                if (is_string($value) && strlen($value) > 65535) {
+                    throw $fail('es demasiado largo.');
+                }
+
+                return $value;
+
+            default:
+                return $value;
+        }
     }
 
     /**

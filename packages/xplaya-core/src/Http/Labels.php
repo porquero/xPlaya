@@ -22,6 +22,14 @@ use Xplaya\Core\Access\Meta\RelationType;
  */
 final class Labels
 {
+    private const SYSTEM_FIELD_LABELS = [
+        'assignedUserId' => ['Ui.campoUsuarioAsignado', 'Usuario asignado'],
+        'createdAt' => ['Ui.campoCreadoEl', 'Creado el'],
+        'modifiedAt' => ['Ui.campoModificadoEl', 'Modificado el'],
+        'createdById' => ['Ui.campoCreadoPor', 'Creado por'],
+        'modifiedById' => ['Ui.campoModificadoPor', 'Modificado por'],
+    ];
+
     public function __construct(
         private readonly LabelResolverInterface $resolver,
         private readonly LocaleContext $localeContext,
@@ -46,7 +54,9 @@ final class Labels
             return $this->resolve('Ui.estadoDelRegistro', 'Estado del registro');
         }
 
-        return $this->resolve($entityType . '.' . $logicalName, self::humanize($logicalName));
+        $key = $entityType . '.' . $logicalName;
+
+        return $this->resolve($key, $this->foreignKeyDefault($key) ?? $this->systemFieldDefault($logicalName) ?? self::humanize($logicalName));
     }
 
     /**
@@ -60,7 +70,9 @@ final class Labels
     {
         if ($default === null) {
             $lastSegment = str_contains($key, '.') ? substr($key, strrpos($key, '.') + 1) : $key;
-            $default = $this->foreignKeyDefault($key) ?? self::humanize($lastSegment);
+            $default = $this->foreignKeyDefault($key)
+                ?? (str_contains($key, '.') ? $this->systemFieldDefault($lastSegment) : null)
+                ?? self::humanize($lastSegment);
         }
 
         return $this->resolver->resolve(
@@ -69,6 +81,18 @@ final class Labels
             $this->localeContext->defaultLocale(),
             $default,
         );
+    }
+
+    /**
+     * The columns every entity gets from the system have no label of their own
+     * in an entity created by an administrator; without this they would show
+     * their technical name.
+     */
+    private function systemFieldDefault(string $logicalName): ?string
+    {
+        $known = self::SYSTEM_FIELD_LABELS[$logicalName] ?? null;
+
+        return $known === null ? null : $this->resolve($known[0], $known[1]);
     }
 
     /**

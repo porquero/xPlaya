@@ -214,7 +214,7 @@ final class SetupPlanExecutorTest extends KernelTestCase
 
         self::assertTrue($run->isFinished(), json_encode(self::statuses($run), JSON_UNESCAPED_UNICODE) ?: '');
 
-        $rule = $this->connection->fetchAssociative('SELECT name, entity_name, event, execution_mode, origin, is_active FROM xplaya_automation_rule');
+        $rule = $this->connection->fetchAssociative('SELECT name, entity_name, event, execution_mode, origin, is_active FROM xplaya_automation_rule WHERE entity_name = ?', ['Venta']);
         self::assertSame(['Venta pagada rebaja stock', 'Venta', 'afterUpdate', 'atomic', 'setupIa', 1], [
             $rule['name'], $rule['entity_name'], $rule['event'], $rule['execution_mode'], $rule['origin'], (int) $rule['is_active'],
         ]);

@@ -7,6 +7,7 @@ namespace Xplaya\Core\Access\Import;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
+use Xplaya\Core\Access\Exception\FieldValueException;
 use Xplaya\Core\Access\Meta\EntityMeta;
 use Xplaya\Core\Access\Meta\FieldDefinition;
 use Xplaya\Core\Access\Meta\FieldFormat;
@@ -85,7 +86,7 @@ final class CsvImporter
             if ($record === [null] || $record === []) {
                 continue;
             }
-            $record = array_map(static fn (?string $cell): string => trim((string) $cell), $record);
+            $record = array_map(static fn (?string $cell): string => CsvCell::restore(trim((string) $cell)), $record);
             if ($headers === null) {
                 $headers = $record;
                 continue;
@@ -147,7 +148,7 @@ final class CsvImporter
      * @param list<string> $ignoredColumns
      * @param ?string $keyField Logical name that identifies an existing record; null always creates.
      */
-    public function run(EntityMeta $meta, array $rows, array $map, array $ignoredColumns, ?string $keyField, UserContext $actor): ImportReport
+    public function run(EntityMeta $meta, array $rows, array $map, array $ignoredColumns, ?string $keyField, UserContext $actor, ?\Closure $labelOf = null): ImportReport
     {
         $report = new ImportReport($ignoredColumns);
         $type = $meta->name;
@@ -206,7 +207,8 @@ final class CsvImporter
                     ++$report->created;
                 }
             } catch (AccessException|\InvalidArgumentException $e) {
-                $report->fail($number, $e->getMessage());
+                // The person knows the column by its visible name.
+                $report->fail($number, $labelOf !== null && $e instanceof FieldValueException ? $e->messageFor($labelOf($e->field)) : $e->getMessage());
             }
         }
 

@@ -13,7 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
-use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
+use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Xplaya\Core\Admin\MenuAdministrator;
 
@@ -50,10 +50,10 @@ final class MenuAdminMoveController
         try {
             $this->menu->moveToGroup($id, $groupId === '' ? null : $groupId);
             $request->getSession()->getFlashBag()->add('success', 'Item movido.');
-        } catch (\LogicException $e) {
-            throw new NotFoundHttpException($e->getMessage());
         } catch (\InvalidArgumentException $e) {
             $request->getSession()->getFlashBag()->add('error', $e->getMessage());
+        } catch (\LogicException $e) {
+            throw new NotFoundHttpException($e->getMessage());
         }
 
         return new RedirectResponse($this->router->generate('xplaya_admin_menu_list'));

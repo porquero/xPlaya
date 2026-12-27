@@ -13,6 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Xplaya\Core\Access\Import\CsvCell;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Exception\AccessException;
@@ -30,6 +31,7 @@ use Xplaya\Core\Access\Permission\GlobalPermission;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\NumberFields;
 use Xplaya\Core\Http\Labels;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
@@ -130,7 +132,7 @@ final class EntityExportController
             // una sola columna - ';' es el separador de facto para CSV en
             // esas configuraciones.
             fputcsv($out, array_map(
-                fn (string $column) => $this->labels->field($type, $column),
+                fn (string $column) => CsvCell::neutralize($this->labels->field($type, $column)),
                 $columns,
             ), ';');
 
@@ -171,7 +173,7 @@ final class EntityExportController
                 foreach ($rows as $row) {
                     $line = [];
                     foreach ($columns as $column) {
-                        $line[] = $this->displayValue(
+                        $cell = $this->displayValue(
                             $column,
                             $this->summarizeMatrices($meta, $this->nameFileLists($meta, $row))[$column] ?? null,
                             $enumLabels,
@@ -179,9 +181,16 @@ final class EntityExportController
                             $relationLabels,
                             $dateDisplayValues,
                         );
+                        if (is_string($cell) && $meta->fieldByLogicalName($column)?->type === FieldType::Decimal) {
+                            $cell = NumberFields::plain($cell);
+                        }
+                        $line[] = $cell;
                     }
 
-                    fputcsv($out, $line, ';');
+                    fputcsv($out, array_map(
+                        static fn (mixed $cell) => is_string($cell) ? CsvCell::neutralize($cell) : $cell,
+                        $line,
+                    ), ';');
                 }
 
                 $offset += self::BATCH_SIZE;

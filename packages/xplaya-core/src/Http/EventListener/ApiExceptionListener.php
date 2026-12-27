@@ -18,6 +18,7 @@ use Xplaya\Core\Access\Exception\InvalidFileException;
 use Xplaya\Core\Access\Exception\ConditionalRequiredFieldException;
 use Xplaya\Core\Access\Exception\DuplicateAutonumberException;
 use Xplaya\Core\Access\Exception\InvalidFieldFormatException;
+use Xplaya\Core\Access\Exception\InvalidFieldValueException;
 use Xplaya\Core\Access\Exception\AutomationRuleException;
 use Xplaya\Core\Access\Exception\ProtectedRecordException;
 use Xplaya\Core\Access\Exception\RecordLockedException;
@@ -79,6 +80,7 @@ final class ApiExceptionListener implements EventSubscriberInterface
             // genérico en vez de un 422 prolijo (gap encontrado al agregar
             // RequiredFieldMissingException de al lado).
             $e instanceof InvalidFieldFormatException,
+            $e instanceof InvalidFieldValueException,
             $e instanceof DuplicateAutonumberException,
             $e instanceof InvalidEnumValueException,
             $e instanceof InvalidFileException,

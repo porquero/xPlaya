@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Xplaya\Core\Infrastructure\Persistence;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DriverException;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
 use Xplaya\Core\Access\Contract\TransactionRunnerInterface;
+use Xplaya\Core\Access\Exception\InvalidFieldValueException;
 use Xplaya\Core\Access\Meta\TableNaming;
 use Xplaya\Core\Access\Query\QueryFragment;
 
@@ -414,7 +416,11 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
 
     public function insert(string $table, array $columns): void
     {
-        $this->connection->insert($table, self::castBooleansForStorage($columns));
+        try {
+            $this->connection->insert($table, self::castBooleansForStorage($columns));
+        } catch (DriverException $e) {
+            throw self::readableError($e, $columns);
+        }
     }
 
     public function update(string $table, string $id, array $columns): void
@@ -423,7 +429,39 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
             return;
         }
 
-        $this->connection->update($table, self::castBooleansForStorage($columns), ['id' => $id]);
+        try {
+            $this->connection->update($table, self::castBooleansForStorage($columns), ['id' => $id]);
+        } catch (DriverException $e) {
+            throw self::readableError($e, $columns);
+        }
+    }
+
+    /**
+     * A text longer than its column, or a value another record already holds,
+     * becomes a message about that column.
+     *
+     * @param array<string, mixed> $columns
+     */
+    private static function readableError(DriverException $e, array $columns): \Throwable
+    {
+        if ($e->getCode() === 1406 && preg_match("/column '([a-z0-9_]+)'/i", $e->getMessage(), $m) === 1) {
+            return new InvalidFieldValueException($m[1], 'es demasiado largo.');
+        }
+
+        if ($e->getCode() === 1264 && preg_match("/column '([a-z0-9_]+)'/i", $e->getMessage(), $m) === 1) {
+            return new InvalidFieldValueException($m[1], 'está fuera del rango permitido.');
+        }
+
+        if ($e->getCode() === 1062 && preg_match("/for key '([^']+)'/", $e->getMessage(), $m) === 1) {
+            // The longest column named in the key: uq_user_email -> email.
+            $named = array_filter(array_keys($columns), static fn (string $column): bool => $column !== 'id' && str_contains($m[1], $column));
+            usort($named, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+            if ($named !== []) {
+                return new InvalidFieldValueException($named[0], 'tiene un valor que ya está en uso en otro registro.');
+            }
+        }
+
+        return $e;
     }
 
     /**

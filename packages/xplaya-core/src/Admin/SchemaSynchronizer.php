@@ -169,7 +169,7 @@ final class SchemaSynchronizer
         // correcto, y solo si no es eso se pregunta si el nombre choca con
         // EntityRegistry.
         if ($this->schema->findEntityDefinitionByName($name) !== null) {
-            throw new \LogicException(sprintf('An entity named "%s" already exists.', $name));
+            throw new \LogicException(sprintf('Ya existe una entidad llamada "%s".', $name));
         }
 
         if ($this->entities->has($name)) {
@@ -922,7 +922,7 @@ final class SchemaSynchronizer
     private function assertLogicalNameFree(string $entityDefinitionId, string $entityName, string $logicalName): void
     {
         if ($this->schema->fieldExists($entityDefinitionId, $logicalName)) {
-            throw new \LogicException(sprintf('Field "%s" already exists on "%s".', $logicalName, $entityName));
+            throw new \LogicException(sprintf('El campo "%s" ya existe en "%s".', $logicalName, $entityName));
         }
 
         if ($this->schema->deletedFieldExists($entityDefinitionId, $logicalName)) {

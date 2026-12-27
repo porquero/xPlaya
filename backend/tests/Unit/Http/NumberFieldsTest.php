@@ -16,6 +16,14 @@ final class NumberFieldsTest extends TestCase
         self::assertSame('0', NumberFields::format('0.00'));
     }
 
+    public function test_a_small_exchange_rate_keeps_its_decimals(): void
+    {
+        self::assertSame('0,0012', NumberFields::format('0.00120000'));
+        self::assertSame('950', NumberFields::format('950.00000000'));
+        self::assertSame('0.0012', NumberFields::plain('0.00120000'));
+        self::assertSame('950.00', NumberFields::plain('950.00000000'));
+    }
+
     public function test_symbol_is_optional(): void
     {
         self::assertSame('$50.000', NumberFields::format('50000.00', true));

@@ -75,6 +75,16 @@ final class NumberFields
         return $pairs;
     }
 
+    /** "950.00000000" => "950.00": drops padding zeros beyond the second decimal. */
+    public static function plain(string $value): string
+    {
+        if (preg_match('/^(-?\d+\.\d{2})(\d+)$/', $value, $m) !== 1) {
+            return $value;
+        }
+
+        return $m[1] . rtrim($m[2], '0');
+    }
+
     /**
      * "50000.00" => "50.000"; "1234.5" => "1.234,50". Un valor no numérico se
      * devuelve tal cual. Con $withSymbol en true se antepone "$"; con un texto,
@@ -86,9 +96,13 @@ final class NumberFields
             return (string) $value;
         }
 
+        // Two decimals at least when there are any, more only when the
+        // stored value has them (an exchange rate).
+        $plain = is_string($value) ? self::plain(trim($value)) : (string) $value;
+        $scale = preg_match('/^-?\d+\.(\d+)$/', $plain, $m) === 1 ? rtrim($m[1], '0') : '';
         $number = (float) $value;
-        $hasDecimals = abs($number - round($number)) >= 0.005;
-        $text = number_format($number, $hasDecimals ? 2 : 0, ',', '.');
+        $decimals = strlen($scale) > 2 ? min(8, strlen($scale)) : (abs($number - round($number)) >= 0.005 ? 2 : 0);
+        $text = number_format($number, $decimals, ',', '.');
 
         if (is_string($withSymbol)) {
             return $withSymbol . $text;

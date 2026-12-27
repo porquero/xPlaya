@@ -162,6 +162,11 @@ final class FakeDataAccess implements DataAccessInterface, NumericAdjusterInterf
         return [];
     }
 
+    public function readableFieldNames(string $entityType, UserContext $actor): array
+    {
+        throw new \LogicException('not used by the engine');
+    }
+
     public function creatableFieldNames(string $entityType, UserContext $actor): array
     {
         throw new \LogicException('not used by the engine');

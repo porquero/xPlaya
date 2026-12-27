@@ -64,9 +64,17 @@ final class PdoFileGateway implements FileGatewayInterface
         $stmt = $this->pdo->prepare("SELECT id, original_name, size_bytes FROM {$this->naming->physical('file')} WHERE deleted = 0 AND id IN ({$marks})");
         $stmt->execute($ids);
 
-        $out = [];
+        $found = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $out[(string) $row['id']] = ['originalName' => (string) $row['original_name'], 'size' => (int) $row['size_bytes']];
+            $found[(string) $row['id']] = ['originalName' => (string) $row['original_name'], 'size' => (int) $row['size_bytes']];
+        }
+
+        // In the order asked for: a field keeps its files as they were added.
+        $out = [];
+        foreach ($ids as $id) {
+            if (isset($found[$id])) {
+                $out[$id] = $found[$id];
+            }
         }
 
         return $out;

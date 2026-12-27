@@ -87,10 +87,17 @@
                                         <i class="ti ti-bell"></i>
                                         {% if unreadCount > 0 %}<span class="badge bg-red text-red-fg ms-1">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>{% endif %}
                                     </a>
-                                    <a href="{{ path('xplaya_entity_detail', { type: 'User', id: app.user.xplayaUserId }) }}" class="btn btn-ghost-secondary" title="{{ label('Ui.miUsuario', 'Mi usuario') }}">
-                                        <i class="ti ti-user"></i>
-                                        <span class="d-none d-md-inline">{{ app.user.name }}</span>
-                                    </a>
+                                    {% if can_view_own_user() %}
+                                        <a href="{{ path('xplaya_entity_detail', { type: 'User', id: app.user.xplayaUserId }) }}" class="btn btn-ghost-secondary" title="{{ label('Ui.miUsuario', 'Mi usuario') }}">
+                                            <i class="ti ti-user"></i>
+                                            <span class="d-none d-md-inline">{{ app.user.name }}</span>
+                                        </a>
+                                    {% else %}
+                                        <span class="navbar-text px-2">
+                                            <i class="ti ti-user"></i>
+                                            <span class="d-none d-md-inline">{{ app.user.name }}</span>
+                                        </span>
+                                    {% endif %}
                                 {% endif %}
                                 <div class="dropdown d-inline-block xp-session-menu">
                                     <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="{{ label('Ui.menuDeSesion', 'Menú de sesión') }}">

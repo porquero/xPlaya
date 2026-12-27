@@ -592,7 +592,7 @@ CREATE TABLE xplaya_moneda (
     name             VARCHAR(255)  NULL,
     detail           TEXT          NULL,
     codigo           VARCHAR(255)  NULL,
-    tasa_conversion  DECIMAL(14,2) NULL,
+    tasa_conversion  DECIMAL(18,8) NULL,
     simbolo          VARCHAR(10)   NULL,
     created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

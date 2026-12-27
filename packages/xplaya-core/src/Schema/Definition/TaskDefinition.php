@@ -28,7 +28,7 @@ final class TaskDefinition extends EntityDefinition
     {
         return [
             new FieldDefinition('id', 'id', FieldType::Id, FieldVisibility::System, nullable: false),
-            new FieldDefinition('name', 'name', FieldType::String, FieldVisibility::Standard, nullable: false),
+            new FieldDefinition('name', 'name', FieldType::String, FieldVisibility::Standard, nullable: false, required: true),
             new FieldDefinition('description', 'description', FieldType::Text, FieldVisibility::Standard),
             new FieldDefinition('status', 'status', FieldType::Enum, FieldVisibility::Standard, nullable: false),
             new FieldDefinition('dateEnd', 'date_end', FieldType::DateTime, FieldVisibility::Standard),

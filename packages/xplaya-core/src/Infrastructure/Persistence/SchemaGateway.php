@@ -992,7 +992,7 @@ final class SchemaGateway implements EntityDefinitionGatewayInterface, SchemaGat
     {
         if (preg_match('/^[a-z][a-z0-9_]*$/', $identifier) !== 1) {
             throw new \InvalidArgumentException(sprintf(
-                'Invalid identifier "%s": must start with a lowercase letter and contain only [a-z0-9_].',
+                'El identificador "%s" no es válido: debe empezar con una letra minúscula y usar solo letras minúsculas sin tildes, números y guion bajo.',
                 $identifier,
             ));
         }

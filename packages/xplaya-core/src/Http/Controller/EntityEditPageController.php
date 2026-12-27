@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http\Controller;
 
+use Xplaya\Core\Http\NumberFields;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,7 +18,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
-use Symfony\Component\Security\Csrf\Exception\InvalidCsrfTokenException;
+use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
@@ -543,7 +544,11 @@ final class EntityEditPageController
     {
         $changes = [];
         foreach ($submitted as $logicalName => $value) {
-            if (!array_key_exists($logicalName, $currentRow) || $currentRow[$logicalName] !== $value) {
+            $current = $currentRow[$logicalName] ?? null;
+            // The form shows a decimal without its padding zeros.
+            $same = $current === $value
+                || (is_string($current) && is_string($value) && str_contains($current, '.') && is_numeric($value) && NumberFields::plain($current) === NumberFields::plain($value));
+            if (!array_key_exists($logicalName, $currentRow) || !$same) {
                 $changes[$logicalName] = $value;
             }
         }
@@ -588,7 +593,7 @@ final class EntityEditPageController
 
             $raw = (string) $request->request->get($logicalName);
             $data[$logicalName] = match ($field->type) {
-                FieldType::Int => $raw === '' ? null : (int) $raw,
+                FieldType::Int => $raw === '' ? null : (preg_match('/^\s*-?\d+\s*$/', $raw) === 1 ? (int) $raw : $raw),
                 // B045: un <input type="month"> (precision "Solo mes y
                 // ano", Access\Meta\DatePrecision::MonthYear) manda
                 // 'YYYY-MM' - la columna sigue siendo DATE, asi que

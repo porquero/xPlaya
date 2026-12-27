@@ -93,7 +93,7 @@ final class SystemSettingsTest extends KernelTestCase
         self::assertCount(1, $result->rows);
         self::assertSame('Peso Chileno', $result->rows[0]['name']);
         self::assertSame('CLP', $result->rows[0]['codigo']);
-        self::assertSame('1.00', $result->rows[0]['tasaConversion']);
+        self::assertSame('1.00000000', $result->rows[0]['tasaConversion']);
     }
 
     public function test_the_seeded_base_currency_is_the_seeded_peso_chileno(): void

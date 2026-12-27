@@ -93,6 +93,13 @@ interface DataAccessInterface
     public function creatableFieldNames(string $entityType, UserContext $actor): array;
 
     /**
+     * Fields this actor may sort and filter a list by.
+     *
+     * @return array<int, string>
+     */
+    public function readableFieldNames(string $entityType, UserContext $actor): array;
+
+    /**
      * The values a NEW record of $entityType starts with, from the default
      * expression of each field this actor can fill in: logical field name =>
      * value. A field whose expression fails or finds nothing is simply left

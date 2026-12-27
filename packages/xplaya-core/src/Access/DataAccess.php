@@ -33,6 +33,7 @@ use Xplaya\Core\Access\Exception\AccessDeniedException;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\DuplicateAutonumberException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
+use Xplaya\Core\Access\Exception\InvalidFieldValueException;
 use Xplaya\Core\Access\Exception\ProtectedRecordException;
 use Xplaya\Core\Access\Exception\RecordLockedException;
 use Xplaya\Core\Access\Exception\RelationLockedException;
@@ -522,6 +523,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $this->assertConditionalRequired($meta, $dependencyState, $editableForCreate, $columns, null, null);
         $this->assertActionResponse($meta, $columns, null, $actor);
         $this->files?->assertReferences($meta, $columns, null, $actor);
+        $this->assertReferencesExist($meta, $columns, null);
         $this->assertSelectableLinks($meta, $columns, null);
 
         $id = $this->ids->generate();
@@ -546,6 +548,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $this->assertMayAssign($columns['assigned_user_id'] ?? null, $actor);
 
         $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: true);
+        $this->assertTeamsExist($meta, $requestedTeams);
 
         // El folio de un campo autonumérico: se toma antes de las fórmulas para
         // que una fórmula pueda usarlo (por ejemplo, para armar el nombre).
@@ -559,25 +562,29 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // nada).
         $columns = $this->applyComputedFields($meta, $columns, $columns);
 
-        $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id, $actor): void {
-            $this->gateway->insert($meta->table, $columns);
-            $this->files?->attach($meta, $columns, $id, null);
+        try {
+            $this->gateway->transactional(function () use ($meta, $columns, $teams, $entityType, $id, $actor): void {
+                $this->gateway->insert($meta->table, $columns);
+                $this->files?->attach($meta, $columns, $id, null);
 
-            if ($teams !== null) {
-                $this->gateway->replaceTeams($entityType, $id, $teams);
-            }
+                if ($teams !== null) {
+                    $this->gateway->replaceTeams($entityType, $id, $teams);
+                }
 
-            $this->activity?->recordCreated($meta, $id, $actor);
+                $this->activity?->recordCreated($meta, $id, $actor);
 
-            // Atomic rules run inside this transaction: if one fails, the
-            // record that triggered it is not created either.
-            if ($this->automation?->handles($entityType, ChangeKind::Created, AutomationMode::Atomic)) {
-                $this->automation->run(
-                    new RecordChange($entityType, $id, ChangeKind::Created, null, $this->currentRecord($meta, $id), $this->ids->generate()),
-                    AutomationMode::Atomic,
-                );
-            }
-        });
+                // Atomic rules run inside this transaction: if one fails, the
+                // record that triggered it is not created either.
+                if ($this->automation?->handles($entityType, ChangeKind::Created, AutomationMode::Atomic)) {
+                    $this->automation->run(
+                        new RecordChange($entityType, $id, ChangeKind::Created, null, $this->currentRecord($meta, $id), $this->ids->generate()),
+                        AutomationMode::Atomic,
+                    );
+                }
+            });
+        } catch (InvalidFieldValueException $e) {
+            throw $this->namedForStorageError($meta, $e);
+        }
 
         $this->runEventualRules($meta, ChangeKind::Created, $id, null);
 
@@ -701,6 +708,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $this->assertActionResponse($meta, $columns, $row, $actor);
         $this->assertMayAnswer($meta, $columns, $row, $actor, $answering);
         $this->files?->assertReferences($meta, $columns, $row, $actor);
+        $this->assertReferencesExist($meta, $columns, $row);
         $this->assertSelectableLinks($meta, $columns, $row);
         if ($meta->fieldByLogicalName('modifiedById') !== null) {
             $columns['modified_by_id'] = $actor->userId;
@@ -709,6 +717,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $this->assertMayAssign($columns['assigned_user_id'] ?? null, $actor);
 
         $teams = $this->resolveTeams($meta, $requestedTeams, $actor, $predicate, inheritWhenAbsent: false);
+        $this->assertTeamsExist($meta, $requestedTeams);
 
         // Campos calculados: el record que ve la formula es la
         // fila existente con este update ya aplicado encima, no solo los
@@ -717,30 +726,34 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         // mas lo que la formula agregue) llega a gateway->update().
         $columns = $this->applyComputedFields($meta, $columns, [...$row, ...$columns]);
 
-        $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType, $row, $actor): void {
-            $this->gateway->update($meta->table, $id, $columns);
-            $this->files?->attach($meta, $columns, $id, $row);
+        try {
+            $this->gateway->transactional(function () use ($meta, $id, $columns, $teams, $entityType, $row, $actor): void {
+                $this->gateway->update($meta->table, $id, $columns);
+                $this->files?->attach($meta, $columns, $id, $row);
 
-            if ($teams !== null) {
-                $this->gateway->replaceTeams($entityType, $id, $teams);
-            }
+                if ($teams !== null) {
+                    $this->gateway->replaceTeams($entityType, $id, $teams);
+                }
 
-            $this->activity?->recordUpdated($meta, $id, $row, $columns, $actor);
+                $this->activity?->recordUpdated($meta, $id, $row, $columns, $actor);
 
-            if ($this->automation?->handles($entityType, ChangeKind::Updated, AutomationMode::Atomic)) {
-                $this->automation->run(
-                    new RecordChange(
-                        $entityType,
-                        $id,
-                        ChangeKind::Updated,
-                        $this->logicalRecordFrom($meta, $row) + ['id' => $id],
-                        $this->currentRecord($meta, $id),
-                        $this->ids->generate(),
-                    ),
-                    AutomationMode::Atomic,
-                );
-            }
-        });
+                if ($this->automation?->handles($entityType, ChangeKind::Updated, AutomationMode::Atomic)) {
+                    $this->automation->run(
+                        new RecordChange(
+                            $entityType,
+                            $id,
+                            ChangeKind::Updated,
+                            $this->logicalRecordFrom($meta, $row) + ['id' => $id],
+                            $this->currentRecord($meta, $id),
+                            $this->ids->generate(),
+                        ),
+                        AutomationMode::Atomic,
+                    );
+                }
+            });
+        } catch (InvalidFieldValueException $e) {
+            throw $this->namedForStorageError($meta, $e);
+        }
 
         $this->runEventualRules($meta, ChangeKind::Updated, $id, $this->logicalRecordFrom($meta, $row) + ['id' => $id]);
     }
@@ -875,6 +888,22 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
      * short, independently-readable computations beat one with an extra
      * throw-or-return branch threaded through it.
      */
+    /** Storage reports a column name; the person needs the field. */
+    private function namedForStorageError(EntityMeta $meta, InvalidFieldValueException $e): InvalidFieldValueException
+    {
+        if ($e->entityType !== '') {
+            return $e;
+        }
+
+        foreach ($meta->fields as $field) {
+            if ($field->column === $e->field) {
+                return $e->onField($field->logicalName, $meta->name);
+            }
+        }
+
+        return $e->onField($e->field, $meta->name);
+    }
+
     public function editableFieldNames(string $entityType, string $id, UserContext $actor): array
     {
         $meta = $this->entities->get($entityType);
@@ -894,6 +923,23 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         }
 
         return $this->withoutAutonumber($meta, $this->withoutReadOnly($meta, $this->fieldSecurity->editableFields($rolesWithAccess, $entityType), $actor));
+    }
+
+    /**
+     * The same set list() accepts as sort or filter keys: a screen offers
+     * only these, so it never asks for something the query would reject.
+     */
+    public function readableFieldNames(string $entityType, UserContext $actor): array
+    {
+        $predicate = $this->scopeResolver->resolve($actor, $entityType, Action::Read);
+        if ($predicate->noAccess) {
+            return [];
+        }
+
+        return $this->fieldSecurity->readableFields(
+            $predicate->fullAccess ? $this->rolesGrantingFullAccess($predicate) : $predicate->contributingRoleIds,
+            $entityType,
+        );
     }
 
     public function creatableFieldNames(string $entityType, UserContext $actor): array
@@ -1625,6 +1671,85 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $current = $stored[$targetMeta->columnFor($fkField)] ?? null;
         if ($stored !== null && (string) ($current ?? '') !== (string) ($value ?? '')) {
             throw new RelationLinkNotAppliedException($relation->targetEntity, $targetId);
+        }
+    }
+
+    /**
+     * Rejects a save that points a field at a record that does not exist (or
+     * was deleted): relations, lists fed by an entity, the assigned user and
+     * the parent of a linked record. Only a value that is being set or
+     * changed is checked, so an old broken link never blocks other edits.
+     *
+     * @param array<string, mixed> $columns
+     * @param array<string, mixed>|null $previousRow
+     */
+    private function assertReferencesExist(EntityMeta $meta, array $columns, ?array $previousRow): void
+    {
+        $targets = [];
+        foreach ($meta->relations as $relation) {
+            if ($relation->type === RelationType::BelongsTo) {
+                $targets[$relation->name . 'Id'] = $relation->targetEntity;
+            }
+        }
+        foreach ($meta->fields as $field) {
+            if ($field->enumSourceEntity !== null) {
+                $targets[$field->logicalName] = $field->enumSourceEntity;
+            }
+        }
+        if ($meta->supportsOwnScope) {
+            $targets['assignedUserId'] = 'User';
+        }
+
+        foreach ($targets as $name => $entity) {
+            $this->assertReferenceExists($meta, $name, $entity, $columns, $previousRow);
+        }
+
+        $type = $meta->fieldByLogicalName('parentType');
+        $parent = $meta->fieldByLogicalName('parentId');
+        if ($type !== null && $parent !== null && (array_key_exists($type->column, $columns) || array_key_exists($parent->column, $columns))) {
+            $record = [...($previousRow ?? []), ...$columns];
+            $entity = (string) ($record[$type->column] ?? '');
+            if ($entity !== '' && (string) ($record[$parent->column] ?? '') !== '') {
+                if (!$this->entities->has($entity)) {
+                    throw (new InvalidFieldValueException('parentType', 'no es una entidad que exista.'))->onField('parentType', $meta->name);
+                }
+                // A new type makes the same id point somewhere else.
+                $typeChanged = $previousRow !== null && (string) ($previousRow[$type->column] ?? '') !== $entity;
+                $this->assertReferenceExists($meta, 'parentId', $entity, $record, $typeChanged ? null : $previousRow);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $columns
+     * @param array<string, mixed>|null $previousRow
+     */
+    private function assertReferenceExists(EntityMeta $meta, string $fieldName, string $targetEntity, array $columns, ?array $previousRow): void
+    {
+        $field = $meta->fieldByLogicalName($fieldName);
+        if ($field === null || !$this->entities->has($targetEntity)) {
+            return;
+        }
+        $value = (string) ($columns[$field->column] ?? '');
+        if ($value === '' || ($previousRow !== null && (string) ($previousRow[$field->column] ?? '') === $value)) {
+            return;
+        }
+        if ($this->gateway->fetchRow($this->entities->get($targetEntity)->table, $value, null) === null) {
+            throw (new InvalidFieldValueException($fieldName, 'apunta a un registro que no existe.'))->onField($fieldName, $meta->name);
+        }
+    }
+
+    /** @param array<int, string>|null $requested */
+    private function assertTeamsExist(EntityMeta $meta, ?array $requested): void
+    {
+        if ($requested === null || !$this->entities->has('Team')) {
+            return;
+        }
+        $table = $this->entities->get('Team')->table;
+        foreach ($requested as $teamId) {
+            if ($this->gateway->fetchRow($table, $teamId, null) === null) {
+                throw (new InvalidFieldValueException(self::TEAMS_KEY, 'incluye un equipo que no existe.'))->onField(self::TEAMS_KEY, $meta->name);
+            }
         }
     }
 

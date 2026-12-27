@@ -1,0 +1,62 @@
+-- Nombres en espanol de los campos de Team, Role, Label, Moneda y Contact,
+-- que se mostraban con el nombre tecnico. No pisa lo ya editado.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('es-ac848fa228f49ba2', 'Team', 'es_ES', 'Equipo'),
+    ('es-6da9d900f53a7879', 'Team.plural', 'es_ES', 'Equipos'),
+    ('es-24564f041bf07d8d', 'Team.name', 'es_ES', 'Nombre'),
+    ('es-e4454222424dea92', 'Team.description', 'es_ES', 'Descripción'),
+    ('es-572d633840b6d029', 'Team.createdAt', 'es_ES', 'Creado el'),
+    ('es-1c34b308ba1acb62', 'Team.modifiedAt', 'es_ES', 'Modificado el'),
+    ('es-f981571ef6c1e5b2', 'Team.users', 'es_ES', 'Usuarios'),
+    ('es-bbbabdbe1b262f75', 'Role', 'es_ES', 'Rol'),
+    ('es-cc47c96b9133cb62', 'Role.name', 'es_ES', 'Nombre'),
+    ('es-8aab8edd5deb56cd', 'Role.description', 'es_ES', 'Descripción'),
+    ('es-aae43274498460c0', 'Role.isSynthetic', 'es_ES', 'Sintético'),
+    ('es-58934ff43894c428', 'Role.grantsFullEntityAccess', 'es_ES', 'Otorga acceso completo a todas las entidades'),
+    ('es-6fa34c1b5cd9a30e', 'Role.createdAt', 'es_ES', 'Creado el'),
+    ('es-fe86267010853fe3', 'Role.modifiedAt', 'es_ES', 'Modificado el'),
+    ('es-cad176cb0c340c8b', 'Role.users', 'es_ES', 'Usuarios'),
+    ('es-b021df6aac4654c4', 'Label', 'es_ES', 'Etiqueta'),
+    ('es-a3fe4f70cc032419', 'Label.labelKey', 'es_ES', 'Clave'),
+    ('es-2c8fca833d767d5e', 'Label.locale', 'es_ES', 'Idioma'),
+    ('es-8d20a2c81dbffa54', 'Label.label', 'es_ES', 'Texto'),
+    ('es-1c0210b2e5cd860f', 'Label.createdAt', 'es_ES', 'Creado el'),
+    ('es-d16bebceefc4af2b', 'Label.modifiedAt', 'es_ES', 'Modificado el'),
+    ('es-fb7dddaaa775c082', 'Moneda', 'es_ES', 'Moneda'),
+    ('es-c14babc18d92319c', 'Moneda.plural', 'es_ES', 'Monedas'),
+    ('es-86fe67a290ec0dee', 'Moneda.name', 'es_ES', 'Nombre'),
+    ('es-daeafada69560ed7', 'Moneda.detail', 'es_ES', 'Detalle'),
+    ('es-f6c148988a11a880', 'Moneda.codigo', 'es_ES', 'Código'),
+    ('es-e898f7162c44a007', 'Moneda.tasaConversion', 'es_ES', 'Tasa de conversión'),
+    ('es-bbaff12800505b22', 'Contact', 'es_ES', 'Contacto'),
+    ('es-f0ed24573bcad799', 'Contact.firstName', 'es_ES', 'Nombre'),
+    ('es-b275e4fd1ae75862', 'Contact.lastName', 'es_ES', 'Apellido'),
+    ('es-cff7d6d77697c9f6', 'Contact.email', 'es_ES', 'Correo'),
+    ('es-2373d98b065c2524', 'Contact.phone', 'es_ES', 'Teléfono'),
+    ('es-220da38b53f55663', 'Contact.title', 'es_ES', 'Cargo'),
+    ('es-28db83f2cd89aa8c', 'Contact.accountId', 'es_ES', 'Cuenta'),
+    ('es-788f638f7ef0d98d', 'Contact.account', 'es_ES', 'Cuenta'),
+    ('es-a369ed33995dfa17', 'Contact.assignedUserId', 'es_ES', 'Usuario asignado'),
+    ('es-27d9f8bca025c702', 'Contact.createdAt', 'es_ES', 'Creado el'),
+    ('es-1db5001e09be99fb', 'Contact.modifiedAt', 'es_ES', 'Modificado el'),
+    ('es-1da8eebf47672bdc', 'Contact.createdById', 'es_ES', 'Creado por'),
+    ('es-1dec6b2169784de3', 'Contact.modifiedById', 'es_ES', 'Modificado por'),
+    ('es-0b6e6c2128239ff7', 'Contact.teams', 'es_ES', 'Equipos'),
+    ('es-49b9c90c624fadc6', 'Contact.tasks', 'es_ES', 'Tareas');
+
+-- Nombres en ingles de los campos del sistema (el espanol es el respaldo).
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-a29dc0bea55560e1', 'Ui.campoUsuarioAsignado', 'en_US', 'Assigned user'),
+    ('en-20bdd8d53c537b4b', 'Ui.campoCreadoEl', 'en_US', 'Created at'),
+    ('en-8bc79c766c112ef1', 'Ui.campoModificadoEl', 'en_US', 'Modified at'),
+    ('en-e316caa4df19a9fe', 'Ui.campoCreadoPor', 'en_US', 'Created by'),
+    ('en-9a1d0d9fead01c7b', 'Ui.campoModificadoPor', 'en_US', 'Modified by');
+
+-- Nombres en espanol de la entidad Parameter.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('es-83f499a540b13230', 'Parameter', 'es_ES', 'Parámetro'),
+    ('es-70494f31aae38510', 'Parameter.plural', 'es_ES', 'Parámetros'),
+    ('es-4732f45d7e130590', 'Parameter.name', 'es_ES', 'Nombre'),
+    ('es-9be87c3946b88393', 'Parameter.detail', 'es_ES', 'Detalle'),
+    ('es-b7b79e02cc4bd547', 'Parameter.code', 'es_ES', 'Código'),
+    ('es-a86dfaf72fce349e', 'Parameter.value', 'es_ES', 'Valor');

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Xplaya\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
@@ -1175,7 +1174,8 @@ final class SchemaSynchronizerTest extends KernelTestCase
         $ana = $this->dataAccess->create('Person', ['name' => 'Ana'], $camila);
         $this->dataAccess->create('Passport', ['name' => 'Pasaporte 1', 'ownerId' => $ana], $camila);
 
-        $this->expectException(UniqueConstraintViolationException::class);
+        // La restriccion la impone la base; llega como un mensaje sobre el campo.
+        $this->expectException(\Xplaya\Core\Access\Exception\InvalidFieldValueException::class);
         $this->dataAccess->create('Passport', ['name' => 'Pasaporte 2', 'ownerId' => $ana], $camila);
     }
 

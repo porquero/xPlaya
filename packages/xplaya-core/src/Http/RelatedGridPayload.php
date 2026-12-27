@@ -41,7 +41,7 @@ final class RelatedGridPayload
 
             $raw = (string) ($raw ?? '');
             $data[$name] = match ($field->type) {
-                FieldType::Int => $raw === '' ? null : (int) $raw,
+                FieldType::Int => $raw === '' ? null : (preg_match('/^\s*-?\d+\s*$/', $raw) === 1 ? (int) $raw : $raw),
                 FieldType::Date => $raw === '' ? null : ($field->datePrecision === DatePrecision::MonthYear && preg_match('/^\d{4}-\d{2}$/', $raw) === 1 ? $raw . '-01' : $raw),
                 default => $raw === '' ? null : $raw,
             };

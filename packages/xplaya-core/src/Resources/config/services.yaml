@@ -620,10 +620,6 @@ services:
     Xplaya\Core\Http\Controller\ReportPlacementAddController: ~
     Xplaya\Core\Http\Controller\ReportPlacementDeleteController: ~
     Xplaya\Core\Http\ReportStrips: ~
-    Xplaya\Core\Http\Controller\ReportPlacementDataController: ~
-    Xplaya\Core\Http\Controller\ReportPlacementAddController: ~
-    Xplaya\Core\Http\Controller\ReportPlacementDeleteController: ~
-    Xplaya\Core\Http\ReportStrips: ~
     Xplaya\Core\Http\ReportResultPresenter: ~
 
     # Ayuda contextual: guias breves por pantalla en un panel lateral. El
@@ -649,6 +645,7 @@ services:
     Xplaya\Core\Http\UserAdminAssignment: ~
     Xplaya\Core\Http\HelpPanel: ~
     Xplaya\Core\Http\Twig\HelpExtension: ~
+    Xplaya\Core\Http\Twig\OwnRecordExtension: ~
     Xplaya\Core\Http\Twig\NotificationExtension: ~
     Xplaya\Core\Http\Controller\NotificationsPageController: ~
     Xplaya\Core\Http\Controller\PwaController: ~
@@ -881,6 +878,7 @@ services:
     Xplaya\Core\Http\AutomationDiagram: ~
 
     Xplaya\Core\Http\EventListener\ApiExceptionListener: ~
+    Xplaya\Core\Http\EventListener\WebExceptionListener: ~
     Xplaya\Core\Http\EventListener\SecurityHeadersListener: ~
 
     Xplaya\Core\Infrastructure\Persistence\SessionTimeZone:
