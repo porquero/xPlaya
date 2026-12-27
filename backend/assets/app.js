@@ -2950,7 +2950,9 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // Campo Sí/No mostrado como icono en listado y detalle: un clic lo enciende o
-// apaga y lo guarda. Se muestra el valor que devuelve el servidor.
+// apaga y lo guarda. Se muestra el valor que devuelve el servidor. Con
+// data-value el botón envía siempre ese valor y con data-once sirve una vez
+// (completar una tarea desde su fila).
 document.addEventListener('click', function (event) {
     var button = event.target.closest('[data-bool-toggle]');
     if (!button || button.disabled) {
@@ -2962,13 +2964,13 @@ document.addEventListener('click', function (event) {
     var body = new URLSearchParams({
         _csrf_token: button.dataset.csrf,
         field: button.dataset.field,
-        value: button.getAttribute('aria-pressed') === 'true' ? '0' : '1',
+        value: button.dataset.value || (button.getAttribute('aria-pressed') === 'true' ? '0' : '1'),
     });
 
-    fetch(button.dataset.boolToggle, { method: 'POST', body: body })
+    fetch(button.dataset.boolToggle, { method: 'POST', body: body, headers: { Accept: 'application/json' } })
         .then(function (response) {
-            return response.json().then(function (data) {
-                if (!response.ok) { throw new Error(data.error); }
+            return response.json().catch(function () { return {}; }).then(function (data) {
+                if (!response.ok || data.value === undefined) { throw new Error(data.error || button.dataset.error); }
                 return data;
             });
         })
@@ -2982,6 +2984,17 @@ document.addEventListener('click', function (event) {
             button.classList.toggle('is-on', data.value);
             button.setAttribute('aria-pressed', data.value ? 'true' : 'false');
             button.title = data.value ? button.dataset.on : button.dataset.off;
+            var row = button.closest('.list-group-item');
+            var badge = row && row.querySelector('[data-row-status]');
+            if (badge && data.status) {
+                badge.textContent = data.status.label;
+                badge.style.background = data.status.color || '';
+                badge.style.color = data.status.color ? '#fff' : '';
+                button.title = data.status.label;
+            }
+            if (button.hasAttribute('data-once')) {
+                button.removeAttribute('data-bool-toggle');
+            }
             button.disabled = false;
         })
         .catch(function (error) {

@@ -239,6 +239,7 @@ CREATE TABLE xplaya_task (
     parent_id        VARCHAR(24)  NULL,
     -- Campos de tareas automaticas (ver la siembra de Task mas abajo).
     case_code        VARCHAR(100) NULL,
+    quick_actions    JSON NULL,
     created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_by_id    VARCHAR(24) NULL,
@@ -556,7 +557,8 @@ VALUES
     ('fev-task-st-not-started', 'fd-task-status', 'not_started', 'Sin iniciar', '#667382', 1, NOW(), NOW(), 0),
     ('fev-task-st-in-progress', 'fd-task-status', 'in_progress', 'En curso',    '#4299e1', 2, NOW(), NOW(), 0),
     ('fev-task-st-completed',   'fd-task-status', 'completed',   'Completada',  '#2fb344', 3, NOW(), NOW(), 0),
-    ('fev-task-st-deferred',    'fd-task-status', 'deferred',    'Pospuesta',   '#f59f00', 4, NOW(), NOW(), 0);
+    ('fev-task-st-deferred',    'fd-task-status', 'deferred',    'Pospuesta',   '#f59f00', 4, NOW(), NOW(), 0),
+    ('fev-task-st-overdue',     'fd-task-status', 'overdue',     'Atrasada',    '#d63939', 5, NOW(), NOW(), 0);
 
 -- ------------------------------------------------------------
 -- 5d. MONEDA - catalogo de monedas (B036)
@@ -1196,6 +1198,60 @@ VALUES
      '[{"operator":"notEmpty","field":"dateEnd"},{"operator":"notEmpty","field":"assignedUserId"},{"operator":"notEquals","field":"status","value":"completed"},{"operator":"formula","expression":"diffMinutes(now(), dateEnd) >= 0 and diffMinutes(now(), dateEnd) <= 15"}]',
      '[{"type":"notify","to":{"assigned":true},"titleFormula":"''Tarea por vencer: '' ~ name","text":"Esta tarea vence en 15 minutos o menos. Abre el registro para revisarla.","email":false}]',
      'manual', 0, '* * * * *', 'once', UTC_TIMESTAMP(), NOW(), NOW(), 0);
+
+-- Las otras reglas base de tareas: al asignarla, al quedar atrasada (solo lo
+-- vencido en las ultimas 24 horas) y al completarse.
+INSERT IGNORE INTO xplaya_automation_rule
+    (id, name, entity_name, event, execution_mode, is_active, conditions, actions, origin, sort_order,
+     schedule, repeat_policy, next_run_at, created_at, modified_at, deleted)
+VALUES
+    ('rule-task-assigned', 'Avisar al asignar una tarea', 'Task', 'afterCreateOrUpdate', 'atomic', 1,
+     '[{"operator":"notEmpty","field":"assignedUserId"},{"operator":"changed","field":"assignedUserId"},{"operator":"formula","expression":"assignedUserId != modifiedById"}]',
+     '[{"type":"notify","to":{"assigned":true},"titleFormula":"''Tarea asignada: '' ~ name","text":"Te asignaron esta tarea. Abre el registro para revisarla.","email":false}]',
+     'manual', 0, NULL, 'once', NULL, NOW(), NOW(), 0),
+    ('rule-task-overdue', 'Avisar cuando una tarea queda atrasada', 'Task', 'scheduled', 'eventual', 1,
+     '[{"operator":"notEmpty","field":"dateEnd"},{"operator":"notEquals","field":"status","value":"completed"},{"operator":"notEquals","field":"status","value":"deferred"},{"operator":"notEquals","field":"status","value":"overdue"},{"operator":"formula","expression":"diffMinutes(dateEnd, now()) > 0 and diffMinutes(dateEnd, now()) <= 1440"}]',
+     '[{"type":"notify","to":{"assigned":true},"titleFormula":"''Tarea atrasada: '' ~ name","text":"La fecha final de esta tarea ya pasó y sigue pendiente. Abre el registro para revisarla.","email":false},{"type":"updateRecord","set":[{"field":"status","value":"overdue"}]}]',
+     'manual', 0, '* * * * *', 'daily', UTC_TIMESTAMP(), NOW(), NOW(), 0),
+    ('rule-task-completed', 'Avisar a quien creó la tarea cuando se completa', 'Task', 'afterUpdate', 'atomic', 1,
+     '[{"operator":"formula","expression":"createdById != null and createdById != modifiedById and ((chosenAction(quickActions) == \\"complete\\" and chosenAction(previous(\\"quickActions\\")) != \\"complete\\") or (previous(\\"status\\") != \\"completed\\" and status == \\"completed\\" and chosenAction(quickActions) != \\"complete\\"))"}]',
+     '[{"type":"notify","to":{"usersFormula":"createdById"},"titleFormula":"''Tarea completada: '' ~ name","text":"Una tarea que creaste quedó completada.","email":false}]',
+     'manual', 0, NULL, 'once', NULL, NOW(), NOW(), 0);
+
+-- Boton de accion base: Completada (ofrecerlo, completar y retirarlo).
+INSERT IGNORE INTO xplaya_field_definition
+    (id, entity_definition_id, logical_name, column_name, field_type, nullable, is_personal_data, is_ready, deprecated,
+     matrix_columns, matrix_actions, created_at, modified_at, deleted)
+VALUES
+    ('fd-task-quick-actions', 'ed-task', 'quickActions', 'quick_actions', 'matrix', 1, 0, 1, 0,
+     '[{"name":"code","label":"Código","type":"text"},{"name":"label","label":"Etiqueta","type":"text"},{"name":"selected","label":"Elegida","type":"bool"},{"name":"color","label":"Color","type":"text"},{"name":"title","label":"Título","type":"text"}]', 1, NOW(), NOW(), 0);
+
+INSERT IGNORE INTO xplaya_automation_rule
+    (id, name, entity_name, event, execution_mode, is_active, conditions, actions, origin, sort_order,
+     schedule, repeat_policy, next_run_at, created_at, modified_at, deleted)
+VALUES
+    ('rule-task-complete-offer', 'Ofrecer el botón «Completada» en las tareas pendientes', 'Task', 'afterCreateOrUpdate', 'atomic', 1,
+     '[{"operator":"notEquals","field":"status","value":"completed"},{"operator":"formula","expression":"previous(\\"status\\") == null or previous(\\"status\\") == \\"completed\\" or previous(\\"assignedUserId\\") != assignedUserId"}]',
+     '[{"type":"updateRecord","set":[{"field":"quickActions","value":"[{\\"code\\":\\"complete\\",\\"label\\":\\"Completada\\",\\"color\\":\\"#2fb344\\"}]"}],"answerBy":{"usersFormula":"[assignedUserId, createdById]"}}]',
+     'manual', 1, NULL, 'once', NULL, NOW(), NOW(), 0),
+    ('rule-task-complete-answer', 'Completar la tarea al pulsar «Completada»', 'Task', 'afterUpdate', 'atomic', 1,
+     '[{"operator":"notEquals","field":"status","value":"completed"},{"operator":"changed","field":"quickActions"},{"operator":"formula","expression":"chosenAction(quickActions) == \\"complete\\""}]',
+     '[{"type":"updateRecord","set":[{"field":"status","value":"completed"}]}]',
+     'manual', 2, NULL, 'once', NULL, NOW(), NOW(), 0),
+    ('rule-task-complete-withdraw', 'Retirar el botón «Completada» de una tarea completada a mano', 'Task', 'afterUpdate', 'atomic', 1,
+     '[{"operator":"changed","field":"status"},{"operator":"equals","field":"status","value":"completed"},{"operator":"formula","expression":"chosenAction(quickActions) == null"}]',
+     '[{"type":"updateRecord","set":[{"field":"quickActions","value":""}]}]',
+     'manual', 3, NULL, 'once', NULL, NOW(), NOW(), 0);
+
+-- Una tarea atrasada que se reprograma deja de estarlo.
+INSERT IGNORE INTO xplaya_automation_rule
+    (id, name, entity_name, event, execution_mode, is_active, conditions, actions, origin, sort_order,
+     schedule, repeat_policy, next_run_at, created_at, modified_at, deleted)
+VALUES
+    ('rule-task-overdue-clear', 'Quitar el estado «Atrasada» al reprogramar una tarea', 'Task', 'afterUpdate', 'atomic', 1,
+     '[{"operator":"changed","field":"dateEnd"},{"operator":"equals","field":"status","value":"overdue"},{"operator":"formula","expression":"dateEnd == null or diffMinutes(now(), dateEnd) > 0"}]',
+     '[{"type":"updateRecord","set":[{"field":"status","value":"not_started"}]}]',
+     'manual', 4, NULL, 'once', NULL, NOW(), NOW(), 0);
 
 -- ------------------------------------------------------------
 -- Plantillas de impresion: una o mas por entidad, con tres partes (cabecera,

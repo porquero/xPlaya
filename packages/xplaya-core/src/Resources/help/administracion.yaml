@@ -209,7 +209,7 @@
       context: Admin.menu_item_edit
 
 - key: admin-automatizaciones
-  version: 18
+  version: 22
   title: Crear reglas automáticas
   summary: Qué hace una regla, cuándo corre y cómo escribir sus condiciones y acciones.
   roles: [role-admin]
@@ -291,7 +291,10 @@
         En la lista, una regla programada tiene el botón **Ejecutar ahora** para probarla sin esperar la hora. **Ejecuciones** muestra cada vez que corrió y su resultado.
       context: Admin.automations
     - text: >-
-        El sistema trae una regla ya creada, **Avisar 15 minutos antes del vencimiento de una tarea**: cada minuto revisa las tareas y avisa en la bandeja a la persona asignada, una sola vez por tarea. No avisa si la tarea está completada, ya venció o no tiene fecha final ni persona asignada. Es una regla común: cambia los minutos en su condición, activa el correo en la acción `notify` (`"email": true`), desactívala o bórrala. Necesita el cron de reglas programadas.
+        El sistema trae reglas de avisos de tareas: **al asignarla** (salvo a uno mismo), **15 minutos antes del vencimiento**, **al quedar atrasada** (avisa y pasa al estado **Atrasada**; vuelve a Sin iniciar si la reprogramas) y **al completarse** (a quien la creó, salvo que la complete esa persona). Puedes cambiarlas, desactivarlas o borrarlas. Las de hora necesitan el cron de reglas programadas.
+      context: Admin.automations
+    - text: >-
+        Cada tarea pendiente trae el botón **Completada**, que pueden pulsar la persona asignada, quien la creó y los administradores, en el detalle de la tarea o con el icono de su fila en la sección de tareas de un registro. Tres reglas ofrecen el botón, completan la tarea y lo retiran. Para recibir los avisos también por correo, pon `"email": true` en la acción `notify`.
       context: Admin.automations
 
 - key: admin-botones-de-accion

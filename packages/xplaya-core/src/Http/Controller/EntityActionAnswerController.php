@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http\Controller;
 
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
@@ -28,6 +29,9 @@ use Xplaya\Core\Security\UserContextFactory;
  * permisos de la persona, las reglas automáticas y la validación de que sea
  * una acción ofrecida y de que no se responda dos veces valen igual que
  * para un guardado normal. Este controlador no decide nada de eso.
+ *
+ * A quien pide JSON (el botón de una fila, sin recargar) se le devuelve el
+ * estado en que quedó el registro en vez de redirigirlo al detalle.
  */
 #[AsController]
 final class EntityActionAnswerController
@@ -44,7 +48,7 @@ final class EntityActionAnswerController
 
     #[Route(path: '/entities/{type}/{id}/answer', name: 'xplaya_entity_answer', methods: ['POST'])]
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
-    public function __invoke(string $type, string $id, Request $request): RedirectResponse
+    public function __invoke(string $type, string $id, Request $request): RedirectResponse|JsonResponse
     {
         if (!$this->entities->has($type)) {
             throw new NotFoundHttpException(sprintf('Unknown entity "%s".', $type));
@@ -64,9 +68,10 @@ final class EntityActionAnswerController
         return $this->answerMatrix($type, $id, $palette->logicalName, trim((string) $request->request->get('value')), $request, $back);
     }
 
-    private function answerMatrix(string $type, string $id, string $field, string $code, Request $request, RedirectResponse $back): RedirectResponse
+    private function answerMatrix(string $type, string $id, string $field, string $code, Request $request, RedirectResponse $back): RedirectResponse|JsonResponse
     {
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());
+        $wantsJson = in_array('application/json', $request->getAcceptableContentTypes(), true);
 
         try {
             $record = $this->dataAccess->find($type, $id, $actor);
@@ -77,13 +82,38 @@ final class EntityActionAnswerController
             // Who may answer is checked inside, button by button.
             $this->dataAccess->answerAction($type, $id, [$field => $rows], $actor);
         } catch (AccessException $e) {
+            if ($wantsJson) {
+                return new JsonResponse(['error' => $e->getMessage()], 422);
+            }
             $request->getSession()->getFlashBag()->add('error', $e->getMessage());
 
             return $back;
         }
 
+        if ($wantsJson) {
+            return new JsonResponse(['value' => true, 'status' => $this->statusOf($type, $id, $actor)]);
+        }
+
         $request->getSession()->getFlashBag()->add('success', 'Respuesta registrada.');
 
         return $back;
+    }
+
+    /** @return ?array{label: string, color: ?string} */
+    private function statusOf(string $type, string $id, \Xplaya\Core\Access\UserContext $actor): ?array
+    {
+        try {
+            $value = (string) ($this->dataAccess->find($type, $id, $actor)['status'] ?? '');
+        } catch (AccessException) {
+            return null;
+        }
+
+        foreach ($this->entities->get($type)->fieldByLogicalName('status')?->enumOptions ?? [] as $option) {
+            if ($option->value === $value) {
+                return ['label' => $option->label, 'color' => $option->color];
+            }
+        }
+
+        return null;
     }
 }

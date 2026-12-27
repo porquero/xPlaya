@@ -1198,8 +1198,13 @@ html[data-bs-theme="dark"] { --xp-flyout-bg: #182433; --xp-flyout-border: rgba(2
 .xp-bool-heart { --bool-on: #d63939; }
 .xp-bool-flag { --bool-on: #f76707; }
 .xp-bool-bookmark { --bool-on: #4299e1; }
+.xp-bool-check { --bool-on: #2fb344; }
+.xp-bool-check.is-on svg path { fill: none; stroke: #fff; }
+.xp-bool-button:not([data-bool-toggle]) { cursor: default; }
 
 /* Tareas de un registro: la fila solo se subraya al pasar el cursor, y el estado nunca. */
 .xp-tasks-card .list-group-item-action,
 .xp-tasks-card .list-group-item-action:hover { text-decoration: none !important; }
-.xp-tasks-card .list-group-item-action:is(:hover, :focus-visible) .xp-task-text { text-decoration: underline; }
+.xp-tasks-card .list-group-item-action a { text-decoration: none !important; }
+.xp-tasks-card .list-group-item-action a:is(:hover, :focus-visible) .xp-task-text { text-decoration: underline; }
+.xp-tasks-card .xp-task-check { width: 22px; }

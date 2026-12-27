@@ -15,15 +15,24 @@
     {% else %}
         <div class="list-group list-group-flush">
             {% for task in tasks.entries %}
-                <a class="list-group-item list-group-item-action" href="{{ path('xplaya_entity_detail', { type: 'Task', id: task.id }) }}">
-                    <div class="d-flex justify-content-between align-items-start gap-2">
-                        <span class="xp-task-text" style="overflow-wrap: anywhere;">{{ task.name }}</span>
-                        {% if task.status %}<span class="badge text-nowrap"{% if task.color %} style="background: {{ task.color }}; color: #fff;"{% endif %}>{{ task.status }}</span>{% endif %}
+                <div class="list-group-item list-group-item-action d-flex gap-2 align-items-start">
+                    <div class="xp-task-check flex-shrink-0">
+                        {% if task.done %}
+                            <span class="xp-bool-icon xp-bool-check is-on" role="img" aria-label="{{ task.status }}" title="{{ task.status }}">{% include '@XplayaCore/entity/_bool_icon.html.twig' with { icon: 'check' } only %}</span>
+                        {% elseif task.complete %}
+                            <button type="button" class="xp-bool-icon xp-bool-check xp-bool-button" aria-pressed="false" aria-label="{{ task.complete }}: {{ task.name }}" title="{{ task.complete }}" data-bool-toggle="{{ path('xplaya_entity_answer', { type: 'Task', id: task.id }) }}" data-field="quickActions" data-value="complete" data-once data-csrf="{{ csrf_token('xplaya_entity_answer') }}" data-on="{{ task.complete }}" data-off="{{ task.complete }}" data-error="{{ label('Ui.noSePudoCambiar', 'No se pudo cambiar el valor.') }}">{% include '@XplayaCore/entity/_bool_icon.html.twig' with { icon: 'check' } only %}</button>
+                        {% endif %}
                     </div>
-                    {% if task.dateEnd or task.assignee %}
-                        <div class="text-secondary small xp-task-text">{{ [task.dateEnd, task.assignee]|filter(v => v)|join(' · ') }}</div>
-                    {% endif %}
-                </a>
+                    <a class="d-block flex-fill text-reset" style="min-width: 0;" href="{{ path('xplaya_entity_detail', { type: 'Task', id: task.id }) }}">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <span class="xp-task-text" style="overflow-wrap: anywhere;">{{ task.name }}</span>
+                            {% if task.status %}<span class="badge text-nowrap" data-row-status{% if task.color %} style="background: {{ task.color }}; color: #fff;"{% endif %}>{{ task.status }}</span>{% endif %}
+                        </div>
+                        {% if task.dateEnd or task.assignee %}
+                            <div class="text-secondary small xp-task-text">{{ [task.dateEnd, task.assignee]|filter(v => v)|join(' · ') }}</div>
+                        {% endif %}
+                    </a>
+                </div>
             {% endfor %}
         </div>
         {% if tasks.total > tasks.entries|length %}

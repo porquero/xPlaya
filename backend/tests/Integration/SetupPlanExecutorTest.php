@@ -268,8 +268,8 @@ final class SetupPlanExecutorTest extends KernelTestCase
 
         self::assertSame('op9', $run->failure()?->operationId);
         self::assertStringContainsString('existencias', (string) $run->failure()?->message);
-        // The system's own base rule is not the plan's: count only the rules a plan could have saved.
-        self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM xplaya_automation_rule WHERE id <> 'rule-task-due-soon'"));
+        // The system's own base rules are not the plan's: count only the rules a plan could have saved.
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM xplaya_automation_rule WHERE id NOT LIKE 'rule-task-%'"));
     }
 
     public function test_a_plan_can_create_an_entity_and_its_print_template(): void

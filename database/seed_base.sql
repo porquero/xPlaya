@@ -1732,3 +1732,8 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-ui-nueva-tarea', 'Ui.nuevaTarea', 'en_US', 'New task'),
     ('es-ui-sin-tareas', 'Ui.sinTareasTodavia', 'es_ES', 'Sin tareas todavía.'),
     ('en-ui-sin-tareas', 'Ui.sinTareasTodavia', 'en_US', 'No tasks yet.');
+
+-- Boton Completar de las tareas.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('lbl-tsk-qa-es', 'Task.quickActions', 'es_ES', 'Acciones rápidas'),
+    ('lbl-tsk-qa-en', 'Task.quickActions', 'en_US', 'Quick actions');

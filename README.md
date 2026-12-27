@@ -113,9 +113,10 @@ su lugar.
   deshace todo) o eventual.
 - **Reglas programadas** que corren solas con un cron (cada minuto, cada hora,
   todos los días), con condiciones de tiempo y avisos a personas en una bandeja
-  con campana y, si se pide, por correo. El sistema trae una regla base que
-  avisa al asignado 15 minutos antes del vencimiento de una tarea; se edita,
-  se desactiva o se borra como cualquier otra.
+  con campana y, si se pide, por correo. El sistema trae reglas base de avisos
+  de tareas (asignada, por vencer, atrasada y completada) y el botón
+  «Completada» en cada tarea pendiente; se editan, se desactivan o se borran
+  como cualquier otra.
 - **Reglas de selección**: qué registros se pueden elegir al relacionar un
   registro con otro (por ejemplo, solo los productos activos para la venta),
   con condiciones Y/O anidadas, varias reglas por entidad y una por defecto
