@@ -43,6 +43,7 @@ use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\EntityFormFields;
 use Xplaya\Core\Http\FormDependencyRules;
+use Xplaya\Core\Http\ParentLinkOptions;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
@@ -217,7 +218,7 @@ final class EntityCreatePageController
                 if ($parentContext !== null) {
                     $relationLabelsForForm[$parentContext['fkField']] = $parentContext['label'];
                 }
-                $fields = $this->formFields->build($formMeta, $data, $this->assignableUsers($meta, $actor), $relationLabelsForForm, $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
+                $fields = $this->formFields->build($formMeta, $data, $this->assignableUsers($meta, $actor), $relationLabelsForForm, $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields, parentTypes: $this->parentTypes($meta, $data, $actor));
 
                 return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
                     'type' => $type,
@@ -242,7 +243,7 @@ final class EntityCreatePageController
             $defaultValues[$parentContext['fkField']] = $parentContext['id'];
             $relationLabelsForForm[$parentContext['fkField']] = $parentContext['label'];
         }
-        $fields = $this->formFields->build($formMeta, $defaultValues, $this->assignableUsers($meta, $actor), $relationLabelsForForm, editableFields: $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields);
+        $fields = $this->formFields->build($formMeta, $defaultValues, $this->assignableUsers($meta, $actor), $relationLabelsForForm, editableFields: $creatableFields, recordExists: false, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields, parentTypes: $this->parentTypes($meta, $defaultValues, $actor));
 
         return new Response($this->twig->render('@XplayaCore/entity/new.html.twig', [
             'type' => $type,
@@ -368,6 +369,15 @@ final class EntityCreatePageController
         return $data;
     }
 
+    /**
+     * @param array<string, mixed> $values
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function parentTypes(EntityMeta $meta, array $values, UserContext $actor): array
+    {
+        return ParentLinkOptions::types($meta, $values, $this->entities, $this->dataAccess, $this->labels, $actor);
+    }
+
     /** @return array<int, array{id: string, name: string}> */
     private function assignableUsers(EntityMeta $meta, UserContext $actor): array
     {
@@ -406,7 +416,7 @@ final class EntityCreatePageController
      */
     private function relationLabels(EntityMeta $meta, array $currentValues, UserContext $actor): array
     {
-        $labels = [];
+        $labels = ParentLinkOptions::labels($meta, $currentValues, $this->entities, $this->dataAccess, $actor);
 
         foreach ($meta->relations as $relation) {
             if ($relation->type !== RelationType::BelongsTo) {

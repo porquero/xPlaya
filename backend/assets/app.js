@@ -2989,3 +2989,28 @@ document.addEventListener('click', function (event) {
             window.alert(error.message);
         });
 });
+
+// Padre polimórfico (tipo + registro, ver entity/_form_fields.html.twig): el
+// buscador sigue al tipo elegido y el tipo solo se envía junto a un registro.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-parent-link]').forEach(function (group) {
+        var select = group.querySelector('[data-parent-type-select]');
+        var typeValue = group.querySelector('[data-parent-type-value]');
+        var record = typeValue.nextElementSibling;
+        var display = group.querySelector('.relation-display');
+        var search = group.querySelector('.relation-picker-search');
+        var button = group.querySelector('[data-parent-search]');
+
+        select.addEventListener('change', function () {
+            typeValue.value = '';
+            record.value = '';
+            display.value = '';
+            search.setAttribute('data-target-entity', select.value);
+            button.disabled = select.value === '';
+            typeValue.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        record.addEventListener('change', function () {
+            typeValue.value = record.value === '' ? '' : select.value;
+        });
+    });
+});

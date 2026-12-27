@@ -13,6 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Xplaya\Core\Http\ParentLinkOptions;
 use Xplaya\Core\Http\ListSort;
 use Xplaya\Core\Access\Import\CsvCell;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
@@ -347,6 +348,12 @@ final class EntityExportController
     private function relationLabels(EntityMeta $meta, array $rows, UserContext $actor): array
     {
         $labels = [];
+
+        foreach ($rows as $row) {
+            foreach (ParentLinkOptions::labels($meta, $row, $this->entities, $this->dataAccess, $actor) as $idField => $label) {
+                $labels[$idField][(string) $row[$idField]] = $label;
+            }
+        }
 
         foreach ($meta->relations as $relation) {
             if ($relation->type !== RelationType::BelongsTo) {

@@ -38,6 +38,7 @@ use Xplaya\Core\Http\PrintMenu;
 use Xplaya\Core\Http\FormDependencyRules;
 use Xplaya\Core\Http\CurrencySymbols;
 use Xplaya\Core\Http\NumberFields;
+use Xplaya\Core\Http\ParentLinkOptions;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Http\RelatedBlocks;
 use Xplaya\Core\Http\RelatedPathValues;
@@ -151,7 +152,7 @@ final class EntityDetailPageController
             'hiddenFields' => array_merge(
                 $this->hiddenByDependency($meta, $row),
                 $this->actionFieldNames($meta),
-                array_column($parentLinks, 'typeField'),
+                $this->parentTypeColumns($meta, $row, $parentLinks),
             ),
             'actionPanels' => $this->actionPanels($meta, $row, $actor, $this->globalPermissions->grants($actor, \Xplaya\Core\Access\Permission\GlobalPermission::ActionAnswer)),
             'activity' => $this->activityFeed->build($meta, $type, $id, $row, $actor, $activity),
@@ -504,6 +505,26 @@ final class EntityDetailPageController
         }
 
         return $links;
+    }
+
+    /**
+     * The type column of a polymorphic parent is never a row of its own when the
+     * id row already says it all: a resolved link, or no parent at all.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, array{typeField: string, type: string, id: string, label: string}> $links
+     * @return array<int, string>
+     */
+    private function parentTypeColumns(EntityMeta $meta, array $row, array $links): array
+    {
+        $columns = array_values(array_column($links, 'typeField'));
+        foreach (ParentLinkOptions::relationNames($meta) as $name) {
+            if ((string) ($row[$name . 'Id'] ?? '') === '') {
+                $columns[] = $name . 'Type';
+            }
+        }
+
+        return $columns;
     }
 
     /**

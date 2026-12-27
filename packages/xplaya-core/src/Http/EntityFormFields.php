@@ -60,6 +60,8 @@ final class EntityFormFields
      *        everywhere else (the normal create/edit forms). A name in here for a field that is not a
      *        BelongsTo-backed 'relation' widget is simply never consulted - the branch below that
      *        reads it only runs inside the 'relation' case.
+     * @param array<int, array{value: string, label: string}> $parentTypes Entities offered for a polymorphic parent
+     *        (ParentLinkOptions::types()); with [] the type and id columns render as two plain fields
      * @return array<int, EntityFormField>
      */
     public function build(
@@ -71,6 +73,7 @@ final class EntityFormFields
         bool $recordExists = false,
         array $enumSourceOptions = [],
         array $lockedFields = [],
+        array $parentTypes = [],
     ): array {
         $fields = [];
         $belongsToTargetsByFkField = $this->belongsToTargetsByFkField($meta);
@@ -86,7 +89,14 @@ final class EntityFormFields
             }
         }
 
-        foreach ($this->fieldNamesInLayoutOrder($meta) as $logicalName) {
+        // A polymorphic parent is ONE control: its two columns collapse into the id field.
+        $parentLinks = $this->parentLinks($meta, $currentValues, $parentTypes, $recordExists);
+        $names = $this->fieldNamesInLayoutOrder($meta);
+        foreach ($parentLinks as $idField => $typeField) {
+            $names = array_map(static fn (string $name): string => $name === $typeField ? $idField : $name, $names);
+        }
+
+        foreach (array_values(array_unique($names)) as $logicalName) {
             $field = $meta->fieldByLogicalName($logicalName);
 
             if ($field === null || $field->visibility !== FieldVisibility::Standard) {
@@ -117,6 +127,28 @@ final class EntityFormFields
 
             $value = $currentValues[$logicalName] ?? null;
             $label = $this->labels->field($meta->name, $logicalName);
+
+            if (isset($parentLinks[$logicalName])) {
+                $typeField = $parentLinks[$logicalName];
+                $bothEditable = $editable && in_array($typeField, $editableFields, true);
+                if (!$bothEditable && !$recordExists) {
+                    continue;
+                }
+                $type = (string) ($currentValues[$typeField] ?? '');
+                $fields[] = new EntityFormField(
+                    $logicalName,
+                    $label,
+                    'parentLink',
+                    $value,
+                    $parentTypes,
+                    relationTarget: $type !== '' ? $type : null,
+                    relationLabel: $relationLabels[$logicalName] ?? null,
+                    editable: $bothEditable,
+                    helpText: $field->helpText,
+                    required: $field->required || ($meta->fieldByLogicalName($typeField)?->required ?? false),
+                );
+                continue;
+            }
 
             // assignedUserId gets the same special treatment here as in
             // DataAccess (own-scope inheritance, assertMayAssign): it is
@@ -282,6 +314,36 @@ final class EntityFormFields
         }
 
         return $fields;
+    }
+
+    /**
+     * Id field => type field of every polymorphic parent this form can offer as one control.
+     *
+     * @param array<string, mixed> $currentValues
+     * @param array<int, array{value: string, label: string}> $parentTypes
+     * @return array<string, string>
+     */
+    private function parentLinks(EntityMeta $meta, array $currentValues, array $parentTypes, bool $recordExists): array
+    {
+        if ($parentTypes === []) {
+            return [];
+        }
+
+        $links = [];
+        foreach (ParentLinkOptions::relationNames($meta) as $name) {
+            $idField = $name . 'Id';
+            $typeField = $name . 'Type';
+            if ($meta->fieldByLogicalName($idField) === null || $meta->fieldByLogicalName($typeField) === null) {
+                continue;
+            }
+            // An unreadable column keeps the separate, filtered fields.
+            if ($recordExists && (!array_key_exists($idField, $currentValues) || !array_key_exists($typeField, $currentValues))) {
+                continue;
+            }
+            $links[$idField] = $typeField;
+        }
+
+        return $links;
     }
 
     /**

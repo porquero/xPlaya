@@ -49,6 +49,7 @@ use Xplaya\Core\Admin\SystemSettingsAdministrator;
 use Xplaya\Core\Http\ActivityFeed;
 use Xplaya\Core\Http\EntityFormFields;
 use Xplaya\Core\Http\FormDependencyRules;
+use Xplaya\Core\Http\ParentLinkOptions;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\Human\XplayaUser;
 use Xplaya\Core\Security\UserContextFactory;
@@ -298,7 +299,7 @@ final class EntityEditPageController
             // _gridsSaved: la grilla de registros hijos ya se guardó desde esta misma
             // pantalla, así que aunque el padre no cambie no es "sin modificaciones".
             if ($changes === [] && $userNotices === [] && !$request->request->has('_gridsSaved')) {
-                $fields = $this->withPathFields($this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields), $formMeta, $currentRow, $actor);
+                $fields = $this->withPathFields($this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields, parentTypes: $this->parentTypes($meta, $currentRow, $actor)), $formMeta, $currentRow, $actor);
 
                 return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                     'type' => $type,
@@ -328,7 +329,7 @@ final class EntityEditPageController
                     $this->dataAccess->update($type, $id, $changes, $actor);
                 } catch (AccessException $e) {
                     $mergedValues = [...$currentRow, ...$changes];
-                    $fields = $this->withPathFields($this->formFields->build($formMeta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields), $formMeta, $mergedValues, $actor);
+                    $fields = $this->withPathFields($this->formFields->build($formMeta, $mergedValues, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $mergedValues, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields, parentTypes: $this->parentTypes($meta, $mergedValues, $actor)), $formMeta, $mergedValues, $actor);
 
                     return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
                         'type' => $type,
@@ -378,7 +379,7 @@ final class EntityEditPageController
             ));
         }
 
-        $fields = $this->withPathFields($this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields), $formMeta, $currentRow, $actor);
+        $fields = $this->withPathFields($this->formFields->build($formMeta, $currentRow, $this->assignableUsers($meta, $actor), $this->relationLabels($meta, $currentRow, $actor), $editableFields, recordExists: true, enumSourceOptions: $this->enumSourceOptions($meta, $actor), lockedFields: $lockedFields, parentTypes: $this->parentTypes($meta, $currentRow, $actor)), $formMeta, $currentRow, $actor);
 
         return new Response($this->twig->render('@XplayaCore/entity/edit.html.twig', [
             'type' => $type,
@@ -609,6 +610,15 @@ final class EntityEditPageController
         return $data;
     }
 
+    /**
+     * @param array<string, mixed> $values
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function parentTypes(EntityMeta $meta, array $values, UserContext $actor): array
+    {
+        return ParentLinkOptions::types($meta, $values, $this->entities, $this->dataAccess, $this->labels, $actor);
+    }
+
     /** @return array<int, array{id: string, name: string}> */
     private function assignableUsers(EntityMeta $meta, UserContext $actor): array
     {
@@ -639,7 +649,7 @@ final class EntityEditPageController
      */
     private function relationLabels(EntityMeta $meta, array $currentValues, UserContext $actor): array
     {
-        $labels = [];
+        $labels = ParentLinkOptions::labels($meta, $currentValues, $this->entities, $this->dataAccess, $actor);
 
         foreach ($meta->relations as $relation) {
             if ($relation->type !== RelationType::BelongsTo) {

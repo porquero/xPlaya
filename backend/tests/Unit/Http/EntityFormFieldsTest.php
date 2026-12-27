@@ -220,6 +220,42 @@ final class EntityFormFieldsTest extends TestCase
         );
     }
 
+    public function test_a_polymorphic_parent_is_one_control_with_its_type(): void
+    {
+        $meta = new EntityMeta(
+            name: 'Task',
+            table: 'task',
+            supportsOwnScope: false,
+            supportsTeamScope: false,
+            fields: [
+                new FieldDefinition('parentType', 'parent_type', FieldType::String, FieldVisibility::Standard),
+                new FieldDefinition('parentId', 'parent_id', FieldType::Id, FieldVisibility::Standard),
+            ],
+            relations: [new RelationDefinition('parent', RelationType::LinkParent, '*')],
+            layout: new Layout(listFields: [], detailFields: ['parentType', 'parentId']),
+        );
+        $types = [['value' => 'Account', 'label' => 'Cliente']];
+
+        $fields = $this->build()->build(
+            $meta,
+            currentValues: ['parentType' => 'Account', 'parentId' => 'abc'],
+            assignableUsers: [],
+            relationLabels: ['parentId' => 'Acme'],
+            editableFields: ['parentType', 'parentId'],
+            recordExists: true,
+            parentTypes: $types,
+        );
+
+        self::assertSame(['parentId'], array_column($fields, 'name'));
+        self::assertSame('parentLink', $fields[0]->widget);
+        self::assertSame('Account', $fields[0]->relationTarget);
+        self::assertSame('Acme', $fields[0]->relationLabel);
+        self::assertSame($types, $fields[0]->options);
+
+        $plain = $this->build()->build($meta, [], [], editableFields: ['parentType', 'parentId']);
+        self::assertSame(['parentType', 'parentId'], array_column($plain, 'name'), 'without types the columns stay separate');
+    }
+
     private function build(): EntityFormFields
     {
         $labelGateway = new class implements LabelGatewayInterface {

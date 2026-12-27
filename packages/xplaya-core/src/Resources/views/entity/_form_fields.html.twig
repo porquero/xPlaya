@@ -81,6 +81,8 @@
                                         {% if icon %}{% include '@XplayaCore/entity/_bool_value.html.twig' with { icon: icon, checked: field.value, name: field.label } only %}{% else %}{{ field.value ? 'Sí' : 'No' }}{% endif %}
                                     {% elseif field.widget == 'relation' %}
                                         {{ field.relationLabel ?? field.value ?? '—' }}
+                                    {% elseif field.widget == 'parentLink' %}
+                                        {% if field.value %}{% if field.relationTarget %}<span class="text-secondary">{{ label(field.relationTarget, field.relationTarget) }}:</span> {% endif %}{{ field.relationLabel ?? field.value }}{% else %}—{% endif %}
                                     {% elseif field.widget == 'file' %}
                                         {% set fileInfo = file_info(field.value) %}
                                         {% if fileInfo %}<a href="{{ path('xplaya_file_download', { id: field.value }) }}"><i class="ti ti-paperclip"></i> {{ fileInfo.originalName }}</a> <span class="text-secondary">({{ fileInfo.sizeText }})</span>{% else %}—{% endif %}
@@ -192,6 +194,51 @@
                                                la selección primero, porque corre en el mismo
                                                click antes de que el data-api de Bootstrap actúe. #}
                                             <button type="button" class="btn btn-primary relation-picker-confirm" data-bs-dismiss="modal" disabled>{{ label('Ui.seleccionar', 'Seleccionar') }}</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% elseif field.widget == 'parentLink' %}
+                            {# Padre polimórfico: primero el tipo, después el registro de ese
+                               tipo. El tipo viaja en un input oculto que app.js llena al
+                               elegir un registro y vacía al quitarlo o cambiar de tipo. #}
+                            {% set typeName = field.name|slice(0, -2) ~ 'Type' %}
+                            <div class="mb-3" data-parent-link>
+                                <label class="form-label" for="field-{{ typeName }}-select">{{ field.label }}{{ _self.required_mark(field) }}{{ _self.help_icon(field) }}</label>
+                                <input type="hidden" name="{{ typeName }}" value="{{ field.relationTarget }}" data-parent-type-value>
+                                <input type="hidden" id="field-{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}">
+                                <select class="form-select mb-2" id="field-{{ typeName }}-select" aria-label="{{ label(type ~ '.' ~ typeName) }}" data-parent-type-select>
+                                    <option value="">—</option>
+                                    {% for option in field.options %}
+                                        <option value="{{ option.value }}" {% if option.value == field.relationTarget %}selected{% endif %}>{{ option.label }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="input-group">
+                                    <input type="text" class="form-control relation-display" id="field-{{ field.name }}-display" value="{{ field.relationLabel ?? field.value }}" readonly placeholder="{{ label('Ui.sinSeleccionar', 'Sin seleccionar') }}">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#picker-modal-{{ field.name }}" data-parent-search {% if not field.relationTarget %}disabled{% endif %}>
+                                        <i class="ti ti-search"></i>
+                                        {{ label('Ui.buscar', 'Buscar') }}
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary relation-clear" data-clear-for="field-{{ field.name }}" data-clear-display="field-{{ field.name }}-display">
+                                        <i class="ti ti-x"></i>
+                                    </button>
+                                </div>
+
+                                <div class="modal modal-blur fade" id="picker-modal-{{ field.name }}" tabindex="-1">
+                                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">{{ label('Ui.seleccionar', 'Seleccionar') }} {{ field.label }}</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <input type="text" class="form-control mb-3 relation-picker-search" data-target-entity="{{ field.relationTarget }}" data-single-for="field-{{ field.name }}" data-single-display="field-{{ field.name }}-display" placeholder="{{ label('Ui.escribeParaBuscar', 'Escribe para buscar...') }}">
+                                                <div class="list-group relation-picker-results"></div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn" data-bs-dismiss="modal">{{ label('Ui.cancelar', 'Cancelar') }}</button>
+                                                <button type="button" class="btn btn-primary relation-picker-confirm" data-bs-dismiss="modal" disabled>{{ label('Ui.seleccionar', 'Seleccionar') }}</button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

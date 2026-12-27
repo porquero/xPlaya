@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Xplaya\Core\Http\Controller\EntityDetailPageController;
+use Xplaya\Core\Http\Controller\EntityEditPageController;
 use Xplaya\Core\Security\Human\XplayaUser;
 
 final class TaskParentLinkTest extends KernelTestCase
@@ -63,6 +64,24 @@ final class TaskParentLinkTest extends KernelTestCase
         self::assertStringContainsString('Cuenta enlazada', $html);
         self::assertStringNotContainsString('Parent type', $html);
         self::assertStringNotContainsString('acc-link</div>', $html, 'el id crudo no se muestra');
+    }
+
+    public function test_the_edit_form_offers_the_type_and_a_record_picker_instead_of_two_text_boxes(): void
+    {
+        $this->connection->executeStatement("INSERT INTO xplaya_account (id, name, created_at, modified_at, deleted) VALUES ('acc-link', 'Cuenta enlazada', NOW(), NOW(), 0)");
+        $this->connection->executeStatement("INSERT INTO xplaya_task (id, name, status, parent_type, parent_id, created_at, modified_at, deleted) VALUES ('t-link', 'Llamar', 'not_started', 'Account', 'acc-link', NOW(), NOW(), 0)");
+
+        $request = Request::create('/entities/Task/t-link/edit', 'GET');
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        self::getContainer()->get('request_stack')->push($request);
+        $html = (string) self::getContainer()->get(EntityEditPageController::class)('Task', 't-link', $request)->getContent();
+
+        self::assertStringContainsString('data-parent-type-select', $html);
+        self::assertStringContainsString('<option value="Account" selected>', $html);
+        self::assertStringContainsString('value="Cuenta enlazada"', $html);
+        self::assertStringContainsString('name="parentType" value="Account"', $html);
+        self::assertStringNotContainsString('id="field-parentType"', $html);
+        self::assertStringNotContainsString('<option value="User"', $html);
     }
 
     public function test_a_task_without_parent_keeps_showing_no_parent_field(): void

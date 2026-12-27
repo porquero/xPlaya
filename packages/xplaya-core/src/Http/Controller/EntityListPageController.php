@@ -31,6 +31,7 @@ use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\RelatedPath;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\ParentLinkOptions;
 use Xplaya\Core\Http\ColumnLinks;
 use Xplaya\Core\Http\CurrencySymbols;
 use Xplaya\Core\Http\ListSort;
@@ -434,6 +435,12 @@ final class EntityListPageController
     private function relationLabels(EntityMeta $meta, array $rows, UserContext $actor): array
     {
         $labels = [];
+
+        foreach ($rows as $row) {
+            foreach (ParentLinkOptions::labels($meta, $row, $this->entities, $this->dataAccess, $actor) as $idField => $label) {
+                $labels[$idField][(string) $row[$idField]] = $label;
+            }
+        }
 
         foreach ($meta->relations as $relation) {
             if ($relation->type !== RelationType::BelongsTo) {
