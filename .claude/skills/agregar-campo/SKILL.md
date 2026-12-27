@@ -5,7 +5,7 @@ description: Agrega un campo a una entidad existente de xPlaya (texto, número, 
 
 # Agregar un campo a una entidad
 
-> **Commit base de esta receta:** `0176ad6`. Lo marcado _(inferido)_ lo deduje leyendo el código. Contexto en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
+> **Commit base de esta receta:** `5b02d9b`. Lo marcado _(inferido)_ lo deduje leyendo el código. Contexto en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
 
 ## Cuándo usarla
 
@@ -27,7 +27,7 @@ Cuando falta un dato sobre una entidad que ya existe. Si el dato necesita una en
 php bin/console xplaya:schema:add-field <Entidad> <nombreLogico> <columna> <tipo> [--not-null --default=VALOR] [--personal-data] [--label="..."] [--label-plural="..."]
 ```
 
-Tipos aceptados por el comando: `string`, `text`, `int`, `decimal`, `bool`, `datetime`, `date`, `time`, `enum`.
+Tipos aceptados por el comando: `string`, `text`, `int`, `decimal`, `bool`, `datetime`, `date`, `time`, `enum`. Para los demás usa la web.
 
 Reglas del motor:
 - `--not-null` exige `--default`.
@@ -37,7 +37,9 @@ Reglas del motor:
 ### Por la web (necesaria para lo que la consola no cubre)
 
 `/admin/schema/entities/{Entidad}/fields/new` (requiere `ROLE_ADMIN`). Solo desde la web:
-- **Formatos:** Teléfono, Correo, Link (con plantilla `mailto:`/`tel:`/`https://`/WhatsApp).
+- **Formatos:** Teléfono, Correo, Link (con plantilla `mailto:`/`tel:`/`https://`/WhatsApp), Ubicación y Autonumérico (folio).
+- **Archivo**, **varios archivos**, **matriz** y **botones de acción**.
+- **Sí / No como icono** y **color** por valor de una lista.
 - **Patrón de validación** (regex) para texto.
 - **Fecha** con precisión "fecha completa" o "mes y año".
 - **Campo tipo Moneda** (crea tres campos y una fórmula).
@@ -51,7 +53,7 @@ Para que el campo **se muestre**, sea **obligatorio** o quede de **solo lectura*
 
 ### Si el campo lo mantiene el sistema (solo lectura)
 
-Marca **"Solo lectura"** al crear o editar el campo (`/admin/schema/entities/{Entidad}/fields/{campo}/edit`, o `SchemaSynchronizer::setFieldReadOnly()`): las personas y las integraciones externas no lo escriben, pero las fórmulas y las reglas automáticas sí. Distinto de un campo calculado de la moneda, que ni una regla puede escribir.
+Marca **"Solo lectura"** al crear o editar el campo (`/admin/schema/entities/{Entidad}/fields/{campo}/edit`, o `SchemaSynchronizer::setFieldReadOnly()`): las personas y las integraciones externas no lo escriben, pero las fórmulas y las reglas automáticas sí. El valor convertido de un campo Moneda es un campo de este tipo.
 
 ### Después de crear el campo
 
@@ -61,7 +63,7 @@ Marca **"Solo lectura"** al crear o editar el campo (`/admin/schema/entities/{En
 
 ## Archivos involucrados
 
-No se edita ninguno. Para referencia: `Admin/SchemaSynchronizer.php::addField()` (línea 343), `::addCurrencyField()` (594), `::setFieldRequired()` (1620); `Command/AddFieldCommand.php`; `Http/Controller/SchemaAddFieldPageController.php`.
+No se edita ninguno. Para referencia: `Admin/SchemaSynchronizer.php` (`addField()`, `addCurrencyField()`, `setFieldRequired()`), `Command/AddFieldCommand.php`, `Http/Controller/SchemaAddFieldPageController.php`.
 
 ## Registro
 

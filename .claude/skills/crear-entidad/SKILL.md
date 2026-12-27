@@ -5,7 +5,7 @@ description: Crea una entidad de negocio nueva en xPlaya (tabla física, campos 
 
 # Crear una entidad
 
-> **Commit base de esta receta:** `0176ad6`. Lo marcado _(inferido)_ lo deduje leyendo el código; el resto sale de DocBlocks, de `CLAUDE.md` o de configuración. Contexto general en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
+> **Commit base de esta receta:** `5b02d9b`. Lo marcado _(inferido)_ lo deduje leyendo el código; el resto sale de DocBlocks, de `CLAUDE.md` o de configuración. Contexto general en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
 
 ## Cuándo usarla
 

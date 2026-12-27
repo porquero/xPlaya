@@ -1,6 +1,6 @@
-# Setup IA: contrato del plan (versión para evaluar)
+# Setup IA: contrato del plan
 
-Este documento define el formato del **plan**: el texto estructurado que la IA devuelve en el paso 2 y que xPlaya muestra, valida y ejecuta en los pasos 3 y 4. Es una propuesta para revisar, no está implementada.
+Este documento define el formato del **plan**: el texto estructurado que la IA devuelve en el paso 2 y que xPlaya muestra, valida y ejecuta en los pasos 3 y 4. Está implementado. La lista de operaciones y sus argumentos la define `Admin/SetupIa/OperationCatalog.php`; las validaciones, `SetupPlanParser` y `SetupPlanValidator`.
 
 ## 1. La idea en simple
 
@@ -57,7 +57,7 @@ Contenido de la foto, por entidad: nombre, etiqueta, campos (nombre, tipo, oblig
 }
 ```
 
-Reglas de la forma: `version` es 1. `id` es único dentro del plan (`op1`, `op2`...). `motivo` es obligatorio y en una sola frase. `supuestos` y `noSoportado` pueden ir vacíos, pero siempre presentes. El orden de `operaciones` es el orden de ejecución.
+Reglas de la forma: `modulo` (`{"nombre": "...", "icono": "..."}`) es opcional y nombra el grupo de menú de las entidades nuevas. `version` es 1. `id` es único dentro del plan (`op1`, `op2`...). `motivo` es obligatorio y en una sola frase. `supuestos` y `noSoportado` pueden ir vacíos, pero siempre presentes. El orden de `operaciones` es el orden de ejecución.
 
 ## 4. Operaciones permitidas
 
@@ -67,20 +67,19 @@ La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son 
 |---|---|---|
 | `createEntity` | `name`, `table`, `label?`, `labelPlural?`, `ownScope?` (true), `teamScope?` (true), `editableByDefault?` (false) | Crea una entidad nueva con `name` y `detail` incluidos |
 | `enableCustomization` | `name` | Permite agregar campos a una entidad definida en código (hoy solo Task) |
-| `addField` | `entity`, `name`, `column`, `type`, `nullable?` (true), `default?`, `personalData?` (false), `label?`, `labelPlural?`, `helpText?`, `linkTemplate?`, `validationPattern?`, `datePrecision?` | Agrega un campo |
-| `addCurrencyField` | `entity`, `baseName`, `baseColumn`, `label?`, `required?`, `requiredDefault?`, `personalData?`, `helpText?` | Agrega un campo Moneda (monto, moneda y valor convertido) |
+| `addField` | `entity`, `name`, `column`, `type`, `nullable?` (true), `default?`, `personalData?` (false), `label?`, `labelPlural?`, `helpText?`, `linkTemplate?`, `validationPattern?`, `datePrecision?`, `extraColumns?`, `autonumberPrefix?`, `autonumberPad?`, `autonumberStart?` | Agrega un campo |
+| `addCurrencyField` | `entity`, `baseName`, `baseColumn`, `label?`, `labelPlural?`, `required?`, `requiredDefault?`, `personalData?`, `helpText?` | Agrega un campo Moneda (monto, moneda y valor convertido) |
 | `addEnumValue` | `entity`, `field`, `value`, `label` | Agrega una opción fija a un campo Lista |
 | `setFieldEnumSource` | `entity`, `field`, `sourceEntity` | Hace que un campo Lista tome sus opciones de otra entidad |
-| `setFieldActions` | `entity`, `field`, `responseField?` | Convierte un campo Lista (con valores propios) en una botonera de acciones cuya respuesta se guarda en `responseField` (texto, de la misma entidad); sin `responseField` vuelve a ser un campo Lista común |
 | `setFieldRequired` | `entity`, `field`, `required`, `requiredDefault?` | Marca un campo como obligatorio |
 | `setFieldDefaultExpression` | `entity`, `field`, `expression` | Valor por defecto calculado de un campo para registros nuevos (`currentUser()`, `lookup()`) |
 | `setFieldReadOnly` | `entity`, `field`, `readOnly` | Marca un campo como solo lectura para personas e integraciones externas; las fórmulas y reglas automáticas siguen pudiendo escribirlo |
-| `setFieldDependencies` | `entity`, `rules` (`field`, `effect`: `visible`/`required`/`readonly`, `whenField`, `operator`, `values?`) | Dependencias entre campos: un campo se muestra, obliga o queda de solo lectura según el valor de otro; `field` también puede ser una relación creada por el plan o por un administrador, solo con `readonly` (bloquea agregar, seleccionar, quitar y modificar sus registros desde este); reemplaza todas las de la entidad |
+| `setFieldDependencies` | `entity`, `rules` (`field`, `effect`: `visible`/`hidden`/`required`/`readonly`, `whenField`, `operator`, `values?`) | Dependencias entre campos: un campo se muestra, obliga o queda de solo lectura según el valor de otro; `field` también puede ser una relación creada por el plan o por un administrador, solo con `readonly` (bloquea agregar, seleccionar, quitar y modificar sus registros desde este); reemplaza todas las de la entidad |
 | `createRelation` | `manyEntity`, `oneEntity`, `belongsToName`, `hasManyName`, `fkColumn` | Relación uno a muchos |
 | `createOneToOneRelation` | los mismos que `createRelation` | Relación uno a uno |
 | `createManyToManyRelation` | `entityA`, `nameOnA`, `entityB`, `nameOnB`, `viaTable` | Relación muchos a muchos con tabla puente |
 | `setEntityFormula` | `entity`, `script` | Guarda la fórmula de la entidad (una línea `campo: expresión` por campo) |
-| `addAutomationRule` | `entity`, `name`, `event`, `conditions`, `actions`, `executionMode?` (`atomic`) | Crea una regla automática (origen `setupIa`) que corre al crear, modificar o borrar un registro; ver docs/83 |
+| `addAutomationRule` | `entity`, `name`, `event`, `conditions`, `actions`, `executionMode?` (`atomic`), `schedule?`, `repeatPolicy?` | Crea una regla automática (origen `setupIa`) que corre al crear, modificar o borrar un registro, o por horario; ver docs/83 |
 | `defineReport` | `entity`, `name`, `chart` (`kpi`/`bar`/`stackedBar`/`line`/`pie`/`radar`), `measures` (lista de `{alias, function, field?, filters?, denominatorFilters?}`), `groupBy?`, `groupGranularity?`, `seriesBy?`, `seriesGranularity?`, `filters?` (mapa), `periodField?`, `format?`, `measureFormats?` (mapa), `levels?` (lista de `{field, granularity?}`) | Crea un informe sobre una entidad (docs/105) |
 | `defineDashboard` | `name`, `panels` (lista de `{report, width, height?, drillDown?}`), `roles?` (nombres de rol) | Crea un tablero con un panel por informe; sin roles lo ve solo el administrador |
 | `placeReport` | `report`, `entity`, `destination` (`aboveDetail`/`rightOfDetail`/`aboveList`) | Muestra un informe dentro del detalle o sobre el listado de una entidad |
@@ -89,8 +88,9 @@ La lista es cerrada: cualquier otra `op` se rechaza. Los argumentos con `?` son 
 | `setSmallListColumns` | `entity`, `columns`, `widths?` | Columnas de la tabla compacta del hijo |
 | `setDetailLayout` | `entity`, `rows` | Distribución del detalle y el formulario |
 | `setSmallDetailLayout` | `entity`, `rows` | Distribución del formulario compacto del modal |
+| `addEntityToModule` | `entity` | Deja una entidad nueva dentro del grupo de menú declarado en `modulo` |
 
-Valores válidos de `type`: `string`, `phone`, `email`, `link`, `text`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, `enum`. `linkTemplate`: `mailto`, `tel`, `url`, `whatsapp`. `datePrecision`: `full`, `month`.
+Valores válidos de `type`: `string`, `phone`, `email`, `location`, `autonumber`, `link`, `text`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, `enum`, `actions`, `file`, `files`. `linkTemplate`: `mailto`, `tel`, `url`, `whatsapp`. `datePrecision`: `full`, `month`.
 
 ## 5. Validaciones antes de ejecutar
 
@@ -112,7 +112,7 @@ Se corren al recibir el plan y de nuevo después de cada edición del usuario. C
 
 **Campos**
 
-- V9. `nullable: false` exige `default`; los tipos `text`, `enum`, `actions` y `file` no admiten `default`, y `enum`, `actions` y `file` se crean siempre anulables (`file` guarda un solo archivo por campo).
+- V9. `nullable: false` exige `default`; los tipos `text`, `enum`, `actions`, `file`, `files` y `autonumber` no admiten `default` ni ser obligatorios en la base (`file` guarda un archivo por campo; `files`, varios).
 - V10. `linkTemplate` solo con `type: link` (y es obligatorio ahí); `datePrecision` solo con `date`; `validationPattern` solo con `string` o `text`, máximo 255 caracteres y debe compilar como expresión regular; `helpText` máximo 500.
 - V11. `addEnumValue` solo sobre campos `enum`; el `value` no se repite dentro del campo. Un campo `enum` usa valores fijos o una entidad fuente, no ambos.
 
@@ -137,6 +137,10 @@ Se corren al recibir el plan y de nuevo después de cada edición del usuario. C
 
 - V14. Todo campo nombrado en `columns` o `rows` existe en la entidad; los anchos de celda son enteros de 1 a 12 y cada fila suma como máximo 12; un campo no aparece dos veces en el mismo detalle.
 
+**Módulo de menú**
+
+- V16. `addEntityToModule` exige que el plan declare `modulo`, que la entidad exista en ese punto y que no se repita.
+
 **Límites**
 
 - V15. Como máximo 60 operaciones y 10 entidades nuevas por plan (valores iniciales, ajustables).
@@ -160,7 +164,7 @@ Las operaciones se ejecutan una por una, en orden. Cada una pasa por los estados
 
 1. **Foto del esquema**: generada por el sistema en cada solicitud desde el catálogo de xPlaya, sin archivo aparte (sección 2).
 2. **Edición del plan**: editor de JSON en esta versión.
-3. **Historial**: sin historial por ahora; no hay tabla nueva ni migración.
-4. **Clave del proveedor de IA**: interna, sin pantalla de configuración. Se lee de una variable de entorno del servidor (por ejemplo en `backend/.env.local`), nunca de la base de datos.
+3. **Historial**: los planes que terminan de ejecutarse quedan registrados (`xplaya_setup_plan_run`).
+4. **Proveedor de IA**: proveedor, modelo y clave se configuran en `/admin/settings`; las variables de entorno del servidor siguen sirviendo como respaldo.
 5. **Límites**: 60 operaciones y 10 entidades nuevas por plan.
-6. **Permisos y menú**: los resuelve el sistema como hoy (acceso total a los roles configurados así, ítem de menú al final); el plan no interviene.
+6. **Permisos y menú**: los permisos los resuelve el sistema (acceso total a los roles configurados así); del menú, el plan solo puede agrupar las entidades nuevas en un módulo.

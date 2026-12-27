@@ -5,7 +5,7 @@ description: Agrega un endpoint HTTP propio (JSON) a una instancia de xPlaya, en
 
 # Agregar un endpoint propio
 
-> **Commit base de esta receta:** `0176ad6`. Lo marcado _(inferido)_ lo deduje leyendo el código. Contexto en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
+> **Commit base de esta receta:** `5b02d9b`. Lo marcado _(inferido)_ lo deduje leyendo el código. Contexto en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
 
 ## Cuándo usarla
 
@@ -16,7 +16,7 @@ Cuando se necesita una URL con lógica propia (una búsqueda compuesta, un repor
 - **Todo dato pasa por `DataAccessInterface`.** Tu controlador no puede inyectar la conexión ni el PDO: el contenedor no compila (`ConnectionIsolationPass`). Tampoco escribas SQL.
 - `Custom` solo puede importar `Access`, `Schema` y `Security` del núcleo (`deptrac.yaml`). **No importes** `Admin`, `Http`, `Infrastructure` ni `Command`.
 - El permiso real lo decide `DataAccess` (alcance de fila y campos visibles). Tu endpoint no vuelve a comprobarlo; solo exige estar autenticado.
-- Un controlador sin `#[IsGranted]` queda abierto: no hay `access_control` global.
+- `access_control` solo exige credencial en `/api/`. Fuera de esa ruta, un controlador sin `#[IsGranted]` queda abierto; declara el atributo siempre.
 
 ## Pasos
 

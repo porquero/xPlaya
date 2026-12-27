@@ -63,7 +63,7 @@ $format = rtrim(strtr($format, [
 
 // 1) Copia de lectura del contexto: se conserva su encabezado (todo hasta la primera línea "---").
 $copyPath = $root . '/docs/setup-ia-contexto-xplaya.md';
-$copy = $read($copyPath);
+$copy = str_replace("\r\n", "\n", $read($copyPath));
 $cut = strpos($copy, "\n---\n");
 if ($cut === false) {
     fwrite(STDERR, "docs/setup-ia-contexto-xplaya.md no tiene la línea de corte '---'\n");

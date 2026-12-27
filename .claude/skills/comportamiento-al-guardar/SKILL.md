@@ -5,16 +5,17 @@ description: Hace que algo ocurra al crear, editar o borrar un registro en xPlay
 
 # Comportamiento al guardar (hooks de ciclo de vida)
 
-> **Commit base de esta receta:** `0176ad6`. Lo marcado _(inferido)_ lo deduje leyendo el código. Contexto en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
+> **Commit base de esta receta:** `5b02d9b`. Lo marcado _(inferido)_ lo deduje leyendo el código. Contexto en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
 
 ## Lo primero: no existen hooks ni eventos
 
-El núcleo **no despacha eventos de dominio** al crear, editar o borrar. No hay `EventSubscriber` al que engancharse para esto. Hay dos mecanismos reales; elige el más simple que resuelva el requerimiento.
+El núcleo **no despacha eventos de dominio** al crear, editar o borrar. No hay `EventSubscriber` al que engancharse para esto. Elige el mecanismo más simple que resuelva el requerimiento: fórmula, después regla automática y, solo al final, decorador.
 
 | Necesito… | Usa | Costo |
 |---|---|---|
 | Un campo **derivado** de otros (total, nombre compuesto, sello de hora) | **Fórmula** de la entidad | Sin código, sin despliegue |
-| Un efecto **fuera del registro** (auditoría, aviso a otro sistema, log) | **Decorar `DataAccessInterface`** | Una clase en `Custom` |
+| Cambiar o crear **otros registros**, avisar a personas o a un sistema externo, bloquear o rechazar | **Regla automática** (`/admin/automations`) | Sin código |
+| Algo que las reglas no cubren (log propio, lógica externa en PHP) | **Decorar `DataAccessInterface`** | Una clase en `Custom` |
 | Rechazar un valor mal formado | **Validación del campo** (formato, patrón regex, Requerido, catálogo de lista) con `agregar-campo` | Sin código |
 
 ## Opción 1: fórmula de la entidad
@@ -36,13 +37,17 @@ contactedAt: coalesce(contactedAt, now())
 title: upper(trim(name)) ~ ' - ' ~ coalesce(code, 'S/C')
 ```
 
-## Opción 2: decorar `DataAccessInterface`
+## Opción 2: regla automática
+
+Se crea en `/admin/automations` (administrador o permiso `automationManage`), por entidad y evento: crear, modificar, borrar o por horario. Acciones: crear o actualizar registros, sumar o restar, total en el padre, recorrer relacionados, comentar, bloquear, desbloquear, rechazar el guardado, avisar (`notify`) y llamar a un conector. Puede ser atómica (si falla, se deshace todo) o eventual. Las programadas necesitan `xplaya:automation:run-scheduled` en cron.
+
+## Opción 3: decorar `DataAccessInterface`
 
 Es el mecanismo previsto para cambiar comportamiento del núcleo (`backend/src/Custom/Resources/config/services.yaml` lo documenta así). **Toda** operación de datos pasa por esa interfaz, de modo que un decorador ve todo: la API, las pantallas y los comandos.
 
 ### Pasos
 
-1. Crea `backend/src/Custom/Access/AuditedDataAccess.php`: implementa **los 14 métodos** de la interfaz y delega en el decorado. Sobrescribe solo los que necesitas.
+1. Crea `backend/src/Custom/Access/AuditedDataAccess.php`: implementa **todos los métodos** de la interfaz (28 hoy) y delega en el decorado. Sobrescribe solo los que necesitas.
 2. Declara la decoración en `backend/src/Custom/Resources/config/services.yaml`:
 
    ```yaml
@@ -64,6 +69,8 @@ namespace App\Custom\Access;
 
 use Psr\Log\LoggerInterface;
 use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Query\AggregateCriteria;
+use Xplaya\Core\Access\Query\AggregateResult;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\Query\ResultCollection;
 use Xplaya\Core\Access\UserContext;
@@ -108,6 +115,21 @@ final class AuditedDataAccess implements DataAccessInterface
         return $this->inner->list($entityType, $criteria, $actor);
     }
 
+    public function aggregate(string $entityType, AggregateCriteria $criteria, UserContext $actor): AggregateResult
+    {
+        return $this->inner->aggregate($entityType, $criteria, $actor);
+    }
+
+    public function listBehind(string $entityType, AggregateCriteria $criteria, int $limit, int $offset, UserContext $actor): ResultCollection
+    {
+        return $this->inner->listBehind($entityType, $criteria, $limit, $offset, $actor);
+    }
+
+    public function answerAction(string $entityType, string $id, array $changes, UserContext $actor): void
+    {
+        $this->inner->answerAction($entityType, $id, $changes, $actor);
+    }
+
     public function editableFieldNames(string $entityType, string $id, UserContext $actor): array
     {
         return $this->inner->editableFieldNames($entityType, $id, $actor);
@@ -118,9 +140,29 @@ final class AuditedDataAccess implements DataAccessInterface
         return $this->inner->creatableFieldNames($entityType, $actor);
     }
 
+    public function readableFieldNames(string $entityType, UserContext $actor): array
+    {
+        return $this->inner->readableFieldNames($entityType, $actor);
+    }
+
+    public function evaluatedDefaults(string $entityType, UserContext $actor): array
+    {
+        return $this->inner->evaluatedDefaults($entityType, $actor);
+    }
+
     public function canEditAny(string $entityType, UserContext $actor): bool
     {
         return $this->inner->canEditAny($entityType, $actor);
+    }
+
+    public function canReadAny(string $entityType, UserContext $actor): bool
+    {
+        return $this->inner->canReadAny($entityType, $actor);
+    }
+
+    public function neighbours(string $entityType, string $id, UserContext $actor): array
+    {
+        return $this->inner->neighbours($entityType, $id, $actor);
     }
 
     public function canDeleteAny(string $entityType, UserContext $actor): bool
@@ -146,8 +188,10 @@ final class AuditedDataAccess implements DataAccessInterface
         ?string $excludeRelatedToType = null,
         ?string $excludeRelatedToId = null,
         bool $onlyUnassignedTo = false,
+        ?string $forEntityType = null,
+        ?string $forRelation = null,
     ): ResultCollection {
-        return $this->inner->searchLabel($entityType, $term, $actor, $limit, $excludeRelatedToType, $excludeRelatedToId, $onlyUnassignedTo);
+        return $this->inner->searchLabel($entityType, $term, $actor, $limit, $excludeRelatedToType, $excludeRelatedToId, $onlyUnassignedTo, $forEntityType, $forRelation);
     }
 
     public function attachManyToMany(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
@@ -159,11 +203,47 @@ final class AuditedDataAccess implements DataAccessInterface
     {
         $this->inner->detachManyToMany($sourceEntityType, $sourceId, $relationName, $targetId, $actor);
     }
+
+    public function attachByForeignKey(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
+    {
+        $this->inner->attachByForeignKey($sourceEntityType, $sourceId, $relationName, $targetId, $actor);
+    }
+
+    public function detachByForeignKey(string $sourceEntityType, string $sourceId, string $relationName, string $targetId, UserContext $actor): void
+    {
+        $this->inner->detachByForeignKey($sourceEntityType, $sourceId, $relationName, $targetId, $actor);
+    }
+
+    public function lockedRelations(string $entityType, string $id, UserContext $actor): array
+    {
+        return $this->inner->lockedRelations($entityType, $id, $actor);
+    }
+
+    public function assertRelationUnlocked(string $entityType, string $id, string $relationName, UserContext $actor): void
+    {
+        $this->inner->assertRelationUnlocked($entityType, $id, $relationName, $actor);
+    }
+
+    public function isLocked(string $entityType, string $id, UserContext $actor): bool
+    {
+        return $this->inner->isLocked($entityType, $id, $actor);
+    }
+
+    public function lockedIds(string $entityType, array $ids): array
+    {
+        return $this->inner->lockedIds($entityType, $ids);
+    }
+
+    public function setLocked(string $entityType, string $id, bool $locked, UserContext $actor): void
+    {
+        $this->inner->setLocked($entityType, $id, $locked, $actor);
+    }
 }
 ```
 
 ### Qué debes saber antes de usarlo _(inferido salvo que se indique)_
 
+- **`answerAction()` y `setLocked()` también escriben.** Si tu efecto debe verlos, sobrescríbelos.
 - **El efecto ocurre después de que la escritura ya se confirmó** (la transacción vive dentro de `DataAccess::create()`). Si tu efecto falla, el registro ya existe. Si necesitas atomicidad, esto no la da: dilo al dueño.
 - **No te saltes el permiso.** Delega siempre con el mismo `$actor`; no llames a `$inner` con otro actor "para poder leer".
 - **No leas la base por tu cuenta.** Inyectar la conexión rompe la compilación (`ConnectionIsolationPass`). Si necesitas datos, pídelos a `$inner->find(...)` con el actor.
@@ -174,15 +254,16 @@ final class AuditedDataAccess implements DataAccessInterface
 
 | Archivo | Cambio |
 |---|---|
-| `backend/src/Custom/Access/AuditedDataAccess.php` | nuevo (opción 2) |
-| `backend/src/Custom/Resources/config/services.yaml` | bloque `decorates:` (opción 2) |
+| `backend/src/Custom/Access/AuditedDataAccess.php` | nuevo (opción 3) |
+| `backend/src/Custom/Resources/config/services.yaml` | bloque `decorates:` (opción 3) |
 | Fórmula | ninguno: se guarda en la base desde `/admin/schema/entities/{Entidad}/formula` |
 
-Referencia del núcleo: `Access/DataAccess.php` (`create()` línea 173, `update()` 231, `applyComputedFields()` 1050), `Access/Contract/FormulaEvaluatorInterface.php`.
+Referencia del núcleo: `Access/DataAccess.php`, `Access/Automation/` y `Access/Contract/FormulaEvaluatorInterface.php` (líneas en `docs/CODEMAP.md`).
 
 ## Verificar
 
 - **Fórmula:** crea un registro dejando vacío el campo derivado y comprueba que se calculó; edítalo y comprueba que se recalculó.
+- **Regla automática:** guarda un registro que cumpla la condición y revisa el efecto y la lista de ejecuciones de la regla.
 - **Decorador:** crea, edita y borra un registro y busca las tres líneas en `backend/var/log/dev.log`.
 - Un usuario sin permiso debe seguir recibiendo acceso denegado (y no debe aparecer log de éxito).
 - `vendor/bin/deptrac analyse` limpio.

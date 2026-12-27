@@ -1,5 +1,7 @@
 # Setup IA: plan de implementación por rondas
 
+> **Documento histórico.** Las rondas 1 a 5 ya se implementaron. Para saber qué hace hoy Setup IA, usa `setup-ia-contrato-del-plan.md` y `setup-ia-contexto-xplaya.md`.
+
 Propuesta para construir Setup IA según `setup-ia-contexto-xplaya.md` y `setup-ia-contrato-del-plan.md`. Cada ronda se puede probar y commitear por separado, con el mismo ritmo de siempre (un `docs/NN`, una fila en `ESTADO.md`, filas en 🔧 hasta que se pruebe de verdad).
 
 ## Orden y por qué

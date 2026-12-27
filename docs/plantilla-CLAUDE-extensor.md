@@ -2,7 +2,7 @@
 PLANTILLA. Copia este archivo como `CLAUDE.md` en la raíz del proyecto que
 extiende xPlaya y reemplaza cada {{marca}}. Borra este comentario.
 
-Commit de la base con que se generó esta plantilla: 0176ad6
+Commit de la base con que se generó esta plantilla: 5b02d9b
 -->
 
 # {{Nombre del proyecto}} — instrucciones para asistentes de IA
@@ -19,6 +19,7 @@ La base entrega su propia documentación para que no tengas que leer su código 
 |---|---|
 | `docs/EXTENDING.md` | Arquitectura, flujo de una petición, API pública, convenciones y lo que **no** existe. **Léelo primero.** |
 | `docs/CODEMAP.md` | Índice de clases, interfaces y enums con archivo y línea. Busca aquí un símbolo antes de abrir un archivo. |
+| `docs/manual-formulas.md`, `docs/manual-impresion.md` | Fórmulas y plantillas de impresión. |
 | `.claude/skills/` | Recetas: `crear-entidad`, `agregar-campo`, `agregar-endpoint`, `configurar-permiso`, `comportamiento-al-guardar`. |
 
 Reglas de uso:
@@ -28,7 +29,7 @@ Reglas de uso:
 3. **No abras el código del núcleo** para entender cómo funciona algo que `EXTENDING.md` ya explica. Ábrelo solo si la documentación dice "inferido", no cubre el caso, o contradice lo que ves. En ese caso, **dilo** en tu respuesta.
 4. **Lo marcado _(inferido)_ no es un hecho verificado.** No lo presentes como tal ni construyas sobre él sin comprobarlo.
 5. **Si la documentación y el código no coinciden, manda el código.** Avisa de la discrepancia para corregir la documentación.
-6. **No inventes API.** Si algo no aparece en `CODEMAP.md`, no existe; no supongas métodos ni eventos. En particular: **no hay hooks ni eventos de dominio** (ver `comportamiento-al-guardar`).
+6. **No inventes API.** Si algo no aparece en `CODEMAP.md`, no existe; no supongas métodos ni eventos. En particular: **no hay hooks ni eventos de dominio** (usa reglas automáticas o ve `comportamiento-al-guardar`). Antes de programar algo, revisa en `EXTENDING.md` §1.1 si ya se resuelve configurando.
 7. **Comprueba la antigüedad.** Si la base avanzó desde `{{hash}}`, ejecuta `git log {{hash}}..HEAD -- packages/xplaya-core/src` en el repositorio de la base y revisa los cambios antes de fiarte de un número de línea.
 
 ## Reglas que no se negocian

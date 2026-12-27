@@ -5,13 +5,13 @@ description: Configura qué puede hacer un rol en xPlaya sobre una entidad (crea
 
 # Configurar permisos de un rol
 
-> **Commit base de esta receta:** `0176ad6`. Lo marcado _(inferido)_ lo deduje leyendo el código. Contexto en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
+> **Commit base de esta receta:** `5b02d9b`. Lo marcado _(inferido)_ lo deduje leyendo el código. Contexto en `docs/EXTENDING.md`; símbolos en `docs/CODEMAP.md`.
 
 ## El modelo (léelo antes de tocar nada)
 
 Tres ejes, todos por **rol**:
 
-1. **Permiso global del rol.** `GlobalPermission`: `assignment`, `dataPrivacy` y `export` están aplicados; `user`, `massUpdate`, `groupEmailAccount`, `followerManagement` y `message` están declarados pero **no hacen nada todavía**. Un permiso global sin declarar **deniega**.
+1. **Permiso global del rol.** `GlobalPermission`. Aplicados: `assignment`, `dataPrivacy`, `export`, `import`, `print`, `helpManage`, `lockRecord`, `printTemplateManage`, `automationManage`, `connectorManage`, `menuManage` y `actionAnswer`. Declarados pero **sin efecto todavía**: `user`, `massUpdate`, `groupEmailAccount`, `followerManagement` y `message`. Un permiso global sin declarar **deniega**.
 2. **Entidad + acción.** Acciones `create|read|edit|delete`; alcance `no|own|team|all`. Una combinación sin declarar **deniega**.
 3. **Campo.** Un campo sin fila **hereda** el permiso de su entidad. La tabla de campos guarda **excepciones**, no concesiones.
 
@@ -20,7 +20,7 @@ Reglas que se rompen fácilmente:
 - **Varios roles se unen** (regla 3): el usuario recibe lo que da *cualquiera* de sus roles. Para **quitar** algo hay que quitarlo en **todos** sus roles; uno que calle lo devuelve.
 - **`isPersonalData` no es un permiso** (regla 5). Marcar un campo personal no lo oculta.
 - Un usuario sin roles no accede a nada.
-- `isAdmin` solo abre las pantallas de `/admin`; **no** da acceso a datos (`Role.grantsFullEntityAccess` sí lo hace, y solo para entidades nuevas).
+- Un administrador (`User.isAdmin`) accede a todo sin necesitar roles, salvo editar registros bloqueados y campos de solo lectura. `Role.grantsFullEntityAccess` da acceso a las entidades que se creen después.
 
 ## Pasos
 
@@ -39,7 +39,7 @@ Si el cambio debe viajar con el código (por ejemplo, una instancia nueva), va c
 
 ## Archivos involucrados
 
-No se edita código. Referencia: `Admin/PermissionAdministrator.php` (`saveEntityPermissionMatrix()` línea 103, `setFieldException()` 175, `setGlobalPermission()` 229), `Http/Controller/Permission*Controller.php`, tablas `xplaya_role_permission`, `xplaya_role_permission_field`, `xplaya_role_permission_global`.
+No se edita código. Referencia: `Admin/PermissionAdministrator.php` (`saveEntityPermissionMatrix()`, `setFieldException()`, `setGlobalPermission()`), `Http/Controller/Permission*Controller.php`, tablas `xplaya_role_permission`, `xplaya_role_permission_field`, `xplaya_role_permission_global`.
 
 ## Registro
 

@@ -28,7 +28,7 @@ Reglas del formato:
   calcula `subtotal` y la siguiente usa `subtotal` en su expresión, toma
   el valor recién calculado, no el que tenía el registro antes de
   guardar.
-- En la expresión solo podés nombrar campos que existan de verdad en esa
+- En la expresión solo puedes nombrar campos que existan de verdad en esa
   misma entidad (los que no son internos del sistema). Cualquier otro
   nombre da error de "variable no válida" al guardar — no hay forma de
   inventar una variable suelta.
@@ -36,7 +36,7 @@ Reglas del formato:
 ## Operadores disponibles
 
 El motor es el lenguaje de expresiones de Symfony, así que además de las
-funciones propias (más abajo) tenés disponibles los operadores
+funciones propias (más abajo) tienes disponibles los operadores
 estándar:
 
 - **Concatenar texto**: `~` (no es `+` ni `.`)
@@ -170,6 +170,25 @@ No hay más funciones que estas — en particular, no hay PHP libre ni forma
 de ejecutar código arbitrario: es una decisión de seguridad a propósito,
 porque quien administra el Schema ya tiene permisos elevados.
 
+### Funciones para botones de acción
+
+| Función | Qué hace |
+|---|---|
+| `chosenAction(campo)` | código del botón pulsado; vacío mientras no hay respuesta |
+| `actionCell(campo, 'codigo', 'columna')` | lee una columna de un botón |
+
+### Funciones que solo sirven fuera de la fórmula de la entidad
+
+En la fórmula de la entidad dan error al guardar.
+
+| Función | Dónde | Qué hace |
+|---|---|---|
+| `lookup('Entidad', {campo: valor})` | valor por defecto de un campo y reglas automáticas | el registro más reciente que cumple los filtros, o `null`; con un tercer argumento devuelve solo ese campo |
+| `currentUser()` | valor por defecto de un campo | id de quien está guardando |
+| `previous('campo')` | reglas automáticas | valor antes de este guardado |
+| `target('campo')` | reglas automáticas | dato del registro que disparó la regla |
+| `created['nombre']` | reglas automáticas | id de un registro creado antes por la misma regla |
+
 ## `related()`: leer datos de otro registro
 
 `related()` sirve para traer un dato de un registro **relacionado**, no
@@ -191,7 +210,7 @@ Importante: solo se pueden leer relaciones **belongsTo** y **linkParent**
 contacto apunta a esa empresa"). Las relaciones inversas — hasMany,
 muchos a muchos, hijos polimórficos — no se pueden leer desde una
 fórmula, porque no hay una única columna de la que partir. Si lo
-intentás, da error al guardar.
+intentas, da error al guardar.
 
 ### 2. Un campo "Lista con entidad fuente" (catálogos chicos, como Moneda)
 
@@ -238,7 +257,7 @@ preguntar, otra para usar el valor:
 montoConvertido: related('montoMonedaId') ? monto * related('montoMonedaId')['tasaConversion'] : null
 ```
 
-Usá siempre este patrón (`related(x) ? ... related(x) ... : null`) en
+Usa siempre este patrón (`related(x) ? ... related(x) ... : null`) en
 vez de `??` cuando el resultado de `related()` participa de una cuenta
 más grande.
 
@@ -255,12 +274,12 @@ más grande.
 
 ## Recalcular fórmulas en registros que ya existen
 
-Si agregás o cambiás una fórmula después de que ya había registros
+Si agregas o cambias una fórmula después de que ya había registros
 cargados, esos registros no se actualizan solos. Para eso está la acción
-masiva **"Ejecutar fórmula"** en el listado de la entidad: tildá los
-registros, elegí la acción, y recalcula los campos derivados de cada uno
+masiva **"Ejecutar fórmula"** en el listado de la entidad: marca los
+registros, elige la acción, y recalcula los campos derivados de cada uno
 sin tocar el resto de sus datos. Solo aparece si la entidad tiene una
-fórmula configurada y tenés permiso de edición.
+fórmula configurada y tienes permiso de edición.
 
 ## Dónde mirar si esto no alcanza
 

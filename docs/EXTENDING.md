@@ -1,12 +1,13 @@
 # EXTENDING — cómo extender xPlaya sin leer su código
 
-> **Commit base:** `0176ad6` (rama `master`). Esta guía describe el código de ese commit. Si la base avanzó, verifica con `git log 0176ad6..HEAD -- packages/xplaya-core/src` antes de fiarte de un detalle.
+> **Commit base:** `5b02d9b` (rama `master`). Esta guía describe el código de ese commit. Si la base avanzó, verifica con `git log 5b02d9b..HEAD -- packages/xplaya-core/src` antes de fiarte de un detalle.
 >
 > **Convención:** lo que no aparece en un DocBlock ni en un archivo de configuración, y que deduje leyendo el código, va marcado _(inferido)_. Lo no marcado sale de un DocBlock, de `CLAUDE.md` o de un archivo de configuración citado.
 
 Está escrita para un agente (o una persona) que implementa requerimientos en un proyecto que **extiende** esta base y no tiene el código fuente a mano. Se lee con tres archivos más:
 
 - `docs/CODEMAP.md`: índice de clases, interfaces y enums con archivo y línea.
+- `docs/manual-formulas.md` y `docs/manual-impresion.md`: fórmulas y plantillas de impresión.
 - `.claude/skills/`: recetas paso a paso (entidad, campo, endpoint, permiso, comportamiento al crear/editar).
 - `docs/plantilla-CLAUDE-extensor.md`: el `CLAUDE.md` que el proyecto extensor debe tener.
 
@@ -20,6 +21,27 @@ Un motor de CRM sobre **Symfony 7.4 LTS**, sin ORM (Doctrine DBAL/PDO), con un s
 | App | `backend/` | `playa/xplaya-app` | Kernel, configuración y la carpeta `backend/src/Custom/` (código del cliente). |
 
 **Lo propio de cada cliente vive solo en `backend/src/Custom/`.** El núcleo no puede depender de él, y eso lo verifica `deptrac.yaml` en cada build.
+
+### 1.1 Qué ya trae (revísalo antes de programar)
+
+Casi todo se configura desde la web, sin código. Para evaluar si un requerimiento es factible, parte de esta lista.
+
+| Necesidad | Con qué se resuelve |
+|---|---|
+| Datos | Entidades y campos: texto, número, Sí/No (también como icono), fechas, lista con color, teléfono, correo, link, ubicación, folio autonumérico, moneda, archivo, varios archivos, matriz y botones de acción |
+| Relaciones | Uno a muchos, uno a uno, muchos a muchos; grilla editable de líneas; reglas que limitan qué registros se pueden elegir |
+| Comportamiento del formulario | Campos que se muestran, obligan o quedan de solo lectura según otro; valor por defecto calculado; patrón de validación |
+| Cálculos | Fórmulas del propio registro (texto, número, fechas) |
+| Automatización | Reglas al crear, modificar, borrar o por horario (cron): crear y actualizar registros, sumar o restar, totales en el padre, comentar, bloquear, rechazar el guardado, avisar (bandeja y correo), llamar a un sistema externo |
+| Aprobaciones | Campo de botones de acción, con quién puede responder, más una regla |
+| Informes | Informes (número, barras, líneas, torta, radar), desglose, tableros por rol, informes dentro de un registro o sobre un listado |
+| Documentos | Plantillas de impresión a PDF por entidad |
+| Integraciones | API REST por token (incluye crear o actualizar por identificador externo), conectores salientes y lecturas programadas, webhook de Meta |
+| Canales | Formularios de anuncios de Meta y mensajes de Messenger e Instagram respondidos con IA |
+| Datos masivos | Importar y exportar CSV, borrado y fórmula en bloque |
+| Trazabilidad y privacidad | Historial por registro, actividad global, bloqueo de registros, ver y anonimizar datos personales |
+| Terreno | Instalable como PWA, cámara y ubicación (sin modo sin conexión ni notificaciones push) |
+| Administración | Permisos por rol, menú, etiquetas es/en, ayuda contextual, ajustes generales, instalador web y Setup IA |
 
 ## 2. Arquitectura por capas
 
@@ -48,7 +70,7 @@ Consecuencias para quien extiende:
 
 1. El firewall `main` (`backend/config/packages/security.yaml`) autentica por formulario y sesión, con CSRF. El proveedor es `HumanUserProvider`.
 2. Symfony enruta a un controlador invocable de `Http/Controller/`. Las rutas se importan desde `backend/config/routes.yaml` por atributo `#[Route]`.
-3. `access_control` está vacío: la protección se declara **en cada controlador** con `#[IsGranted('IS_AUTHENTICATED_FULLY')]` o `#[IsGranted('ROLE_ADMIN')]`. Los controladores de pantalla del núcleo lo hacen (62 de 68; las excepciones son el login y los 5 de la API). Un controlador tuyo sin ese atributo queda abierto.
+3. `access_control` solo exige credencial en `/api/`. El resto se protege **en cada controlador**, con `#[IsGranted(...)]` o con la comprobación de su permiso global. Quedan abiertos a propósito el login, la marca, los archivos de la PWA y el webhook de Meta (`/webhooks/meta`, firmado). Un controlador tuyo sin protección queda abierto.
 4. El controlador obtiene el actor con `UserContextFactory::fromToken(TokenStorage::getToken())`.
 5. Lee y escribe **solo** a través de `DataAccessInterface`.
 6. Renderiza una plantilla Twig del namespace `@XplayaCore/…` (`packages/xplaya-core/src/Resources/views/`).
@@ -56,26 +78,27 @@ Consecuencias para quien extiende:
 ### 3.2 Petición de API (token)
 
 1. Las rutas bajo `/api/` pasan por el firewall `api`: sin estado, `access_token` con `ApiTokenHandler`. El token es de una credencial de servicio (`user_type = 'service'`), creada con `xplaya:api-credential:create`.
-2. Rutas del motor: `GET|POST /api/entities/{type}` y `GET|PATCH|DELETE /api/entities/{type}/{id}`.
+2. Rutas del motor: `GET|POST /api/entities/{type}`, `GET|PATCH|DELETE /api/entities/{type}/{id}` y `PUT /api/entities/{type}/external/{campo}/{valor}` (crea o actualiza por identificador externo). La API no sube archivos ni administra el esquema.
 3. Mismo paso 4 y 5 de arriba.
-4. Los 5 controladores de la API del núcleo no llevan `#[IsGranted]`; dependen de que `UserContextFactory::fromToken()` falle si no hay un usuario del motor autenticado _(inferido)_. Un endpoint propio bajo `/api/` debe declarar `#[IsGranted('IS_AUTHENTICATED_FULLY')]`.
-5. `ApiExceptionListener` (solo en rutas `/api/`) traduce las excepciones de acceso a JSON: `AccessDeniedException` → 403, `UnknownEntityException` → 404, `FieldNotAllowed`/`AssignmentNotAllowed`/`TeamOutOfScope`/`Formula`/`InvalidFieldFormat`/`InvalidEnumValue`/`RequiredFieldMissing` → 422, `JsonException` → 400, `InvalidArgumentException` → 422. Cualquier otra excepción no se captura.
+4. Los controladores de la API no llevan `#[IsGranted]`: los protege `access_control` (`^/api/` exige autenticación completa; sin token válido responde 401).
+5. `ApiExceptionListener` (solo en rutas `/api/`) traduce las excepciones a JSON: acceso denegado o registro protegido → 403, entidad desconocida → 404, validaciones, reglas automáticas, registro o relación bloqueados e `InvalidArgumentException` → 422, `JsonException` → 400. Cualquier otra excepción no se captura.
 
 ### 3.3 Dentro de `DataAccess`
 
 - **Leer (`find`/`list`)**: obtiene el `EntityMeta` → resuelve el alcance del actor con `ScopeResolver` (si no hay acceso lanza `AccessDeniedException`) → consulta con el predicado `WHERE` de alcance → enmascara campos **por fila**, usando solo los roles que dan acceso a esa fila.
 - **Crear (`create`)**: alcance → mapea y valida el payload con `RowMapper` contra los campos editables → completa `id`, `createdById`, `modifiedById` y `assignedUserId` → resuelve equipos → aplica la fórmula de la entidad → inserta en una transacción.
-- **Actualizar / borrar**: mismos controles; el borrado es lógico (`deleted = 1`).
+- **Actualizar / borrar**: mismos controles; el borrado es lógico (`deleted = 1`). Un registro bloqueado no se edita ni se borra (salvo el actor Sistema).
+- **Alrededor de cada escritura** corren las dependencias de campos, las reglas de selección, el historial y las reglas automáticas (atómicas dentro de la transacción, eventuales después).
 - **Garantía estructural**: `ConnectionIsolationPass` hace fallar la compilación del contenedor si un servicio propio (`Xplaya\…`, `App\…` o con id `xplaya.*`) recibe la conexión o el PDO sin estar en su lista blanca. Un servicio tuyo en `Custom` **no puede** inyectar la conexión.
 
 ### 3.4 De dónde sale el `EntityMeta`
 
 `EntityMetaProviderInterface` se resuelve con `CompositeEntityMetaProvider`, que une:
 
-1. Las entidades **en código** (subclases de `EntityDefinition` registradas como servicio: hoy `User`, `Team`, `Role`, `Task`, `Label`).
+1. Las entidades **en código** (subclases de `EntityDefinition` registradas como servicio: hoy `User`, `Team`, `Role`, `Task`, `Label` y `RecordActivity`, de solo lectura).
 2. Las entidades **en base** (`xplaya_entity_definition`/`field_definition`, administradas con el Entity Manager), incluidas `Account` y `Contact`.
 
-Más relaciones, fórmulas y los cuatro layouts guardados. Todo el catálogo se guarda en `cache.app`; `invalidate()` lo vacía y lo llama `SchemaSynchronizer` tras cada cambio de esquema. En `dev` y `test` esa caché es en memoria; en producción es de archivos y **un despliegue de código no la vacía**: ejecuta `php bin/console cache:clear`.
+Más relaciones, fórmulas, dependencias de campos y los layouts guardados. Todo el catálogo se guarda en `cache.app`; `invalidate()` lo vacía y lo llama `SchemaSynchronizer` tras cada cambio de esquema. En `dev` y `test` esa caché es en memoria; en producción es de archivos y **un despliegue de código no la vacía**: ejecuta `php bin/console cache:clear`.
 
 ## 4. API pública (`@api`)
 
@@ -85,7 +108,7 @@ Solo lo marcado `@api` en el código es contrato. Lo demás puede cambiar sin av
 
 | Contrato | Para qué |
 |---|---|
-| `DataAccessInterface` | **Todo** acceso a datos. `find`, `list`, `create`, `update`, `delete`, `relate`, `searchLabel`, `attachManyToMany`/`detachManyToMany`, y los chequeos de UI `editableFieldNames`, `creatableFieldNames`, `canEditAny`, `canDeleteAny`, `isDeletable`. Todos reciben el `UserContext`. |
+| `DataAccessInterface` | **Todo** acceso a datos: `find`, `list`, `aggregate`, `listBehind`, `create`, `update`, `delete`, `answerAction`, `relate`, `searchLabel`, vincular y desvincular (`attach…`/`detach…`), bloqueo (`isLocked`, `setLocked`…) y los chequeos de pantalla (`editableFieldNames`, `canEditAny`, `isDeletable`…). La firma completa está en la interfaz. |
 | `EntityMetaProviderInterface` | `get($type)`, `has($type)`, `all()`, `invalidate()`. Metadatos de entidades. |
 | `DataPrivacyInterface` | `viewPersonalData()` y `anonymizePersonalData()`. Exigen el permiso global `dataPrivacy`. |
 | `LabelResolverInterface` | `resolve($key, $locale, $fallbackLocale, $default)`. Etiquetas con idioma. |
@@ -94,7 +117,7 @@ Solo lo marcado `@api` en el código es contrato. Lo demás puede cambiar sin av
 ### 4.2 Vocabulario que aparece en esas firmas
 
 - **Actor:** `UserContext(userId, roleIds, teamIds, userType)`. Se arma una vez y se pasa a mano; nunca es ambiente.
-- **Consulta:** `QueryCriteria(filters, orderBy, limit = 50, offset = 0, search)` y `ResultCollection(rows, total)`. Los filtros son igualdad simple.
+- **Consulta:** `QueryCriteria(filters, orderBy, limit = 50, offset = 0, search)` y `ResultCollection(rows, total)`; para totales, `AggregateCriteria` y `AggregateResult`. Los filtros son igualdad o «uno de varios valores».
 - **Metadatos:** `EntityMeta`, `FieldDefinition`, `FieldType`, `FieldVisibility`, `FieldFormat`, `LinkTemplate`, `DatePrecision`, `FieldEnumOption`, `RelationDefinition`, `RelationType`, `Layout`, `DetailLayout`, `DetailLayoutRow`, `DetailLayoutCell`.
 - **Permisos:** `Action` (`create|read|edit|delete`), `AccessLevel` (`no|own|team|all`), `UserType` (`regular|service`), `GlobalPermission`.
 - **Excepciones:** `AccessException` y sus subclases (se capturan por la base).
@@ -129,13 +152,13 @@ final class AccountSearch
 | Un campo nuevo | `xplaya:schema:add-field` o `/admin/schema/entities/{Entidad}` | `agregar-campo` |
 | Un endpoint propio | Controlador invocable en `backend/src/Custom/`, más una importación de rutas | `agregar-endpoint` |
 | Dar permisos a un rol | `/admin/permissions` | `configurar-permiso` |
-| Reaccionar al crear/editar/borrar | Decorar `DataAccessInterface`, o una fórmula | `comportamiento-al-guardar` |
+| Reaccionar al crear/editar/borrar | Una regla automática (`/admin/automations`) o una fórmula; solo si no alcanzan, decorar `DataAccessInterface` | `comportamiento-al-guardar` |
 
 **El bundle `Custom`.** `backend/config/bundles.php` registra `App\Custom\CustomBundle`. Su `services.yaml` registra todo `App\Custom\` con `autowire` y `autoconfigure` (excepto `CustomBundle.php`, `DependencyInjection/` y `Resources/`). Por tanto, una clase nueva en `backend/src/Custom/` ya es un servicio; no hay que declararla. Una subclase de `EntityDefinition` se etiqueta sola como `xplaya.entity`.
 
 **Rutas.** `backend/config/routes.yaml` solo importa los controladores del núcleo. Los de `Custom` necesitan su propio bloque de importación (ver la receta `agregar-endpoint`).
 
-**Decorar.** El mecanismo previsto para cambiar comportamiento es decorar la interfaz en `Custom/Resources/config/services.yaml` (`decorates:` + `arguments: ['@.inner']`). Es el único punto de intercepción: el núcleo no despacha eventos de dominio.
+**Decorar.** El mecanismo previsto para cambiar comportamiento es decorar la interfaz en `Custom/Resources/config/services.yaml` (`decorates:` + `arguments: ['@.inner']`). Es el único punto de intercepción desde código: el núcleo no despacha eventos de dominio.
 
 ## 6. Convenciones y restricciones no negociables
 
@@ -161,11 +184,14 @@ Resumen de las reglas de `CLAUDE.md` del repositorio base; el número entre par�
 
 ## 7. Qué no existe (no lo inventes)
 
-- **Eventos de dominio / hooks de ciclo de vida.** No hay nada que se dispare al crear, editar o borrar. Se decora `DataAccessInterface`.
+- **Eventos de dominio / hooks en código.** No hay nada que escuchar al crear, editar o borrar. Se usan reglas automáticas o se decora `DataAccessInterface`.
 - **Un comando de consola para permisos.** Se administran en `/admin/permissions` o con SQL sobre `role_permission` (ver la receta).
 - **Nuevos permisos globales.** `GlobalPermission` es un enum del núcleo; agregar un valor exige editar el núcleo, lo cual no se hace por cliente.
 - **API HTTP para administrar el esquema.** La API `/api/entities/...` es solo de datos; el esquema se administra por consola y por la interfaz web.
 - **Reactivar algo borrado** (entidad, campo o relación).
+- **Vistas Kanban o calendario**, listas de selección múltiple, informes creados por cada usuario final, avisos por SMS o push, modo sin conexión.
+- **Actualización masiva de campos** (hay borrado y fórmula en bloque).
+- **OAuth, mTLS o SOAP** en los conectores.
 - **Self-relation Muchos a Muchos** de una entidad consigo misma: la tabla puente colisiona de columna.
 
 ## 8. Comandos de consola
@@ -181,6 +207,17 @@ Resumen de las reglas de `CLAUDE.md` del repositorio base; el número entre par�
 | `xplaya:user:set-password`, `xplaya:user:set-admin` | Contraseña y privilegio de administración de un usuario. |
 | `xplaya:migrate` (`--status`, `--baseline[=ARCHIVO]`, `-n`) | Aplica en orden los `.sql` de `database/migraciones/` que la base aún no tiene. En una base existente, `--baseline` una sola vez antes de la primera ejecución (verifica que la base tenga lo que marca; `--force` lo salta). Sin rollback: ver `docs/128`. |
 | `xplaya:help:import <archivo.yaml>` (`--dry-run`) | Carga la ayuda contextual desde un archivo semilla. |
+| `xplaya:install` | Instala una instancia nueva (también hay asistente web). |
+
+Tareas para cron:
+
+| Comando | Para qué |
+|---|---|
+| `xplaya:automation:run-scheduled` | Reglas automáticas programadas. |
+| `xplaya:notification:send` | Correos de avisos. |
+| `xplaya:connector:dispatch`, `xplaya:connector:pull` | Envíos pendientes y lecturas programadas de conectores. |
+| `xplaya:channel:process` | Cola de eventos de Meta. |
+| `xplaya:channel:purge`, `xplaya:connector:purge`, `xplaya:files:purge` | Limpieza y retención. |
 
 ## 9. Cómo verificar un cambio
 
@@ -196,4 +233,4 @@ Los tests de integración recrean las tablas de `xplaya_test`. Si cambias el con
 
 ## 10. Para modificar esta documentación
 
-`CODEMAP.md` se genera a partir de los DocBlocks y de las líneas de declaración: regenerarlo, no editarlo a mano. Si agregas una clase pública, marca su DocBlock con `@api` y actualiza el mapa.
+`CODEMAP.md` se genera con `php scripts/generar-codemap.php`: no se edita a mano (salvo las descripciones marcadas _(inferido)_, que el script conserva). El prompt autónomo de Setup IA se genera con `php scripts/generar-prompt-setup-ia.php`. Si agregas una clase pública, marca su DocBlock con `@api` y regenera el mapa.
