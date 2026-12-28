@@ -175,6 +175,12 @@ final class SimulatedSchema
         // createEntity() siempre provisiona estos dos campos de negocio.
         $this->addField($name, $this->newField('name', 'name', 'string', null, true));
         $this->addField($name, $this->newField('detail', 'detail', 'text', null, true));
+
+        // Con alcance propio, la entidad trae además el usuario asignado, igual
+        // que aparece en la foto de una entidad que ya existe.
+        if ($ownScope) {
+            $this->addField($name, $this->newField('assignedUserId', 'assigned_user_id', 'id', null, true));
+        }
     }
 
     public function openCustomization(string $entityName): void

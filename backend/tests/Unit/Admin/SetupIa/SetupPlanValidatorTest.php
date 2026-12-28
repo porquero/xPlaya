@@ -704,6 +704,21 @@ final class SetupPlanValidatorTest extends TestCase
         self::assertSame(['op1:V14', 'op2:V14', 'op3:V14', 'op4:V14'], self::keys($issues));
     }
 
+    public function testSystemColumnsCanBeListedAndLaidOut(): void
+    {
+        $cell = static fn (string $name): array => ['type' => 'field', 'name' => $name, 'width' => 12];
+
+        $issues = $this->validatePlan([
+            ['op1', 'createEntity', ['name' => 'Accion', 'table' => 'accion']],
+            ['op2', 'setListColumns', ['entity' => 'Accion', 'columns' => ['name', 'assignedUserId', 'createdAt']]],
+            ['op3', 'setDetailLayout', ['entity' => 'Accion', 'rows' => [['cells' => [$cell('assignedUserId')]], ['cells' => [$cell('modifiedAt')]]]]],
+            ['op4', 'createEntity', ['name' => 'Ajuste', 'table' => 'ajuste', 'ownScope' => false]],
+            ['op5', 'setListColumns', ['entity' => 'Ajuste', 'columns' => ['name', 'assignedUserId']]],
+        ]);
+
+        self::assertSame(['op5:V14'], self::keys($issues), self::messages($issues));
+    }
+
     public function testDetailLayoutRulesAreV14(): void
     {
         $cell = static fn (string $name, int $w): array => ['type' => 'field', 'name' => $name, 'width' => $w];

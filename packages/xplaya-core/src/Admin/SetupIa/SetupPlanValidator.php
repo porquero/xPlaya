@@ -1402,10 +1402,10 @@ final class SetupPlanValidator
         $columns = is_array($op->args['columns'] ?? null) ? $op->args['columns'] : [];
         $seen = [];
         foreach ($columns as $column) {
-            if (is_string($column) && $sim->field($entity, $column) === null && isset($this->poisonedMembers[$entity . '.' . $column])) {
+            if (is_string($column) && !$this->isShowable($sim, $entity, $column) && isset($this->poisonedMembers[$entity . '.' . $column])) {
                 continue; // lo reportó la operación que no pudo crear ese campo
             }
-            if (!is_string($column) || $sim->field($entity, $column) === null) {
+            if (!is_string($column) || !$this->isShowable($sim, $entity, $column)) {
                 $this->fail($op, 'V14', sprintf('"%s" no es un campo de "%s" (en este punto del plan).', is_string($column) ? $column : gettype($column), $entity));
                 continue;
             }
@@ -1465,10 +1465,10 @@ final class SetupPlanValidator
                 }
 
                 $name = $cell['name'] ?? null;
-                if (is_string($name) && $sim->field($entity, $name) === null && isset($this->poisonedMembers[$entity . '.' . $name])) {
+                if (is_string($name) && !$this->isShowable($sim, $entity, $name) && isset($this->poisonedMembers[$entity . '.' . $name])) {
                     continue; // lo reportó la operación que no pudo crear ese campo
                 }
-                if (!is_string($name) || $sim->field($entity, $name) === null) {
+                if (!is_string($name) || !$this->isShowable($sim, $entity, $name)) {
                     $this->fail($op, 'V14', sprintf('"%s" no es un campo de "%s" (en este punto del plan).', is_string($name) ? $name : gettype($name), $entity));
                     continue;
                 }
@@ -1482,6 +1482,16 @@ final class SetupPlanValidator
                 $this->fail($op, 'V14', sprintf('La fila %d suma %d columnas y el máximo es 12.', $index + 1, $sum));
             }
         }
+    }
+
+    /**
+     * Lo que puede mostrarse en una lista o una ficha: un campo de la entidad o
+     * una fecha o autor de los que el sistema guarda en todo registro.
+     */
+    private function isShowable(SimulatedSchema $sim, string $entity, string $name): bool
+    {
+        return $sim->field($entity, $name) !== null
+            || in_array($name, ['createdAt', 'modifiedAt', 'createdById', 'modifiedById'], true);
     }
 
     // ------------------------------------------------------------------- helpers
