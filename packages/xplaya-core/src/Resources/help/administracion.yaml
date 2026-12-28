@@ -449,7 +449,7 @@
       context: Admin.schema_entity_formula
 
 - key: admin-ajustes-y-ayuda
-  version: 8
+  version: 10
   title: Ajustes generales, Setup IA y ayuda
   summary: Moneda base, formatos de fecha y hora, configuración asistida y administración de la ayuda.
   roles: [role-admin]
@@ -483,7 +483,7 @@
         La **zona horaria** define con qué hora el sistema registra y muestra todas las fechas y horas. Los valores ya guardados no se convierten: se interpretan en la zona que elijas.
       context: Admin.settings
     - text: >-
-        La IA propone un plan en el paso 2 y nada se ejecuta hasta que lo aceptes. También puedes pegar un plan a mano.
+        La IA propone un plan en el paso 2 y nada se ejecuta hasta que lo aceptes. También puedes pegar un plan a mano o arrastrar un archivo `.json` a la pantalla: reemplaza lo que haya en el editor, y **Recuperar el plan anterior** lo devuelve.
       context: Admin.setup_ia
     - text: >-
         **Con un chat externo.** Pega como instrucciones del chat lo que está bajo la línea de corte del archivo `setup-ia-prompt-autonomo.md` que acompaña a xPlaya, entrega el requerimiento y di qué entidades ya tienes, porque el chat no ve tu instalación. Pega el plan que responda en el paso 2; si no valida, copia los errores al mismo chat y pide que lo corrija.
