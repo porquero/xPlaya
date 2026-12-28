@@ -61,17 +61,17 @@
         <div class="row" data-layout-row>
             {% for cell in layoutRow.cells %}
                 {% if cell.type == 'separator' %}
-                    <div class="col-{{ cell.width }}"><hr class="my-2"></div>
+                    <div class="col-{{ cell.width > 6 ? 12 : 6 }} col-sm-{{ cell.width }}"><hr class="my-2"></div>
                 {% elseif cell.type == 'spacer' %}
                     {# Puro hueco - conserva la posición horizontal de la celda
                        siguiente (por ejemplo, un campo alineado a la derecha de
                        la fila), nunca se pinta nada adentro. #}
-                    <div class="col-{{ cell.width }}"></div>
+                    <div class="d-none d-sm-block col-sm-{{ cell.width }}"></div>
                 {% elseif cell.name in managedCurrency %}
-                    <div class="col-{{ cell.width }}"></div>
+                    <div class="d-none d-sm-block col-sm-{{ cell.width }}"></div>
                 {% elseif fieldsByName[cell.name] is defined %}
                     {% set field = fieldsByName[cell.name] %}
-                    <div class="col-{{ cell.width }}{{ cell.labelLeft ? ' xp-label-left' : '' }}" data-field-cell="{{ cell.name }}">
+                    <div class="col-{{ cell.width > 6 ? 12 : 6 }} col-sm-{{ cell.width }}{{ cell.labelLeft ? ' xp-label-left' : '' }}" data-field-cell="{{ cell.name }}">
                         {% if not field.editable %}
                             <div class="mb-3">
                                 <label class="form-label">{{ field.label }}{{ _self.required_mark(field) }}{{ _self.help_icon(field) }}</label>
