@@ -344,7 +344,7 @@
         **Quién puede pulsar los botones.** Lo decide la regla que los ofrece: en esa acción agrega `"answerBy": {"roles": ["id-del-rol"]}`, o `"users": ["id-del-usuario"]`, o `"usersFormula": "assignedUserId"` (quien está asignado al registro), o `"all": true` (cualquiera que pueda leerlo). Sin `answerBy`, solo responden los administradores. La audiencia queda guardada con cada botón.
       context: Admin.automation_new
 - key: admin-informes-y-tableros
-  version: 2
+  version: 3
   title: Crear informes y tableros
   summary: Informes de contador, gráfico o listado, y tableros que los reúnen.
   roles: [role-admin]
@@ -361,6 +361,9 @@
       context: Admin.report_new
     - text: >-
         Cada **medida** es un valor agregado con su propio formato. **Razón** calcula numerador sobre denominador: el numerador son los registros que cumplen su condición y el denominador los que cumplen la condición del total (o todos, si no la defines). En una condición, varios valores separados por coma equivalen a «es uno de».
+      context: Admin.report_new
+    - text: >-
+        En una condición sobre un campo de fecha elige de la lista (hoy, ayer, mañana, esta semana, este mes, este año, antes o después de hoy) o escribe un día como dd-mm-aaaa. Siempre se compara el día completo, aunque el campo tenga hora.
       context: Admin.report_new
     - text: >-
         Los **niveles del desglose** se recorren en el orden indicado. En un tablero con «Permitir ver el detalle», un clic en una barra, un punto o una porción baja al siguiente nivel, dentro de lo que se eligió.

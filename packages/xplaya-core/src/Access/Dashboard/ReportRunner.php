@@ -6,6 +6,8 @@ namespace Xplaya\Core\Access\Dashboard;
 
 use Xplaya\Core\Access\Contract\DataAccessInterface;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
+use Xplaya\Core\Access\Contract\TimeZoneProviderInterface;
+use Xplaya\Core\Access\Meta\FieldType;
 use Xplaya\Core\Access\Query\AggregateRow;
 use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
@@ -23,6 +25,7 @@ final class ReportRunner
     public function __construct(
         private readonly DataAccessInterface $dataAccess,
         private readonly EntityMetaProviderInterface $entities,
+        private readonly TimeZoneProviderInterface $zone,
     ) {
     }
 
@@ -37,6 +40,7 @@ final class ReportRunner
      */
     public function run(Report $report, UserContext $actor, ?string $periodFrom = null, ?string $periodTo = null, ?string $contextField = null, ?string $contextId = null, array $path = []): array
     {
+        $report = $this->forToday($report);
         $definition = $report->definition;
 
         if ($definition->chart === ChartType::List) {
@@ -71,6 +75,20 @@ final class ReportRunner
             ], $result->rows),
             'totals' => $result->totals,
         ];
+    }
+
+    /** The report with its date conditions (today()...) read in the instance's time zone. */
+    private function forToday(Report $report): Report
+    {
+        $dateFields = [];
+        foreach ($this->entities->get($report->entityName)->fields as $field) {
+            if ($field->type === FieldType::Date || $field->type === FieldType::DateTime) {
+                $dateFields[] = $field->logicalName;
+            }
+        }
+        $today = new \DateTimeImmutable('now', new \DateTimeZone($this->zone->timeZone()));
+
+        return new Report($report->id, $report->name, $report->entityName, $report->definition->resolvingDates($dateFields, $today));
     }
 
     /**

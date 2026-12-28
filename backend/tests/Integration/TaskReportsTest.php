@@ -11,6 +11,15 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
+use Xplaya\Core\Access\Contract\DataAccessInterface;
+use Xplaya\Core\Access\Contract\TimeZoneProviderInterface;
+use Xplaya\Core\Access\Dashboard\ChartType;
+use Xplaya\Core\Access\Dashboard\Report;
+use Xplaya\Core\Access\Dashboard\ReportDefinition;
+use Xplaya\Core\Access\Dashboard\ReportRunner;
+use Xplaya\Core\Access\Query\AggregateMeasure;
+use Xplaya\Core\Access\Query\MeasureFunction;
+use Xplaya\Core\Security\UserContextFactory;
 use Xplaya\Core\Http\Controller\EntityCreatePageController;
 use Xplaya\Core\Http\Controller\EntityDetailPageController;
 use Xplaya\Core\Http\Controller\ReportPlacementDataController;
@@ -71,6 +80,36 @@ final class TaskReportsTest extends KernelTestCase
 
         self::assertStringContainsString('name="assignedUserId"', $form);
         self::assertMatchesRegularExpression('#href="/entities/User/user-camila">\s*Camila Soto#', $detail);
+    }
+
+    public function test_a_date_condition_covers_the_whole_day_of_a_date_time(): void
+    {
+        $container = self::getContainer();
+        $zone = new \DateTimeZone($container->get(TimeZoneProviderInterface::class)->timeZone());
+        $today = new \DateTimeImmutable('now', $zone);
+        $data = $container->get(DataAccessInterface::class);
+        $camila = $container->get(UserContextFactory::class)->fromToken($container->get(TokenStorageInterface::class)->getToken());
+        foreach (['yesterday 23:59', 'today 00:00', 'today 23:59', 'tomorrow 00:00'] as $when) {
+            $data->create('Task', ['name' => 'Fecha ' . $when, 'status' => 'not_started', 'dateEnd' => $today->modify($when)->format('Y-m-d H:i:s')], $camila);
+        }
+        $count = function (string $value) use ($container, $camila): int {
+            $definition = new ReportDefinition(
+                ChartType::Kpi,
+                [new AggregateMeasure('n', MeasureFunction::Count, null, ['dateEnd' => $value])],
+            );
+            $result = $container->get(ReportRunner::class)->run(new Report('r', 'r', 'Task', $definition), $camila);
+
+            return (int) $result['totals']['n'];
+        };
+
+        self::assertSame(2, $count('today()'));
+        self::assertSame(1, $count('yesterday()'));
+        self::assertSame(1, $count('tomorrow()'));
+        self::assertSame(2, $count($today->format('d-m-Y') . ' 10:30'));
+        self::assertSame(2, $count($today->format('Y-m-d')));
+
+        $list = new ReportDefinition(ChartType::List, [], filters: ['dateEnd' => ['yesterday()', 'tomorrow()']]);
+        self::assertSame(2, $container->get(ReportRunner::class)->run(new Report('l', 'l', 'Task', $list), $camila)['total']);
     }
 
     public function test_the_summary_counts_pending_overdue_and_completion(): void

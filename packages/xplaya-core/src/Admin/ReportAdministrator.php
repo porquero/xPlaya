@@ -8,6 +8,7 @@ use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Access\Contract\IdGeneratorInterface;
 use Xplaya\Core\Access\Contract\ReportGatewayInterface;
 use Xplaya\Core\Access\Dashboard\ChartType;
+use Xplaya\Core\Access\Dashboard\DateConditions;
 use Xplaya\Core\Access\Dashboard\InvalidReportingConfigException;
 use Xplaya\Core\Access\Dashboard\Report;
 use Xplaya\Core\Access\Dashboard\ReportDefinition;
@@ -353,9 +354,19 @@ final class ReportAdministrator
     private function filterIssues(EntityMeta $meta, array $filters, string $label): array
     {
         $issues = [];
-        foreach (array_keys($filters) as $name) {
-            if ($this->field($meta, (string) $name) === null) {
+        foreach ($filters as $name => $value) {
+            $field = $this->field($meta, (string) $name);
+            if ($field === null) {
                 $issues[] = sprintf('%s: el campo "%s" no existe.', $label, $name);
+                continue;
+            }
+            if ($field->type !== FieldType::Date && $field->type !== FieldType::DateTime) {
+                continue;
+            }
+            foreach ((array) $value as $one) {
+                if (DateConditions::parse((string) $one, new \DateTimeImmutable()) === null) {
+                    $issues[] = sprintf('%s: "%s" no es una fecha. Escribe dd-mm-aaaa o una de estas: %s.', $label, $one, implode(', ', DateConditions::TOKENS));
+                }
             }
         }
 

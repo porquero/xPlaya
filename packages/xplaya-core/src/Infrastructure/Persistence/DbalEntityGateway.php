@@ -6,6 +6,7 @@ namespace Xplaya\Core\Infrastructure\Persistence;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
+use Xplaya\Core\Access\Query\DateRange;
 use Xplaya\Core\Access\Contract\EntityGatewayInterface;
 use Xplaya\Core\Access\Contract\TransactionRunnerInterface;
 use Xplaya\Core\Access\Exception\InvalidFieldValueException;
@@ -319,6 +320,31 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
     }
 
     /**
+     * "Falls in any of these days". Comparing the column itself, not its DATE(),
+     * works for dates and date-times alike and can use an index.
+     *
+     * @param array<int, DateRange> $ranges
+     * @param array<string, mixed> $params
+     */
+    private function dateSql(string $column, array $ranges, string $prefix, array &$params): string
+    {
+        $any = [];
+        foreach (array_values($ranges) as $i => $range) {
+            $all = [];
+            foreach (['>=' => $range->from, '<' => $range->before] as $operator => $day) {
+                if ($day !== null) {
+                    $name = $prefix . ($operator === '<' ? 'b' : 'f') . $i;
+                    $all[] = sprintf('%s %s :%s', $column, $operator, $name);
+                    $params[$name] = $day;
+                }
+            }
+            $any[] = '(' . implode(' AND ', $all) . ')';
+        }
+
+        return '(' . implode(' OR ', $any) . ')';
+    }
+
+    /**
      * The filters as one SQL condition usable inside an expression, with its
      * values collected into $params under names starting with $prefix. Null
      * when there is nothing to test. Same value rules as applyFilters().
@@ -333,6 +359,11 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
 
         foreach ($filters as $column => $value) {
             $placeholder = 'agg' . $prefix . $i++;
+
+            if (is_array($value) && reset($value) instanceof DateRange) {
+                $parts[] = $this->dateSql($table . '.' . $column, $value, $placeholder, $params);
+                continue;
+            }
 
             if (is_array($value)) {
                 $values = array_values(array_map(
@@ -691,6 +722,15 @@ final class DbalEntityGateway implements EntityGatewayInterface, TransactionRunn
         $i = 0;
         foreach ($filters as $column => $value) {
             $placeholder = 'filter' . $i++;
+
+            if (is_array($value) && reset($value) instanceof DateRange) {
+                $params = [];
+                $qb->andWhere($this->dateSql($table . '.' . $column, $value, $placeholder, $params));
+                foreach ($params as $name => $day) {
+                    $qb->setParameter($name, $day);
+                }
+                continue;
+            }
 
             if (is_array($value)) {
                 // "One of several values". Null entries never match in SQL and

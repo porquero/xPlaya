@@ -27,7 +27,7 @@
     <option value="">—</option>
     {% for field in fields %}
         {% if kind == 'any' or (kind == 'numeric' and field.numeric) or (kind == 'measurable' and (field.numeric or field.date)) or (kind == 'date' and field.date) %}
-            <option value="{{ field.name }}" {% if field.name == selected %}selected{% endif %}>{{ field.label }}</option>
+            <option value="{{ field.name }}" {% if field.date %}data-date{% endif %} {% if field.name == selected %}selected{% endif %}>{{ field.label }}</option>
         {% endif %}
     {% endfor %}
 {% endmacro %}
@@ -403,6 +403,49 @@
                 }
                 select.addEventListener('change', apply);
                 apply();
+            })();
+        </script>
+        <datalist id="report-date-values">
+            {% for value, text in {
+                'today()': label('Ui.periodoHoy', 'Hoy'),
+                'yesterday()': label('Ui.periodoAyer', 'Ayer'),
+                'tomorrow()': label('Ui.periodoManana', 'Mañana'),
+                'thisWeek()': label('Ui.periodoEstaSemana', 'Esta semana'),
+                'thisMonth()': label('Ui.periodoEsteMes', 'Este mes'),
+                'thisYear()': label('Ui.periodoEsteAno', 'Este año'),
+                'beforeToday()': label('Ui.periodoAntesDeHoy', 'Antes de hoy'),
+                'afterToday()': label('Ui.periodoDespuesDeHoy', 'Después de hoy')
+            } %}
+                <option value="{{ value }}">{{ text }}</option>
+            {% endfor %}
+        </datalist>
+        <script>
+            // The value box of a condition on a date field suggests the dates.
+            (function () {
+                function sync(select) {
+                    var input = document.querySelector('[name="' + select.name.replace(/field\]$/, 'value]').replace(/Field\]$/, 'Value]') + '"]');
+                    if (!input || input === select) {
+                        return;
+                    }
+                    var option = select.options[select.selectedIndex];
+                    if (option && option.hasAttribute('data-date')) {
+                        input.setAttribute('list', 'report-date-values');
+                        input.setAttribute('placeholder', 'today()');
+                    } else {
+                        input.removeAttribute('list');
+                        input.removeAttribute('placeholder');
+                    }
+                }
+                var names = /(\[field\]|\[filterField\]|\[totalField\])$/;
+                function isCondition(el) {
+                    return el.tagName === 'SELECT' && names.test(el.name) && !/^(levels\[|measures\[[^\]]*\]\[field\])/.test(el.name);
+                }
+                document.addEventListener('change', function (event) {
+                    if (isCondition(event.target)) {
+                        sync(event.target);
+                    }
+                });
+                Array.prototype.filter.call(document.querySelectorAll('select'), isCondition).forEach(sync);
             })();
         </script>
     {% endif %}

@@ -56,6 +56,52 @@ final class ReportDefinition
         return $this->measureFormats[$alias] ?? $this->format;
     }
 
+    /**
+     * The same report with every condition on a date field turned into the days
+     * it stands for today. What is not a date condition stays as written.
+     *
+     * @param list<string> $dateFields
+     */
+    public function resolvingDates(array $dateFields, \DateTimeImmutable $today): self
+    {
+        $resolve = static function (array $filters) use ($dateFields, $today): array {
+            foreach ($filters as $field => $value) {
+                if (!in_array($field, $dateFields, true)) {
+                    continue;
+                }
+                $ranges = array_map(static fn (mixed $one) => DateConditions::parse((string) $one, $today), array_values((array) $value));
+                if ($ranges !== [] && !in_array(null, $ranges, true)) {
+                    $filters[$field] = $ranges;
+                }
+            }
+
+            return $filters;
+        };
+
+        return new self(
+            $this->chart,
+            array_map(static fn (AggregateMeasure $m): AggregateMeasure => new AggregateMeasure(
+                $m->alias,
+                $m->function,
+                $m->field,
+                $resolve($m->filters),
+                $resolve($m->denominatorFilters),
+                $m->fromField,
+            ), $this->measures),
+            $this->groupBy,
+            $this->groupGranularity,
+            $this->seriesBy,
+            $this->seriesGranularity,
+            $resolve($this->filters),
+            $this->periodField,
+            $this->limit,
+            $this->format,
+            $this->measureFormats,
+            $this->levels,
+            $this->columns,
+        );
+    }
+
     /** How many groupings a breakdown goes through, the first one included. */
     public function depth(): int
     {
