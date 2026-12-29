@@ -39,7 +39,7 @@ final class PanelDataController
     }
 
     #[Route(path: '/panels/{id}/data', name: 'xplaya_panel_data', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $id, Request $request): Response
     {
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());

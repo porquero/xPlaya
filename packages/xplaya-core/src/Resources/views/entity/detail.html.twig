@@ -37,6 +37,12 @@
         </a>
     {% endif %}
     {% include '@XplayaCore/entity/_record_buttons.html.twig' %}
+    {% if type == 'User' and is_granted('ROLE_ADMIN') and row.userType|default('regular') == 'regular' %}
+        <form method="post" action="{{ path('xplaya_user_close_sessions', { id: id }) }}" class="d-inline" onsubmit="return confirm({{ label('Ui.confirmarCerrarSesiones', '¿Cerrar todas las sesiones de esta persona?')|json_encode|e('html_attr') }})">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_user_close_sessions') }}">
+            <button type="submit" class="btn btn-outline-secondary"><i class="ti ti-logout"></i> {{ label('Ui.cerrarSesiones', 'Cerrar sesiones') }}</button>
+        </form>
+    {% endif %}
     {% if canLock %}
         <form method="post" action="{{ path('xplaya_entity_lock', { type: type, id: id, mode: locked ? 'unlock' : 'lock' }) }}" class="d-inline">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_entity_lock') }}">

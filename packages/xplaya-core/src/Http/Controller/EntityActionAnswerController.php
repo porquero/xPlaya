@@ -47,7 +47,7 @@ final class EntityActionAnswerController
     }
 
     #[Route(path: '/entities/{type}/{id}/answer', name: 'xplaya_entity_answer', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, Request $request): RedirectResponse|JsonResponse
     {
         if (!$this->entities->has($type)) {

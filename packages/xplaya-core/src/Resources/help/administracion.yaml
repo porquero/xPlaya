@@ -770,3 +770,14 @@
       context: Admin.channels
     - text: "**La credencial no puede:** usa **Preparar Lead** o revisa sus permisos."
       context: Admin.channels
+
+- key: admin-sesiones
+  version: 2
+  title: Sesiones de las personas
+  summary: Cuánto dura una sesión y cómo cerrarla.
+  roles: [role-admin]
+  sort_order: 105
+  steps:
+    - text: >-
+        La sesión queda abierta hasta que la persona pulsa **Cerrar sesión**, también si cierra el navegador o pasa días sin usarlo. Si pierde un equipo o deja de trabajar contigo, usa **Cerrar sesiones** en la ficha de esa persona: se cierran en todos sus equipos. Cambiar su contraseña o desactivarla tiene el mismo efecto.
+      context: Admin.permissions_list

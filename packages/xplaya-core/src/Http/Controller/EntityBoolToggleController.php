@@ -41,7 +41,7 @@ final class EntityBoolToggleController
     }
 
     #[Route(path: '/entities/{type}/{id}/toggle', name: 'xplaya_entity_bool_toggle', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, Request $request): JsonResponse
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_entity_bool_toggle', (string) $request->request->get('_csrf_token')))) {

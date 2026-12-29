@@ -21,7 +21,7 @@ namespace Xplaya\Core\Access\Contract;
  */
 interface HumanUserGatewayInterface
 {
-    /** @return array{id: string, name: string, email: string, passwordHash: string, isAdmin: bool}|null */
+    /** @return array{id: string, name: string, email: string, passwordHash: string, isAdmin: bool, sessionVersion: int}|null */
     public function findActiveByEmail(string $email): ?array;
 
     /** Existence check only - ignores password_hash and is_active on purpose (see class docblock). */
@@ -39,6 +39,9 @@ interface HumanUserGatewayInterface
      * follows for a sensitive, narrowly-scoped field.
      */
     public function setAdmin(string $userId, bool $isAdmin): void;
+
+    /** Ends every open session and remembered login of this person; false if there is no such user. */
+    public function closeSessions(string $userId): bool;
 
     /** Whether this active regular user is an administrator today. */
     public function isAdmin(string $userId): bool;

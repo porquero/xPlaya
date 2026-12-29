@@ -24,7 +24,7 @@ final class HelpListPageController
     }
 
     #[Route(path: '/admin/help', name: 'xplaya_admin_help', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(): Response
     {
         $this->access->assertCanManage();

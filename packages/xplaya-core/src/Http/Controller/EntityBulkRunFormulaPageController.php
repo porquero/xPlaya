@@ -68,7 +68,7 @@ final class EntityBulkRunFormulaPageController
     }
 
     #[Route(path: '/entities/{type}/bulk-run-formula', name: 'xplaya_entity_bulk_run_formula', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

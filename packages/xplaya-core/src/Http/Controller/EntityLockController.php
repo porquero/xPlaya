@@ -46,7 +46,7 @@ final class EntityLockController
     }
 
     #[Route(path: '/entities/{type}/{id}/lock/{mode}', name: 'xplaya_entity_lock', requirements: ['mode' => 'lock|unlock'], methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, string $mode, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

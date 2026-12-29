@@ -39,7 +39,7 @@ final class EntityImportTemplateController
     }
 
     #[Route(path: '/entities/{type}/import/template', name: 'xplaya_entity_import_template', methods: ['GET'], priority: 10)]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type): Response
     {
         if (!$this->entities->has($type)) {

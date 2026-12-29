@@ -31,7 +31,7 @@ final class HelpToggleController
     }
 
     #[Route(path: '/admin/help/{id}/toggle', name: 'xplaya_admin_help_toggle', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(Request $request, string $id): Response
     {
         $this->access->assertCanManage();

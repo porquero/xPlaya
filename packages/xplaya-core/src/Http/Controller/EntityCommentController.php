@@ -44,7 +44,7 @@ final class EntityCommentController
     }
 
     #[Route(path: '/entities/{type}/{id}/comments', name: 'xplaya_entity_comment', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

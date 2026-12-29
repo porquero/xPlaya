@@ -43,7 +43,7 @@ final class EntityBulkLockPageController
     }
 
     #[Route(path: '/entities/{type}/bulk-lock/{mode}', name: 'xplaya_entity_bulk_lock', requirements: ['mode' => 'lock|unlock'], methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $mode, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

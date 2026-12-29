@@ -79,7 +79,7 @@ final class AccountSearchController
     }
 
     #[Route(path: '/api/custom/accounts/search', name: 'custom_accounts_search', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(Request $request): JsonResponse
     {
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());

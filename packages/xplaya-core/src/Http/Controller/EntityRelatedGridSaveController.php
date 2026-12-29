@@ -41,7 +41,7 @@ final class EntityRelatedGridSaveController
     }
 
     #[Route(path: '/entities/{type}/{id}/relations/{relationName}/grid', name: 'xplaya_entity_related_grid_save', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, string $relationName, Request $request): JsonResponse
     {
         $body = json_decode($request->getContent(), true);

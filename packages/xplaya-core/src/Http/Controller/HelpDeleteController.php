@@ -32,7 +32,7 @@ final class HelpDeleteController
     }
 
     #[Route(path: '/admin/help/{id}/delete', name: 'xplaya_admin_help_delete', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(Request $request, string $id): Response
     {
         $this->access->assertCanManage();

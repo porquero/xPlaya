@@ -34,7 +34,7 @@ final class FileUploadController
     }
 
     #[Route(path: '/files/upload', name: 'xplaya_file_upload', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(Request $request): JsonResponse
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_file_upload', (string) $request->request->get('_csrf_token')))) {

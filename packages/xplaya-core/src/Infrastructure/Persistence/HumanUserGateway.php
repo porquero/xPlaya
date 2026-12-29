@@ -35,7 +35,7 @@ final class HumanUserGateway implements HumanUserGatewayInterface
     public function findActiveByEmail(string $email): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT id, name, email, password_hash, is_admin
+            "SELECT id, name, email, password_hash, is_admin, session_version
              FROM {$this->naming->physical('user')}
              WHERE email = :email
                AND user_type = 'regular'
@@ -55,6 +55,7 @@ final class HumanUserGateway implements HumanUserGatewayInterface
             'email' => $row['email'],
             'passwordHash' => $row['password_hash'],
             'isAdmin' => (bool) $row['is_admin'],
+            'sessionVersion' => (int) $row['session_version'],
         ];
     }
 
@@ -106,6 +107,20 @@ final class HumanUserGateway implements HumanUserGatewayInterface
              WHERE id = :userId"
         );
         $stmt->execute(['userId' => $userId, 'isAdmin' => $isAdmin ? 1 : 0]);
+    }
+
+    public function closeSessions(string $userId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE {$this->naming->physical('user')}
+             SET session_version = session_version + 1
+             WHERE id = :userId
+               AND user_type = 'regular'
+               AND deleted = 0"
+        );
+        $stmt->execute(['userId' => $userId]);
+
+        return $stmt->rowCount() > 0;
     }
 
     public function isAdmin(string $userId): bool

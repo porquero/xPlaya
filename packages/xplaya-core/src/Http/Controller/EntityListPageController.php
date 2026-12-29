@@ -75,7 +75,7 @@ final class EntityListPageController
     }
 
     #[Route(path: '/entities/{type}', name: 'xplaya_entity_list', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, Request $request): Response
     {
         if (!$this->entities->has($type)) {

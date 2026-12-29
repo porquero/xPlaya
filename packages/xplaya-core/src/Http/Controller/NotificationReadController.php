@@ -36,7 +36,7 @@ final class NotificationReadController
     }
 
     #[Route(path: '/notifications/read', name: 'xplaya_notifications_read', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(Request $request): RedirectResponse
     {
         if (!$this->csrfTokenManager->isTokenValid(new CsrfToken('xplaya_notifications_read', (string) $request->request->get('_csrf_token')))) {

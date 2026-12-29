@@ -29,7 +29,7 @@ final class NotificationsPageController
     }
 
     #[Route(path: '/notifications', name: 'xplaya_notifications', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(Request $request): Response
     {
         $userId = $this->userContexts->fromToken($this->tokenStorage->getToken())->userId;

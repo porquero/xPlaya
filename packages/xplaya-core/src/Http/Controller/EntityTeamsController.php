@@ -50,7 +50,7 @@ final class EntityTeamsController
     }
 
     #[Route(path: '/entities/{type}/{id}/teams', name: 'xplaya_entity_teams', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

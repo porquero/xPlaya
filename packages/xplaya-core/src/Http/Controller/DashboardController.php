@@ -44,7 +44,7 @@ final class DashboardController
     }
 
     #[Route(path: '/', name: 'xplaya_dashboard', methods: ['GET'], defaults: ['_help_context' => 'Dashboard.home'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(?Request $request = null): Response
     {
         $token = $this->tokenStorage->getToken();

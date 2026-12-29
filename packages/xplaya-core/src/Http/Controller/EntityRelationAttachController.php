@@ -60,7 +60,7 @@ final class EntityRelationAttachController
     }
 
     #[Route(path: '/entities/{type}/{id}/relations/{relationName}/attach', name: 'xplaya_entity_relation_attach', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, string $relationName, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

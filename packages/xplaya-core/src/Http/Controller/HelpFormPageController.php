@@ -39,7 +39,7 @@ final class HelpFormPageController
 
     #[Route(path: '/admin/help/new', name: 'xplaya_admin_help_new', methods: ['GET', 'POST'], defaults: ['id' => null])]
     #[Route(path: '/admin/help/{id}/edit', name: 'xplaya_admin_help_edit', methods: ['GET', 'POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(Request $request, ?string $id): Response
     {
         $this->access->assertCanManage();

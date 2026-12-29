@@ -206,7 +206,7 @@ final class EntityEditPageController
     }
 
     #[Route(path: '/entities/{type}/{id}/edit', name: 'xplaya_entity_edit', methods: ['GET', 'POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, Request $request): Response
     {
         if (!$this->entities->has($type)) {

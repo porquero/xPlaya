@@ -37,7 +37,7 @@ final class EntityCommentDeleteController
     }
 
     #[Route(path: '/entities/{type}/{id}/comments/{commentId}/delete', name: 'xplaya_entity_comment_delete', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, string $commentId, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

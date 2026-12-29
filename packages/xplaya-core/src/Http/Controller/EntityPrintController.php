@@ -38,7 +38,7 @@ final class EntityPrintController
     }
 
     #[Route(path: '/entities/{type}/{id}/print/{templateId}', name: 'xplaya_entity_print', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, string $templateId, Request $request): Response
     {
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());

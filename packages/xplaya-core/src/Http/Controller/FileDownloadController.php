@@ -44,7 +44,7 @@ final class FileDownloadController
     }
 
     #[Route(path: '/files/{id}', name: 'xplaya_file_download', methods: ['GET'], requirements: ['id' => '(?!upload$)[A-Za-z0-9_-]{1,24}'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $id): Response
     {
         $file = $this->files->find($id) ?? throw new NotFoundHttpException('Archivo no encontrado.');

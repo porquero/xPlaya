@@ -41,7 +41,7 @@ final class ReportCellDataController
     }
 
     #[Route(path: '/entities/{type}/{id}/report-cells/{reportId}/data', name: 'xplaya_report_cell_data', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, string $reportId): Response
     {
         if (!$this->entities->has($type)) {

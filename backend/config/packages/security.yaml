@@ -37,12 +37,16 @@ security:
                 password_parameter: password
                 enable_csrf: true
                 csrf_token_id: authenticate
-            # Mantiene la sesión abierta aunque se cierre el navegador o
-            # venza la sesión de PHP; se renueva con cada uso.
+            # La sesión termina solo cuando la persona la cierra o cuando un
+            # administrador la cierra: esta cookie la recupera si se pierde la
+            # sesión de PHP. 400 días es el máximo que acepta un navegador y se
+            # renueva con el uso. Cambiar la contraseña o "Cerrar sesiones" la
+            # invalida (van en la firma).
             remember_me:
                 secret: '%kernel.secret%'
-                lifetime: 2592000
+                lifetime: 34560000
                 always_remember_me: true
+                signature_properties: ['password', 'sessionVersion']
                 name: 'XPREMEMBER_%env(INSTANCE_ID)%'
             logout:
                 path: xplaya_logout

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Security\Human;
 
+use Symfony\Component\Security\Core\User\EquatableInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Xplaya\Core\Access\Permission\UserType;
@@ -25,8 +26,11 @@ use Xplaya\Core\Security\XplayaUserInterface;
  * PermissionGatewayInterface::findUserTeamIds(), the engine's own existing
  * source for this, rather than a second query of its own.
  */
-final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterface, XplayaUserInterface
+final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterface, XplayaUserInterface, EquatableInterface
 {
+    // Declarada aparte (no promovida): así una sesión guardada antes de existir se lee como 0.
+    private int $sessionVersion = 0;
+
     /**
      * @param array<int, string> $roleIds xPlaya role ids from user_role, not Symfony roles.
      * @param array<int, string> $teamIds xPlaya team ids from user_team.
@@ -43,7 +47,24 @@ final class XplayaUser implements UserInterface, PasswordAuthenticatedUserInterf
         private readonly array $roleIds,
         private readonly array $teamIds = [],
         private readonly bool $isAdmin = false,
+        int $sessionVersion = 0,
     ) {
+        $this->sessionVersion = $sessionVersion;
+    }
+
+    public function getSessionVersion(): int
+    {
+        return $this->sessionVersion;
+    }
+
+    /** Una sesión deja de valer si cambia la contraseña, el privilegio o se cierran las sesiones. */
+    public function isEqualTo(UserInterface $user): bool
+    {
+        return $user instanceof self
+            && $user->email === $this->email
+            && $user->passwordHash === $this->passwordHash
+            && $user->isAdmin === $this->isAdmin
+            && $user->sessionVersion === $this->sessionVersion;
     }
 
     public function getXplayaUserId(): string

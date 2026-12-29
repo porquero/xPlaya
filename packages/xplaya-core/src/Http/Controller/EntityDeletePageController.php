@@ -47,7 +47,7 @@ final class EntityDeletePageController
     }
 
     #[Route(path: '/entities/{type}/{id}/delete', name: 'xplaya_entity_delete', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

@@ -88,7 +88,7 @@ final class EntityExportController
     }
 
     #[Route(path: '/entities/{type}/export', name: 'xplaya_entity_export', methods: ['GET'], priority: 10)]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, Request $request): StreamedResponse
     {
         if (!$this->entities->has($type)) {

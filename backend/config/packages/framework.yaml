@@ -13,9 +13,9 @@ framework:
         name: 'XPSESS_%env(INSTANCE_ID)%'
         cookie_secure: auto
         cookie_samesite: lax
-        # La sesión sobrevive 24 h sin actividad y a cerrar el navegador.
-        cookie_lifetime: 86400
-        gc_maxlifetime: 86400
+        # La sesión no vence por inactividad ni al cerrar el navegador.
+        cookie_lifetime: 34560000
+        gc_maxlifetime: 34560000
         # Archivos de sesion dentro de la propia instalacion. Sin esto PHP usa la
         # carpeta del sistema, que en un hosting compartido limpia el servidor con
         # su propio plazo (a veces minutos) sin respetar el de arriba.

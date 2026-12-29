@@ -758,6 +758,8 @@ services:
     Xplaya\Core\Http\Controller\EntityBulkRunFormulaPageController: ~
     Xplaya\Core\Http\Controller\EntityBulkLockPageController: ~
     Xplaya\Core\Http\Controller\EntityLockController: ~
+    Xplaya\Core\Http\Controller\UserCloseSessionsController: ~
+    Xplaya\Core\Http\EventListener\RenewRememberMeListener: ~
     Xplaya\Core\Http\Controller\EntityActionAnswerController: ~
     Xplaya\Core\Http\Controller\EntityCommentController: ~
     Xplaya\Core\Http\Controller\EntityCommentDeleteController: ~

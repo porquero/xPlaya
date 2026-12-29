@@ -77,7 +77,7 @@ final class EntityPickerSearchController
     }
 
     #[Route(path: '/entities/{type}/picker', name: 'xplaya_entity_picker_search', methods: ['GET'], priority: 10)]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, Request $request): JsonResponse
     {
         if (!$this->entities->has($type)) {

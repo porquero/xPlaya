@@ -51,7 +51,7 @@ final class EntityRelationDetachController
     }
 
     #[Route(path: '/entities/{type}/{id}/relations/{relationName}/detach', name: 'xplaya_entity_relation_detach', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, string $relationName, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

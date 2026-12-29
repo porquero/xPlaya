@@ -43,7 +43,7 @@ final class ReportPlacementDataController
     }
 
     #[Route(path: '/report-placements/{id}/data', name: 'xplaya_report_placement_data', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $id, Request $request): Response
     {
         $actor = $this->userContexts->fromToken($this->tokenStorage->getToken());

@@ -30,7 +30,7 @@ final class LocaleSwitchController
     }
 
     #[Route(path: '/locale/{locale}', name: 'xplaya_locale_switch', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $locale, Request $request): Response
     {
         $this->localeContext->set($locale);

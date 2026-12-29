@@ -57,7 +57,7 @@ final class EntityBulkDeletePageController
     }
 
     #[Route(path: '/entities/{type}/bulk-delete', name: 'xplaya_entity_bulk_delete', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, Request $request): RedirectResponse
     {
         if (!$this->entities->has($type)) {

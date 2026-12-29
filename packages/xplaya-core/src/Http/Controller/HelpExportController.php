@@ -23,7 +23,7 @@ final class HelpExportController
     }
 
     #[Route(path: '/admin/help/{id}/export', name: 'xplaya_admin_help_export', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $id): Response
     {
         $this->access->assertCanManage();

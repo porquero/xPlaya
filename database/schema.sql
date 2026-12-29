@@ -63,6 +63,8 @@ CREATE TABLE xplaya_user (
     -- UserDefinition, igual que password_hash) - solo xplaya:user:set-admin.
     is_admin      TINYINT(1)   NOT NULL DEFAULT 0,
     is_active     TINYINT(1)   NOT NULL DEFAULT 1,
+    -- Al subirla se cierran todas las sesiones de la persona.
+    session_version INT        NOT NULL DEFAULT 0,
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     modified_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted       TINYINT(1)   NOT NULL DEFAULT 0,

@@ -88,7 +88,7 @@ final class EntityDetailPageController
     }
 
     #[Route(path: '/entities/{type}/{id}', name: 'xplaya_entity_detail', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     public function __invoke(string $type, string $id, #[MapQueryParameter] int $activity = ActivityFeed::PAGE_SIZE): Response
     {
         if (!$this->entities->has($type)) {

@@ -1759,3 +1759,9 @@ INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
     ('en-605d02d55ef3bf0a', 'Ui.periodoEsteAno', 'en_US', 'This year'),
     ('en-a73b658e553fd039', 'Ui.periodoAntesDeHoy', 'en_US', 'Before today'),
     ('en-8e79b1a0ff1e298d', 'Ui.periodoDespuesDeHoy', 'en_US', 'After today');
+
+-- Cerrar sesiones de un usuario.
+INSERT IGNORE INTO xplaya_label (id, label_key, locale, label) VALUES
+    ('en-ses-cerrar', 'Ui.cerrarSesiones', 'en_US', 'Close sessions'),
+    ('en-ses-confirmar', 'Ui.confirmarCerrarSesiones', 'en_US', 'Close all sessions of this person?'),
+    ('en-ses-cerradas', 'Ui.sesionesCerradas', 'en_US', 'Sessions closed. The person will have to sign in again.');
