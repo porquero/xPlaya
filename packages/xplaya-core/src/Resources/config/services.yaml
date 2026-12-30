@@ -916,6 +916,41 @@ services:
     Xplaya\Core\Access\Contract\PostInstallInterface: '@Xplaya\Core\Infrastructure\Install\KernelPostInstall'
     Xplaya\Core\Command\InstallCommand: ~
 
+    # Prueba gratuita: con XPLAYA_TRIAL=1 la instancia no admite mas usuarios
+    # ni llamadas a la red interna, y tiene tope diario de correos e IA.
+    Xplaya\Core\Infrastructure\Trial\FileDailyQuota:
+        arguments:
+            $directory: '%kernel.project_dir%/var'
+    Xplaya\Core\Access\Contract\DailyQuotaInterface:
+        alias: Xplaya\Core\Infrastructure\Trial\FileDailyQuota
+    Xplaya\Core\Access\Trial\TrialMode:
+        arguments:
+            $enabled: '%env(bool:default::XPLAYA_TRIAL)%'
+
+    # Recuperacion de contrasena por correo.
+    Xplaya\Core\Infrastructure\Persistence\PdoPasswordResetGateway:
+        arguments:
+            $pdo: '@xplaya.pdo'
+    Xplaya\Core\Access\Contract\PasswordResetGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoPasswordResetGateway
+    Xplaya\Core\Access\Password\PasswordRecovery: ~
+    Xplaya\Core\Http\Controller\PasswordForgotController:
+        arguments:
+            $appUrl: '%xplaya_core.app_url%'
+    Xplaya\Core\Http\Controller\PasswordResetController: ~
+
+    # Primeros pasos: clave de IA y la instrucción preparada al registrarse.
+    Xplaya\Core\Admin\AiSetup:
+        arguments:
+            $directory: '%kernel.project_dir%/var/setup-ia'
+            $anthropicKey: '%env(default::ANTHROPIC_API_KEY)%'
+            $openRouterKey: '%env(default::OPENROUTER_API_KEY)%'
+    Xplaya\Core\Http\Twig\AiSetupExtension: ~
+    Xplaya\Core\Http\Controller\AiOnboardingPageController: ~
+
+    Xplaya\Core\Command\SetupIaGenerateCommand: ~
+    Xplaya\Core\Command\SetupIaRunCommand: ~
+
     # ------------------------------------------------------------------
     # Admin: el unico punto de entrada autorizado de definicion a tabla
     # fisica

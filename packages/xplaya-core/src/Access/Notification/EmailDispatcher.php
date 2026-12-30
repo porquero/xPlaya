@@ -6,6 +6,7 @@ namespace Xplaya\Core\Access\Notification;
 
 use Xplaya\Core\Access\Contract\MailSenderInterface;
 use Xplaya\Core\Access\Contract\NotificationGatewayInterface;
+use Xplaya\Core\Access\Trial\TrialMode;
 
 /**
  * Sends the e-mail of notices that asked for one. Failures are retried with a
@@ -23,6 +24,7 @@ final class EmailDispatcher
         private readonly NotificationGatewayInterface $notices,
         private readonly MailSenderInterface $mail,
         private readonly string $baseUrl = '',
+        private readonly ?TrialMode $trial = null,
     ) {
     }
 
@@ -32,6 +34,12 @@ final class EmailDispatcher
         $report = ['sent' => 0, 'retry' => 0, 'dead' => 0];
 
         foreach ($this->notices->claimEmailsDue($limit, 120) as $email) {
+            if ($this->trial !== null && !$this->trial->allowsEmail()) {
+                $this->notices->markEmailDead($email->id, 'Límite diario de correos de la prueba gratuita.');
+                ++$report['dead'];
+                continue;
+            }
+
             try {
                 $this->mail->send($email->toAddress, $email->toName, $email->title, $this->textOf($email));
                 $this->notices->markEmailSent($email->id);

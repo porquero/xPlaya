@@ -10,6 +10,7 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Twig\Environment;
+use Xplaya\Core\Admin\AiSetup;
 use Xplaya\Core\Access\Contract\AiProviderInfoInterface;
 use Xplaya\Core\Access\Contract\ExecutedSetupPlanGatewayInterface;
 use Xplaya\Core\Http\SetupIa\SetupIaPresenter;
@@ -38,6 +39,7 @@ final class SetupIaPageController
         private readonly Environment $twig,
         private readonly AiProviderInfoInterface $ai,
         private readonly ExecutedSetupPlanGatewayInterface $history,
+        private readonly AiSetup $aiSetup,
     ) {
     }
 
@@ -69,6 +71,8 @@ final class SetupIaPageController
             'executedPlans' => $executedPlans,
             'samples' => $samples,
             'aiProvider' => $this->ai->describe(),
+            // Offered until a first plan has been run.
+            'preparedInstruction' => $executedPlans === [] ? $this->aiSetup->preparedInstruction() : '',
             'initialState' => $run !== null ? $this->presenter->state($run) : null,
             'initialPlan' => $run !== null
                 ? json_encode($run->plan->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)

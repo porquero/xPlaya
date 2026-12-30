@@ -1,0 +1,17 @@
+<script>
+    (function () {
+        document.querySelectorAll('[data-ai-picker]').forEach(function (form) {
+            form.addEventListener('change', function (event) {
+                var field = event.target;
+                if (field.hasAttribute('data-ai-provider')) {
+                    form.querySelectorAll('[data-ai-for]').forEach(function (block) {
+                        block.hidden = block.getAttribute('data-ai-for') !== field.value;
+                    });
+                }
+                if (field.hasAttribute('data-ai-model')) {
+                    field.nextElementSibling.hidden = field.value !== '__otro';
+                }
+            });
+        });
+    })();
+</script>

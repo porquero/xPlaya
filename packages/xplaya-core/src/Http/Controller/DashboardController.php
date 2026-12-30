@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Http\Controller;
 
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
@@ -16,6 +17,7 @@ use Xplaya\Core\Access\Dashboard\Dashboard;
 use Xplaya\Core\Access\Dashboard\DashboardLayout;
 use Xplaya\Core\Access\Dashboard\DashboardPeriod;
 use Xplaya\Core\Access\Dashboard\PanelKindRegistry;
+use Xplaya\Core\Admin\AiSetup;
 use Xplaya\Core\Admin\DashboardAdministrator;
 use Xplaya\Core\Access\Contract\EntityMetaProviderInterface;
 use Xplaya\Core\Security\Human\XplayaUser;
@@ -40,6 +42,7 @@ final class DashboardController
         private readonly UserContextFactory $userContexts,
         private readonly UrlGeneratorInterface $router,
         private readonly EntityMetaProviderInterface $entities,
+        private readonly AiSetup $aiSetup,
     ) {
     }
 
@@ -50,6 +53,10 @@ final class DashboardController
         $token = $this->tokenStorage->getToken();
         $user = $token?->getUser();
         $actor = $this->userContexts->fromToken($token);
+
+        if (in_array('ROLE_ADMIN', $user?->getRoles() ?? [], true) && $this->aiSetup->awaitsWelcome()) {
+            return new RedirectResponse($this->router->generate('xplaya_admin_ai_onboarding'));
+        }
 
         $visible = array_values(array_filter($this->dashboards->all(), static fn (Dashboard $d): bool => $d->isVisibleTo($actor)));
 

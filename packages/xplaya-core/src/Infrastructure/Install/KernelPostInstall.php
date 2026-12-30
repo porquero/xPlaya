@@ -27,6 +27,12 @@ final class KernelPostInstall implements PostInstallInterface
             putenv($name . '=' . $value);
         }
 
+        // The first time an administrator opens the home page, show the first steps.
+        $welcome = $this->kernel->getProjectDir() . '/var/setup-ia';
+        if (is_dir($welcome) || @mkdir($welcome, 0755, true)) {
+            @file_put_contents($welcome . '/onboarding-pending', '');
+        }
+
         $help = \dirname(__DIR__, 2) . '/Resources/help/administracion.yaml';
         $steps = [
             'cache' => ['command' => 'cache:clear'],

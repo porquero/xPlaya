@@ -38,3 +38,4 @@ Thumbs.db
 # Paquetes para subir al servidor (scripts/empaquetar.ps1)
 /dist/
 backend/config/installed.lock
+.gstack/

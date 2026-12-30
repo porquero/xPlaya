@@ -25,7 +25,9 @@
             <div class="card-header"><h3 class="card-title">{{ label('Ui.1Instruccion', '1. Instrucción') }}</h3></div>
             <div class="card-body">
                 <textarea class="form-control" id="instruction-text" rows="9" maxlength="4000"
-                          placeholder="{{ label('Ui.ejSistemaDeInventarioConProductos', 'Ej.: sistema de inventario con productos, proveedores y movimientos de stock') }}"></textarea>
+                          placeholder="{{ label('Ui.ejSistemaDeInventarioConProductos', 'Ej.: sistema de inventario con productos, proveedores y movimientos de stock') }}">{{ preparedInstruction }}</textarea>
+                {% if preparedInstruction %}<small class="text-muted d-block mt-1">{{ label('Ui.preparadoConTuRegistro', 'Preparado con las respuestas de tu registro. Puedes editarlo antes de generar el plan.') }}</small>{% endif %}
+                {% if ai_setup_pending() %}<div class="alert alert-warning mt-2 mb-0">{{ label('Ui.faltaConectarIa', 'Para generar el plan falta conectar tu inteligencia artificial.') }} <a href="{{ path('xplaya_admin_ai_onboarding') }}" class="alert-link">{{ label('Ui.conectarAhora', 'Conectar ahora') }}</a></div>{% endif %}
                 <div class="d-flex align-items-center gap-3 mt-2">
                     <button type="button" id="btn-generate" class="btn btn-primary">{{ label('Ui.generarPlanConIa', 'Generar plan con IA') }}</button>
                     <span class="d-flex align-items-center gap-2 text-muted small" id="generate-status" role="status" aria-live="polite">

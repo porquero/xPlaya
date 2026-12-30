@@ -11,6 +11,7 @@ use Xplaya\Core\Access\Connector\ConnectorNetwork;
 use Xplaya\Core\Access\Connector\OutboundRequest;
 use Xplaya\Core\Access\Connector\OutboundResponse;
 use Xplaya\Core\Access\Contract\HttpCallerInterface;
+use Xplaya\Core\Access\Trial\TrialMode;
 
 /**
  * Sends a call with Symfony's HTTP client, wrapped so the destination cannot
@@ -31,15 +32,17 @@ final class SymfonyHttpCaller implements HttpCallerInterface
     /** Characters of the answer kept to show on screen or in a log. */
     public const EXCERPT_LENGTH = 2000;
 
-    public function __construct(private readonly HttpClientInterface $client)
-    {
+    public function __construct(
+        private readonly HttpClientInterface $client,
+        private readonly ?TrialMode $trial = null,
+    ) {
     }
 
     public function send(OutboundRequest $request): OutboundResponse
     {
         $started = microtime(true);
 
-        $client = $request->network === ConnectorNetwork::Private
+        $client = $request->network === ConnectorNetwork::Private && !$this->trial?->isEnabled()
             ? new NoPrivateNetworkHttpClient($this->client, self::ALWAYS_BLOCKED)
             : new NoPrivateNetworkHttpClient($this->client);
 

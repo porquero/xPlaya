@@ -25,6 +25,7 @@ use Xplaya\Core\Access\Query\QueryCriteria;
 use Xplaya\Core\Access\UserContext;
 use Xplaya\Core\Admin\SystemRequirements;
 use Xplaya\Core\Admin\SystemSettingsAdministrator;
+use Xplaya\Core\Http\AiCatalog;
 use Xplaya\Core\Http\RecordLabel;
 use Xplaya\Core\Security\UserContextFactory;
 
@@ -96,7 +97,7 @@ final class SystemSettingsPageController
                 'aiModel' => $this->settings->model(),
                 'aiHasKey' => $this->settings->hasAiApiKey(),
                 'aiProviders' => SystemSettingsAdministrator::AI_PROVIDERS,
-                'aiDefaultModels' => SystemSettingsAdministrator::AI_SUGGESTED_MODELS,
+                'aiCatalog' => AiCatalog::PROVIDERS,
                 'storage' => $this->settings->storageForm(),
                 'requirements' => $this->requirementsView(),
                 'error' => null,
@@ -125,7 +126,7 @@ final class SystemSettingsPageController
             if ($request->request->has('aiForm')) {
                 $this->settings->setAiSettings(
                     (string) $request->request->get('aiProvider', ''),
-                    (string) $request->request->get('aiModel', ''),
+                    AiCatalog::model($request, (string) $request->request->get('aiProvider', '')) ?? (string) $request->request->get('aiModel', ''),
                     (string) $request->request->get('aiApiKey', ''),
                     $request->request->getBoolean('aiClearKey'),
                 );
@@ -161,7 +162,7 @@ final class SystemSettingsPageController
                 'aiModel' => $this->settings->model(),
                 'aiHasKey' => $this->settings->hasAiApiKey(),
                 'aiProviders' => SystemSettingsAdministrator::AI_PROVIDERS,
-                'aiDefaultModels' => SystemSettingsAdministrator::AI_SUGGESTED_MODELS,
+                'aiCatalog' => AiCatalog::PROVIDERS,
                 'storage' => $this->settings->storageForm(),
                 'requirements' => $this->requirementsView(),
                 'error' => $e->getMessage(),

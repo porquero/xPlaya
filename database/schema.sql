@@ -1799,3 +1799,17 @@ CREATE TABLE xplaya_channel_message (
     KEY idx_channel_message_conversation (conversation_id, seq),
     KEY idx_channel_message_day (direction, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Enlaces de un solo uso para recuperar la contrasena. Se guarda el hash,
+-- nunca el enlace.
+-- ------------------------------------------------------------
+CREATE TABLE xplaya_password_reset (
+    token_hash CHAR(64)    NOT NULL,
+    user_id    VARCHAR(24) NOT NULL,
+    expires_at DATETIME    NOT NULL,
+    used_at    DATETIME    NULL,
+    created_at DATETIME    NOT NULL,
+    PRIMARY KEY (token_hash),
+    KEY idx_password_reset_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

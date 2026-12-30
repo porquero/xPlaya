@@ -30,6 +30,8 @@ use Xplaya\Core\Access\Selection\SelectionRuleCompiler;
 use Xplaya\Core\Access\Selection\SelectionRules;
 use Xplaya\Core\Access\Exception\InvalidActionResponseException;
 use Xplaya\Core\Access\Exception\AccessDeniedException;
+use Xplaya\Core\Access\Exception\TrialLimitException;
+use Xplaya\Core\Access\Trial\TrialMode;
 use Xplaya\Core\Access\Exception\AssignmentNotAllowedException;
 use Xplaya\Core\Access\Exception\DuplicateAutonumberException;
 use Xplaya\Core\Access\Exception\FieldNotAllowedException;
@@ -127,6 +129,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         private readonly ?SelectionRules $selectionRules = null,
         private readonly SelectionRuleCompiler $selectionCompiler = new SelectionRuleCompiler(),
         private readonly ?FieldSequenceGatewayInterface $sequences = null,
+        private readonly ?TrialMode $trial = null,
     ) {
     }
 
@@ -487,6 +490,10 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
         $meta = $this->entities->get($entityType);
         $predicate = $this->requireAccess($actor, $entityType, Action::Create);
 
+        if ($entityType === 'User' && $this->trial?->isEnabled()) {
+            throw new TrialLimitException('La prueba gratuita incluye un solo usuario.');
+        }
+
         [$data, $requestedTeams] = $this->extractTeams($data);
 
         $rolesForCreate = $predicate->fullAccess
@@ -648,6 +655,11 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     {
         if (SystemRecords::isProtected($entityType, $id)) {
             throw new ProtectedRecordException($entityType, $id);
+        }
+
+        // A service account turned into a person would be a second user.
+        if ($entityType === 'User' && array_key_exists('userType', $changes) && $this->trial?->isEnabled()) {
+            throw new TrialLimitException('La prueba gratuita incluye un solo usuario.');
         }
 
         $meta = $this->entities->get($entityType);
@@ -945,7 +957,7 @@ final class DataAccess implements DataAccessInterface, NumericAdjusterInterface
     public function creatableFieldNames(string $entityType, UserContext $actor): array
     {
         $predicate = $this->scopeResolver->resolve($actor, $entityType, Action::Create);
-        if ($predicate->noAccess) {
+        if ($predicate->noAccess || ($entityType === 'User' && $this->trial?->isEnabled())) {
             return [];
         }
 

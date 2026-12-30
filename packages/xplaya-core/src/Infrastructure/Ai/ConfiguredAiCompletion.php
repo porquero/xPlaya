@@ -9,6 +9,7 @@ use Xplaya\Core\Access\Contract\AiCompletionInterface;
 use Xplaya\Core\Access\Contract\AiConfigurationInterface;
 use Xplaya\Core\Access\Contract\AiProviderInfoInterface;
 use Xplaya\Core\Access\Exception\AiUnavailableException;
+use Xplaya\Core\Access\Trial\TrialMode;
 
 /**
  * Elige el proveedor de IA según la variable de entorno AI_PROVIDER:
@@ -33,12 +34,18 @@ final class ConfiguredAiCompletion implements AiCompletionInterface, AiProviderI
         private readonly ?AiConfigurationInterface $saved = null,
         private readonly ?HttpClientInterface $http = null,
         private readonly ?string $effort = null,
+        private readonly ?TrialMode $trial = null,
     ) {
     }
 
     public function complete(string $system, array $messages): string
     {
-        return $this->resolve()->complete($system, $messages);
+        $completion = $this->resolve();
+        if ($this->trial !== null && !$this->trial->allowsAiRequest()) {
+            throw new AiUnavailableException('Llegaste al límite diario de consultas a la IA de la prueba gratuita.');
+        }
+
+        return $completion->complete($system, $messages);
     }
 
     public function describe(): string

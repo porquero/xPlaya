@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xplaya\Core\Admin;
 
+use Xplaya\Core\Access\Trial\TrialMode;
 use Xplaya\Core\Access\Contract\AiConfigurationInterface;
 use Xplaya\Core\Access\Contract\SecretCipherInterface;
 use Xplaya\Core\Access\Contract\StorageConfigurationInterface;
@@ -54,6 +55,7 @@ final class SystemSettingsAdministrator implements AiConfigurationInterface, Sto
     public function __construct(
         private readonly SystemSettingGatewayInterface $settings,
         private readonly SecretCipherInterface $cipher,
+        private readonly ?TrialMode $trial = null,
     ) {
     }
 
@@ -136,6 +138,9 @@ final class SystemSettingsAdministrator implements AiConfigurationInterface, Sto
         $endpoint = $clean($endpoint);
         if ($endpoint !== null && preg_match('#^https?://[^\s]+$#i', $endpoint) !== 1) {
             throw new \InvalidArgumentException('El endpoint debe empezar con http:// o https://.');
+        }
+        if ($this->trial?->isEnabled() && ($driver === 's3' || $endpoint !== null)) {
+            throw new \InvalidArgumentException('En la prueba gratuita los archivos se guardan en el servidor.');
         }
         $prefix = $clean($prefix);
         if ($prefix !== null && preg_match('#^[A-Za-z0-9._/-]+$#', $prefix) !== 1) {

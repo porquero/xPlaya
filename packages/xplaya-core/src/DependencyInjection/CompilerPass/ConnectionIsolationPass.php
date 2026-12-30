@@ -281,6 +281,8 @@ final class ConnectionIsolationPass implements CompilerPassInterface
             => 'connectors to external systems and their operations reads/writes',
         'Xplaya\Core\Infrastructure\Persistence\PdoPullGateway'
             => 'timetable, cursor and history of the scheduled reads from external systems reads/writes',
+        'Xplaya\Core\Infrastructure\Persistence\PdoPasswordResetGateway'
+            => 'single-use password recovery links, read before there is any actor',
         'Xplaya\Core\Infrastructure\Persistence\PdoNotificationGateway'
             => 'notices to people and their e-mails: shares the connection of the save that queues a notice',
         'Xplaya\\Core\\Infrastructure\\Persistence\\PdoOutboundCallGateway'

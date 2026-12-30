@@ -27,6 +27,7 @@ use Xplaya\Core\Access\Exception\RelationLockedException;
 use Xplaya\Core\Access\Exception\RequiredFieldMissingException;
 use Xplaya\Core\Access\Exception\SelectionRuleException;
 use Xplaya\Core\Access\Exception\TeamOutOfScopeException;
+use Xplaya\Core\Access\Exception\TrialLimitException;
 use Xplaya\Core\Access\Exception\UnknownEntityException;
 
 /**
@@ -67,7 +68,8 @@ final class ApiExceptionListener implements EventSubscriberInterface
     {
         return match (true) {
             $e instanceof AccessDeniedException,
-            $e instanceof ProtectedRecordException => 403,
+            $e instanceof ProtectedRecordException,
+            $e instanceof TrialLimitException => 403,
             $e instanceof UnknownEntityException => 404,
             $e instanceof FieldNotAllowedException,
             $e instanceof AssignmentNotAllowedException,

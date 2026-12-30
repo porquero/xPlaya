@@ -34,6 +34,8 @@ final class InstallInput
         public readonly string $appUrl = '',
         public readonly string $mailerDsn = '',
         public readonly string $mailFrom = '',
+        /** A bcrypt hash made elsewhere, so the password itself never travels. */
+        public readonly string $adminPasswordHash = '',
     ) {
     }
 
@@ -65,6 +67,7 @@ final class InstallInput
             rtrim($text('appUrl'), '/'),
             $text('mailerDsn'),
             $text('mailFrom'),
+            $text('adminPasswordHash'),
         );
     }
 
@@ -73,6 +76,9 @@ final class InstallInput
     {
         $errors = [];
         $required = ['dbName', 'dbUser', 'adminName', 'adminEmail', 'adminPassword', 'timeZone', 'currencyCode', 'currencyName', 'currencySymbol'];
+        if ($this->adminPasswordHash !== '') {
+            $required = array_values(array_diff($required, ['adminPassword']));
+        }
         foreach ($required as $field) {
             if ($this->{$field} === '') {
                 $errors[$field] = 'required';
@@ -105,6 +111,10 @@ final class InstallInput
         $length = strlen($this->adminPassword);
         if ($length > 0 && ($length < self::PASSWORD_MIN || $length > self::PASSWORD_MAX)) {
             $errors['adminPassword'] = 'password_length';
+        }
+
+        if ($this->adminPasswordHash !== '' && preg_match('#^\$2y\$\d{2}\$[./A-Za-z0-9]{53}$#D', $this->adminPasswordHash) !== 1) {
+            $errors['adminPassword'] = 'invalid';
         }
 
         return $errors;

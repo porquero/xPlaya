@@ -54,7 +54,7 @@ final class InstallCommand extends Command
         foreach (self::OPTIONS as $name => [, $question]) {
             $this->addOption($name, null, InputOption::VALUE_REQUIRED, $question);
         }
-        $this->setHelp('Sin preguntas (-n), las claves se leen de XPLAYA_DB_PASSWORD y XPLAYA_ADMIN_PASSWORD.');
+        $this->setHelp('Sin preguntas (-n), las claves se leen de XPLAYA_DB_PASSWORD y XPLAYA_ADMIN_PASSWORD (o su hash bcrypt en XPLAYA_ADMIN_PASSWORD_HASH).');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -70,7 +70,8 @@ final class InstallCommand extends Command
             $data[$property] = (string) $value;
         }
         $data['dbPassword'] = $this->secret($io, $input, 'XPLAYA_DB_PASSWORD', 'Clave de la base de datos');
-        $data['adminPassword'] = $this->secret($io, $input, 'XPLAYA_ADMIN_PASSWORD', 'Contraseña del administrador');
+        $data['adminPasswordHash'] = (string) getenv('XPLAYA_ADMIN_PASSWORD_HASH');
+        $data['adminPassword'] = $data['adminPasswordHash'] !== '' ? '' : $this->secret($io, $input, 'XPLAYA_ADMIN_PASSWORD', 'Contraseña del administrador');
 
         try {
             $pending = $this->installer->install(InstallInput::fromArray($data), $_SERVER['DATABASE_URL'] ?? null);

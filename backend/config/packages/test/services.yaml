@@ -250,3 +250,10 @@ services:
     test.xplaya.user_admin_assignment:
         alias: Xplaya\Core\Http\UserAdminAssignment
         public: true
+
+    Xplaya\Core\Access\Contract\HumanUserGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\HumanUserGateway
+        public: true
+    Xplaya\Core\Access\Contract\PasswordResetGatewayInterface:
+        alias: Xplaya\Core\Infrastructure\Persistence\PdoPasswordResetGateway
+        public: true

@@ -1,0 +1,25 @@
+{#- Provider cards. field: name of the radio; withNone: offers "not configured". -#}
+<div class="row g-3">
+    {% for key, item in providers %}
+        <div class="col-md">
+            <label class="form-selectgroup-item w-100 h-100">
+                <input type="radio" class="form-selectgroup-input" name="{{ field }}" value="{{ key }}" data-ai-provider {% if key == provider %}checked{% endif %}>
+                <span class="form-selectgroup-label d-block text-start p-3 h-100">
+                    <strong class="d-block">{{ item.name }}</strong>
+                    <span class="text-secondary small">{{ item.company }}</span>
+                </span>
+            </label>
+        </div>
+    {% endfor %}
+    {% if withNone|default(false) %}
+        <div class="col-md">
+            <label class="form-selectgroup-item w-100 h-100">
+                <input type="radio" class="form-selectgroup-input" name="{{ field }}" value="" data-ai-provider {% if not provider %}checked{% endif %}>
+                <span class="form-selectgroup-label d-block text-start p-3 h-100">
+                    <strong class="d-block">{{ label('Ui.sinConfigurar', '— Sin configurar —') }}</strong>
+                    <span class="text-secondary small">{{ label('Ui.usaLaDelServidor', 'Usa la del servidor, si existe') }}</span>
+                </span>
+            </label>
+        </div>
+    {% endif %}
+</div>

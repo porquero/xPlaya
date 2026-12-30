@@ -1,0 +1,15 @@
+{#- Model list of each provider; only the chosen one is shown. saved: model in use; withDefault: offers no model. -#}
+{% for key, item in providers %}
+    {% set current = key == provider ? saved|default('') : '' %}
+    {% set custom = current and current not in item.models|keys %}
+    <div data-ai-for="{{ key }}" {% if key != provider %}hidden{% endif %}>
+        <label class="form-label" for="model-{{ key }}">{{ label('Ui.modeloDeIa', 'Modelo') }} · {{ item.name }}</label>
+        <select class="form-select" id="model-{{ key }}" name="model_{{ key }}" data-ai-model>
+            {% if withDefault|default(false) %}<option value="">{{ label('Ui.modeloPredeterminado', 'Predeterminado del sistema') }}</option>{% endif %}
+            {% for id, name in item.models %}<option value="{{ id }}" {% if id == current %}selected{% endif %}>{{ name }}</option>{% endfor %}
+            <option value="__otro" {% if custom %}selected{% endif %}>{{ label('Ui.otroModelo', 'Otro modelo…') }}</option>
+        </select>
+        <input class="form-control mt-2" type="text" name="model_other_{{ key }}" value="{{ custom ? current : '' }}" maxlength="100"
+               placeholder="{{ label('Ui.identificadorDelModelo', 'Identificador del modelo') }}" aria-label="{{ label('Ui.identificadorDelModelo', 'Identificador del modelo') }}" {% if not custom %}hidden{% endif %}>
+    </div>
+{% endfor %}

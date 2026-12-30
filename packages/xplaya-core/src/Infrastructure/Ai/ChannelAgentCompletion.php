@@ -7,6 +7,7 @@ namespace Xplaya\Core\Infrastructure\Ai;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Xplaya\Core\Access\Channel\ChannelEventFailedException;
+use Xplaya\Core\Access\Trial\TrialMode;
 use Xplaya\Core\Access\Contract\AgentCompletionInterface;
 use Xplaya\Core\Access\Contract\AiConfigurationInterface;
 
@@ -26,6 +27,7 @@ final class ChannelAgentCompletion implements AgentCompletionInterface
         private readonly ?string $provider = null,
         private readonly ?string $anthropicKey = null,
         private readonly ?string $openRouterKey = null,
+        private readonly ?TrialMode $trial = null,
     ) {
     }
 
@@ -39,6 +41,10 @@ final class ChannelAgentCompletion implements AgentCompletionInterface
         }
         if ($key === '') {
             throw new ChannelEventFailedException('La IA no está configurada: falta su clave en Configuración general.', true);
+        }
+
+        if ($this->trial !== null && !$this->trial->allowsAiRequest()) {
+            throw new ChannelEventFailedException('Llegaste al límite diario de consultas a la IA de la prueba gratuita.', true);
         }
 
         if ($openRouter) {

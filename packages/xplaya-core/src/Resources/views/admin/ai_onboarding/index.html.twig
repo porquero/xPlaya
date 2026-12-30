@@ -1,0 +1,56 @@
+{% extends '@XplayaCore/_app_layout.html.twig' %}
+
+{% block title %}Conectar la IA — xPlaya{% endblock %}
+
+{% block page_title %}{{ label('Ui.primerosPasos', 'Primeros pasos: conecta tu inteligencia artificial') }}{% endblock %}
+
+{% block content %}
+    <p class="text-secondary">{{ label('Ui.conectarIaIntro', 'Setup IA configura tu sistema a partir de lo que describes. Para usarlo necesita una clave tuya: le pagas el consumo directamente al proveedor.') }}</p>
+
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+
+    <form method="post" action="{{ path('xplaya_admin_ai_onboarding') }}" id="ai-onboarding" data-ai-picker autocomplete="off">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('xplaya_ai_onboarding') }}">
+
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.paso1EligeProveedor', '1. Elige el proveedor') }}</h3></div>
+            <div class="card-body">
+                {% include '@XplayaCore/admin/ai_onboarding/_provider.html.twig' with { field: 'provider' } %}
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.paso2EligeModelo', '2. Elige el modelo') }}</h3></div>
+            <div class="card-body">
+                {% include '@XplayaCore/admin/ai_onboarding/_model.html.twig' %}
+                <small class="form-hint mt-2">{{ label('Ui.modeloSePuedeCambiar', 'Puedes cambiarlo después en Configuración general.') }}</small>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">{{ label('Ui.paso3PegaLaClave', '3. Genera tu clave y pégala') }}</h3></div>
+            <div class="card-body">
+                {% for key, item in providers %}
+                    <div data-ai-for="{{ key }}" {% if key != provider %}hidden{% endif %}>
+                        <ol class="mb-3 ps-3">
+                            <li>{{ label('Ui.abreLaPaginaDeClaves', 'Abre la página de claves, inicia sesión o crea tu cuenta y carga saldo si te lo pide.') }}</li>
+                            <li>{{ label('Ui.creaUnaClaveNueva', 'Crea una clave nueva y cópiala.') }} <code>{{ item.prefix }}…</code></li>
+                            <li>{{ label('Ui.pegalaAquiAbajo', 'Pégala aquí abajo.') }}</li>
+                        </ol>
+                        <a class="btn btn-outline-primary mb-3" href="{{ item.keyUrl }}" target="_blank" rel="noopener noreferrer"><i class="ti ti-external-link me-1"></i>{{ label('Ui.generarClaveEn', 'Generar clave en') }} {{ item.name }}</a>
+                    </div>
+                {% endfor %}
+                <label class="form-label" for="ai-key">{{ label('Ui.claveDeApi', 'Clave (API key)') }}</label>
+                <input class="form-control" id="ai-key" type="password" name="apiKey" maxlength="500" autocomplete="new-password" required>
+                <small class="form-hint">{{ label('Ui.claveSeGuardaCifrada', 'Se guarda cifrada y no se vuelve a mostrar.') }}</small>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">{{ label('Ui.guardarYContinuar', 'Guardar y continuar') }}</button>
+            <a class="btn btn-link link-secondary" href="{{ path('xplaya_dashboard') }}">{{ label('Ui.omitirPorAhora', 'Omitir por ahora y conocer el sistema') }}</a>
+        </div>
+    </form>
+
+    {% include '@XplayaCore/admin/ai_onboarding/_script.html.twig' %}
+{% endblock %}

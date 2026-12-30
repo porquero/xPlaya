@@ -99,6 +99,13 @@
                                         </span>
                                     {% endif %}
                                 {% endif %}
+                                {% if is_granted('ROLE_ADMIN') and ai_setup_pending() %}
+                                    <a href="{{ path('xplaya_admin_ai_onboarding') }}" class="btn btn-warning position-relative" title="{{ label('Ui.terminarConfiguracion', 'Terminar la configuración de la IA') }}">
+                                        <i class="ti ti-sparkles"></i>
+                                        <span class="d-none d-md-inline ms-1">{{ label('Ui.conectarTuIa', 'Conectar tu IA') }}</span>
+                                        <span class="badge bg-red badge-notification badge-blink"></span>
+                                    </a>
+                                {% endif %}
                                 <div class="dropdown d-inline-block xp-session-menu">
                                     <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="{{ label('Ui.menuDeSesion', 'Menú de sesión') }}">
                                         <i class="ti ti-settings"></i>

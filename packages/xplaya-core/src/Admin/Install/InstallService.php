@@ -82,7 +82,7 @@ final class InstallService
         $this->database->createAdministrator(
             $input->adminName,
             $input->adminEmail,
-            password_hash($input->adminPassword, PASSWORD_BCRYPT),
+            $input->adminPasswordHash !== '' ? $input->adminPasswordHash : password_hash($input->adminPassword, PASSWORD_BCRYPT),
         );
         $this->database->saveRegionalSettings($input);
         // schema.sql already has the final shape: there is nothing to run.
